@@ -1,8 +1,9 @@
 // Every surface in the city. Few materials, because each one costs a compile on a phone's first visit.
 import * as THREE from 'three/webgpu';
-import { uniform, texture, uv, vec2, vec3, vec4, float, int, mix, smoothstep, step, fract, floor, abs, max, min, select, attribute, positionWorld, cameraPosition, normalLocal, transformNormalToView, normalWorld, Fn, hash, textureSize, renderGroup, log2, sign as sgn } from 'three/tsl';
+import { uniform, texture, uv, vec2, vec3, vec4, float, int, mix, smoothstep, step, fract, floor, abs, max, min, select, attribute, positionWorld, cameraPosition, normalLocal, transformNormalToView, normalWorld, Fn, hash, textureSize, screenUV, renderGroup, log2, sign as sgn } from 'three/tsl';
 import { noise2, noise3 } from '../noise.js';
 import { LIGHT, TOUCH } from '../../quality.js';
+import { tamed, streaked } from '../../render/reflection.js';
 import { packed } from '../../render/pack.js';
 import { FL } from './tile.js';
 const tl = new THREE.TextureLoader(), REP = THREE.RepeatWrapping;
@@ -20,7 +21,7 @@ const mirrored = (refl, bump, rough) => Fn(() => {
   return sum.div(all);
 })();
 export const shine = uniform(new THREE.Vector2(0.48, 0.75)).setGroup(renderGroup); // how much of the mirror image shows: on wet asphalt, and in puddles
-export function groundMaterials(refl, map, edgeTex) {
+export function groundMaterials(refl, map, edgeTex, streaks) {
   const A = [tex('asphalt_diff', 1), tex('asphalt_nor'), tex('asphalt_rough')], P = [tex('pavers_diff', 1), tex('pavers_nor'), tex('pavers_rough')], W = tex('worn_diff', 1), S = tex('soil_diff', 1), xz = positionWorld.xz;
   const wetSkin = ([diff, nor, rough], scale, tint, wet, road) => {
     const m = new THREE.MeshStandardNodeMaterial(), uT = uniform(new THREE.Vector3(...tint)), uS = uniform(scale), uW = uniform(wet), st = xz.mul(uS); let base = texture(diff, st).rgb.mul(uT).mul(noise2(xz.mul(0.035)).mul(0.18).add(0.92)), gut = float(0), smoothTar = float(0);
@@ -31,14 +32,15 @@ export function groundMaterials(refl, map, edgeTex) {
       base = mix(base, vec3(0.62), white.mul(wear)); base = mix(base, vec3(0.62, 0.4, 0.04), yellow.mul(wear)); base = mix(base, mix(vec3(0.03), vec3(0.6, 0.42, 0.03), step(0.5, fract(q.x.mul(2)))), hump.mul(wear)); const inTar = tar.mul(step(abs(q.x.sub(0.5)), noise2(xz.mul(3)).mul(0.05).add(0.44))); base = mix(base, base.mul(0.42), inTar); smoothTar = inTar.mul(0.3); base = mix(base, mix(vec3(0.05), vec3(0.12), step(0.5, fract(q.x.mul(7))).mul(step(0.5, fract(q.y.mul(7))))), man.mul(step(r, 0.5)));
     }
     const puddle = smoothstep(0.2, 0.62, noise2(xz.mul(0.11)).mul(0.75).add(noise2(xz.mul(0.47)).mul(0.3)).add(gut.mul(0.45)).add(0.06)).mul(uW), rg = mix(texture(rough, st).g.mul(0.3).add(mix(float(0.42), float(0.1), uW)).sub(smoothTar.mul(0.4)), float(0.02), puddle), nt = texture(nor, st).xy.mul(2).sub(1), flat = float(1).sub(puddle.mul(0.96));
-    m.colorNode = base.mul(mix(float(0.62), float(0.34), puddle)); m.roughnessNode = rg.max(0.13); m.metalnessNode = float(0); m.normalNode = transformNormalToView(normalLocal.add(vec3(nt.x, 0, nt.y).mul(flat.mul(0.9))).normalize()); /* the texture lies on the ground, so its two directions are east and south */ const up = V().y.negate(), F = float(0.05).add(float(0.95).mul(float(1).sub(up.clamp(0, 1)).pow(3.6))); m.emissiveNode = mirrored(refl, texture(nor, st).bias(2).xy.mul(2).sub(1).mul(flat), rg).mul(F.mul(mix(shine.x, shine.y, puddle)).mul(uW)); m.envNode = vec3(0.034, 0.026, 0.021); /* a plain glow: the sky photo has street lamps of its own, which showed up as white pools on wet roads. The mirror supplies the real reflections */ return m;
+    m.colorNode = base.mul(mix(float(0.62), float(0.34), puddle)); m.roughnessNode = rg.max(0.13); m.metalnessNode = float(0); m.normalNode = transformNormalToView(normalLocal.add(vec3(nt.x, 0, nt.y).mul(flat.mul(0.9))).normalize()); /* the texture lies on the ground, so its two directions are east and south */ const up = V().y.negate(), F = float(0.05).add(float(0.95).mul(float(1).sub(up.clamp(0, 1)).pow(3.6))); // What bends and blurs a reflection must not change from pixel to pixel, or it crawls with the grain of the ground as the car moves: slopes as broad as a hand, and one roughness for all dry asphalt.
+    const near = smoothstep(45, 12, positionWorld.distance(cameraPosition)), broad = texture(nor, st).level(5).xy.mul(2).sub(1).mul(near), wave = mix(texture(nor, st).bias(2).xy.mul(2).sub(1), broad, streaked).mul(flat).toVar(), dull = mix(rg, mix(texture(rough, st).level(12).g.mul(0.3).add(mix(float(0.42), float(0.1), uW)), float(0.02), puddle), streaked); const streak = texture(streaks.texture, screenUV.add(wave.mul(0.012))).rgb.mul(mix(float(1), float(0.6), puddle)).mul(streaked); m.emissiveNode = mirrored(refl, wave, dull).add(streak).mul(F.mul(mix(shine.x, shine.y, puddle)).mul(uW)); m.envNode = vec3(0.034, 0.026, 0.021); /* a plain glow: the sky photo has street lamps of its own, which showed up as white pools on wet roads. The mirror supplies the real reflections */ return m;
   };
   const land = new THREE.MeshLambertNodeMaterial(), pk = attribute('pk', 'vec4'), n = noise2(xz.mul(0.2)), n2 = noise2(xz.mul(1.7)); const conc = texture(W, xz.mul(0.17)).rgb.mul(mix(vec3(0.62, 0.55, 0.47), vec3(0.46, 0.45, 0.41), n.mul(0.5).add(0.5))), soil = texture(S, xz.mul(0.3)).rgb, grass = mix(vec3(0.045, 0.088, 0.026), vec3(0.1, 0.14, 0.044), n2.mul(0.5).add(0.5)).mul(n.mul(0.3).add(0.9)); land.colorNode = mix(mix(conc, soil.mul(0.6), max(pk.y, smoothstep(0.35, 0.6, n).mul(0.8))), mix(soil.mul(0.5), grass, smoothstep(-0.4, 0.2, n2.add(n))), pk.x);
   return { road: wetSkin(A, 0.28, [0.5, 0.5, 0.53], 1, true), walk: wetSkin(P, 0.42, [0.62, 0.55, 0.5], 0.6, false), land };
 }
 
 // --- plain coloured things, and anything that glows
-export function toneMaterial() { const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide }), t = attribute('tint', 'vec4'), c = sq(t.rgb), lit = step(0.002, t.a); m.colorNode = c.mul(noise3(positionWorld.mul(1.3)).mul(0.32).add(0.86)).mul(lit.oneMinus()); m.emissiveNode = c.mul(t.a.mul(24)); return m; }
+export function toneMaterial() { const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide }), t = attribute('tint', 'vec4'), c = sq(t.rgb), lit = step(0.002, t.a); m.colorNode = c.mul(noise3(positionWorld.mul(1.3)).mul(0.32).add(0.86)).mul(lit.oneMinus()); m.emissiveNode = tamed(c.mul(t.a.mul(24))); return m; }
 
 // --- walls with windows; the rooms behind shift as you drive past
 export function wallMaterial() {
@@ -73,7 +75,7 @@ export function signalMaterial(boards, timer) {
   const m = new THREE.MeshBasicNodeMaterial(), a = attribute('sg', 'vec4'), kind = a.x, cyc = a.z.mul(11.5), u = time.add(a.w).mod(cyc), from = a.y.mul(11.5), green = step(from, u).mul(step(u, from.add(9))), amber = step(from.add(9), u).mul(step(u, from.add(11.5))), red = float(1).sub(max(green, amber)), is = (n) => step(abs(kind.sub(n)), 0.3);
   const on = is(0).mul(red).add(is(1).mul(amber)).add(is(2).mul(green)), hue = vec3(1, 0.04, 0.02).mul(is(0)).add(vec3(1, 0.42, 0.02).mul(is(1))).add(vec3(0.04, 1, 0.42).mul(is(2))), dots = smoothstep(1.15, 0.2, uv().x).mul(0.6).add(0.4), lamp = hue.mul(on.mul(7).mul(dots).add(0.035));
   let digit = vec3(0); if (timer) { const [x, y, w, h] = timer.r, [BW, BH] = timer.size, left = green.mul(from.add(9).sub(u)).add(amber.mul(from.add(11.5).sub(u))).add(red.mul(from.sub(u).add(cyc).mod(cyc))).ceil(), d = select(kind.lessThan(3.5), floor(left.div(10)), left.mod(10)), cw = w / 10, st = vec2(float(x).add(d.add(uv().x.mul(0.96).add(0.02)).mul(cw)).div(BW), float(1).sub(float(y).add(float(1).sub(uv().y).mul(h)).div(BH))), lum = texture(boards, st).level(0).rgb.length(); digit = mix(vec3(1, 0.06, 0.03), vec3(0.05, 1, 0.4), green).mul(lum.mul(3.4)); }
-  m.colorNode = mix(lamp, digit, step(2.5, kind)); return m;
+  m.colorNode = tamed(mix(lamp, digit, step(2.5, kind))); return m;
 }
 export function hazeMaterial() { const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }), e = smoothstep(0, 0.5, uv().x).mul(smoothstep(1, 0.5, uv().x)), far = positionWorld.distance(cameraPosition), near = smoothstep(150, 60, far).mul(smoothstep(7, 26, far)); m.colorNode = vec3(1, 0.62, 0.3).mul(0.034); m.opacityNode = e.mul(uv().y.pow(2.2)).mul(near); return m; }
 export function shadeMaterial() { const m = new THREE.MeshBasicNodeMaterial({ color: 0x000000, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), e = uv().sub(0.5).mul(2), k = max(abs(e.x), abs(e.y)).mul(0.5).add(e.length().mul(0.5)); m.opacityNode = smoothstep(1, 0.35, k).mul(0.72); return m; }

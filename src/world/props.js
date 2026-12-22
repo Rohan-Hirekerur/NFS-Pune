@@ -3,6 +3,8 @@ import * as THREE from 'three/webgpu';
 import { attribute, texture, uv, vec3, vec4, mix, step, floor, mod, varying, clamp, max, dot } from 'three/tsl';
 import { still } from '../render/still.js';
 import { packed } from '../render/pack.js';
+import { tamed } from '../render/reflection.js';
+import { lampsOf } from '../render/streaks.js';
 const hex = (l) => l.split(' ').map((h) => parseInt(h, 16));
 // what a hue of 0..1 means: a car's paint, a two-wheeler's paint, and people's clothes (sRGB, repeated entries are more common)
 const CARS = hex('e8e8e4 e8e8e4 eceae4 e8e8e4 dfe0de a9adb0 b4b7b8 9b9fa3 a9adb0 5b5f64 6d7175 45494e 8e1414 a01b18 16345e 1d4a86 4a1016 541a1c 121315 17181a 8b7a5e 3e4a3f');
@@ -26,7 +28,7 @@ function makeMaterial(skins) {
   const ty = k.w.mul(255), is = (n) => step(n - 0.5, ty).mul(step(ty, n + 0.5)), l = max(dot(base, vec3(0.3, 0.6, 0.1)), base.r).mul(0.7).add(0.3);
   // real paint never returns more than about 60% of the light; without this white cars burn out in headlights
   m.colorNode = vec4(base.div(base.mul(0.7).add(1)), 1); m.roughnessNode = k.y; m.metalnessNode = k.z.mul(is(3).oneMinus());
-  m.emissiveNode = vec3(7, 6.5, 5.5).mul(is(1)).mul(l).add(vec3(2.2, 0.05, 0.03).mul(lamp.y.mul(2.2).add(1)).mul(is(2)).mul(l)).mul(lamp.x).add(base.mul(is(3)).mul(k.z).mul(3)); return m;
+  m.emissiveNode = tamed(vec3(7, 6.5, 5.5).mul(is(1)).mul(l).add(vec3(2.2, 0.05, 0.03).mul(lamp.y.mul(2.2).add(1)).mul(is(2)).mul(l)).mul(lamp.x).add(base.mul(is(3)).mul(k.z).mul(3))); return m;
 }
 
 export class Props {
@@ -34,6 +36,8 @@ export class Props {
     this.kinds = Object.keys(meta.kinds); this.box = Object.fromEntries(this.kinds.map((k) => [k, meta.kinds[k].box])); this.skins = skins; this.material = still(makeMaterial(skins)); this.material.name = 'props';
     this.geo = this.kinds.map((k) => meta.kinds[k].lods.map((L) => { const g = new THREE.BufferGeometry(), at = (A, a, n, norm) => new THREE.BufferAttribute(new A(bin, L[a][0], L[a][1]), n, norm); g.setAttribute('position', at(Float32Array, 'p', 3)); g.setAttribute('normal', at(Int8Array, 'n', 4, true)); g.setAttribute('uv', at(Float32Array, 'uv', 2)); g.setAttribute('c', at(Uint8Array, 'c', 4, true)); g.setAttribute('m', at(Uint8Array, 'm', 4, true)); g.setIndex(at(L.i[2] === 4 ? Uint32Array : Uint16Array, 'i', 1)); return g; }));
   }
+  // where a vehicle's lamps are, with their colours: braking or not
+  lamps(kind, brake) { const L = ((this.lit ??= {})[kind] ??= (() => { const g = this.geometry(kind), k = g.attributes.m.array, l = lampsOf(g.attributes.position, g.index, (i) => (k[i * 4 + 3] === 1 || k[i * 4 + 3] === 2 ? k[i * 4 + 3] : 0)); return [1, 3.2].map((b) => l.map((q) => ({ ...q, rgb: q.type === 1 ? [5.6, 5.2, 4.4] : [1.8 * b, 0.04 * b, 0.024 * b] }))); })()); return L[brake ? 1 : 0]; }
   geometry(kind, lod = 0) { return this.geo[this.kinds.indexOf(kind)][lod]; }
   pool(o) { return new Pool(this, o); }
 }

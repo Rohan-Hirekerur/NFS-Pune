@@ -75,6 +75,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | City map | Tab | Create | Back |
 | Reset to the road | R | D-pad up | D-pad up |
 | Drive or pause | Esc | Options | Start |
+| Reflections, new or old (only on this branch) | V | on the pause screen | on the pause screen |
 | Sound | M | In the pause menu | In the pause menu |
 
 Connect a controller over Bluetooth or USB before or during the game, and press any button. In the menus, the D-pad or left stick moves, ✕ chooses and ○ goes back. On the city map, up and down go through the places, the right stick moves the map, R2 and L2 zoom, and ✕ jumps there. The controller shakes in crashes, slides and with nitrous. If it disconnects while you drive, the game pauses.
