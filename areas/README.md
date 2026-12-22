@@ -45,6 +45,7 @@ Positions are in metres: x is east, z is south. Every link in `todo.md` shows th
 | `special` | `skip`: map ids of buildings to leave out. `kinds`: buildings replaced by a model |
 | `find` | A model at a place found by its name on the map: `["name", "model", radius]` |
 | `shops` | Which mix of shops a street has: `{"Name": "fc"}`. Mixes: `fc`, `jm`, `mid`, `lane` |
-| `stalls`, `lanes`, `paved` | Clothes stalls along a street, lanes for walking only, paved forecourts |
+| `stalls`, `paved` | Clothes stalls along a street, paved forecourts |
+| `lanes` | Lanes for walking only: `{"p": [[x, z], [x, z]], "gate": "hklane", "stalls": true}`. `p` is the line on the map; the gates and stalls begin where the footpath of the street at each end stops |
 | `busStops`, `lamps`, `parking`, `props`, `crowds` | Single things placed by hand. Without `busStops` they come from the map |
 | `auto` | `false` only for `deccan`, which was worked out by hand |

@@ -25,7 +25,7 @@
   "widths": {"Jangli Maharaj Path":[6.8,4.1,0],"Gopal Krushna Gokhale Path":[6,3.7,0]},
   "shops": {"Gopal Krushna Gokhale Path":"fc"},
   "paved": [{"name":"the forecourt between JM Road and Bal Gandharva Ranga Mandir","p":[[229.5,-173.5],[270,-184],[283,-205],[262,-212],[240,-217],[222,-219],[217,-205]]}],
-  "lanes": [{"name":"Hongkong Lane, OSM way 218110074, on foot only","stalls":true,"p":[[-459,476.1],[-453.5,476.6],[-406.5,480.9],[-392,482.2]]}],
+  "lanes": [{"name":"Hongkong Lane, OSM way 218110074, on foot only","gate":"hklane","stalls":true,"p":[[-459,476.1],[-453.5,476.6],[-406.5,480.9],[-392,482.2]]}],
   "find": [["Sambhaji Maharaj statue","statue",5],["^Jangli Maharaj Mandir","temple",0],["^Pataleshwar cave","cave",9],["^Jnaneshwar Paduka","shrine",3]],
   "landmarks": [{"k":"fcgate","x":-578.5,"z":-241.9,"h":-2.9897101962098422,"keep":[[-579.13,-237.784,1.5],[-577.87,-246.01600000000002,1.5]]}],
   "public": [["nGho",-227,-381,0],["nWad",-762,-355,1],["nMce",15,-569,1],["nMhs",218,-469,1],["nRan",-601,155,1],["nApt",-319,235,1],["nPol",163,-192,2,2.6],["msam",60,30,3],["nBot",-597,-350,3],["nGpo",438,-775,4],["nKha",-377,657,1],["nSar",352,-485,0],["nTec",-138,-442,0],["mdek",-574,604,0]],
