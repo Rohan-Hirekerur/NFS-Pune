@@ -51,6 +51,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - [x] PS5 controller, and any other standard one (22 Dec 2026): driving, menus, map, credits, vibration, and a pause when it disconnects. `src/game/pad.js`. Tested on the phone with a made-up controller; waiting for the user to try the real one over Bluetooth.
 - [x] No hiss while accelerating (user's request); only nitrous hisses.
 - [x] Rain drops on the paint and glass of the player's car: `rained` in `src/vehicle/car.js`. No measurable cost.
+- [x] **Clouds over the rest of Pune** (22 Dec 2026, asked for by the user): the city map shows every area in its true place, thick clouds where nothing is built, thin clouds over a first draft, and the clouds open when an area is built or finished. Driving in a draft is a little darker, with a road-works board at the top (काम चालू आहे, गैरसोयीबद्दल क्षमस्व). Drafts are now part of the published game. Going to another area reloads the page, because streets are never unloaded.
 - [ ] **Heat.** The phone holds 58 to 60 fps while it is below about 40 °C. At 40.5 °C, charging over USB, it slows itself down and FC Road runs at 45 to 49 fps, the same in versions from before and after the stalls. Next step: spend less without changing the picture, first the 9 to 10 ms of processor time per frame that goes into 300 draws (three.js render bundles for the parts of the city that never change).
 - **Graphics, next steps the user liked** (asked for 1 to 3 on 22 Dec 2026; drops from step 3 are done). Do them with the heat work, one at a time:
   1. Compressed textures (KTX2, ASTC on the phone). 15 pictures take about 246 MB of graphics memory unpacked, about 62 MB packed. Check signs and normal maps for blocks. The one-file version cannot start module workers.
@@ -60,21 +61,21 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - Later: bridges you can drive over (Sambhaji Bridge, Bhide Bridge, Balgandharva Bridge are in the map data but outside the driving area), and the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
 
 **Start here next session** (agreed 22 Dec 2026)
-1. Check the terms of Google Open Buildings and AWS Terrain Tiles. The repository and its releases are already public.
-2. GitHub Pages at https://rohan-hirekerur.github.io/NFS-Pune/ (the user said "later", so confirm first). Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
+0. Finish the clouds (committed 22 Dec 2026, not released). Tests and build pass, and the map, the jump to Kothrud and the drive there were seen on the phone. Still open: FC Road ran at 52 fps with the phone at 39.5 °C (59 at 38.1 °C before), so measure it again on a cool phone, against the version before if it stays low. Measure Kothrud, open the one-file version once (58 MB) and jump to Kothrud in it, then `npm run release`.
+1. GitHub Pages at https://rohan-hirekerur.github.io/NFS-Pune/ (the user said "later", so confirm first). Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
+2. Refine Kothrud together from `areas/kothrud/todo.md`, then set `"ready": true`.
 3. Heat together with compressed textures, then the other graphics steps above.
 
 **Planned, in the user's order**
 - Driving feel and handling.
 - Race rules, rivals and scoring. The first version's rules are kept in `src/game/race.js`.
 - Car damage and finer detail.
-- A larger map, outwards from the current area. Drafts come from `npm run area` (done 22 Dec 2026, tried on Kothrud and Swargate; 60 fps in Kothrud on the phone). They share origin, height and grid with today's map. Still to do before areas can be joined: the game never unloads streets, and the files are loaded all at once.
+- A larger map, outwards from the current area. Drafts come from `npm run area` (done 22 Dec 2026, tried on Kothrud and Swargate; 60 fps in Kothrud on the phone). They share origin, height and grid with today's map. Still to do before one can drive from one area into the next: the game never unloads streets, and the files are loaded all at once. Every area adds about 6 MB to the game and to the one-file version.
 
 **Ideas not yet agreed**
 - More weather and times of day, Ganesh festival lights, a photo mode, car tuning, a radio.
 
 **Before a public release**
-- Check the terms of Google Open Buildings (building heights) and AWS Terrain Tiles.
 - Ask a Marathi reader to check spellings, above all the road names in `MR` in `src/game/hud.js`.
 
 ## Things that are easy to get wrong
@@ -85,6 +86,8 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **The sky photo must not light the wet ground.** It contains street lamps of its own, which appear as white pools on the road. That is why the ground materials set their own `envNode`.
 - **Few materials.** Each new lit material adds to the first visit's wait. Reuse the ones in `src/world/city/materials.js`.
 - **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `sites.json`, then run `node tools/landmarks/build.mjs`.
+- **`public/areas/index.json` is generated** from `areas/*/area.json` and the built maps, by `npm run area` and `npm run map`. Start places and the names of areas are in `area.json`, not in the code.
+- **The game opens in the area played last.** Tests on the phone must name one: `area=deccan` in the query.
 - **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
 - **A change to `tools/build-city.mjs` for drafts must leave today's map the same:** run `npm run map` and see that git shows no change in `public/map/`.
 - **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `areas/deccan/area.json`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.

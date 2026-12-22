@@ -7,26 +7,31 @@ npm run area -- "Kothrud"                  # downloads the map data, builds a dr
 npm run area -- "Kothrud" --at=18.5074,73.8077 --size=1200   # another middle, or another size in metres (500 to 1800)
 npm run area -- kothrud                    # builds it again after a change in area.json
 npm run area -- kothrud --download         # the same, with fresh map data
-npm run area                               # lists the areas and how much is left in each
+npm run area                               # lists the areas and how much is left in each, and brings the city map up to date after "ready" was changed
 npm run dev                                # then open http://localhost:5199/?area=kothrud
 npm run check -- --area=kothrud            # speed and pictures on the phone
 ```
 
 - `area.json`: the settings, edited by hand. The script writes it once and does not change it afterwards.
 - `todo.md`: what the script could not build or had to guess. Tick items and write notes: both stay when it is written again.
-- `data/areas/<id>/`: downloads, the built map and pictures. Not in git; the script makes them again.
+- `public/areas/<id>/`: the built map, about 6 MB, as the game loads it. In git, because the published game is built from there.
+- `public/areas/index.json`: the list of all areas for the menu and the city map. A test fails when it is out of date.
+- `data/areas/<id>/`: downloads, pictures and working files. Not in git; the script makes them again.
 
-All areas share one origin (JM Road at Sambhaji Park), one height above the sea and one grid of squares, so drafts can be joined to the game's map later. Drafts open only with `npm run dev`. They are not part of the published game.
+All areas share one origin (JM Road at Sambhaji Park), one height above the sea and one grid of squares, so drafts can be joined to the game's map later. Until then the game loads one area at a time.
+
+**Unfinished areas are part of the game.** The city map shows them under thin clouds, with thick clouds over everything that is not built. While driving in one, the picture is a little darker and a road-works board says that it is still being built. When its to-do list is done, set `"ready": true` and run `npm run area`: the clouds open the next time the player looks at the map.
 
 **One rule:** the tools must not know any area by name. If something is special about one area, it goes into its `area.json`. If the script cannot do it, it goes on the to-do list.
 
 ## Fields of area.json
 
-Positions are in metres: x is east, z is south. Every link in `todo.md` shows them. All fields except the first four are optional.
+Positions are in metres: x is east, z is south. Every link in `todo.md` shows them. All fields except `title`, `middle`, `bbox`, `box` and `play` are optional.
 
 | Field | What it does |
 | --- | --- |
-| `title`, `middle` | The name on the menu, and the middle of the area |
+| `title`, `mr`, `middle` | The name in English and in Marathi, and the middle of the area |
+| `ready` | `true` when the area is finished: no clouds, no road-works board |
 | `bbox` | What to download: west, south, east, north in degrees |
 | `box` | The squares the map is built on. Leave it as it is, or drafts will not fit together |
 | `play` | The edge of the drivable part, as a list of corners `[x, z]` |

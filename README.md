@@ -1,6 +1,6 @@
 # Pune Underground
 
-Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them. Built with Three.js on WebGPU, and tuned on a Samsung S26.
+Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them, with a first draft of Kothrud. Built with Three.js on WebGPU, and tuned on a Samsung S26.
 
 ## Run it
 
@@ -41,7 +41,7 @@ The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not s
 ### One file for a tablet
 
 ```sh
-npm run file    # builds, then writes release/Pune-Underground.html (about 49 MB)
+npm run file    # builds, then writes release/Pune-Underground.html (about 58 MB)
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 ```
 
@@ -80,6 +80,8 @@ Connect a controller over Bluetooth or USB before or during the game, and press 
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. Tap the small map to open the city map, then pick a place to jump there. Slides refill nitrous.
 
+The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Only one part of the city is loaded at a time, so going to another one loads the game again. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
+
 There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe.
 
 ## What is real and what is not
@@ -95,6 +97,8 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe.
 | --- | --- |
 | `tools/build-city.mjs` | Turns raw map, height and terrain data into `public/map/pune.json` and `pune.bin`, or into the map of another area |
 | `areas/`, `tools/area.mjs`, `tools/area/` | Settings and to-do list of each part of the city, and the script that drafts a new one: see [areas/README.md](areas/README.md) |
+| `public/areas/` | The drafts as the game loads them, and `index.json`: every part of the city, finished or not, for the menu and the city map. Written by the script |
+| `src/areas.js`, `src/keep.js`, `src/game/clouds.js` | Which part of the city opens, choices that outlive a reload, and the clouds on the city map (`tools/build-clouds.mjs` paints them) |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
 | `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
 | `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
@@ -119,7 +123,7 @@ npm run area -- "Kothrud"      # about a minute and a half: downloads the map da
 npm run dev                    # then open http://localhost:5199/?area=kothrud
 ```
 
-The draft has streets with dividers, houses, shops, signals, traffic, bus stops, the metro line, Marathi road boards and start places. `areas/kothrud/todo.md` says what still needs a person. Settings: [areas/README.md](areas/README.md).
+The draft has streets with dividers, houses, shops, signals, traffic, bus stops, the metro line, Marathi road boards and start places. `areas/kothrud/todo.md` says what still needs a person. The draft is part of the game at once, under thin clouds on the city map. `"ready": true` in its settings takes the clouds, the darker picture and the road-works board away. Settings: [areas/README.md](areas/README.md).
 
 ## Checks
 

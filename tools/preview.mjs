@@ -1,4 +1,4 @@
-// A quick look at the shapes of the city with no browser and no graphics chip: node tools/preview.mjs out.png "x,z,heading[,height[,pitch]]" ["..." more views, stacked] [--map=data/areas/<id>/map]
+// A quick look at the shapes of the city with no browser and no graphics chip: node tools/preview.mjs out.png "x,z,heading[,height[,pitch]]" ["..." more views, stacked] [--map=public/areas/<id>/map]
 // Flat daylight colours only. It shows what floats, is buried or faces the wrong way; how things really look is checked on the phone.
 import fs from 'node:fs'; import { PNG } from 'pngjs'; import { Ground, buildTile } from '../src/world/city/tile.js';
 const [out, ...views] = process.argv.slice(2).filter((a) => !a.startsWith('--')), M = process.argv.find((a) => a.startsWith('--map='))?.slice(6) ?? 'public/map/pune', R = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url)), map = JSON.parse(R(`${M}.json`)), raw = R(`${M}.bin`), bin = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length); map.boards = JSON.parse(R('public/tex/boards.json'));

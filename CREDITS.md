@@ -6,9 +6,9 @@ The game's menu has a Credits panel with the map, car and model credits. It must
 
 | What | Source | Licence |
 | --- | --- | --- |
-| Streets, buildings, trees, places, metro line and footprints | © OpenStreetMap contributors, through Overpass API, 22 December 2026 | ODbL 1.0. `public/map/pune.json`, `public/map/pune.bin` and `public/map/jm.json` are derived from this database and stay under ODbL |
-| Building heights | Google Open Buildings 2.5D Temporal, 2023 | Check the current dataset terms before public release |
-| Terrain | AWS Terrain Tiles (Mapzen / Tilezen) | See the dataset's attribution page before public release |
+| Streets, buildings, trees, places, metro line and footprints | © OpenStreetMap contributors, through Overpass API, 22 December 2026 | ODbL 1.0. `public/map/pune.json`, `public/map/pune.bin`, `public/map/jm.json` and everything in `public/areas/` are derived from this database and stay under ODbL |
+| Building heights | © Google, [Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/), 2023, one height taken for each building | CC BY 4.0 or ODbL 1.0, as the user of the data prefers ([terms](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1), read 22 December 2026) |
+| Terrain | [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles). Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration | Free to use with this credit ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), read 22 December 2026) |
 | Asphalt, paving, plaster, soil, bark, night sky | [Poly Haven](https://polyhaven.com) | CC0 |
 | Engine | Three.js | MIT |
 
