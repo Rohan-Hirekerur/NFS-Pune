@@ -29,8 +29,8 @@ export const CREDITS = [
   "Light Commercial Truck '07- Low poly model — Daniel Zhabotinsky — CC BY 4.0 — https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052 — repainted, Marathi lettering and plates added, simplified",
   "Japanese Mini Truck — chirag.swamy.1993 — CC BY 4.0 — https://sketchfab.com/3d-models/d5d938791b30473498507ade5ad92066 — plate repainted, paint made neutral, simplified",
   "Old Scooter — Nadia Ribitis — CC BY 4.0 — https://sketchfab.com/3d-models/5e9b5072b2224ba982366490ad5f31d9 — ground disc, flowers, badges and plate removed, paint made neutral, simplified, rider added",
-  "MOPED Derbi DS-50 Scooter — Scanamatics — CC BY 4.0 — https://sketchfab.com/3d-models/5e3ba0954ffc4a8f853c86cb7fdaa91b — lamps and plate added, simplified",
-  "pulsar 135 ls — e-restrepo1114 — CC BY 4.0 — https://sketchfab.com/3d-models/36d04d99171e4d59b540c25d8650dbd5 — recoloured, plate added, simplified, rider added",
+  "MOPED Derbi DS-50 Scooter — Scanamatics — CC BY 4.0 — https://sketchfab.com/3d-models/5e3ba0954ffc4a8f853c86cb7fdaa91b — marks painted over, paint made neutral, lamps, mirror stalk and plate added, simplified",
+  "pulsar 135 ls — e-restrepo1114 — CC BY 4.0 — https://sketchfab.com/3d-models/36d04d99171e4d59b540c25d8650dbd5 — recoloured, name and marks painted over, plate added, simplified, rider added",
   "Classic Motorcycle — Mora — CC BY 4.0 — https://sketchfab.com/3d-models/4b76c94d593b4dc297d91c5c545193da — recoloured, plate added, simplified, rider added",
   "Bhelpuri Shop By Ajay |indian local shop — AJ_AY — CC BY 4.0 — https://sketchfab.com/3d-models/b8449c559da9434fbcdfcfcc92a5a082 — all lettering repainted in Marathi, lamp added, simplified",
   "Indian street food cart and vendor — Mrinal Kukreti — CC BY 4.0 — https://sketchfab.com/3d-models/c2106d6c043f486c8f17275c315326d8 — vendor, pole, wires and carpet removed, banner repainted in Marathi, bulb added, simplified",
@@ -39,7 +39,7 @@ export const CREDITS = [
   "Classic Park Bench (Low Poly) — Berk Gedik — CC BY 4.0 — https://sketchfab.com/3d-models/01a5b64427984632bb44242da3813bb1 — simplified",
   "Dog — Yury Misiyuk — CC BY 4.0 — https://sketchfab.com/3d-models/a89b49b3d9c647a8805d8d5287f47f48 — coloured as a street dog, simplified",
   "Cow — Josué Boisvert — CC BY 4.0 — https://sketchfab.com/3d-models/99d333e3b4e4470a8d7d38436489c001 — simplified",
-  "Coconut Tree Low poly — Pixel_Monster — CC BY 4.0 — https://sketchfab.com/3d-models/8c5d6b661b2f4c37834d87cd187eb907 — trunk kept, new fronds and coconuts modelled",
+  "Coconut Tree Low poly — Pixel_Monster — CC BY 4.0 — https://sketchfab.com/3d-models/8c5d6b661b2f4c37834d87cd187eb907 — only the trunk kept, new fronds and coconuts modelled",
   "Petrol Station Bowser — sixpence — CC BY 4.0 — https://sketchfab.com/3d-models/2e0a62feaaa1437b80883571ebc4780e — logo and lettering repainted, simplified",
   "Plastic Water Tank — Akshat — CC BY 4.0 — https://sketchfab.com/3d-models/b4de261f3ad94b1c8d91070fbdca3d08 — simplified",
   "air conditioner — altncaglar — CC BY 4.0 — https://sketchfab.com/3d-models/54c589e52a8e4809866c8c97b7584e4d — only its front and side pictures, on a new simple model",
@@ -71,6 +71,11 @@ const HERITAGE = '#ffc861', KINDS = { // glyphs on a 24 px grid
   shrine: ['ज्ञानेश्वर पादुका', HERITAGE, 'M12 3a5.500 5.500 0 0 1 5 6H7a5.500 5.500 0 0 1 5-6zM7.500 10h9v8h-9zM5 19h14v2H5z'],
   balgandharva: ['बालगंधर्व रंगमंदिर', '#cf9bff', 'M4 4h16v3.500H4zM4.500 8.500H9c0 5-1.500 8.500-4.500 10.500zM19.500 8.500H15c0 5 1.500 8.500 4.500 10.500zM8.500 18h7v2.500h-7z'],
   fcgate: ['फर्ग्युसन महाविद्यालय', '#7cc0ff', 'M12 4l10 5-10 5L2 9zM6 12.500l6 3 6-3v4c-3.500 2.700-8.500 2.700-12 0z'],
+  fergusson: ['मुख्य इमारत', HERITAGE, 'M12 3 2 8v2h20V8L12 3ZM4 11h2.5v7H4v-7Zm4.5 0H11v7H8.5v-7Zm4.5 0h2.5v7H13v-7Zm4.5 0H20v7h-2.5v-7ZM2 19h20v2H2v-2Z'],
+  station: ['मेट्रो स्थानक', '#b58cff', 'M7 3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3l2 3h-2.5l-1.3-2H8.800L7.5 21H5l2-3a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm-1 4v5h12V7H6Zm2 6.5a1.4 1.4 0 1 0 0 2.800 1.4 1.4 0 0 0 0-2.800Zm8 0a1.4 1.4 0 1 0 0 2.800 1.4 1.4 0 0 0 0-2.800Z'],
+  busstand: ['डेक्कन बसस्थानक', '#ff8f7a', 'M5 4h14a2 2 0 0 1 2 2v11h-2v2.5h-3V17H8v2.5H5V17H3V6a2 2 0 0 1 2-2Zm0 3v5h14V7H5Zm1.5 6.5a1.200 1.200 0 1 0 0 2.4 1.200 1.200 0 0 0 0-2.4Zm11 0a1.200 1.200 0 1 0 0 2.4 1.200 1.200 0 0 0 0-2.4Z'],
+  postoffice: ['टपाल कार्यालय', '#ff8f7a', 'M3 5h18v14H3V5Zm2.5 2 6.5 5 6.5-5h-13ZM5 9v8h14V9l-7 5.5L5 9Z'],
+  tukaram: ['तुकाराम पादुका मंदिर', HERITAGE, 'M12 2l4 7h-1v3h3v8H6v-8h3V9H8l4-7Zm-1 11v7h2v-7h-2Z'],
 };
 class CityMap {
   constructor(map) {

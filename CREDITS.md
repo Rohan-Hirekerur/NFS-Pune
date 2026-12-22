@@ -34,8 +34,8 @@ The game's menu has a Credits panel with the map, car and model credits. It must
 | [Light Commercial Truck '07- Low poly model](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) | Daniel Zhabotinsky | CC BY 4.0 | repainted, Marathi lettering and plates added, simplified |
 | [Japanese Mini Truck](https://sketchfab.com/3d-models/d5d938791b30473498507ade5ad92066) | chirag.swamy.1993 | CC BY 4.0 | plate repainted, paint made neutral, simplified |
 | [Old Scooter](https://sketchfab.com/3d-models/5e9b5072b2224ba982366490ad5f31d9) | Nadia Ribitis | CC BY 4.0 | ground disc, flowers, badges and plate removed, paint made neutral, simplified, rider added |
-| [MOPED Derbi DS-50 Scooter](https://sketchfab.com/3d-models/5e3ba0954ffc4a8f853c86cb7fdaa91b) | Scanamatics | CC BY 4.0 | lamps and plate added, simplified |
-| [pulsar 135 ls](https://sketchfab.com/3d-models/36d04d99171e4d59b540c25d8650dbd5) | e-restrepo1114 | CC BY 4.0 | recoloured, plate added, simplified, rider added |
+| [MOPED Derbi DS-50 Scooter](https://sketchfab.com/3d-models/5e3ba0954ffc4a8f853c86cb7fdaa91b) | Scanamatics | CC BY 4.0 | marks painted over, paint made neutral, lamps, mirror stalk and plate added, simplified |
+| [pulsar 135 ls](https://sketchfab.com/3d-models/36d04d99171e4d59b540c25d8650dbd5) | e-restrepo1114 | CC BY 4.0 | recoloured, name and marks painted over, plate added, simplified, rider added |
 | [Classic Motorcycle](https://sketchfab.com/3d-models/4b76c94d593b4dc297d91c5c545193da) | Mora | CC BY 4.0 | recoloured, plate added, simplified, rider added |
 | [Bhelpuri Shop By Ajay /indian local shop](https://sketchfab.com/3d-models/b8449c559da9434fbcdfcfcc92a5a082) | AJ_AY | CC BY 4.0 | all lettering repainted in Marathi, lamp added, simplified |
 | [Indian street food cart and vendor](https://sketchfab.com/3d-models/c2106d6c043f486c8f17275c315326d8) | Mrinal Kukreti | CC BY 4.0 | vendor, pole, wires and carpet removed, banner repainted in Marathi, bulb added, simplified |
@@ -44,7 +44,7 @@ The game's menu has a Credits panel with the map, car and model credits. It must
 | [Classic Park Bench (Low Poly)](https://sketchfab.com/3d-models/01a5b64427984632bb44242da3813bb1) | Berk Gedik | CC BY 4.0 | simplified |
 | [Dog](https://sketchfab.com/3d-models/a89b49b3d9c647a8805d8d5287f47f48) | Yury Misiyuk | CC BY 4.0 | coloured as a street dog, simplified |
 | [Cow](https://sketchfab.com/3d-models/99d333e3b4e4470a8d7d38436489c001) | Josué Boisvert | CC BY 4.0 | simplified |
-| [Coconut Tree Low poly](https://sketchfab.com/3d-models/8c5d6b661b2f4c37834d87cd187eb907) | Pixel_Monster | CC BY 4.0 | trunk kept, new fronds and coconuts modelled |
+| [Coconut Tree Low poly](https://sketchfab.com/3d-models/8c5d6b661b2f4c37834d87cd187eb907) | Pixel_Monster | CC BY 4.0 | only the trunk kept, new fronds and coconuts modelled |
 | [Petrol Station Bowser](https://sketchfab.com/3d-models/2e0a62feaaa1437b80883571ebc4780e) | sixpence | CC BY 4.0 | logo and lettering repainted, simplified |
 | [Plastic Water Tank](https://sketchfab.com/3d-models/b4de261f3ad94b1c8d91070fbdca3d08) | Akshat | CC BY 4.0 | simplified |
 | [air conditioner](https://sketchfab.com/3d-models/54c589e52a8e4809866c8c97b7584e4d) | altncaglar | CC BY 4.0 | only its front and side pictures, on a new simple model |
