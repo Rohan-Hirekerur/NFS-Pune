@@ -19,6 +19,8 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **Parody shops, placed from map data.** A real shop becomes an invented one of the same kind in the same spot: a Nike store becomes "Check Sports" with a check mark, Starbucks becomes "Starpaisa".
 - **Use good free 3D models** wherever they fit, instead of generating everything.
 - **Retro cars.** They asked for the feel of an E30 M3 or a 560 SEC.
+- **What they loved in the checkpoint (22 Dec 2026):** the Marathi road boards and the name plate that appears when you change streets, the Fergusson College building ("way over what I was expecting"), the map and the quick jump to places. "This is the perfect direction."
+- **Real place names where they are free to use.** Use the real name for streets, colleges, temples, theatres, parks, stations, bus stops and public offices. Private businesses stay parodies unless a name is clearly free to use.
 - **Take initiative.** Ideas that add realism are welcome without asking. They like short progress updates, and a playable checkpoint when a list gets long.
 
 ## Rules that do not change
@@ -26,7 +28,8 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **Public website is the goal.** Only openly licensed assets, with credits in `CREDITS.md` and in the game's Credits panel. No real brands or logos on shops, cars or plates. Real street and landmark names are fine. No Google Street View pictures; Wikimedia Commons is fine for reference.
 - **Check looks and speed on the phone only** (Samsung S26, Chrome, over USB). The laptop overheats and drops to about a fifth of its speed. Use it for editing, short Node checks and the dev server.
 - **60 fps on the phone at Full graphics.** Measured budget that holds it: about 1.0 million triangles and 300 draws at 1678×774 with multisampled edges.
-- **It must run on the phone with the laptop off.** `npm run phone:install` stores the whole game on the phone.
+- **It must run on the phone with the laptop off.** `npm run phone:install` stores the whole game on the phone. `npm run file` writes one HTML file to `~/Downloads` that opens in Chrome on any tablet or phone; the user plays from it while work goes on, so refresh it with every version that is good to play.
+- **Never leave a broken version.** The user works within a session limit, so finish and commit one change at a time, and keep the last good build playable.
 - **Commit as you go**, in small commits that say what changed and why. Do not push anywhere unless asked.
 
 ## Milestones
@@ -35,6 +38,14 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 1. JM Road slice: 600 m, sprint and drift events (22 Dec 2026).
 2. Phone version: touch controls, Full graphics at 60 fps on the S26 (22 Dec 2026).
 3. Open world (checkpoint on the phone 22 Dec 2026, waiting for the user's review): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, about 850 shops with lit interiors, about 700 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
+
+**Now: feedback from the checkpoint** (22 Dec 2026; the user said "no need to pick everything now, but keep it noted")
+- [ ] Less traffic: it felt too real, too much of it.
+- [ ] Gearbox: it held low gears at low speed.
+- [ ] Deccan flyover (Garware Bridge) and other rises. The terrain is real but the slopes are gentle, so the area reads as flat.
+- [ ] Women's shopping stalls ("thekas") on FC Road and at Hong Kong Lane: clothes, bags, earrings, footwear. Not in the map data; place them by hand.
+- [ ] Real names on more public places.
+- [ ] Look around by dragging the camera. Low priority.
 
 **Planned, in the user's order**
 - Driving feel and handling.
@@ -60,4 +71,5 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `CLEAR` in `tools/build-city.mjs`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
 - **Sources for rebuilding props and signs** are in `data/models/` (about 210 MB, not in git, only on the user's laptop). Rebuild shop interiors one band at a time on a hot laptop: `node tools/build-signs.mjs rooms --bands=0-1`, then `--pack`.
 - **See it before calling it done:** `tools/phonelook.mjs` takes pictures on the phone, `tools/phonerun.mjs` measures speed there. Ask first if the user may be playing.
+- **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
 - **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.

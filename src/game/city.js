@@ -160,9 +160,12 @@ export class City {
     this.player = { phys: new CarPhysics(spec), player: true, input: { ...NONE }, y: 0, lift: 0, road: null, stuck: 0 }; this.cars = [this.player];
     this.body = { x: 0, z: 0, h: 0, tx: 1, tz: 0, v: 0, half: 2.25, wide: 0.95, player: true, cause: FREE, root: PLAYER, lead: null, P: null, C: null, seg: 0, d: null }; // the player as the traffic sees it
     this.sign = { n: -1, on: -1, t: 0, tick: 0 }; this.horn = 0;
-    const N = Math.round(COUNT * density), names = Object.keys(KINDS), have = {}; for (let i = 0; i < N; i++) { let best = names[0], q = -1e9; for (const k of names) { const w = KINDS[k].mix * (i + 0.8) - (have[k] ?? 0); if (w > q) { q = w; best = k; } } have[best] = (have[best] ?? 0) + 1; this.traffic.push(this._make(best, i)); }
-    this.all = [...this.traffic, this.body]; const p = start ?? this._home(); this.place(p.x, p.z, p.h ?? 0);
+    this._fill(Math.round(COUNT * density));
+    const p = start ?? this._home(); this.place(p.x, p.z, p.h ?? 0);
   }
+  // How many vehicles share the streets. The kinds are dealt in a fixed order, so any number of them is a fair mix.
+  _fill(n) { const names = Object.keys(KINDS), have = {}, T = this.traffic; for (const t of T.splice(n)) t.d = null; for (const t of T) { have[t.kind] = (have[t.kind] ?? 0) + 1; t.lead = null; } for (let i = T.length; i < n; i++) { let best = names[0], q = -1e9; for (const k of names) { const w = KINDS[k].mix * (i + 0.8) - (have[k] ?? 0); if (w > q) { q = w; best = k; } } have[best] = (have[best] ?? 0) + 1; T.push(this._make(best, i)); } this.all = [...T, this.body]; }
+  setDensity(density) { const n = this.traffic.length; this._fill(Math.round(COUNT * density)); for (const t of this.traffic.slice(n)) this._spawn(t, false); }
   _home() { const d = this.net.dirs.filter((q) => q.live && q.imp === 0 && q.L > 60).sort((a, b) => a.x[0] - b.x[0])[0] ?? this.net.dirs[0]; onEdge(d, d.L * 0.4, 0); return this.map.nearestRoadPoint(O.x, O.z, Math.atan2(O.tz, O.tx)); } // the west side: FC Road
   _make(kind, id) {
     const k = KINDS[kind], r = Math.max(0, k.half - k.wide), n = Math.max(1, Math.ceil(r / (k.wide * 0.65))), balls = Float32Array.from({ length: n + 1 }, (_, i) => (r * (2 * i - n)) / n);

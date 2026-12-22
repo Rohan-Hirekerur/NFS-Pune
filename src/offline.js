@@ -1,6 +1,6 @@
 // Stores the whole game on the device through public/sw.js, so it later opens with no network. No interface here: the menu shows what onState reports.
 // onState({ state, why, done, total, bytes, size, updating, installable, installed, kept, install, update }):
-//   unavailable  why: 'development' | 'address' (page is not secure) | 'browser' | 'certificate'
+//   unavailable  why: 'development' | 'address' (page is not secure) | 'browser' | 'certificate' | 'file' (the whole game is this one file)
 //   saving       done of total files, bytes of size; updating = true when an older version already works offline
 //   ready        everything is stored; kept = the browser promised not to clear it by itself
 //   update       a newer version is stored; it starts the next time the game opens, or at once with update()
@@ -22,7 +22,7 @@ export function setupOffline(onState = () => {}) {
     update: () => { if (!reg?.waiting) return false; switching = true; reg.waiting.postMessage({ t: 'skip' }); return true; },
     get state() { return view(); }
   };
-  const no = (why) => (set({ state: 'unavailable', why }), api);
+  const no = (why) => (set({ state: 'unavailable', why }), api); if (globalThis.PUNE_FILE) return no('file'); // tools/single-file.mjs: everything is already in the page
   if (!import.meta.env.PROD) return no('development'); if (!globalThis.isSecureContext) return no('address'); if (!sw) return no('browser');
 
   const ask = (w) => w?.postMessage({ t: 'status' }), settled = () => { if (reg.waiting) { set({ state: 'update', updating: false }); ask(reg.waiting); } else if (reg.active) { set({ state: 'ready', updating: false }); ask(reg.active); keep(); } };

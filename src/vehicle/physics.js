@@ -2,7 +2,7 @@
 // Axes: forward = (cos h, sin h) in (x, z); positive steer, yaw rate and lateral speed are to the right.
 export const SPEC = {
   mass: 1280, inertia: 1750, a: 1.22, b: 1.38, wheelR: 0.33, redline: 7600, idle: 950,
-  gears: [3.35, 2.18, 1.6, 1.24, 1.0, 0.82], final: 4.05, peakTorque: 430, brake: 13800, drag: 0.78, roll: 170,
+  gears: [3.35, 2.18, 1.6, 1.24, 1.0, 0.82], final: 4.6, shiftLow: 3000, shiftHigh: 6600 /* revs at which it changes up: rolling along, and flat out */, peakTorque: 430, brake: 13800, drag: 0.78, roll: 170,
   gripF: 1.42, gripR: 1.52, nitroForce: 5200, nitroTime: 5.5, radius: 0.92, axles: [1.35, 0, -1.35],
 };
 const G = 9.81, STEP = 1 / 240, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
@@ -10,7 +10,7 @@ const tyre = (slip, B, C) => Math.sin(C * Math.atan(B * slip));
 const torque = (rpm) => { const x = rpm / 7600; return clamp(0.55 + 1.55 * x - 1.12 * x * x, 0.3, 1.1); };
 export class CarPhysics {
   constructor(spec = {}) { this.k = { ...SPEC, ...spec }; this.reset(0, 0, 0); }
-  reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, r: 0, steer: 0, gear: 1, rpm: this.k.idle, shift: 0, nitro: 1, boosting: false, vf: 0, vr: 0, ax: 0, ay: 0, slipR: 0, impact: 0, wheelspin: 0, acc: 0, offroad: 0 }); }
+  reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, r: 0, steer: 0, gear: 1, rpm: this.k.idle, shift: 0, load: 0, held: 0, nitro: 1, boosting: false, vf: 0, vr: 0, ax: 0, ay: 0, slipR: 0, impact: 0, wheelspin: 0, acc: 0, offroad: 0 }); }
   get speed() { return Math.hypot(this.vx, this.vz); }
   get kmh() { return this.speed * 3.6; }
   get driftAngle() { return this.speed > 4 ? Math.atan2(this.vr, Math.abs(this.vf)) : 0; }
@@ -25,9 +25,14 @@ export class CarPhysics {
     // gearbox
     const ratio = k.gears[this.gear - 1] * k.final, wheelRpm = (sp / k.wheelR) * 9.549 * ratio; this.shift = Math.max(0, this.shift - dt);
     const reversing = input.brake > 0.1 && input.throttle < 0.1 && vf < 1.2;
-    const free = lerp(k.idle, k.redline * 0.8, input.throttle), want = Math.max(wheelRpm, sp < 9 ? Math.min(free, k.idle + 4200) * (1 - sp / 9) + wheelRpm * (sp / 9) : k.idle);
+    // An automatic that listens to the right foot: gentle driving shifts up early and rolls along on low revs, a floored pedal holds each gear and kicks down.
+    this.load += (input.throttle - this.load) * Math.min(1, dt * (input.throttle > this.load ? 10 : 1.2)); this.held = Math.max(0, this.held - dt);
+    const free = lerp(k.idle, k.redline * 0.8, input.throttle), want = Math.max(k.idle, this.gear === 1 && sp < 9 ? Math.min(free, k.idle + 4200) * (1 - sp / 9) + wheelRpm * (sp / 9) : wheelRpm);
     this.rpm += (Math.min(want, k.redline + 150) - this.rpm) * Math.min(1, dt * 16);
-    if (this.shift === 0) { if (wheelRpm > k.redline * 0.97 && this.gear < k.gears.length) { this.gear++; this.shift = 0.16; } else if (this.gear > 1 && (sp / k.wheelR) * 9.549 * k.gears[this.gear - 2] * k.final < k.redline * 0.66) { this.gear--; this.shift = 0.08; } }
+    if (this.shift === 0) {
+      const busy = input.brake > 0.1 || input.handbrake || Math.abs(this.slipR) > 0.2, up = busy ? k.redline * 0.97 : lerp(k.shiftLow, k.shiftHigh, this.load), down = Math.max(lerp(k.shiftLow * 0.62, k.shiftHigh * 0.8, this.load), input.brake > 0.1 ? k.shiftLow * 0.85 : 0), below = this.gear > 1 ? (wheelRpm * k.gears[this.gear - 2]) / k.gears[this.gear - 1] : 1e9;
+      if (this.gear < k.gears.length && (wheelRpm > k.redline * 0.97 || (wheelRpm > up && this.held === 0))) { this.gear++; this.shift = 0.16; this.held = 0.55; } else if (below < down && this.held < 0.3) { this.gear--; this.shift = 0.08; this.held = 0.45; }
+    }
     // nitrous
     this.boosting = !!input.nitro && this.nitro > 0 && input.throttle > 0.1 && vf > 3;
     this.nitro = clamp(this.nitro + (this.boosting ? -dt / k.nitroTime : 0), 0, 1);
