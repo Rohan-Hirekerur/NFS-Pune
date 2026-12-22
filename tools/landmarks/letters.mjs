@@ -1,10 +1,11 @@
 // Bakes shaped text into polygon outlines: draw big in Chrome, trace the edge, simplify, pack.
-import fs from 'node:fs'; import http from 'node:http'; import { chromium } from 'playwright-core'; const F = process.env.FONTS + '/'; // a folder with Mukta-ExtraBold.ttf, YatraOne-Regular.ttf and RozhaOne-Regular.ttf from Google Fonts
-const T = JSON.parse(fs.readFileSync(new URL('./texts.json', import.meta.url)));
+import fs from 'node:fs'; import http from 'node:http'; import { chromium } from 'playwright-core'; const F = (process.env.FONTS ?? decodeURIComponent(new URL('../../data/models/signs/fonts', import.meta.url).pathname)) + '/'; // the fonts tools/build-signs.mjs uses
+// Adds only the texts that letters.json does not have yet. To draw one again, delete it there first.
+const had = JSON.parse(fs.readFileSync(new URL('./letters.json', import.meta.url))), T = JSON.parse(fs.readFileSync(new URL('./texts.json', import.meta.url))).filter((t) => !had[t[0]]);
 const srv = http.createServer((q, s) => { if (q.url === '/') return s.writeHead(200, { 'content-type': 'text/html;charset=utf-8' }).end('<meta charset=utf-8><body>'); if (!fs.existsSync(F + q.url.slice(1))) return s.writeHead(404).end(); s.writeHead(200).end(fs.readFileSync(F + q.url.slice(1))); }).listen(0);
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-gpu'] }), p = await b.newPage(); p.on('pageerror', (e) => console.log(e)); await p.goto(`http://localhost:${srv.address().port}/`);
 const out = await p.evaluate(async (T) => {
-  for (const [n, f] of [['mukta', 'Mukta-ExtraBold.ttf'], ['yatra', 'YatraOne-Regular.ttf'], ['rozha', 'RozhaOne-Regular.ttf']]) { const ff = new FontFace(n, `url(/${f})`); await ff.load(); document.fonts.add(ff); }
+  for (const [n, f] of [['mukta', 'mukta8'], ['yatra', 'yatra'], ['rozha', 'rozha']]) for (const [part, range] of [['devanagari', 'U+900-97F,U+200C-200D,U+20A8,U+20B9,U+25CC'], ['latin', 'U+0-FF,U+2013-2026']]) { const ff = new FontFace(n, `url(/${f}-${part}.woff2)`, { unicodeRange: range }); await ff.load(); document.fonts.add(ff); }
   const S = 200, R = {};
   for (const [key, text, font, tol = 1] of T) { const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); x.font = `${S}px ${font}`; const w = Math.ceil(x.measureText(text).width), pad = 30; c.width = w + pad * 2; c.height = S * 1.9; x.font = `${S}px ${font}`; x.fillStyle = '#fff'; const base = Math.round(S * 1.25); x.fillText(text, pad, base); const W = c.width, H = c.height, d = x.getImageData(0, 0, W, H).data, A = (i, j) => d[(j * W + i) * 4 + 3] / 255 - 0.5;
     // marching squares, edges keyed by grid edge so segments chain without searching
@@ -20,4 +21,4 @@ const out = await p.evaluate(async (T) => {
   return R; }, T);
 await b.close(); srv.close();
 const enc = {}; let pts = 0; for (const [k, r] of Object.entries(out)) { const B = [], i16 = (v) => B.push(v & 255, (v >> 8) & 255); i16(r.w); for (const [h, L0] of r.ord) { const L = []; L0.forEach((p, i) => { const q = L0[(i + 1) % L0.length], n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])) / 120)); for (let s = 0; s < n; s++) L.push([Math.round(p[0] + ((q[0] - p[0]) * s) / n), Math.round(p[1] + ((q[1] - p[1]) * s) / n)]); }); pts += L.length; i16(L.length | (h << 15)); i16(L[0][0]); i16(L[0][1]); for (let i = 1; i < L.length; i++) B.push((L[i][0] - L[i - 1][0]) & 255, (L[i][1] - L[i - 1][1]) & 255); } enc[k] = Buffer.from(B).toString('base64'); }
-fs.writeFileSync(new URL('./letters.json', import.meta.url), JSON.stringify(enc)); console.log(Object.keys(enc).length, 'texts', pts, 'points', JSON.stringify(enc).length, 'bytes'); for (const k in enc) console.log(k, out[k].w, out[k].ord.reduce((s, o) => s + o[1].length, 0));
+fs.writeFileSync(new URL('./letters.json', import.meta.url), JSON.stringify({ ...had, ...enc })); console.log(Object.keys(enc).length, 'texts', pts, 'points', JSON.stringify(enc).length, 'bytes'); for (const k in enc) console.log(k, out[k].w, out[k].ord.reduce((s, o) => s + o[1].length, 0));

@@ -40,12 +40,14 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 3. Open world (checkpoint on the phone 22 Dec 2026, waiting for the user's review): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, about 850 shops with lit interiors, about 700 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
 
 **Now: feedback from the checkpoint** (22 Dec 2026; the user said "no need to pick everything now, but keep it noted")
-- [ ] Less traffic: it felt too real, too much of it.
-- [ ] Gearbox: it held low gears at low speed.
-- [ ] Deccan flyover (Garware Bridge) and other rises. The terrain is real but the slopes are gentle, so the area reads as flat.
-- [ ] Women's shopping stalls ("thekas") on FC Road and at Hong Kong Lane: clothes, bags, earrings, footwear. Not in the map data; place them by hand.
-- [ ] Real names on more public places.
-- [ ] Look around by dragging the camera. Low priority.
+- [x] Less traffic: half by default, and Quiet / Evening / Rush hour in the menu.
+- [x] Gearbox: follows the accelerator, changes up early when driven gently, kicks down when floored.
+- [x] Deccan flyover: Abasaheb Garware Bridge, about 2.5 m of extra rise (`RISES` in `tools/build-city.mjs`), with a parapet and the real plaque text. The rest of the terrain is real but gentle, so the area reads as flat.
+- [x] Women's shopping stalls: Hongkong Lane (real, in the map data) and clusters on FC Road (placed by rule). Model `theka` in `tools/landmarks/parts/f.js`.
+- [x] Real names on 14 public places (`PUBLIC` in `tools/build-city.mjs`).
+- [x] Look around: drag above the pedals, drag with the mouse, or the right stick.
+- [ ] See all of this on the phone, check the speed, install it, refresh the one-file version.
+- Later: bridges you can drive over (Sambhaji Bridge, Bhide Bridge, Balgandharva Bridge are in the map data but outside the driving area), and the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
 
 **Planned, in the user's order**
 - Driving feel and handling.
@@ -70,6 +72,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `sites.json`, then run `node tools/landmarks/build.mjs`.
 - **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `CLEAR` in `tools/build-city.mjs`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
 - **Sources for rebuilding props and signs** are in `data/models/` (about 210 MB, not in git, only on the user's laptop). Rebuild shop interiors one band at a time on a hot laptop: `node tools/build-signs.mjs rooms --bands=0-1`, then `--pack`.
+- **Shapes can be checked without a phone:** `node tools/preview.mjs out.png "x,z,heading,height"` draws flat colours in two seconds, with no browser or graphics chip. It finds things that float, are buried or face the wrong way. It says nothing about light or speed.
 - **See it before calling it done:** `tools/phonelook.mjs` takes pictures on the phone, `tools/phonerun.mjs` measures speed there. Ask first if the user may be playing.
 - **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
 - **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.

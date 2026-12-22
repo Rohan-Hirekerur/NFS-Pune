@@ -15,3 +15,6 @@
   { k: 'busstand', x: -321.5, z: 462.7, h: 2.219, p: [-348.6, 455.3, -307, 486.8, -294.3, 470.1, -335.9, 438.6], rows: [-25.3, -11.1, 0.1, 13.1, 25.3] }, // OSM way 202299532, lanes 2-5 pass between the rows
   { k: 'postoffice', x: -448.5, z: 588, h: -0.249 },
   { k: 'chowk', x: -469.5, z: 342.8, h: -2.76, r: 2.6, dy: 0.15 }, // Kalakar Katta at Goodluck Chowk
+  { k: 'garware', x: -447.5, z: 580.2, h: 1.32, p: [-456.2, 547.6, -454.6, 554.5, -452.6, 562.5, -449.7, 571.4, -447.9, 579] }, // the open side of Garware Bridge; the plaque faces the traffic coming up from Lakdi Pul
+  { k: 'hklane', x: -451.5, z: 476.8, h: 3.23, len: 25, drop: 0 }, // Hongkong Lane, OSM way 218110074, from FC Road...
+  { k: 'hklane', x: -399.2, z: 481.6, h: 0.09, len: 25, drop: 0 }, // ...to JM Road

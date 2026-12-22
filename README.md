@@ -38,6 +38,14 @@ To update, connect the phone and run the same command. Only changed files are se
 
 The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not store games from an address with a home-made certificate. A public https website can: the first visit stores the game, and later visits work offline.
 
+### One file for a tablet
+
+```sh
+npm run file    # builds, then writes Pune-Underground.html (about 49 MB) to your Downloads folder
+```
+
+Copy that file to an Android tablet or phone and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: copy the new file over the old one.
+
 ### Graphics levels
 
 The menu offers **Full** and **Light**. Computers and strong phones start on Full, other phones on Light. Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
