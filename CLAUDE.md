@@ -34,7 +34,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 **Done**
 1. JM Road slice: 600 m, sprint and drift events (22 Dec 2026).
 2. Phone version: touch controls, Full graphics at 60 fps on the S26 (22 Dec 2026).
-3. Open world, in its final stage: JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, 845 shops, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, offline play.
+3. Open world (checkpoint on the phone 22 Dec 2026, waiting for the user's review): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, 845 shops with lit interiors, 781 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
 
 **Planned, in the user's order**
 - Driving feel and handling.
