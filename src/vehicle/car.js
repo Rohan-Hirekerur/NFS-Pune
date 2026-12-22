@@ -2,16 +2,24 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { uniform, vec2, vec3, float, reflect, positionWorld, cameraPosition, normalWorld, normalWorldGeometry, smoothstep, fract, floor, hash, mix, step, abs, exp, max, attribute, texture } from 'three/tsl';
+import { uniform, vec2, vec3, vec4, float, reflect, positionWorld, cameraPosition, normalWorld, normalWorldGeometry, smoothstep, fract, floor, hash, mix, step, abs, exp, max, attribute, texture, positionLocal, normalLocal, modelWorldMatrix, cameraViewMatrix, fwidth, length, time } from 'three/tsl';
 import { plateTexture } from '../world/signs.js';
 import { LIGHT } from '../quality.js';
 const LENGTH = { concept: 4.45 }, HEAD = { concept: [0.75, 0.88, 1], retro: [1, 0.84, 0.6] }; // cars not in LENGTH are stored at real size; the older car has yellower halogen lamps
 // Street lamps and shop signs reflected in paint, evaluated analytically so they slide with the car.
-export const streaks = (U) => { const I = positionWorld.sub(cameraPosition).normalize(), R = reflect(I, normalWorldGeometry), rel = positionWorld.sub(U.pos), ty = float(7.6).sub(rel.y).div(max(R.y, 0.02)), hx = rel.xz.add(R.xz.mul(ty)), s = hx.dot(U.tan).add(U.s), l = hx.dot(U.right).add(U.lat);
+export const streaks = (U, N = normalWorldGeometry) => { const I = positionWorld.sub(cameraPosition).normalize(), R = reflect(I, N), rel = positionWorld.sub(U.pos), ty = float(7.6).sub(rel.y).div(max(R.y, 0.02)), hx = rel.xz.add(R.xz.mul(ty)), s = hx.dot(U.tan).add(U.s), l = hx.dot(U.right).add(U.lat);
   const c = s.div(13), id = floor(c.add(0.5)), ds = c.sub(id).mul(13), sg = step(0.5, fract(id.mul(0.5))).mul(2).sub(1), dl = l.sub(sg.mul(5.6)); const lamp = exp(ds.mul(ds).mul(0.55).add(dl.mul(dl).mul(0.9)).negate()).mul(step(0.02, R.y));
   const sd = R.dot(vec3(U.right.x, 0, U.right.y)), tl = float(14).sub(U.lat.mul(sd.sign())).div(max(abs(sd), 0.05)), hy = rel.y.add(R.y.mul(tl)), hs = rel.xz.add(R.xz.mul(tl)).dot(U.tan).add(U.s), cell = floor(hs.div(4.6)), h = hash(cell.add(sd.sign().mul(71)).add(900));
   const sign = smoothstep(2.6, 3.1, hy).mul(smoothstep(4.7, 4.2, hy)).mul(step(0.08, fract(hs.div(4.6)))).mul(step(0.3, h)).mul(smoothstep(0.05, 0.25, abs(sd))); const hue = fract(h.mul(7.3)), col = mix(mix(vec3(1, 0.12, 0.08), vec3(1, 0.7, 0.3), step(0.3, hue)), vec3(0.1, 0.55, 1), step(0.72, hue));
   return vec3(1, 0.72, 0.42).mul(lamp).mul(9).add(col.mul(sign).mul(2.2)); };
+// Rain left on the car: beads everywhere, and on upright faces a few that run down. Gives the surface direction in the world, bent like a small lens at each drop, so lamps and signs sparkle in them.
+// Drawn from the position on the car, so they stay where they are. A little larger than life, and gone before they are too small for a pixel, so they never flicker.
+export const rained = (strength = 1) => {
+  const n = abs(normalLocal), top = step(max(n.x, n.z), n.y), side = float(1).sub(top).mul(step(n.x, n.z)), end = float(1).sub(top).sub(side), p = positionLocal, q = vec2(mix(p.x, p.z, end), mix(p.y, p.z, top)), px = length(fwidth(q));
+  const beads = (size, keep, seed) => { const c = q.div(size), id = floor(c).add(600), k = id.x.add(id.y.mul(1300)).add(seed), o = fract(c).sub(0.5).sub(vec2(hash(k), hash(k.add(7e6))).sub(0.5).mul(0.5)), rad = hash(k.add(3e6)).mul(0.13).add(0.11), d = o.div(rad); return d.mul(smoothstep(1, 0.8, length(d))).mul(step(keep, hash(k.add(5e6)))).mul(smoothstep(0.6, 1.2, px.reciprocal().mul(size * 0.36))); };
+  const wide = 0.07, col = floor(q.x.div(wide)).add(600), h = hash(col.add(11)), x = fract(q.x.div(wide)).sub(0.5).sub(h.sub(0.5).mul(0.6)).mul(wide).add(q.y.mul(9).add(h.mul(40)).sin().mul(0.0025)), fall = fract(q.y.mul(0.9).add(time.mul(h.mul(0.05).add(0.02))).add(h.mul(9))), run = x.div(0.0075).clamp(-1, 1).mul(step(abs(x), 0.0075)).mul(smoothstep(0, 0.04, fall)).mul(smoothstep(0.5, 0.1, fall)).mul(step(0.55, hash(col.add(70)))).mul(smoothstep(0.5, 1, px.reciprocal().mul(0.015)));
+  const g = beads(0.062, 0.3, 0).add(beads(0.029, 0.45, 2e6)).add(vec2(run, 0).mul(float(1).sub(top))).mul(strength), local = vec3(mix(g.x, 0, end), mix(g.y, 0, top), 0).add(vec3(0, 0, 1).mul(mix(g.x.mul(end), g.y, top)));
+  return normalWorldGeometry.add(modelWorldMatrix.mul(vec4(local, 0)).xyz).normalize(); };
 export const streakUniforms = () => ({ pos: uniform(new THREE.Vector3()), tan: uniform(new THREE.Vector2(1, 0)), right: uniform(new THREE.Vector2(0, 1)), s: uniform(0), lat: uniform(0) });
 
 export async function loadCar(id = 'concept', onProgress) {
@@ -30,9 +38,9 @@ export function buildCar(data, U, paint = {}) {
   const hubs = {}; for (const w of wheels) { // the model's wheel nodes are not at the axle, so take the centre of the wheel itself
     const p = new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()).applyMatrix4(M), steer = new THREE.Group(), spin = new THREE.Group(); steer.position.copy(p); steer.add(spin); root.add(steer); hubs[w.name] = { steer, spin, p, front: /Front/.test(w.name) }; }
   // Three materials cover the whole car; colour, roughness, metalness and lamp type travel with the vertices.
-  const st = streaks(U), V = cameraPosition.sub(positionWorld).normalize(), F = float(1).sub(normalWorld.dot(V).clamp(0, 1)).pow(5).mul(0.9).add(0.07), tone = attribute('tone', 'vec3'), rm = attribute('rm', 'vec3');
-  const paintM = LIGHT ? new THREE.MeshStandardNodeMaterial({ metalness: 0.55, roughness: 0.24 }) : new THREE.MeshPhysicalNodeMaterial({ metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03 }); const uPaint = uniform(new THREE.Color(paint.main ?? 0x1d4dff)); paintM.colorNode = mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x); paintM.emissiveNode = st.mul(F.add(0.05));
-  const glassM = new THREE.MeshStandardNodeMaterial({ color: 0x050608, roughness: 0.03, transparent: true, opacity: 0.72 }); glassM.emissiveNode = st.mul(F);
+  const wet = LIGHT ? normalWorldGeometry : rained(), st = LIGHT ? streaks(U) : max(streaks(U, wet), streaks(U).mul(0.6)) /* a drop in a bright reflection dims it, but never leaves a black hole */, toView = (v) => cameraViewMatrix.mul(vec4(v, 0)).xyz.normalize(), V = cameraPosition.sub(positionWorld).normalize(), F = float(1).sub(normalWorld.dot(V).clamp(0, 1)).pow(5).mul(0.9).add(0.07), tone = attribute('tone', 'vec3'), rm = attribute('rm', 'vec3');
+  const paintM = LIGHT ? new THREE.MeshStandardNodeMaterial({ metalness: 0.55, roughness: 0.24 }) : new THREE.MeshPhysicalNodeMaterial({ metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03 }); const uPaint = uniform(new THREE.Color(paint.main ?? 0x1d4dff)); paintM.colorNode = mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x); paintM.emissiveNode = st.mul(F.add(0.05)); if (!LIGHT) paintM.clearcoatNormalNode = toView(wet); // the lacquer carries the drops, the paint under it stays smooth
+  const glassM = new THREE.MeshStandardNodeMaterial({ color: 0x050608, roughness: 0.03, transparent: true, opacity: 0.72 }); glassM.emissiveNode = st.mul(F); if (!LIGHT) glassM.normalNode = toView(wet);
   const restM = new THREE.MeshStandardNodeMaterial(); restM.colorNode = tone; restM.roughnessNode = rm.x; restM.metalnessNode = rm.y; const uHead = uniform(new THREE.Vector3(...(HEAD[id] ?? HEAD.concept)).multiplyScalar(14)); // lamp type is the whole number nearest rm.z; the remainder (±0.24) dims or brightens that spot of the lens
   const lampIs = (v) => step(abs(rm.z.sub(v)), 0.25); restM.emissiveNode = vec3(1, 0.03, 0.02).mul(U.brake).mul(lampIs(1)).add(uHead.mul(lampIs(2))).add(vec3(1, 0.4, 0.05).mul(0.6).mul(lampIs(3))).mul(rm.z.sub(floor(rm.z.add(0.5))).div(0.24).add(1));
   const plateM = new THREE.MeshBasicNodeMaterial(); plateM.colorNode = texture(plateTexture(paint.plate ?? 'MH 12 PU 2004')).rgb.mul(0.32);

@@ -48,7 +48,14 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - [x] Look around: drag above the pedals, drag with the mouse, or the right stick.
 - [x] Seen on the phone, installed there, and in the one-file version (22 Dec 2026). Waiting for the user's review.
 - [x] PS5 controller, and any other standard one (22 Dec 2026): driving, menus, map, credits, vibration, and a pause when it disconnects. `src/game/pad.js`. Tested on the phone with a made-up controller; waiting for the user to try the real one over Bluetooth.
+- [x] No hiss while accelerating (user's request); only nitrous hisses.
+- [x] Rain drops on the paint and glass of the player's car: `rained` in `src/vehicle/car.js`. No measurable cost.
 - [ ] **Heat.** The phone holds 58 to 60 fps while it is below about 40 °C. At 40.5 °C, charging over USB, it slows itself down and FC Road runs at 45 to 49 fps, the same in versions from before and after the stalls. Next step: spend less without changing the picture, first the 9 to 10 ms of processor time per frame that goes into 300 draws (three.js render bundles for the parts of the city that never change).
+- **Graphics, next steps the user liked** (asked for 1 to 3 on 22 Dec 2026; drops from step 3 are done). Do them with the heat work, one at a time:
+  1. Compressed textures (KTX2, ASTC on the phone). 15 pictures take about 246 MB of graphics memory unpacked, about 62 MB packed. Check signs and normal maps for blocks. The one-file version cannot start module workers.
+  2. Real reflections on the car: small surround pictures taken along the roads at load and blended while driving, instead of one fixed night sky.
+  3. Better wheels and lamps on both cars.
+  - Then: baked soft shadows and shop light on footpaths, light drizzle, and headlight shadows last (the most expensive).
 - Later: bridges you can drive over (Sambhaji Bridge, Bhide Bridge, Balgandharva Bridge are in the map data but outside the driving area), and the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
 
 **Planned, in the user's order**
