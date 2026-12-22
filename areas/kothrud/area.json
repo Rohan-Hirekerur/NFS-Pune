@@ -1,0 +1,19 @@
+{
+  "title": "Kothrud",
+  "middle": {"x":-4288,"z":1464},
+  "bbox": [73.7967,18.49887,73.81542,18.51558],
+  "box": {"x0":-5016,"z0":764,"x1":-3480,"z1":2172},
+  "play": [[-4888,864],[-3688,864],[-3688,2064],[-4888,2064]],
+  "public": [],
+  "places": [
+    {"id":"p1","mr":"वनाज","en":"Vanaz metro","line":"On Paud Road","x":-4288,"z":1455.5,"h":-0.108},
+    {"id":"p2","mr":"Bhelke Chowk","en":"Bhelke Chowk","line":"On DP Road","x":-3858.2,"z":2037.8,"h":0.034},
+    {"id":"p3","mr":"पौड रस्ता","en":"Paud Road","line":"A stretch of open road","x":-3706.3,"z":1285.6,"h":2.437},
+    {"id":"p4","mr":"नानासाहेब धर्माधिकारी पथ","en":"Nanasaheb Dharmadhikari Path","line":"A stretch of open road","x":-4665,"z":1879.6,"h":-1.361},
+    {"id":"p5","mr":"Rambaug Colony Road","en":"Rambaug Colony Road","line":"A stretch of open road","x":-4245.5,"z":895.9,"h":-0.001},
+    {"id":"p6","mr":"DP Road","en":"DP Road","line":"A stretch of open road","x":-4276.1,"z":2035,"h":0.023},
+    {"id":"p7","mr":"नानासाहेब सुतार पथ","en":"Nanasaheb Sutar Path","line":"A stretch of open road","x":-4068,"z":1740.5,"h":1.565},
+    {"id":"p8","mr":"रामचंद्र मोरे पथ","en":"Ramchandra More Path","line":"A stretch of open road","x":-4266.1,"z":1178,"h":-1.62},
+    {"id":"p9","mr":"सुरेश मामा पवार पथ","en":"Suresh Mama Pawar Path","line":"A stretch of open road","x":-3719.1,"z":1693.1,"h":1.209}
+  ]
+}
