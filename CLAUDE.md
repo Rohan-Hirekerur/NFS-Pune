@@ -58,6 +58,11 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
   - Then: baked soft shadows and shop light on footpaths, light drizzle, and headlight shadows last (the most expensive).
 - Later: bridges you can drive over (Sambhaji Bridge, Bhide Bridge, Balgandharva Bridge are in the map data but outside the driving area), and the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
 
+**Start here next session** (agreed 22 Dec 2026)
+1. Check the terms of Google Open Buildings and AWS Terrain Tiles. The repository and its releases are already public.
+2. GitHub Pages at https://rohan-hirekerur.github.io/NFS-Pune/ (the user said "later", so confirm first). Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
+3. Heat together with compressed textures, then the other graphics steps above.
+
 **Planned, in the user's order**
 - Driving feel and handling.
 - Race rules, rivals and scoring. The first version's rules are kept in `src/game/race.js`.
