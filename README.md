@@ -133,6 +133,7 @@ npm test                                                # driving model, traffic
 node tools/phonerun.mjs "" "" goodluck,fcroad,deccan    # frame rate at several places on an Android phone over USB (needs adb and npm run dev)
 node tools/phonelook.mjs shot "" "gate:-562,-225,3.6,2;d:drive,6"   # pictures from the phone: shot-gate.jpg and shot-d.jpg
 MINUTES=3 node tools/phonerun.mjs                       # a longer drive, to see how heat changes it
+node tools/phonebench.mjs                               # what each part of the picture costs, or your own variants (see the top of the file)
 ```
 
 ## Credits

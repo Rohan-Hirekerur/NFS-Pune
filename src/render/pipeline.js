@@ -9,7 +9,7 @@ import { LIGHT, MSAA } from '../quality.js';
 export function makePipeline(renderer, scene, camera, scale = 1) {
   const U = { speed: uniform(0), boost: uniform(0), centre: uniform(new THREE.Vector2(0.5, 0.52)), exposure: uniform(1), fade: uniform(1) };
   // edges are smoothed either by 4x multisampling or by blending previous frames
-  const sp = pass(scene, camera, MSAA ? { samples: 4 } : {}); if (!MSAA) sp.setMRT(mrt({ output, velocity })); sp.setResolutionScale(scale);
+  const sp = pass(scene, camera, MSAA ? { samples: 4, storeMultisampledColorBuffer: false, storeMultisampledDepthBuffer: false /* only the smoothed picture is needed afterwards */ } : {}); if (!MSAA) sp.setMRT(mrt({ output, velocity })); sp.setResolutionScale(scale);
   const col = sp.getTextureNode('output'), aa = MSAA ? col : (scale < 1 ? taau : traa)(col, sp.getTextureNode('depth'), sp.getTextureNode('velocity'), camera), aaTex = aa.getTextureNode ? aa.getTextureNode() : aa;
   // speed blur grows towards the edges and leaves the car sharp
   const blurred = Fn(() => { const p = uv(), d = p.sub(U.centre), r = length(d.mul(vec2(1.25, 1))), k = smoothstep(0.14, 0.75, r).mul(U.speed.mul(0.085).add(U.boost.mul(0.075))), n = interleavedGradientNoise(screenCoordinate.xy), acc = vec3(0).toVar(), N = LIGHT ? 5 : 9; for (let i = 0; i < N; i++) { const t = float(i).add(n).div(N); acc.addAssign(aaTex.sample(p.sub(d.mul(k).mul(t))).rgb); } return vec4(acc.div(N), 1); })();

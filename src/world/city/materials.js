@@ -3,9 +3,10 @@ import * as THREE from 'three/webgpu';
 import { uniform, texture, uv, vec2, vec3, vec4, float, int, mix, smoothstep, step, fract, floor, abs, max, min, select, attribute, positionWorld, cameraPosition, normalLocal, transformNormalToView, normalWorld, Fn, hash, interleavedGradientNoise, screenCoordinate, log2, sign as sgn } from 'three/tsl';
 import { noise2, noise3 } from '../noise.js';
 import { LIGHT, MSAA } from '../../quality.js';
+import { packed } from '../../render/pack.js';
 import { FL } from './tile.js';
 const tl = new THREE.TextureLoader(), REP = THREE.RepeatWrapping;
-export const tex = (f, srgb, aniso = 8) => { const t = tl.load(f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`); t.wrapS = t.wrapT = REP; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+export const tex = (f, srgb, aniso = 8) => { const t = tl.load(f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`); t.wrapS = t.wrapT = REP; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return packed(t, /_nor$/.test(f) ? 'normal' : 'colour'); };
 export const time = uniform(0);
 const V = () => positionWorld.sub(cameraPosition).normalize(), sq = (n) => n.mul(n);
 

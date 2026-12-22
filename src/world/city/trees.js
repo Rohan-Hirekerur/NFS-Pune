@@ -1,11 +1,13 @@
 // The rain trees over FC Road and JM Road, and everything planted in between. A few shapes, each with a close-up and a distant version.
 // Only the trees in view are drawn, picked again as the camera moves.
 import * as THREE from 'three/webgpu';
-import { texture, uv, vec2, vec3, float, mix, positionLocal, positionWorld, attribute, step, max } from 'three/tsl';
+import { texture, uv, vec2, vec3, float, mix, positionLocal, positionWorld, attribute, step, max, context } from 'three/tsl';
 import { tex } from './materials.js';
 import { noise2 } from '../noise.js';
 import { GeoBuilder, rng } from '../geo.js';
 import { LIGHT, MSAA } from '../../quality.js';
+import { still } from '../../render/still.js';
+import { packed } from '../../render/pack.js';
 const SHAPES = LIGHT ? 3 : 4, NEAR = LIGHT ? 42 : 62, FAR = 400, BUSH_NEAR = 34, BUSH_FAR = LIGHT ? 90 : 150;
 function leafTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'), r = rng(5); g.scale(2, 2); g.lineCap = 'round';
@@ -14,7 +16,7 @@ function leafTexture() {
     const a = r() * 6.28, d = Math.sqrt(r()) * 200, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d, t = a + (r() - 0.5) * 2.2, s0 = 62 + r() * 95, bend = (r() - 0.5) * 0.09; g.strokeStyle = '#3a2f1c'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x - Math.cos(t) * 46, y - Math.sin(t) * 46); g.lineTo(x + Math.cos(t) * 46, y + Math.sin(t) * 46); g.stroke();
     for (let i = -7; i <= 7; i++) for (const sd of [-1, 1]) { const s = s0 + r() * 40, L = (17 - Math.abs(i) * 0.7) * (0.85 + r() * 0.3), W = L * 0.24; g.save(); g.translate(x + Math.cos(t) * i * 6.4, y + Math.sin(t) * i * 6.4); g.rotate(t + sd * (1.0 + r() * 0.35) + bend * i); g.fillStyle = `rgb(${s * (0.6 + r() * 0.14)},${s},${s * 0.33})`; g.beginPath(); g.moveTo(1, 0); g.quadraticCurveTo(L * 0.45, -W * 1.7, L, 0); g.quadraticCurveTo(L * 0.45, W * 1.7, 1, 0); g.fill(); g.strokeStyle = `rgba(${s * 0.95},${s * 1.25},${s * 0.55},.55)`; g.lineWidth = 0.5; g.beginPath(); g.moveTo(1, 0); g.lineTo(L * 0.9, 0); g.stroke(); g.restore(); }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return packed(t, 'alpha');
 }
 const UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
 function makeTree(seed) {
@@ -36,8 +38,10 @@ export class CityTrees {
   constructor(scene, most = LIGHT ? 26 : 40, mostFar = 130) {
     const wm = new THREE.MeshLambertNodeMaterial(), y = positionLocal.y, bark = texture(tex('bark_diff', 1), uv().mul(vec2(2, 0.9))).rgb.mul(vec3(0.5, 0.46, 0.44)); wm.colorNode = mix(mix(bark, vec3(0.62, 0.6, 0.55), step(y, 1.25)), vec3(0.42, 0.1, 0.05), step(y, 1.0).mul(step(0.72, y))); // trunks along Pune's roads are painted white with a red band
     const lm = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.36 }), lt = texture(leafTexture()), shade = attribute('shade', 'float'), wood = step(shade, 0), petal = step(1.7, shade), hue = noise2(positionWorld.xz.mul(0.045)); lm.colorNode = mix(mix(lt.rgb.mul(shade), vec3(0.62, 0.05, 0.27).mul(lt.g.mul(1.5).add(0.25)).mul(shade.sub(2)).mul(1.6), petal).mul(mix(vec3(0.42, 0.5, 0.5), vec3(0.62, 0.52, 0.36), hue.mul(0.5).add(0.5))), vec3(0.075, 0.062, 0.052), wood); lm.opacityNode = max(lt.a, wood); lm.alphaToCoverage = MSAA;
-    this.list = []; this.sets = []; const mesh = (g, m, n, name) => { const o = new THREE.InstancedMesh(g, m, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.count = 0; o.name = name; o.layers.set(1); scene.add(o); return o; };
-    for (let i = 0; i < SHAPES; i++) { const t = makeTree(i * 13 + 21), a = mesh(t.wood, wm, most, 'trunks'), b = mesh(t.leaf, lm, most, 'leaves'), f = mesh(t.far, lm, mostFar, 'far trees'); b.instanceMatrix = a.instanceMatrix; this.sets.push({ near: [a, b], far: [f] }); }
+    // Leaves overlap many times over, and lighting every layer cost more than all the buildings. So first only their outline goes into the depth buffer, and then the lamps light just the leaf that is seen.
+    const cut = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, alphaTest: lm.alphaTest, colorWrite: false, fog: false }); cut.name = 'leaf outline'; cut.opacityNode = lm.opacityNode; cut.alphaToCoverage = true; if (MSAA) { cut.contextNode = lm.contextNode = context({ invariant: true }); /* both steps must find the very same position */ lm.opacityNode = null; lm.alphaTest = 0; lm.alphaToCoverage = false; lm.depthWrite = false; lm.depthFunc = THREE.EqualDepth; } for (const m of [wm, lm, cut]) still(m);
+    this.list = []; this.sets = []; const mesh = (g, m, n, name) => { const o = new THREE.InstancedMesh(g, m, n); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.count = 0; o.name = name; o.layers.set(1); scene.add(o); if (MSAA && m === lm) { const c = new THREE.InstancedMesh(g, cut, 0); c.instanceMatrix = o.instanceMatrix; c.frustumCulled = false; c.layers.set(1); c.name = `${name}, outline`; c.renderOrder = 0.4; o.renderOrder = 0.5; o.outline = c; scene.add(c); } return o; };
+    for (let i = 0; i < SHAPES; i++) { const t = makeTree(i * 13 + 21), a = mesh(t.wood, wm, most, 'trunks'), b = mesh(t.leaf, lm, most, 'leaves'), f = mesh(t.far, lm, mostFar, 'far trees'); b.instanceMatrix = a.instanceMatrix; if (b.outline) b.outline.instanceMatrix = a.instanceMatrix; this.sets.push({ near: [a, b], far: [f] }); }
     this.bushes = [31, 47].map((s, i) => { const b = makeBush(s, i === 1); return { near: [mesh(b.near, lm, 60, 'bushes')], far: [mesh(b.far, lm, 160, 'far bushes')] }; }); this.low = [];
     this.tris = this.sets.map(({ near, far }) => [...near, ...far].map((o) => o.geometry.index.count / 3)); this.F = new THREE.Frustum(); this.M = new THREE.Matrix4(); this.S = new THREE.Sphere(new THREE.Vector3(), 11); this.at = [1e9, 0, 0, 0, 0]; this.dirty = true;
   }
@@ -48,6 +52,6 @@ export class CityTrees {
     const put = (o, m) => { if (o.count < o.instanceMatrix.count) o.instanceMatrix.array.set(m, o.count++ * 16); };
     for (const t of this.list) { const d = Math.hypot(t.x - p.x, t.z - p.z); if (d > FAR) continue; this.S.center.set(t.x, t.y + 7, t.z); if (d > 12 && !this.F.intersectsSphere(this.S)) continue; const s = this.sets[t.shape]; put(d < NEAR ? s.near[0] : s.far[0], t.m); }
     this.S.radius = 1.6; for (const t of this.low) { const dx = t.x - p.x, dz = t.z - p.z, d = dx * dx + dz * dz; if (d > BUSH_FAR * BUSH_FAR) continue; this.S.center.set(t.x, t.y + 0.8, t.z); if (!this.F.intersectsSphere(this.S)) continue; const s = this.bushes[t.shape]; put(d < BUSH_NEAR * BUSH_NEAR ? s.near[0] : s.far[0], t.m); } this.S.radius = 11;
-    for (const s of all) { if (s.near[1]) s.near[1].count = s.near[0].count; for (const o of [s.near[0], s.far[0]]) { o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, o.count * 16); o.instanceMatrix.needsUpdate = o.count > 0; } for (const o of [...s.near, ...s.far]) o.visible = o.count > 0; }
+    for (const s of all) { if (s.near[1]) s.near[1].count = s.near[0].count; for (const o of [s.near[0], s.far[0]]) { o.instanceMatrix.clearUpdateRanges(); o.instanceMatrix.addUpdateRange(0, o.count * 16); o.instanceMatrix.needsUpdate = o.count > 0; } for (const o of [...s.near, ...s.far]) { o.visible = o.count > 0; if (o.outline) { o.outline.count = o.count; o.outline.visible = o.visible; } } }
   }
 }

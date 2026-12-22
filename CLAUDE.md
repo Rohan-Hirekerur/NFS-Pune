@@ -53,16 +53,20 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - [x] Rain drops on the paint and glass of the player's car: `rained` in `src/vehicle/car.js`. No measurable cost.
 - [x] **Clouds over the rest of Pune** (22 Dec 2026, asked for by the user): the city map shows every area in its true place, thick clouds where nothing is built, thin clouds over a first draft, and the clouds open when an area is built or finished. Driving in a draft is a little darker, with a road-works board at the top (काम चालू आहे, गैरसोयीबद्दल क्षमस्व). Drafts are now part of the published game. Going to another area reloads the page, because streets are never unloaded.
 - [x] Road reflections a little weaker (22 Dec 2026, user's request): `shine` in `src/world/city/materials.js`, picked on the phone from four strengths. Weaker than this and the neon goes.
-- [ ] **Heat.** The phone holds 58 to 60 fps while it is below about 40 °C. At 40.5 °C, charging over USB, it slows itself down and FC Road runs at 45 to 49 fps, the same in versions from before and after the stalls. Driven in turn at 41.7 °C, the version with the clouds held 55 fps and the one before it 48, so the clouds cost nothing. Next step: spend less without changing the picture, first the 9 to 10 ms of processor time per frame that goes into 300 draws (three.js render bundles for the parts of the city that never change).
+- [x] **Heat and compressed textures** (22 Dec 2026). The picture is the same; per frame the phone does less. Measured on fixed pictures with `tools/phonebench.mjs`:
+  - Processor time to prepare a picture: 5.3 to 4.0 ms. three.js prepared everything afresh on every frame; `src/render/still.js` stops that for what never changes.
+  - Graphics time for the main picture: about 8.5 to 7 ms. The sky is painted last (`src/render/sky.js`), the four-sample picture is no longer written to memory (`pipeline.js`), and leaves are lit only where they are seen (`trees.js`).
+  - Pictures are packed on the device while loading (`src/render/pack.js`, ASTC on the phone, BC7 on computers): 168 MB less graphics memory, a quarter of a second more loading, no larger download. It does not make the game faster, but it leaves room for a larger map.
+  - Tried without gain: sorting by material, nearest squares first, plainer shaders for walls, shops and signs. The trees are still the dearest part (about 1.3 ms), then the road.
 - **Graphics, next steps the user liked** (asked for 1 to 3 on 22 Dec 2026; drops from step 3 are done). Do them with the heat work, one at a time:
-  1. Compressed textures (KTX2, ASTC on the phone). 15 pictures take about 246 MB of graphics memory unpacked, about 62 MB packed. Check signs and normal maps for blocks. The one-file version cannot start module workers.
+  1. Compressed textures: done, see above.
   2. Real reflections on the car: small surround pictures taken along the roads at load and blended while driving, instead of one fixed night sky.
   3. Better wheels and lamps on both cars.
   - Then: baked soft shadows and shop light on footpaths, light drizzle, and headlight shadows last (the most expensive).
 - Later: bridges you can drive over (Sambhaji Bridge, Bhide Bridge, Balgandharva Bridge are in the map data but outside the driving area), and the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
 
 **Start here next session** (order agreed 22 Dec 2026)
-1. Heat, with compressed textures: the open item above. Then the other graphics steps.
+1. Driving feel and handling (suggested, not yet confirmed), or the graphics steps 2 and 3 above.
 2. Refine Kothrud together from `areas/kothrud/todo.md`, then set `"ready": true`.
 - **On hold (user, 22 Dec 2026): GitHub Pages** at https://rohan-hirekerur.github.io/NFS-Pune/. Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
 
@@ -71,6 +75,8 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - Race rules, rivals and scoring. The first version's rules are kept in `src/game/race.js`.
 - Car damage and finer detail.
 - A larger map, outwards from the current area. Drafts come from `npm run area` (done 22 Dec 2026, tried on Kothrud and Swargate; 60 fps in Kothrud on the phone). They share origin, height and grid with today's map. Still to do before one can drive from one area into the next: the game never unloads streets, and the files are loaded all at once. Every area adds about 6 MB to the game and to the one-file version.
+
+- **A new way to move around the map in the menus** (user, 22 Dec 2026: "we may also need new way of map traversal from UI, just keep it noted for later"). Ask what they have in mind before designing it. Today: drag, pinch or zoom buttons, and a list of places by area; every new area makes that list longer.
 
 **Ideas not yet agreed**
 - More weather and times of day, Ganesh festival lights, a photo mode, car tuning, a radio.
@@ -97,5 +103,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
 - **Controller buttons must be read on every frame, in every screen.** If the page stops asking, Android takes circle as "back" and leaves the game. New buttons and choices in the menus need nothing extra: `PadMenu` finds them by where they are on the screen.
 - **Controllers can be tested without one:** `tools/phonelook.mjs` accepts `name:pad:cross 1500 r2=1 lx=0.4` and plugs a made-up PS5 controller into the phone. Choosing Light or Full in the menu reloads the page.
-- **Compare speed at the same temperature.** Run the old and the new version one after the other; a warm phone alone costs 10 fps.
+- **Compare speed at the same temperature.** A warm phone alone costs 10 fps, and it also changes its clock speed with the load, so milliseconds from two page loads say little. Use `node tools/phonebench.mjs variants.json`: it switches between variants within one page.
+- **Two built versions at one address get mixed up:** the phone keeps the first one offline and shows it again. Give the test copies a `sw.js` that removes itself.
+- **`src/render/still.js` materials must not hold values that change over time**, unless they are in `renderGroup`. The traffic signals are the exception and are left out.
 - **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.

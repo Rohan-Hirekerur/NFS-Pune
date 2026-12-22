@@ -1,6 +1,8 @@
 // Vehicles and street furniture from public/props (built by tools/build-models.mjs), drawn as instances with one shared material.
 import * as THREE from 'three/webgpu';
 import { attribute, texture, uv, vec3, vec4, mix, step, floor, mod, varying, clamp, max, dot } from 'three/tsl';
+import { still } from '../render/still.js';
+import { packed } from '../render/pack.js';
 const hex = (l) => l.split(' ').map((h) => parseInt(h, 16));
 // what a hue of 0..1 means: a car's paint, a two-wheeler's paint, and people's clothes (sRGB, repeated entries are more common)
 const CARS = hex('e8e8e4 e8e8e4 eceae4 e8e8e4 dfe0de a9adb0 b4b7b8 9b9fa3 a9adb0 5b5f64 6d7175 45494e 8e1414 a01b18 16345e 1d4a86 4a1016 541a1c 121315 17181a 8b7a5e 3e4a3f');
@@ -12,7 +14,7 @@ export async function loadProps(base = '/props/') {
   const [meta, bin] = await Promise.all([fetch(base + 'props.json').then((r) => r.json()), fetch(base + 'props.bin').then((r) => r.arrayBuffer())]), S = meta.size, data = new Uint8Array(S * S * 4 * meta.skins), g = Object.assign(document.createElement('canvas'), { width: S, height: S }).getContext('2d', { willReadFrequently: true });
   const imgs = await Promise.all(Array.from({ length: meta.skins }, async (_, i) => createImageBitmap(await (await fetch(`${base}skin-${String(i).padStart(2, '0')}.webp`)).blob(), { colorSpaceConversion: 'none' })));
   imgs.forEach((m, i) => { g.clearRect(0, 0, S, S); g.drawImage(m, 0, 0, S, S); data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); m.close(); });
-  const t = new THREE.DataArrayTexture(data, S, S, meta.skins); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; // the GPU has it now
+  const t = new THREE.DataArrayTexture(data, S, S, meta.skins); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; packed(t, 'alpha'); // the GPU has it now
   return new Props(meta, bin, t);
 }
 
@@ -29,7 +31,7 @@ function makeMaterial(skins) {
 
 export class Props {
   constructor(meta, bin, skins) {
-    this.kinds = Object.keys(meta.kinds); this.box = Object.fromEntries(this.kinds.map((k) => [k, meta.kinds[k].box])); this.skins = skins; this.material = makeMaterial(skins); this.material.name = 'props';
+    this.kinds = Object.keys(meta.kinds); this.box = Object.fromEntries(this.kinds.map((k) => [k, meta.kinds[k].box])); this.skins = skins; this.material = still(makeMaterial(skins)); this.material.name = 'props';
     this.geo = this.kinds.map((k) => meta.kinds[k].lods.map((L) => { const g = new THREE.BufferGeometry(), at = (A, a, n, norm) => new THREE.BufferAttribute(new A(bin, L[a][0], L[a][1]), n, norm); g.setAttribute('position', at(Float32Array, 'p', 3)); g.setAttribute('normal', at(Int8Array, 'n', 4, true)); g.setAttribute('uv', at(Float32Array, 'uv', 2)); g.setAttribute('c', at(Uint8Array, 'c', 4, true)); g.setAttribute('m', at(Uint8Array, 'm', 4, true)); g.setIndex(at(L.i[2] === 4 ? Uint32Array : Uint16Array, 'i', 1)); return g; }));
   }
   geometry(kind, lod = 0) { return this.geo[this.kinds.indexOf(kind)][lod]; }
