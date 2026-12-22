@@ -1,6 +1,9 @@
 node_modules/
 dist/
 release/
+# made by npm run check and npm run area
+data/check/
+data/areas/
 .DS_Store
 .env*
 .cert/

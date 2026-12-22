@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "map": "node tools/build-city.mjs",
     "test": "node --test tests/*.test.mjs",
+    "check": "node tools/check.mjs",
     "phone": "npm run build && node tools/phone.mjs",
     "phone:install": "npm run build && node tools/install-phone.mjs",
     "file": "npm run build && node tools/single-file.mjs",
