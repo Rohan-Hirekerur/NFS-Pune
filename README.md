@@ -1,0 +1,109 @@
+# Pune Underground
+
+Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them. Built with Three.js on WebGPU, and tuned on a Samsung S26.
+
+## Run it
+
+```sh
+npm install
+npm run dev      # then open http://localhost:5199
+```
+
+Use a current Chrome or Edge. The first visit takes longer because the browser has to compile the shaders. Later visits reuse them.
+
+### On a phone
+
+```sh
+npm run phone    # builds, then prints an address to open on a phone on the same Wi-Fi
+```
+
+The browser warns about the certificate because your computer made it. Choose Advanced, then Proceed. The address must be https, or the browser will not allow WebGPU. While you drive, the phone sends frame timings back, and they are added to `data/phone-reports.jsonl` on your computer. Only the built game in `dist/` is shared.
+
+### Play without the laptop
+
+The game can live on an Android phone and run with no computer and no internet.
+
+```sh
+npm run phone:install    # builds, then copies the game to a phone connected with a USB cable
+```
+
+1. Turn on USB debugging on the phone (Settings, Developer options) and connect it. Tap Allow if it asks.
+2. Run the command and leave the phone unlocked. Chrome opens the game at `http://localhost:5210`, and the terminal counts the files as they arrive.
+3. At the end it cuts the link to the computer and starts the game once more, to prove that it works alone.
+4. In Chrome on the phone, tap the three dots, then "Add to home screen". Start "Pune UG" from there.
+
+It needs `adb`, the [Android platform tools](https://developer.android.com/tools/releases/platform-tools). The tools here also look in `.tools/platform-tools/`. Anywhere else, set its place: `ADB=/path/to/adb npm run phone:install`.
+
+To update, connect the phone and run the same command. Only changed files are sent, and the old version keeps working until the new one is complete. An interrupted copy carries on where it stopped. Clearing Chrome's data for `localhost` removes the game from the phone.
+
+The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not store games from an address with a home-made certificate. A public https website can: the first visit stores the game, and later visits work offline.
+
+### Graphics levels
+
+The menu offers **Full** and **Light**. Computers and strong phones start on Full, other phones on Light. Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
+
+| | Edges | Picture drawn |
+| --- | --- | --- |
+| Full on a computer | Blends earlier frames | 75% of the window, rebuilt to full size |
+| Full on a phone | 4x multisampling, sharper at speed | About 1.3 million pixels, scaled to the screen |
+| Light | 4x multisampling | About 1 million pixels, scaled to the screen |
+
+If the frame rate cannot hold, the game lowers its resolution in steps. Browsers without WebGPU fall back to WebGL 2, which always uses Light.
+
+`npm run build` writes a static site to `dist/`, and `npm run preview` serves it. The build also lists its files in `dist/precache.json`, which `public/sw.js` uses to store the game for offline play.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Drive | W A S D or arrows | Triggers and left stick |
+| Handbrake | Space | B or right bumper |
+| Nitrous | Shift or N | A |
+| Camera / look back | C / B | Y / – |
+| City map | Tab | – |
+| Reset / pause / sound | R / Esc / M | Back / Start / – |
+
+On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. Tap the small map to open the city map, then pick a place to jump there. Slides refill nitrous.
+
+There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe.
+
+## What is real and what is not
+
+- **From map data:** the course of every road and lane, building footprints, mapped trees, traffic signal positions, petrol pumps, the metro line and stations, and the type and position of mapped shops.
+- **From measurements:** the terrain, and most building heights (a satellite-derived estimate).
+- **Modelled from reference photos:** Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks and others in `src/world/city/landmarks.js`.
+- **Invented:** façade details, shop names, adverts, extra kerbside trees, parked vehicles and road markings. Real shops are replaced by made-up ones of the same kind. Road widths are estimates. Some road directions are simplified.
+
+## How it fits together
+
+| Path | Purpose |
+| --- | --- |
+| `tools/build-city.mjs` | Turns raw map, height and terrain data into `public/map/pune.json` and `pune.bin` |
+| `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
+| `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
+| `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
+| `tools/fetch-*.mjs` | Download the raw heights, terrain and textures |
+| `src/world/city/tile.js` | Builds one 128 m square of the city: ground, buildings, shops, signs, lamps, signals |
+| `src/world/city/worker.js`, `world.js` | Build the squares in the background, nearest first, and hide what is far away |
+| `src/world/city/landmarks.js` | The hand-made places, and where each one stands. Generated by `tools/landmarks/build.mjs` from the parts beside it |
+| `src/world/props.js` | Draws vehicles, people and street furniture, with simpler shapes further away |
+| `src/vehicle/` | The driving model (`physics.js`), the two cars and what makes them differ (`cars.js`) |
+| `src/game/city.js` | Traffic, signals, lanes, contact and road names, with no graphics code |
+| `src/game/race.js` | Race rules and drift scoring from the first version. Not used in free roam, kept for later |
+| `src/render/` | Reflections, temporal upscaling, bloom, speed blur, grading, effects and the baked street lighting |
+| `src/quality.js` | Chooses Full or Light, and WebGPU or WebGL 2 |
+| `src/offline.js`, `public/sw.js` | Store the whole game on the device, and update it |
+
+After changing `SITES` in `landmarks.js` or a sign list, run `npm run map` again: the map keeps trees and buildings clear of landmarks, and gives each shop its sign.
+
+## Checks
+
+```sh
+npm test                                                # driving model, traffic, signals, and every kind of city square
+node tools/phonerun.mjs "" "" goodluck,fcroad,deccan    # frame rate at several places on an Android phone over USB (needs adb and npm run dev)
+MINUTES=3 node tools/phonerun.mjs                       # a longer drive, to see how heat changes it
+```
+
+## Credits
+
+See [CREDITS.md](CREDITS.md). The credits in the game's menu must stay: the map and car licences require them.

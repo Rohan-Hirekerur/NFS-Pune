@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+.env*
+.cert/
+tmp-*
+data/phone-reports.jsonl
+# 19 MB, and its terms are not checked yet: node tools/fetch-heights.mjs downloads it again
+data/raw/heights.bin
+.tools/

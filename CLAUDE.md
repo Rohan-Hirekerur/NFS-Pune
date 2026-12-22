@@ -1,0 +1,61 @@
+# Pune Underground: project brief
+
+Read this first in every session, and keep it current: when a milestone lands, a plan changes or the user states a preference, update this file in the same commit. `README.md` explains how to run and test the game. This file explains what we are making and how the user wants it made.
+
+## The game
+
+Need for Speed Underground 2, set at night on the real streets of Pune, in the browser. The user's words: "graphics and gameplay like NFS Underground 2, but for the streets of Pune", "at least to the level of NFSU2, the more realistic the better".
+
+**The feel**
+- Night, just after rain. Black wet asphalt that mirrors neon, shop signs, tail lamps and sodium street lamps. Dark sky, warm lamps, strong colour from shops. If a change makes the road grey, flat or washed out, it is wrong.
+- Unmistakably Pune, not a generic Indian city. Someone from Pune should recognise the corner they are on.
+- Free roam in a living city: signals with queues, bikes creeping to the front, rickshaws, PMPML-style buses, carts, dogs, parked scooters.
+- Tuner-car energy: low camera, drift, nitrous, a car that looks good from behind.
+
+## The user's taste
+
+- **Quality is never traded away.** Not for the laptop, not for speed of delivery. Find savings that leave the picture the same.
+- **The more curated for Pune, the better.** What they praised most: Marathi name plates, Bal Gandharva Ranga Mandir, and "other touches like that". Marathi comes first on signs, English second. Dry Puneri humour is welcome (rude house notices, "bun maska at Cafe Best Luck").
+- **Parody shops, placed from map data.** A real shop becomes an invented one of the same kind in the same spot: a Nike store becomes "Check Sports" with a check mark, Starbucks becomes "Starpaisa".
+- **Use good free 3D models** wherever they fit, instead of generating everything.
+- **Retro cars.** They asked for the feel of an E30 M3 or a 560 SEC.
+- **Take initiative.** Ideas that add realism are welcome without asking. They like short progress updates, and a playable checkpoint when a list gets long.
+
+## Rules that do not change
+
+- **Public website is the goal.** Only openly licensed assets, with credits in `CREDITS.md` and in the game's Credits panel. No real brands or logos on shops, cars or plates. Real street and landmark names are fine. No Google Street View pictures; Wikimedia Commons is fine for reference.
+- **Check looks and speed on the phone only** (Samsung S26, Chrome, over USB). The laptop overheats and drops to about a fifth of its speed. Use it for editing, short Node checks and the dev server.
+- **60 fps on the phone at Full graphics.** Measured budget that holds it: about 1.0 million triangles and 300 draws at 1678×774 with multisampled edges.
+- **It must run on the phone with the laptop off.** `npm run phone:install` stores the whole game on the phone.
+- **Commit as you go**, in small commits that say what changed and why. Do not push anywhere unless asked.
+
+## Milestones
+
+**Done**
+1. JM Road slice: 600 m, sprint and drift events (22 Dec 2026).
+2. Phone version: touch controls, Full graphics at 60 fps on the S26 (22 Dec 2026).
+3. Open world, in its final stage: JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, 845 shops, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, offline play.
+
+**Planned, in the user's order**
+- Driving feel and handling.
+- Race rules, rivals and scoring. The first version's rules are kept in `src/game/race.js`.
+- Car damage and finer detail.
+- A larger map, outwards from the current area.
+
+**Ideas not yet agreed**
+- More weather and times of day, Ganesh festival lights, a photo mode, car tuning, a radio.
+
+**Before a public release**
+- Check the terms of Google Open Buildings (building heights) and AWS Terrain Tiles.
+- Ask a Marathi reader to check spellings, above all the road names in `MR` in `src/game/hud.js`.
+
+## Things that are easy to get wrong
+
+- **Axes:** x is east, z is south, y is up, in metres. A heading `h` points along (cos h, sin h) in x and z, so `rotation.y = -h`. Traffic keeps left.
+- **Mirror layers:** layer 0 appears in the wet-road reflection, layer 1 only in the main view. Wet ground must stay on layer 1.
+- **Street lamps are baked** into a lookup table once, before the first picture (`src/render/streetlights.js`). Every light must be known by then; `cityLights` in `tile.js` collects them.
+- **The sky photo must not light the wet ground.** It contains street lamps of its own, which appear as white pools on the road. That is why the ground materials set their own `envNode`.
+- **Few materials.** Each new lit material adds to the first visit's wait. Reuse the ones in `src/world/city/materials.js`.
+- **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `sites.json`, then run `node tools/landmarks/build.mjs`.
+- **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `CLEAR` in `tools/build-city.mjs`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
+- **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.

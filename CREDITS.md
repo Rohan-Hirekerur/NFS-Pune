@@ -1,0 +1,207 @@
+# Credits and licences
+
+The game's menu has a Credits panel with the map, car and model credits. It must stay: the map, car and CC BY model licences require it. If a model is added or dropped, change `CREDITS` in `src/game/hud.js` and this file.
+
+## Map and ground
+
+| What | Source | Licence |
+| --- | --- | --- |
+| Streets, buildings, trees, places, metro line and footprints | © OpenStreetMap contributors, through Overpass API, 22 December 2026 | ODbL 1.0. `public/map/pune.json`, `public/map/pune.bin` and `public/map/jm.json` are derived from this database and stay under ODbL |
+| Building heights | Google Open Buildings 2.5D Temporal, 2023 | Check the current dataset terms before public release |
+| Terrain | AWS Terrain Tiles (Mapzen / Tilezen) | See the dataset's attribution page before public release |
+| Asphalt, paving, plaster, soil, bark, night sky | [Poly Haven](https://polyhaven.com) | CC0 |
+| Engine | Three.js | MIT |
+
+## Cars you can drive
+
+| Model | Author | Licence | Changes |
+| --- | --- | --- | --- |
+| ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets) | Eric Chadwick, Darmstadt Graphics Group GmbH | CC BY 4.0 | base of the Sahyadri GT: materials merged, repainted, plate replaced, logos removed |
+| [Low Poly Car - BMW E30 1985 White](https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158) | ROH3D | CC BY 4.0 | base of the Dakkhan 88: badges, roundels, lettering, number plates and the maker's grille removed; body re-meshed with its normal map worked in, panel gaps and trim cut from its texture, no textures kept; new grille, headlamps, tail lamp lenses, wheels, tyres, brakes, exhaust, wipers and plates; steering wheel moved to the right; lowered |
+
+## Traffic, street furniture and people
+
+| Model | Author | Licence | Changes |
+| --- | --- | --- | --- |
+| [Autorickshaw1](https://sketchfab.com/3d-models/51e82b5a013e4eb182a5ba69cef13b5a) | IanWhittaker | CC BY 4.0 | recoloured black with yellow hood, lamps, plate and driver added, simplified |
+| [Generic Town Bus](https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd) | own.guest | CC BY 4.0 | lettering removed, repainted, painted windows, Marathi route board, lamps, simplified |
+| [Hindustan Ambassador](https://sketchfab.com/3d-models/a84ef7126b2b43adb7b4b28a4d42e5fb) | rSquare | CC BY 4.0 | paint made neutral, plates, simplified |
+| [Italian compact car - Low poly model](https://sketchfab.com/3d-models/1fc5596cd7124e4ebb2e23b1d4439fc6) | Daniel Zhabotinsky | CC BY 4.0 | paint made neutral, plates, simplified |
+| [Generic sedan 1983 - Low poly model](https://sketchfab.com/3d-models/eea2763894544966b76463b0923266c0) | Daniel Zhabotinsky | CC BY 4.0 | paint made neutral, plates, simplified |
+| [Generic sedan 2010 - Low poly model](https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6) | Daniel Zhabotinsky | CC BY 4.0 | paint made neutral, plates, simplified |
+| [Modern Hatchback - Low Poly model](https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) | Daniel Zhabotinsky | CC BY 4.0 | interior removed, paint made neutral, plates, simplified |
+| [Stylized Suzuki Alto Works](https://sketchfab.com/3d-models/467f2e28ff334919879841216766903b) | EddyNL | CC BY 4.0 | repainted without badges, plates, simplified |
+| [Light Commercial Truck '07- Low poly model](https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052) | Daniel Zhabotinsky | CC BY 4.0 | repainted, Marathi lettering and plates added, simplified |
+| [Japanese Mini Truck](https://sketchfab.com/3d-models/d5d938791b30473498507ade5ad92066) | chirag.swamy.1993 | CC BY 4.0 | plate repainted, paint made neutral, simplified |
+| [Old Scooter](https://sketchfab.com/3d-models/5e9b5072b2224ba982366490ad5f31d9) | Nadia Ribitis | CC BY 4.0 | ground disc, flowers, badges and plate removed, paint made neutral, simplified, rider added |
+| [MOPED Derbi DS-50 Scooter](https://sketchfab.com/3d-models/5e3ba0954ffc4a8f853c86cb7fdaa91b) | Scanamatics | CC BY 4.0 | lamps and plate added, simplified |
+| [pulsar 135 ls](https://sketchfab.com/3d-models/36d04d99171e4d59b540c25d8650dbd5) | e-restrepo1114 | CC BY 4.0 | recoloured, plate added, simplified, rider added |
+| [Classic Motorcycle](https://sketchfab.com/3d-models/4b76c94d593b4dc297d91c5c545193da) | Mora | CC BY 4.0 | recoloured, plate added, simplified, rider added |
+| [Bhelpuri Shop By Ajay /indian local shop](https://sketchfab.com/3d-models/b8449c559da9434fbcdfcfcc92a5a082) | AJ_AY | CC BY 4.0 | all lettering repainted in Marathi, lamp added, simplified |
+| [Indian street food cart and vendor](https://sketchfab.com/3d-models/c2106d6c043f486c8f17275c315326d8) | Mrinal Kukreti | CC BY 4.0 | vendor, pole, wires and carpet removed, banner repainted in Marathi, bulb added, simplified |
+| [Bus stop](https://sketchfab.com/3d-models/f0e7ff79b95d461bb69f5e927b5db062) | Mentalist | CC BY 4.0 | floor and bin removed, invented advert, simplified |
+| [Indian Post Box](https://sketchfab.com/3d-models/59fba50057104b9c9322e4827813ab05) | Geeky_ | CC BY 4.0 | simplified |
+| [Classic Park Bench (Low Poly)](https://sketchfab.com/3d-models/01a5b64427984632bb44242da3813bb1) | Berk Gedik | CC BY 4.0 | simplified |
+| [Dog](https://sketchfab.com/3d-models/a89b49b3d9c647a8805d8d5287f47f48) | Yury Misiyuk | CC BY 4.0 | coloured as a street dog, simplified |
+| [Cow](https://sketchfab.com/3d-models/99d333e3b4e4470a8d7d38436489c001) | Josué Boisvert | CC BY 4.0 | simplified |
+| [Coconut Tree Low poly](https://sketchfab.com/3d-models/8c5d6b661b2f4c37834d87cd187eb907) | Pixel_Monster | CC BY 4.0 | trunk kept, new fronds and coconuts modelled |
+| [Petrol Station Bowser](https://sketchfab.com/3d-models/2e0a62feaaa1437b80883571ebc4780e) | sixpence | CC BY 4.0 | logo and lettering repainted, simplified |
+| [Plastic Water Tank](https://sketchfab.com/3d-models/b4de261f3ad94b1c8d91070fbdca3d08) | Akshat | CC BY 4.0 | simplified |
+| [air conditioner](https://sketchfab.com/3d-models/54c589e52a8e4809866c8c97b7584e4d) | altncaglar | CC BY 4.0 | only its front and side pictures, on a new simple model |
+| [Rusty House Satellite Dish](https://sketchfab.com/3d-models/929f056abe02416da19d7b1aa805d235) | TomasKiniulis | CC BY 4.0 | rust turned grey, simplified |
+| [Barrier & Traffic Cone Pack](https://sketchfab.com/3d-models/23c4dfca76a24bf0b21894847867af2a) | Sabri Ayeş | CC BY 4.0 | two pieces taken out, simplified |
+| [Low Poly People Free Sample Pack](https://sketchfab.com/3d-models/f2616c6a06c44841bf1ddf5e9486571e) | Denys Almaral | CC BY 4.0 | six figures taken out, one posed walking, recoloured, saree and kurta modelled, smoothed, simplified |
+| [Utility Box 02](https://polyhaven.com/a/utility_box_02) | Poly Haven | CC0 | simplified |
+| [Plastic Monobloc Chair 01](https://polyhaven.com/a/plastic_monobloc_chair_01) | Poly Haven | CC0 | simplified, table added |
+
+## Models seen in shop interiors
+
+These were rendered to pictures (`public/tex/rooms.webp`). The models are not shipped.
+
+| Model | Author | Licence | Use |
+| --- | --- | --- | --- |
+| [Mannequin Female](https://sketchfab.com/3d-models/5e9898a1ac2048d89fbcdfdb55f8c6b0) | sketchpunk | CC BY 4.0 | recoloured plain, dressed, rendered to an image |
+| [Blue Sneaker](https://sketchfab.com/3d-models/75c97069e89c4d84ab36922b77a97678) | meerschaumdigital | CC BY 4.0 | tinted, rendered to an image |
+| [Sneaker](https://sketchfab.com/3d-models/647fc7d0e3ea47d0a9c325060831ab0c) | meerschaumdigital | CC BY 4.0 | tinted, rendered to an image |
+| [Creative Commons Sandals](https://sketchfab.com/3d-models/af3c587256c146baa928c71ffe9eff77) | rafuq | CC BY 4.0 | tinted, rendered to an image |
+| [Barber Shop Chair 01](https://polyhaven.com/a/BarberShopChair_01) | Fernando Quinn | CC0 | shown in a shop interior picture |
+| [Cash Register 01](https://polyhaven.com/a/CashRegister_01) | Joe Seabuhr | CC0 | shown in a shop interior picture |
+| [Potted Plant 01](https://polyhaven.com/a/potted_plant_01) | Rico Cilliers | CC0 | shown in a shop interior picture |
+| [Potted Plant 02](https://polyhaven.com/a/potted_plant_02) | Rico Cilliers | CC0 | shown in a shop interior picture |
+| [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) | James Ray Cock | CC0 | shown in a shop interior picture |
+| [Ceiling Fan](https://polyhaven.com/a/ceiling_fan) | Ulan Cabanilla | CC0 | shown in a shop interior picture |
+| [Plastic Monobloc Chair 01](https://polyhaven.com/a/plastic_monobloc_chair_01) | Kuutti Siitonen | CC0 | shown in a shop interior picture |
+| [Bar Chair Round 01](https://polyhaven.com/a/bar_chair_round_01) | Dairon Sanchez | CC0 | shown in a shop interior picture |
+| [Brass Pot 01](https://polyhaven.com/a/brass_pot_01) | Rico Cilliers | CC0 | shown in a shop interior picture |
+| [Brass Pot 02](https://polyhaven.com/a/brass_pot_02) | Rico Cilliers | CC0 | shown in a shop interior picture |
+| [Book Encyclopedia Set 01](https://polyhaven.com/a/book_encyclopedia_set_01) | John Malcolm | CC0 | shown in a shop interior picture |
+| [Food Apple 01](https://polyhaven.com/a/food_apple_01) | Oliver Harries | CC0 | shown in a shop interior picture |
+| [Food Kiwi 01](https://polyhaven.com/a/food_kiwi_01) | Oliver Harries | CC0 | shown in a shop interior picture |
+| [Food Lime 01](https://polyhaven.com/a/food_lime_01) | Oliver Harries | CC0 | shown in a shop interior picture |
+| [Food Pomegranate 01](https://polyhaven.com/a/food_pomegranate_01) | Oliver Harries | CC0 | shown in a shop interior picture |
+| [Strawberry Chocolate Cake](https://polyhaven.com/a/strawberry_chocolate_cake) | Kuutti Siitonen | CC0 | shown in a shop interior picture |
+| [Carrot Cake](https://polyhaven.com/a/carrot_cake) | Greg Zaal, James Ray Cock | CC0 | shown in a shop interior picture |
+| [Wall Clock](https://polyhaven.com/a/wall_clock) | PierreB3D | CC0 | shown in a shop interior picture |
+| [Wicker Basket 01](https://polyhaven.com/a/wicker_basket_01) | Kuutti Siitonen | CC0 | shown in a shop interior picture |
+| [Tea Set 01](https://polyhaven.com/a/tea_set_01) | James Ray Cock, Rico Cilliers, Jurita Burger | CC0 | shown in a shop interior picture |
+| [Metal Stool 01](https://polyhaven.com/a/metal_stool_01) | Ulan Cabanilla | CC0 | shown in a shop interior picture |
+| [Hanging Industrial Lamp](https://polyhaven.com/a/hanging_industrial_lamp) | Kuutti Siitonen | CC0 | shown in a shop interior picture |
+| [Jug 01](https://polyhaven.com/a/jug_01) | Kuutti Siitonen | CC0 | shown in a shop interior picture |
+
+## Fonts
+
+Used to draw lettering into pictures and shapes, under the SIL Open Font License 1.1. No font file is shipped.
+
+| Font | Designers |
+| --- | --- |
+| [Baloo 2](https://fonts.google.com/specimen/Baloo+2) | Ek Type |
+| [Yatra One](https://fonts.google.com/specimen/Yatra+One) | Catherine Leigh Schmidt |
+| [Modak](https://fonts.google.com/specimen/Modak) | Ek Type |
+| [Teko](https://fonts.google.com/specimen/Teko) | Indian Type Foundry |
+| [Mukta](https://fonts.google.com/specimen/Mukta) | Ek Type |
+| [Rozha One](https://fonts.google.com/specimen/Rozha+One) | Indian Type Foundry |
+| [Tiro Devanagari Marathi](https://fonts.google.com/specimen/Tiro+Devanagari+Marathi) | Tiro Typeworks, John Hudson, Fiona Ross, Paul Hanslow |
+| [Poppins](https://fonts.google.com/specimen/Poppins) | Indian Type Foundry, Jonny Pinhorn, Ninad Kale |
+| [Anek Devanagari](https://fonts.google.com/specimen/Anek+Devanagari) | Ek Type |
+| [Kalam](https://fonts.google.com/specimen/Kalam) | Indian Type Foundry |
+| [Amita](https://fonts.google.com/specimen/Amita) | Eduardo Tunni, Brian Bonislawsky |
+| [Rajdhani](https://fonts.google.com/specimen/Rajdhani) | Indian Type Foundry |
+| [Jaini](https://fonts.google.com/specimen/Jaini) | Ek Type |
+| [Gotu](https://fonts.google.com/specimen/Gotu) | Ek Type |
+| [Hind](https://fonts.google.com/specimen/Hind) | Indian Type Foundry |
+| [Tillana](https://fonts.google.com/specimen/Tillana) | Indian Type Foundry |
+| [Laila](https://fonts.google.com/specimen/Laila) | Indian Type Foundry |
+| [Sarpanch](https://fonts.google.com/specimen/Sarpanch) | Indian Type Foundry |
+| [Vesper Libre](https://fonts.google.com/specimen/Vesper+Libre) | Mota Italic |
+| [Noto Serif Devanagari](https://fonts.google.com/specimen/Noto+Serif+Devanagari) | Google |
+| [Ranga](https://fonts.google.com/specimen/Ranga) | TipTopTyp |
+| [Pacifico](https://fonts.google.com/specimen/Pacifico) | Vernon Adams, Jacques Le Bailly, Botjo Nikoltchev, Ani Petrova |
+| [Lobster](https://fonts.google.com/specimen/Lobster) | Impallari Type |
+| [Bebas Neue](https://fonts.google.com/specimen/Bebas+Neue) | Ryoichi Tsunekawa |
+| [Anton](https://fonts.google.com/specimen/Anton) | Vernon Adams |
+| [Playfair Display](https://fonts.google.com/specimen/Playfair+Display) | Claus Eggers Sørensen |
+| [Cinzel](https://fonts.google.com/specimen/Cinzel) | Natanael Gama |
+| [Righteous](https://fonts.google.com/specimen/Righteous) | Astigmatic |
+| [Bungee](https://fonts.google.com/specimen/Bungee) | David Jonathan Ross |
+| [Great Vibes](https://fonts.google.com/specimen/Great+Vibes) | Robert Leuschke |
+| [Fredoka](https://fonts.google.com/specimen/Fredoka) | Milena Brandão, Hafontia |
+| [Audiowide](https://fonts.google.com/specimen/Audiowide) | Astigmatic |
+| [Black Ops One](https://fonts.google.com/specimen/Black+Ops+One) | James Grieshaber, Eben Sorkin |
+| [Rubik](https://fonts.google.com/specimen/Rubik) | Hubert and Fischer, Meir Sadan, Cyreal, Daniel Grumer, Omaima Dajani |
+| [Limelight](https://fonts.google.com/specimen/Limelight) | Nicole Fally, Sorkin Type |
+| [Jost](https://fonts.google.com/specimen/Jost) | Owen Earl |
+| [Nunito](https://fonts.google.com/specimen/Nunito) | Vernon Adams, Cyreal, Jacques Le Bailly |
+| [Montserrat](https://fonts.google.com/specimen/Montserrat) | Julieta Ulanovsky, Sol Matas, Juan Pablo del Peral, Jacques Le Bailly |
+
+## Drawn for this game
+
+Shop signs, road boards, adverts, the app icon and every landmark in `src/world/city/landmarks.js` are original work. Shop names, adverts and number plates are invented. Any match with a real business is unintended.
+
+## Photos used only for reference
+
+These were looked at while modelling the landmarks. None are included in the game.
+
+- FergussonCollegeMainBuilding.jpg (Public domain)
+- Fergusson College, Entrance.JPG (CC BY-SA 3.0)
+- Fergusson College (3).JPG (CC BY-SA 3.0)
+- Fergusson College (2).JPG (CC BY-SA 3.0)
+- Fergusson College (5).JPG (CC BY-SA 3.0)
+- Fergusson College (4).JPG (CC BY-SA 3.0)
+- Fergusson college campus buildings1-Pune-Maharashtra.jpg (CC BY-SA 4.0)
+- Fergusson College , Main.jpg (CC BY-SA 4.0)
+- Fergusson College.jpg (CC BY-SA 3.0)
+- Coffee Good Luck in Pune (2025).jpg (CC BY-SA 4.0)
+- View from the road of Pataleshwar Cave Temple, Pune.jpg (CC BY-SA 4.0)
+- Front Approach of Pataleshwar Cave Temple, Pune.jpg (CC BY-SA 4.0)
+- Nandi Bull Temple at Pataleshwar Cave Temple, Pune.jpg (CC BY-SA 4.0)
+- Pataleshwar caves -Pune -Maharashtra - 001.jpg (CC BY-SA 4.0)
+- Pataleshwar Caves-Pune-Maharashtra-N-MH-M63.jpg (CC BY-SA 4.0)
+- Pataleshwar Caves - Main Temple Entrance.jpg (CC BY-SA 4.0)
+- Pataleshwar Caves.jpg (CC BY-SA 4.0)
+- Sambhaji Maharaj.JPG (CC BY-SA 3.0)
+- Garware Bridge statue.JPG (CC BY-SA 3.0)
+- Garware Bridge.JPG (CC BY-SA 3.0)
+- Garware circle (2).JPG (CC BY-SA 3.0)
+- Garware circle in Pune.JPG (CC BY-SA 3.0)
+- Chhatrapati Sambhaji Maharaj.jpg (CC BY-SA 3.0)
+- Garware Chowk in pune by vaibhav rane.JPG (CC BY-SA 3.0)
+- Shree Sambhaji Maharaj statue Deccan.JPG (CC BY-SA 3.0)
+- Sambhaji Raje Bhosale Statue at Pune.jpg (CC BY-SA 3.0)
+- Deccan Gymkhana metro station as seen from the footbridge near the bus stop.jpg, DesiBoy101 (CC BY 4.0)
+- Fergusson College , Main Building.jpg, Himanshu Rane (CC BY-SA 4.0)
+- Fergusson college campus buildings2-Pune-Maharashtra.jpg, सुबोध कुलकर्णी (CC BY-SA 4.0)
+- Metro entering Chhatrapati Sambhaji Udyan metro station.jpg, DesiBoy101 (CC BY 4.0)
+- Tukaram Paduka Mandir on FC Road - panoramio.jpg, Deepak Patil (CC BY-SA 3.0)
+- View of Deccan Gymkhana metro station on the banks of Mutha River from Kakasaheb Gadgil Bridge, Pune.jpg, DesiBoy101 (CC BY-SA 4.0)
+- Work in progress of Deccan Gymkhana metro station on the banks on Mutha River, Pune.jpg, DesiBoy101 (CC BY-SA 4.0)
+- 100 year old Post office at Deccan Gymkhana.jpg, Viji1515 (CC BY-SA 4.0)
+- Dnyaneshwar Maharaj Paduka Mandir off FC Road - panoramio.jpg, Deepak Patil (CC BY-SA 3.0)
+- Fergusson College Main 1.JPG, Sayitaintsojoe (CC BY-SA 3.0)
+- Kakasaheb Gadgil Bridge on Mutha River as viewed from the riverside road in Pune.jpg, DesiBoy101 (CC BY-SA 4.0)
+- Chhatrapati Sambhaji Udyan metro station.jpg, DesiBoy101 (CC BY 4.0)
+- Sambhaji Garden metro station view from footbridge.jpg, DesiBoy101 (CC BY 4.0)
+- Sambhaji Udyan metro station as seen from the Chhatrapati Sambhaji Udyan.jpg, DesiBoy101 (CC BY 4.0)
+- Side Facade of Bal Gandharva Ranga Mandir.jpg, DesiBoy101 (CC BY 4.0)
+- Tanpura Bridge illuminated (18996).jpg, DesiBoy101 (CC BY 4.0)
+- Chhatrapati Sambhaji Udyan metro station as seen from the Chhatrapati Sambhaji Udyan.jpg, DesiBoy101 (CC BY 4.0)
+- Tanpura Bridge illuminated (72442).jpg, DesiBoy101 (CC BY 4.0)
+- Chhatrapati Sambhaji Udyan metro station as seen from the Sambhaji Udyan.jpg, DesiBoy101 (CC BY 4.0)
+- Closeup of side facade of Bal Gandharva Ranga Mandir.jpg, DesiBoy101 (CC BY 4.0)
+- Chhatrapati Sambhaji Udyan metro station illuminated entrance.jpg, DesiBoy101 (CC BY 4.0)
+- Fergusson College Main Gate - panoramio.jpg, Tushar Vhankate (CC BY 3.0)
+- Gate 4 of Chhatrapati Sambhaji Udyan metro station.jpg, DesiBoy101 (CC BY 4.0)
+- Main Gate Fergusson College - panoramio.jpg, Deepak Patil (CC BY-SA 3.0)
+- Skywalk connecting JM Road to Deccan Gymkhana metro station, Pune.jpg, DesiBoy101 (CC BY 4.0)
+- Tanpura Bridge illuminated.jpg, DesiBoy101 (CC BY 4.0)
+- Tukaram Maharaj Mandir on FC Road - panoramio.jpg, Deepak Patil (CC BY-SA 3.0)
+- WIP of skywalk connecting to Sambhaji Garden metro station on the banks of Mutha River, Pune.jpg, DesiBoy101 (CC BY-SA 4.0)
+- Deccan Gymkhana metro station illuminated.jpg, DesiBoy101 (CC BY 4.0)
+- WIP of footbridge to Deccan Gymkhana metro station (15148).jpg, DesiBoy101 (CC BY 4.0)
+- WIP of footbridge to Deccan Gymkhana metro station (48238).jpg, DesiBoy101 (CC BY 4.0)
+- WIP of footbridge to Deccan Gymkhana metro station (43895).jpg, DesiBoy101 (CC BY 4.0)
+- WIP of footbridge to Deccan Gymkhana metro station (52007).jpg, DesiBoy101 (CC BY 4.0)
+- Shree Sadguru Jangli Maharaj Mandir.JPG, Shrutuja Shirke (CC BY-SA 3.0)
+- Jangli Maharaj Mandir.JPG, Darkhorsedaiko (CC BY-SA 3.0)
+- Deccan bus stand.jpg, Sankalp Dravid (CC BY 3.0)
+
+This project is not affiliated with Electronic Arts, BMW or any other company, and contains none of Electronic Arts' code or assets.
