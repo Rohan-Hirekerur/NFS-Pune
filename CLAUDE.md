@@ -30,6 +30,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **60 fps on the phone at Full graphics.** Measured budget that holds it: about 1.0 million triangles and 300 draws at 1678×774 with multisampled edges.
 - **It must run on the phone with the laptop off.** `npm run phone:install` stores the whole game on the phone. The one-file version opens in Chrome on any tablet or phone. The user picks it up on the tablet from GitHub releases, not from the Downloads folder (asked 22 Dec 2026), so publish every version that is good to play: commit, then `npm run release -- "What changed"`. GitHub tests it, builds it and attaches it.
 - **Never leave a broken version.** The user works within a session limit, so finish and commit one change at a time, and keep the last good build playable.
+- **Automate the first draft, refine by hand** (asked 22 Dec 2026, to save the user's tokens). `npm run check` before every commit instead of single tests, builds and phone runs. `npm run area -- "Name"` for every new part of the city, then work through `areas/<id>/todo.md` together: read the list, not the map data. "Keep checking that the automation is not adding too many one-offs. If that seems to be happening, we can always keep automation out." So the tools know no area by name (a test checks it), what is special goes into `area.json`, and what the script cannot do goes on the list, not into more code.
 - **Commit as you go**, in small commits that say what changed and why. The repository is public: https://github.com/Rohan-Hirekerur/NFS-Pune. Making a release pushes the commits too; otherwise push only when asked.
 
 ## Milestones
@@ -42,9 +43,9 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 **Now: feedback from the checkpoint** (22 Dec 2026; the user said "no need to pick everything now, but keep it noted")
 - [x] Less traffic: half by default, and Quiet / Evening / Rush hour in the menu.
 - [x] Gearbox: follows the accelerator, changes up early when driven gently, kicks down when floored.
-- [x] Deccan flyover: Abasaheb Garware Bridge, about 2.5 m of extra rise (`RISES` in `tools/build-city.mjs`), with a parapet and the real plaque text. The rest of the terrain is real but gentle, so the area reads as flat.
+- [x] Deccan flyover: Abasaheb Garware Bridge, about 2.5 m of extra rise (`rises` in `areas/deccan/area.json`), with a parapet and the real plaque text. The rest of the terrain is real but gentle, so the area reads as flat.
 - [x] Women's shopping stalls: Hongkong Lane (real, in the map data) and clusters on FC Road (placed by rule). Model `theka` in `tools/landmarks/parts/f.js`.
-- [x] Real names on 14 public places (`PUBLIC` in `tools/build-city.mjs`).
+- [x] Real names on 14 public places (`public` in `areas/deccan/area.json`).
 - [x] Look around: drag above the pedals, drag with the mouse, or the right stick.
 - [x] Seen on the phone, installed there, and in the one-file version (22 Dec 2026). Waiting for the user's review.
 - [x] PS5 controller, and any other standard one (22 Dec 2026): driving, menus, map, credits, vibration, and a pause when it disconnects. `src/game/pad.js`. Tested on the phone with a made-up controller; waiting for the user to try the real one over Bluetooth.
@@ -67,7 +68,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - Driving feel and handling.
 - Race rules, rivals and scoring. The first version's rules are kept in `src/game/race.js`.
 - Car damage and finer detail.
-- A larger map, outwards from the current area.
+- A larger map, outwards from the current area. Drafts come from `npm run area` (done 22 Dec 2026, tried on Kothrud and Swargate; 60 fps in Kothrud on the phone). They share origin, height and grid with today's map. Still to do before areas can be joined: the game never unloads streets, and the files are loaded all at once.
 
 **Ideas not yet agreed**
 - More weather and times of day, Ganesh festival lights, a photo mode, car tuning, a radio.
@@ -84,7 +85,9 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **The sky photo must not light the wet ground.** It contains street lamps of its own, which appear as white pools on the road. That is why the ground materials set their own `envNode`.
 - **Few materials.** Each new lit material adds to the first visit's wait. Reuse the ones in `src/world/city/materials.js`.
 - **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `sites.json`, then run `node tools/landmarks/build.mjs`.
-- **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `CLEAR` in `tools/build-city.mjs`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
+- **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
+- **A change to `tools/build-city.mjs` for drafts must leave today's map the same:** run `npm run map` and see that git shows no change in `public/map/`.
+- **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `areas/deccan/area.json`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
 - **Sources for rebuilding props and signs** are in `data/models/` (about 210 MB, not in git, only on the user's laptop). Rebuild shop interiors one band at a time on a hot laptop: `node tools/build-signs.mjs rooms --bands=0-1`, then `--pack`.
 - **Shapes can be checked without a phone:** `node tools/preview.mjs out.png "x,z,heading,height"` draws flat colours in two seconds, with no browser or graphics chip. It finds things that float, are buried or face the wrong way. It says nothing about light or speed.
 - **See it before calling it done:** `tools/phonelook.mjs` takes pictures on the phone, `tools/phonerun.mjs` measures speed there. Ask first if the user may be playing.

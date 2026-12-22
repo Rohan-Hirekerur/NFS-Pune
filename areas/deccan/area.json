@@ -1,5 +1,6 @@
 {
   "title": "Deccan and Shivajinagar",
+  "auto": false,
   "raw": {"osm":"data/raw/osm_deccan_shivajinagar.json","terrain":"data/raw/terrain","heights":"data/raw/heights"},
   "out": "public/map/pune",
   "bbox": [73.834,18.508,73.856,18.534],

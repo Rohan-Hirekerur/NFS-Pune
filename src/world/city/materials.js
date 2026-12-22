@@ -5,7 +5,7 @@ import { noise2, noise3 } from '../noise.js';
 import { LIGHT, MSAA } from '../../quality.js';
 import { FL } from './tile.js';
 const tl = new THREE.TextureLoader(), REP = THREE.RepeatWrapping;
-export const tex = (f, srgb, aniso = 8) => { const t = tl.load(/\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`); t.wrapS = t.wrapT = REP; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+export const tex = (f, srgb, aniso = 8) => { const t = tl.load(f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`); t.wrapS = t.wrapT = REP; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 export const time = uniform(0);
 const V = () => positionWorld.sub(cameraPosition).normalize(), sq = (n) => n.mul(n);
 

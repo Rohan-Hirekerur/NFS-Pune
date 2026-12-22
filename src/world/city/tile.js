@@ -1,13 +1,13 @@
 // Turns one square of the map into triangles. Runs in a worker, so no three.js and no page access here.
 import earcut from 'earcut';
 import { GeoCore, rng } from '../geo-core.js';
-import { LANDMARKS } from './landmarks.js';
+import { LANDMARKS, addLetters } from './landmarks.js';
 export const KERB = 0.15, GLOW = 64, FL = 3.2, SIGN_COLS = 5, SIGN_ROWS = 21;
 const TONES = [[0.58, 0.52, 0.42], [0.66, 0.6, 0.5], [0.5, 0.46, 0.42], [0.68, 0.58, 0.4], [0.55, 0.4, 0.32], [0.6, 0.62, 0.62], [0.42, 0.5, 0.47], [0.7, 0.66, 0.6], [0.6, 0.44, 0.44], [0.46, 0.52, 0.6], [0.7, 0.55, 0.36], [0.32, 0.48, 0.5], [0.62, 0.3, 0.22], [0.34, 0.46, 0.3], [0.74, 0.73, 0.7], [0.55, 0.32, 0.4], [0.72, 0.6, 0.2], [0.3, 0.38, 0.58]];
 const BLUE = [0.05, 0.28, 0.42], DARK = [0.03, 0.03, 0.035], STEEL = [0.32, 0.33, 0.35], STONE = [0.17, 0.165, 0.17], U4 = [[0, 0], [1, 0], [1, 1], [0, 1]], glow = (r, g, b) => [GLOW + r, GLOW + g, GLOW + b], mul = (t, k) => t.map((v) => v * k);
 
 export class Ground {
-  constructor(map, bin) { Object.assign(this, { b: map.box, s: map.step, w: map.hw, h: map.hh }); this.d = new Float32Array(bin, map.heights[0], map.heights[1]); this.map = map; this.bin = bin; }
+  constructor(map, bin) { Object.assign(this, { b: map.box, s: map.step, w: map.hw, h: map.hh }); this.d = new Float32Array(bin, map.heights[0], map.heights[1]); this.map = map; this.bin = bin; if (map.letters) addLetters(map.letters); }
   // what lies at a point: 0 open land, 1 footpath, 2 road, 3 building, 4 grass, 5 campus
   kind(x, z) { const W = Math.round(this.b.x1 - this.b.x0); if (!this.cells) { this.cells = new Uint8Array(W * Math.round(this.b.z1 - this.b.z0)); const r = new Uint16Array(this.bin, this.map.surface[0], this.map.surface[1]); for (let i = 0, o = 0; i < r.length; i += 2) { if (r[i]) this.cells.fill(r[i], o, o + r[i + 1]); o += r[i + 1]; } } return this.cells[Math.floor(z - this.b.z0) * W + Math.floor(x - this.b.x0)] ?? 0; }
   y(x, z) { const fx = Math.max(0, Math.min(this.w - 1.001, (x - this.b.x0) / this.s)), fz = Math.max(0, Math.min(this.h - 1.001, (z - this.b.z0) / this.s)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * this.w + i, d = this.d; return (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + this.w] * (1 - u) + d[k + this.w + 1] * u) * v; }
@@ -21,7 +21,7 @@ const pack = (mat, g, extra = {}) => ({ mat, p: Float32Array.from(g.pos), n: i8(
 
 const BULBS = [[9, 5.4, 1.8], [9, 5.4, 1.8], [9, 1.2, 0.5], [1.2, 3.2, 9], [9, 6.6, 3.4], [1.4, 7, 2.2]];
 // where the strings of lights hang: every 27 m from Goodluck Chowk to the college gate
-const strings = (map) => (map.strings ??= (() => { const out = [], n = map.names.findIndex((q) => q[1] === 'FC Road'); let k = 0; for (const { n: name, w, p } of map.roads) { if (name !== n) continue; let acc = 13; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], L = Math.hypot(dx, dz); while (acc < L) { const x = p[i] + (dx * acc) / L, z = p[i + 1] + (dz * acc) / L; if (z < 300 && z > -215 && map.signals.every((s) => Math.hypot(s.x - x, s.z - z) > 22)) out.push([x, z, -dz / L, dx / L, w, k++]); acc += 27; } acc -= L; } } return out; })());
+const strings = (map) => (map.strings ??= (() => { const out = [], n = map.names.findIndex((q) => q[1] === 'FC Road'); if (n < 0) return out; let k = 0; for (const { n: name, w, p } of map.roads) { if (name !== n) continue; let acc = 13; for (let i = 0; i + 3 < p.length; i += 2) { const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], L = Math.hypot(dx, dz); while (acc < L) { const x = p[i] + (dx * acc) / L, z = p[i + 1] + (dz * acc) / L; if (z < 300 && z > -215 && map.signals.every((s) => Math.hypot(s.x - x, s.z - z) > 22)) out.push([x, z, -dz / L, dx / L, w, k++]); acc += 27; } acc -= L; } } return out; })());
 export function buildTile(map, bin, t, G = new Ground(map, bin)) {
   const out = [], props = [], trees = [], collide = [], y = (x, z) => G.y(x, z), I16 = (r) => new Int16Array(bin, r[0], r[1]);
   // --- ground: three skins cut from the same cells

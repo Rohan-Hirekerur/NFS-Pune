@@ -4,7 +4,7 @@ export const ROOT = new URL('../../', import.meta.url), ORIGIN = { lon: 73.8463,
 export const ZERO = 556.2856978017348, TILE = 128, STEP = 8, SCENE_PAD = 85, GRID = { x0: -920, z0: -900 }; // ZERO: metres above the sea at the origin; SCENE_PAD: how far the city goes on past the barricades
 export const toLL = (x, z) => [ORIGIN.lon + x / KX, ORIGIN.lat - z / KZ], toXZ = (lon, lat) => [(lon - ORIGIN.lon) * KX, -(lat - ORIGIN.lat) * KZ];
 // Settings of an area. Whatever a new area does not have yet is simply empty.
-const EMPTY = { rises: [], special: { skip: [], kinds: [] }, clear: [], widths: {}, shops: {}, paved: [], lanes: [], find: [], landmarks: [], public: [], lamps: [], stalls: [], busStops: null, parking: [], props: [], crowds: [] };
+const EMPTY = { auto: true, names: {}, sites: [], rises: [], special: { skip: [], kinds: [] }, clear: [], widths: {}, shops: {}, paved: [], lanes: [], find: [], landmarks: [], public: [], lamps: [], stalls: [], busStops: null, parking: [], props: [], crowds: [] };
 export const areaFile = (id) => new URL(`areas/${id}/area.json`, ROOT), dataDir = (id) => `data/areas/${id}/`;
 export function readArea(id) {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`"${id}" is not the id of an area`); if (!fs.existsSync(areaFile(id))) throw new Error(`There is no area "${id}" yet. Make it with: npm run area -- "Its name"`);

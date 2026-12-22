@@ -9,7 +9,7 @@ data/areas/
 .cert/
 tmp-*
 data/phone-reports.jsonl
-# 19 MB, and its terms are not checked yet: node tools/fetch-heights.mjs downloads it again
+# 19 MB, and its terms are not checked yet: npm run area -- deccan downloads it again
 data/raw/heights.bin
 .tools/
 # about 100 MB of downloaded models and fonts, needed only to rebuild props and signs; sources are in CREDITS.md
