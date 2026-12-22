@@ -62,14 +62,20 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 
 ## Controls
 
-| Action | Keyboard | Gamepad |
-| --- | --- | --- |
-| Drive | W A S D or arrows | Triggers and left stick |
-| Handbrake | Space | B or right bumper |
-| Nitrous | Shift or N | A |
-| Camera / look back | C / B | Y / – |
-| City map | Tab | – |
-| Reset / pause / sound | R / Esc / M | Back / Start / – |
+| Action | Keyboard | PS5 controller | Other controllers |
+| --- | --- | --- | --- |
+| Accelerate / brake and reverse | W / S or arrows | R2 / L2 | RT / LT |
+| Steer | A D or arrows | Left stick or D-pad | The same |
+| Nitrous | Shift or N | ✕ | A |
+| Drift (handbrake) | Space | ○, □ or R1 | B, X or RB |
+| Look around / look back | Drag the mouse / B | Right stick / L1 or R3 | Right stick / LB |
+| Camera | C | △ | Y |
+| City map | Tab | Create | Back |
+| Reset to the road | R | D-pad up | D-pad up |
+| Drive or pause | Esc | Options | Start |
+| Sound | M | In the pause menu | In the pause menu |
+
+Connect a controller over Bluetooth or USB before or during the game, and press any button. In the menus, the D-pad or left stick moves, ✕ chooses and ○ goes back. On the city map, up and down go through the places, the right stick moves the map, R2 and L2 zoom, and ✕ jumps there. The controller shakes in crashes, slides and with nitrous. If it disconnects while you drive, the game pauses.
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. Tap the small map to open the city map, then pick a place to jump there. Slides refill nitrous.
 

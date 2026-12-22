@@ -47,6 +47,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - [x] Real names on 14 public places (`PUBLIC` in `tools/build-city.mjs`).
 - [x] Look around: drag above the pedals, drag with the mouse, or the right stick.
 - [x] Seen on the phone, installed there, and in the one-file version (22 Dec 2026). Waiting for the user's review.
+- [x] PS5 controller, and any other standard one (22 Dec 2026): driving, menus, map, credits, vibration, and a pause when it disconnects. `src/game/pad.js`. Tested on the phone with a made-up controller; waiting for the user to try the real one over Bluetooth.
 - [ ] **Heat.** The phone holds 58 to 60 fps while it is below about 40 °C. At 40.5 °C, charging over USB, it slows itself down and FC Road runs at 45 to 49 fps, the same in versions from before and after the stalls. Next step: spend less without changing the picture, first the 9 to 10 ms of processor time per frame that goes into 300 draws (three.js render bundles for the parts of the city that never change).
 - Later: bridges you can drive over (Sambhaji Bridge, Bhide Bridge, Balgandharva Bridge are in the map data but outside the driving area), and the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
 
@@ -76,5 +77,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **Shapes can be checked without a phone:** `node tools/preview.mjs out.png "x,z,heading,height"` draws flat colours in two seconds, with no browser or graphics chip. It finds things that float, are buried or face the wrong way. It says nothing about light or speed.
 - **See it before calling it done:** `tools/phonelook.mjs` takes pictures on the phone, `tools/phonerun.mjs` measures speed there. Ask first if the user may be playing.
 - **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
+- **Controller buttons must be read on every frame, in every screen.** If the page stops asking, Android takes circle as "back" and leaves the game. New buttons and choices in the menus need nothing extra: `PadMenu` finds them by where they are on the screen.
+- **Controllers can be tested without one:** `tools/phonelook.mjs` accepts `name:pad:cross 1500 r2=1 lx=0.4` and plugs a made-up PS5 controller into the phone. Choosing Light or Full in the menu reloads the page.
 - **Compare speed at the same temperature.** Run the old and the new version one after the other; a warm phone alone costs 10 fps.
 - **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.
