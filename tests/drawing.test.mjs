@@ -1,6 +1,6 @@
-// The two places where the game reaches into three.js to spend less per frame. A new version of three.js may change what they rely on.
+// How the game spends less per frame. Two of these reach into three.js, and a new version of it may change what they rely on.
 import test from 'node:test'; import assert from 'node:assert/strict';
-globalThis.self ??= globalThis; const { still } = await import('../src/render/still.js'), { packed, Packer } = await import('../src/render/pack.js'), THREE = await import('three/webgpu');
+globalThis.self ??= globalThis; const { still } = await import('../src/render/still.js'), { packed, Packer } = await import('../src/render/pack.js'), { Steady } = await import('../src/render/steady.js'), THREE = await import('three/webgpu');
 
 const FULL = 2, target = {}, renderer = { getMRT: () => null, getRenderTarget: () => null, getOutputRenderTarget: () => null, getCanvasTarget: () => target };
 const drawn = (observer, picture) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicNodeMaterial()); mesh.static = true; return { object: mesh, material: mesh.material, geometry: mesh.geometry, bundle: null, context: {}, scene: new THREE.Scene(), lightsNode: { getBuiltinLights: () => [] }, getBindings: () => [{ bindings: [{ isSampledTexture: true, texture: picture }] }], getVertexBuffers: () => [], getIndex: () => null, renderer, _geometries: { attributes: { has: () => true, disposeVersion: 0 } }, observer }; };
@@ -21,4 +21,12 @@ test('a packed picture takes the place of the old one, and is bound afresh', asy
 });
 test('pictures stay as they are where the chip cannot pack them', async () => {
   for (const [f, k, fault] of [[[], 'colour'], [['texture-compression-astc'], 'alpha'], [['texture-compression-astc'], 'colour', { message: 'no' }]]) { const { t, old, data } = await pack(f, k, fault); assert.equal(data.texture, old); assert.ok(!old.gone); assert.equal(t.version, 3); }
+});
+
+test('a hot device draws fewer pixels, and gets them back when it has cooled down', () => {
+  const s = new Steady([1, 0.92, 0.85, 0.78]), drive = (seconds, dt) => { const out = []; for (let i = 0; i < seconds * 60; i++) { const v = s.drove(dt); if (v) out.push(v); } return out; };
+  assert.deepEqual(drive(30, 1 / 60), []); assert.equal(s.rest(), null, 'nothing to win back');
+  const half = []; for (let i = 0; i < 180; i++) { const v = s.drove(i % 2 ? 1 / 40 : 1 / 60); if (v) half.push(v); } assert.deepEqual(half, [0.92]); assert.deepEqual(drive(3, 1 / 30), [0.78], 'two steps at once when far behind'); assert.deepEqual(drive(3, 1 / 30), ['stuck']);
+  drive(12, 1 / 60); assert.equal(s.rest(), null, 'not yet'); drive(15, 1 / 60); assert.equal(s.rest(), 0.85); assert.equal(s.rest(), null, 'one step at a time');
+  drive(3, 1 / 30); assert.equal(s.steps[s.at], 0.78); drive(27, 1 / 60); assert.equal(s.rest(), null, 'it came back too soon, so it waits longer'); drive(27, 1 / 60); assert.equal(s.rest(), 0.85);
 });

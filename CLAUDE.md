@@ -57,6 +57,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
   - Processor time to prepare a picture: 5.3 to 4.0 ms. three.js prepared everything afresh on every frame; `src/render/still.js` stops that for what never changes.
   - Graphics time for the main picture: about 8.5 to 7 ms. The sky is painted last (`src/render/sky.js`), the four-sample picture is no longer written to memory (`pipeline.js`), and leaves are lit only where they are seen (`trees.js`).
   - Pictures are packed on the device while loading (`src/render/pack.js`, ASTC on the phone, BC7 on computers): 168 MB less graphics memory, a quarter of a second more loading, no larger download. It does not make the game faster, but it leaves room for a larger map.
+  - Above about 41 °C the phone cuts its graphics clock so far that this alone is not enough. Then `src/render/steady.js` draws fewer pixels, now in small steps (100, 92, 85, 78, 70, 62 % along each side; before 85, 70, 58), and gives them back when the car stands or a menu is open and the phone has kept up for a while. Before, they stayed lost until the game was reloaded.
   - Tried without gain: sorting by material, nearest squares first, plainer shaders for walls, shops and signs. The trees are still the dearest part (about 1.3 ms), then the road.
 - **Graphics, next steps the user liked** (asked for 1 to 3 on 22 Dec 2026; drops from step 3 are done). Do them with the heat work, one at a time:
   1. Compressed textures: done, see above.
