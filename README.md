@@ -101,6 +101,7 @@ After changing `SITES` in `landmarks.js` or a sign list, run `npm run map` again
 ```sh
 npm test                                                # driving model, traffic, signals, and every kind of city square
 node tools/phonerun.mjs "" "" goodluck,fcroad,deccan    # frame rate at several places on an Android phone over USB (needs adb and npm run dev)
+node tools/phonelook.mjs shot "" "gate:-562,-225,3.6,2;d:drive,6"   # pictures from the phone: shot-gate.jpg and shot-d.jpg
 MINUTES=3 node tools/phonerun.mjs                       # a longer drive, to see how heat changes it
 ```
 

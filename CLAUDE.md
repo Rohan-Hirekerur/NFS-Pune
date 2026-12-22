@@ -34,7 +34,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 **Done**
 1. JM Road slice: 600 m, sprint and drift events (22 Dec 2026).
 2. Phone version: touch controls, Full graphics at 60 fps on the S26 (22 Dec 2026).
-3. Open world (checkpoint on the phone 22 Dec 2026, waiting for the user's review): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, 845 shops with lit interiors, 781 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
+3. Open world (checkpoint on the phone 22 Dec 2026, waiting for the user's review): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, about 850 shops with lit interiors, about 700 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
 
 **Planned, in the user's order**
 - Driving feel and handling.
@@ -58,4 +58,6 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **Few materials.** Each new lit material adds to the first visit's wait. Reuse the ones in `src/world/city/materials.js`.
 - **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `sites.json`, then run `node tools/landmarks/build.mjs`.
 - **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `CLEAR` in `tools/build-city.mjs`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
+- **Sources for rebuilding props and signs** are in `data/models/` (about 210 MB, not in git, only on the user's laptop). Rebuild shop interiors one band at a time on a hot laptop: `node tools/build-signs.mjs rooms --bands=0-1`, then `--pack`.
+- **See it before calling it done:** `tools/phonelook.mjs` takes pictures on the phone, `tools/phonerun.mjs` measures speed there. Ask first if the user may be playing.
 - **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.
