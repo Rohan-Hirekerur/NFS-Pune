@@ -41,10 +41,11 @@ The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not s
 ### One file for a tablet
 
 ```sh
-npm run file    # builds, then writes Pune-Underground.html (about 49 MB) to your Downloads folder
+npm run file    # builds, then writes release/Pune-Underground.html (about 49 MB)
+npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 ```
 
-Copy that file to an Android tablet or phone and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: copy the new file over the old one.
+Download [the newest release](https://github.com/Rohan-Hirekerur/NFS-Pune/releases/latest/download/Pune-Underground.html) on an Android tablet or phone and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: download the new one from the same link.
 
 ### Graphics levels
 

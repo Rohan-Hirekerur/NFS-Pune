@@ -1,0 +1,24 @@
+# A pushed version tag becomes a GitHub release with the one-file game attached. Started by `npm run release`.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run file
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
+          gh release create "$GITHUB_REF_NAME" release/Pune-Underground.html --verify-tag --latest --title "Pune Underground ${GITHUB_REF_NAME#v}" --notes-file notes.md

@@ -28,9 +28,9 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **Public website is the goal.** Only openly licensed assets, with credits in `CREDITS.md` and in the game's Credits panel. No real brands or logos on shops, cars or plates. Real street and landmark names are fine. No Google Street View pictures; Wikimedia Commons is fine for reference.
 - **Check looks and speed on the phone only** (Samsung S26, Chrome, over USB). The laptop overheats and drops to about a fifth of its speed. Use it for editing, short Node checks and the dev server.
 - **60 fps on the phone at Full graphics.** Measured budget that holds it: about 1.0 million triangles and 300 draws at 1678×774 with multisampled edges.
-- **It must run on the phone with the laptop off.** `npm run phone:install` stores the whole game on the phone. `npm run file` writes one HTML file to `~/Downloads` that opens in Chrome on any tablet or phone; the user plays from it while work goes on, so refresh it with every version that is good to play.
+- **It must run on the phone with the laptop off.** `npm run phone:install` stores the whole game on the phone. The one-file version opens in Chrome on any tablet or phone. The user picks it up on the tablet from GitHub releases, not from the Downloads folder (asked 22 Dec 2026), so publish every version that is good to play: commit, then `npm run release -- "What changed"`. GitHub tests it, builds it and attaches it.
 - **Never leave a broken version.** The user works within a session limit, so finish and commit one change at a time, and keep the last good build playable.
-- **Commit as you go**, in small commits that say what changed and why. Do not push anywhere unless asked.
+- **Commit as you go**, in small commits that say what changed and why. The repository is public: https://github.com/Rohan-Hirekerur/NFS-Pune. Making a release pushes the commits too; otherwise push only when asked.
 
 ## Milestones
 
