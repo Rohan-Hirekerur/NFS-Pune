@@ -49,13 +49,14 @@ Download [the newest release](https://github.com/Rohan-Hirekerur/NFS-Pune/releas
 
 ### Graphics levels
 
-The menu offers **Full** and **Light**. Computers and strong phones start on Full, other phones on Light. Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
+The menu offers **Full** and **Light**, and on computers also **Ultra**. Computers and strong phones start on Full, other phones on Light. Every level smooths edges in the same way (4x multisampling), so a phone shows what a computer will show. Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
 
-| | Edges | Picture drawn |
-| --- | --- | --- |
-| Full on a computer | Blends earlier frames | 75% of the window, rebuilt to full size |
-| Full on a phone | 4x multisampling, sharper at speed | About 1.3 million pixels, scaled to the screen |
-| Light | 4x multisampling | About 1 million pixels, scaled to the screen |
+| Level | Picture drawn |
+| --- | --- |
+| Ultra (computers) | Up to 8.3 million pixels, at most twice the screen along each side, scaled down |
+| Full on a computer | Every pixel of the screen, up to 4.2 million |
+| Full on a phone | About 1.3 million pixels, scaled to the screen |
+| Light | About 1 million pixels, scaled to the screen |
 
 If the frame rate cannot hold, the game lowers its resolution in steps. Browsers without WebGPU fall back to WebGL 2, which always uses Light.
 
@@ -110,8 +111,8 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe.
 | `src/vehicle/` | The driving model (`physics.js`), the two cars and what makes them differ (`cars.js`) |
 | `src/game/city.js` | Traffic, signals, lanes, contact and road names, with no graphics code |
 | `src/game/race.js` | Race rules and drift scoring from the first version. Not used in free roam, kept for later |
-| `src/render/` | Reflections, temporal upscaling, bloom, speed blur, grading, effects and the baked street lighting |
-| `src/quality.js` | Chooses Full or Light, and WebGPU or WebGL 2 |
+| `src/render/` | Reflections, bloom, speed blur, grading, effects and the baked street lighting |
+| `src/quality.js` | Chooses Ultra, Full or Light, and WebGPU or WebGL 2 |
 | `src/offline.js`, `public/sw.js` | Store the whole game on the device, and update it |
 
 After changing `SITES` in `landmarks.js` or a sign list, run `npm run map` again: the map keeps trees and buildings clear of landmarks, and gives each shop its sign.

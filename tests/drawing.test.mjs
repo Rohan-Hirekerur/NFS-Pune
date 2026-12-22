@@ -24,9 +24,11 @@ test('pictures stay as they are where the chip cannot pack them', async () => {
 });
 
 test('a hot device draws fewer pixels, and gets them back when it has cooled down', () => {
-  const s = new Steady([1, 0.92, 0.85, 0.78]), drive = (seconds, dt) => { const out = []; for (let i = 0; i < seconds * 60; i++) { const v = s.drove(dt); if (v) out.push(v); } return out; };
+  const s = new Steady([1, 0.92, 0.85, 0.78]), drive = (seconds, dt) => { const out = []; for (let t = 0; t < seconds - 0.001; t += dt) { const v = s.drove(dt); if (v) out.push(v); } return out; };
   assert.deepEqual(drive(30, 1 / 60), []); assert.equal(s.rest(), null, 'nothing to win back');
-  const half = []; for (let i = 0; i < 180; i++) { const v = s.drove(i % 2 ? 1 / 40 : 1 / 60); if (v) half.push(v); } assert.deepEqual(half, [0.92]); assert.deepEqual(drive(3, 1 / 30), [0.78], 'two steps at once when far behind'); assert.deepEqual(drive(3, 1 / 30), ['stuck']);
+  const half = []; for (let i = 0; i < 144; i++) { const v = s.drove(i % 2 ? 1 / 40 : 1 / 60); if (v) half.push(v); } assert.deepEqual(half, [0.92]); assert.deepEqual(drive(3, 1 / 30), [0.78], 'two steps at once when far behind'); assert.deepEqual(drive(3, 1 / 30), ['stuck']);
   drive(12, 1 / 60); assert.equal(s.rest(), null, 'not yet'); drive(15, 1 / 60); assert.equal(s.rest(), 0.85); assert.equal(s.rest(), null, 'one step at a time');
   drive(3, 1 / 30); assert.equal(s.steps[s.at], 0.78); drive(27, 1 / 60); assert.equal(s.rest(), null, 'it came back too soon, so it waits longer'); drive(27, 1 / 60); assert.equal(s.rest(), 0.85);
 });
+
+test('a computer that is far too slow gets its size at once, not step by step', () => { const s = new Steady([1, 0.92, 0.85, 0.78, 0.7, 0.62, 0.54, 0.46]); let to = null, t = 0; while (!to && t < 9) { to = s.drove(1 / 18); t += 1 / 18; } assert.equal(to, 0.54); assert.ok(t < 3.2); });
