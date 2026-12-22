@@ -52,7 +52,8 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - [x] No hiss while accelerating (user's request); only nitrous hisses.
 - [x] Rain drops on the paint and glass of the player's car: `rained` in `src/vehicle/car.js`. No measurable cost.
 - [x] **Clouds over the rest of Pune** (22 Dec 2026, asked for by the user): the city map shows every area in its true place, thick clouds where nothing is built, thin clouds over a first draft, and the clouds open when an area is built or finished. Driving in a draft is a little darker, with a road-works board at the top (काम चालू आहे, गैरसोयीबद्दल क्षमस्व). Drafts are now part of the published game. Going to another area reloads the page, because streets are never unloaded.
-- [ ] **Heat.** The phone holds 58 to 60 fps while it is below about 40 °C. At 40.5 °C, charging over USB, it slows itself down and FC Road runs at 45 to 49 fps, the same in versions from before and after the stalls. Next step: spend less without changing the picture, first the 9 to 10 ms of processor time per frame that goes into 300 draws (three.js render bundles for the parts of the city that never change).
+- [x] Road reflections a little weaker (22 Dec 2026, user's request): `shine` in `src/world/city/materials.js`, picked on the phone from four strengths. Weaker than this and the neon goes.
+- [ ] **Heat.** The phone holds 58 to 60 fps while it is below about 40 °C. At 40.5 °C, charging over USB, it slows itself down and FC Road runs at 45 to 49 fps, the same in versions from before and after the stalls. Driven in turn at 41.7 °C, the version with the clouds held 55 fps and the one before it 48, so the clouds cost nothing. Next step: spend less without changing the picture, first the 9 to 10 ms of processor time per frame that goes into 300 draws (three.js render bundles for the parts of the city that never change).
 - **Graphics, next steps the user liked** (asked for 1 to 3 on 22 Dec 2026; drops from step 3 are done). Do them with the heat work, one at a time:
   1. Compressed textures (KTX2, ASTC on the phone). 15 pictures take about 246 MB of graphics memory unpacked, about 62 MB packed. Check signs and normal maps for blocks. The one-file version cannot start module workers.
   2. Real reflections on the car: small surround pictures taken along the roads at load and blended while driving, instead of one fixed night sky.
@@ -60,11 +61,10 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
   - Then: baked soft shadows and shop light on footpaths, light drizzle, and headlight shadows last (the most expensive).
 - Later: bridges you can drive over (Sambhaji Bridge, Bhide Bridge, Balgandharva Bridge are in the map data but outside the driving area), and the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
 
-**Start here next session** (agreed 22 Dec 2026)
-0. Finish the clouds (committed 22 Dec 2026, not released). Tests and build pass, and the map, the jump to Kothrud and the drive there were seen on the phone. Still open: FC Road ran at 52 fps with the phone at 39.5 °C (59 at 38.1 °C before), so measure it again on a cool phone, against the version before if it stays low. Measure Kothrud, open the one-file version once (58 MB) and jump to Kothrud in it, then `npm run release`.
-1. GitHub Pages at https://rohan-hirekerur.github.io/NFS-Pune/ (the user said "later", so confirm first). Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
+**Start here next session** (order agreed 22 Dec 2026)
+1. Heat, with compressed textures: the open item above. Then the other graphics steps.
 2. Refine Kothrud together from `areas/kothrud/todo.md`, then set `"ready": true`.
-3. Heat together with compressed textures, then the other graphics steps above.
+- **On hold (user, 22 Dec 2026): GitHub Pages** at https://rohan-hirekerur.github.io/NFS-Pune/. Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
 
 **Planned, in the user's order**
 - Driving feel and handling.
