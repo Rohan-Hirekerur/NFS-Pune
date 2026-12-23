@@ -22,6 +22,7 @@ const EMPTY = {
   clear: [],
   widths: {},
   shops: {},
+  chosen: { shops: [] },
   paved: [],
   lanes: [],
   find: [],
@@ -42,13 +43,15 @@ export function readArea(id) {
   if (!fs.existsSync(areaFile(id)))
     throw new Error(`There is no area "${id}" yet. Make it with: npm run area -- "Its name"`);
   const D = dataDir(id),
-    a = JSON.parse(fs.readFileSync(areaFile(id), 'utf8'));
+    a = JSON.parse(fs.readFileSync(areaFile(id), 'utf8')),
+    own = new URL(`areas/${id}/shops.json`, ROOT); // boards chosen by hand, shop by shop
   return {
     ...EMPTY,
     raw: { osm: `${D}osm.json`, terrain: `${D}terrain`, heights: `${D}heights` },
     out: `${gameDir(id)}map`,
     ...a,
     id,
+    ...(fs.existsSync(own) && { chosen: JSON.parse(fs.readFileSync(own, 'utf8')) }),
     special: { ...EMPTY.special, ...a.special },
   };
 }

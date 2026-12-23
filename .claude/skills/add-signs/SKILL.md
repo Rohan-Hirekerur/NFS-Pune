@@ -7,12 +7,13 @@ description: Write and paint shop boards, parody brands, house notices, Puneri p
 
 What is written on the city is what the user enjoys most, so they take part in this one.
 
-1. **Write more than needed,** in the form the lists in `tools/city/brands.mjs` have: `HEROES` for twins of known shops (found by the name on the map), `SIGNS`/`GENERIC` for ordinary ones, `HOUSES` and `PATYA` for name plates and notices, `ROADS` for road boards. A shop board also needs a drawing of its own in `tools/build-signs.mjs`, in the same order as `SIGNS`: start from one of the same style.
+1. **Write more than needed.** New shop boards go into `tools/city/street.mjs`, one line each: texts, colours, material (`on`), layout (`lay`), emblem, typefaces. No drawing is needed; a famous one can have its own (`draw`). `of` is the real name on the map whose twin it is. New emblems go to the end of the same file. The older lists in `tools/city/brands.mjs` are what the script deals out to drafts, each with a drawing in `tools/build-signs.mjs`; there are also `HOUSES` and `PATYA` for name plates and notices and `ROADS` for road boards.
    - Marathi first, English second. Dry, short, a little rude, as on a door in the peths. No politics, religion, caste or real people.
-   - A private business becomes an invented one of the same kind in the same spot. Its name, colours and emblem must not be a copy. Public places and streets keep their real name.
+   - A private business becomes an invented one of the same kind in the same spot. A famous one keeps its colours and nearly its name (Gitale, FoodLuck), so that people know it at once; the emblem is our own. Find out what the real board looks like before painting: memory was wrong for Goodluck, Vaishali and Roopali. No jokes about hygiene or quality at a real place. Public places and streets keep their real name.
    - Check every Marathi line twice: spelling, vowel signs, and numerals in Devanagari.
 2. **Let the user choose** from a short list, each line with its meaning in English, and leave room for lines of their own. Small fillers do not need asking.
 3. **Paint and look:** `node tools/build-signs.mjs signs --only=3,14 --png=<folder>` paints single ones to look at; `signs`, `boards`, `roads` or `rooms` without `--only` packs the sheets. Look for broken conjuncts, wrong digits and text that runs over the edge. Show the user the sheet.
-4. **Into the city:** `npm run map`, which gives each shop its board.
+   The sheet has 210 places and all are taken. A new board replaces one, or `SIGN_ROWS` grows, but 8192 pixels is as high as graphics chips are sure to take.
+4. **Into the city:** `npm run map`, which gives each shop its board and lists every shopfront in `data/areas/<id>/shopfronts.json` (x, z, street, board, real name). For a main street choose them by hand from that list, into `areas/<id>/shops.json`: classes and copy shops near a college, showrooms and sarees on JM Road, and the same board never twice within sight. `tests/shops.test.mjs` checks it in a second.
 5. **On the phone** (skill `phone-test`): readable from a moving car, and in its colours on the wet road.
 6. Skill `finish-change`.

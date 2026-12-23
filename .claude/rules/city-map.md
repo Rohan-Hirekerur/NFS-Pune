@@ -16,6 +16,8 @@ paths:
 - **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `tools/landmarks/sites.json`, then run `node tools/landmarks/build.mjs`. A test fails when it is out of date.
 - **`public/areas/index.json` is generated** from `areas/*/area.json` and the built maps, by `npm run area` and `npm run map`. Start places and the names of areas are in `area.json`, not in the code.
 - **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
+- **Shop boards chosen by hand** are in `areas/<id>/shops.json`, laid over what the script dealt out. They change names, never where shops are. Dealing shops out differently in `tools/build-city.mjs` moves trees, people and parked scooters too, because everything draws on one row of random numbers.
+- **The order of the boards is their place on the sheet.** Add new ones at the end of `tools/city/street.mjs`, or replace one, then paint the sheet and rebuild the map together. Kothrud's map has the numbers of the older boards in it.
 - **The tools know no area by name.** What is special goes into `area.json`; what the script cannot do goes on the to-do list. A test checks it.
 - **A change to `tools/build-city.mjs` for drafts must leave today's map the same:** run `npm run map` and see that git shows no change in `public/map/`.
 - **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `areas/deccan/area.json`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.

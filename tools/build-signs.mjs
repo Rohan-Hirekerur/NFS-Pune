@@ -4,6 +4,7 @@
 // The same file runs twice: in Node (downloads, server, encoding) and as a module in one headless Chrome page (drawing).
 // Every name and emblem is invented. Fonts (SIL OFL) and models are fetched once into $PUNE_DL.
 import { SIGNS, ROOMS, HOUSES, PATYA, ROADS } from './city/brands.mjs';
+import { STREET, painters, emblems } from './city/street.mjs';
 const inNode = typeof window === 'undefined';
 const FONTS = {
   // alias: Google Fonts query
@@ -885,7 +886,7 @@ const LOGO = {
   est: (c) =>
     C(50, 50, 47, `fill="none" stroke="${c}" stroke-width="3.500"`) +
     C(50, 50, 41, `fill="none" stroke="${c}" stroke-width="1.500"`) +
-    arcT('कॅफे बेस्ट लक · पुणे', 50, 50, 30.5, 0, { f: 'mukta8', fs: 10, c }) +
+    arcT('कॅफे फूडलक · पुणे', 50, 50, 30.5, 0, { f: 'mukta8', fs: 10, c }) +
     arcT('बन मस्का · चहा', 50, 50, 38, 180, { f: 'mukta8', fs: 10, c, in: 1 }) +
     T('स्थापना', [28, 34, 44, 12], { f: 'mukta8', c }) +
     T('१९३५', [23, 48, 54, 21], { f: 'rozha', c }),
@@ -1353,9 +1354,9 @@ function logoSheet() {
   return `<svg width="${n * s}" height="${Math.ceil(k.length / n) * s}" xmlns="http://www.w3.org/2000/svg">${k.map((v, i) => rect((i % n) * s, Math.floor(i / n) * s, s, s, `fill="${pick(['#0b5d3b', '#8c1119', '#1b4da1', '#333'])}"`) + L(v, (i % n) * s + 15, Math.floor(i / n) * s + 12, 116, '#ffffff') + `<text x="${(i % n) * s + 4}" y="${Math.floor(i / n) * s + 146}" font-size="12" fill="#fff" font-family="monospace">${v}</text>`).join('')}</svg>`;
 }
 
-/* ------------------------------------------------------------------ the 101 shop boards */
+/* ------------------------------------------------------------------ the shop boards: 101 here, the hand-picked ones of the streets in city/street.mjs */
 const CW = 4096 / 5,
-  CH = 4096 / 21;
+  CH = 8192 / 42;
 // Marathi above English in one box; r = share of the height that goes to Marathi
 const two = (m, e, [x, y, w, h], o = {}) => {
   const g = o.g ?? 16,
@@ -1633,62 +1634,80 @@ const B = [
           ) + tag(t, 621 + (i % 2) * 86, 47 + (i >> 1) * 78, 58, 22, '#fff', 'mukta8'),
       )
       .join(''),
+  // red with white raised letters, as over the real corner
   (s, w, h) =>
-    S.enamel(w, h, s.bg, { line: '#e9c878' }) +
-    L('est', 34, 28, 138, '#ffe9b0') +
-    T(s.mr, [196, 28, 440, 86], { f: 'rozha', fx: block('#ffe9b0', '#2e0404', 6), a: 'l' }) +
-    T(s.en, [196, 126, 440, 38], { f: 'cinzel', fx: block('#ffe9b0', '#2e0404', 2), a: 'l', ls: 0.06 }) +
-    list(['बन मस्का', 'डबल ऑम्लेट', 'इराणी चहा'], 662, 36, 122, 23, 32, '#ffd98a', 'mukta8') +
-    tag('पंख्याखाली', 662, 128, 122, 20, '#ffffff', 'mukta6') +
-    tag('गर्दी करू नये', 662, 150, 122, 20, '#ffffff', 'mukta6') +
-    age(w, h, 0.9, 1),
+    S.acp(w, h, s.bg, { seams: 3, wo: 0.35 }) +
+    L('est', 28, 26, 142, '#ffffff') +
+    T(s.mr, [196, 20, 430, 100], { f: 'anek8', fx: channel('#ffffff', '#8a0d16', 7), a: 'l' }) +
+    T(s.en, [198, 134, 250, 30], { f: 'raj', c: '#ffffff', a: 'l', ls: 0.08 }) +
+    tag('सन १९३५ पासून गर्दी', 462, 136, 170, 26, '#ffe9c4', 'mukta6', 'l') +
+    rect(648, 26, 3, 142, 'fill="#ffffff" opacity=".55"') +
+    list(
+      ['बन मस्का', 'इराणी चहा', 'डबल ऑम्लेट', 'गर्दी करू नये'],
+      666,
+      28,
+      128,
+      25,
+      37,
+      ['#fff', '#fff', '#fff', '#ffe14d'],
+      'mukta8',
+    ),
+  // white with dark green letters, scrolls, a tiled roof and striped parasols above
   (s, w, h) =>
-    S.acp(w, h, s.bg, { seams: 3, wo: 0.5 }) +
-    L('lotus', 34, 22, 142) +
-    two(s.mr, s.en, [206, 22, 420, 130], {
-      fm: 'nsd8',
-      fe: 'cinzel',
-      xm: metal('gold', 5),
-      xe: sticker('#fff3c4'),
-      r: 0.68,
-      ls: 0.14,
+    S.enamel(w, h, s.bg, { line: 0 }) +
+    times(16, (i) => rect(i * 52 - 3, -3, 27, 22, 'fill="#2f6fb0"') + rect(i * 52 + 23, -3, 27, 22, 'fill="#ffffff"')) +
+    times(33, (i) => C(i * 26 + 10, 19, 13, `fill="${i % 2 ? '#ffffff' : '#2f6fb0'}"`)) +
+    rect(-3, h - 16, w + 6, 20, 'fill="#b8454f"') +
+    times(42, (i) => P(`M${i * 20} ${h - 16}v20`, 'stroke="#7a2630" stroke-width="2.5"')) +
+    L('lotus', 34, 42, 118) +
+    scroll(176, 44, 0.9, s.fg) +
+    scroll(626, 44, 0.9, s.fg, -1) +
+    T(s.en, [250, 44, 304, 78], { f: 'laila', fx: channel(s.fg, '#0c3a22', 4), ls: 0.02 }) +
+    T(s.mr, [300, 130, 200, 40], { f: 'baloo8', c: s.fg }) +
+    veg(652, 48, 22) +
+    tag('शुद्ध शाकाहारी', 682, 48, 116, 23, s.fg, 'mukta8', 'l') +
+    list(['एस.पी.डी.पी.', 'फिल्टर कॉफी', 'रांग इथून सुरू'], 652, 82, 144, 24, 30, [s.fg, s.fg, '#b8343f'], 'mukta8', 'l'),
+  // white with a maroon script, and the name once more in pink neon in front of a fan
+  (s, w, h) =>
+    S.enamel(w, h, s.bg, { line: s.fg, line2: '#d8b8a0' }) +
+    times(9, (i) => {
+      const a = ((i - 4) * 19 - 90) * (Math.PI / 180);
+      return P(
+        `M132 168L${R(132 + Math.cos(a) * 118)} ${R(168 + Math.sin(a) * 118)}`,
+        'stroke="#8a7a74" stroke-width="3"',
+      );
     }) +
-    veg(668, 34, 24) +
-    tag('शुद्ध शाकाहारी', 700, 34, 94, 24, '#fff3c4', 'mukta8', 'l') +
-    list(['एस.पी.डी.पी.', 'मैसूर मसाला', 'फिल्टर कॉफी'], 668, 74, 126, 22, 30, '#fff', 'mukta6', 'l') +
-    tag('कृपया रांगेत उभे राहावे. तुम्ही कोणीही असा.', 206, 162, 420, 20, '#f0c65a', 'mukta6'),
-  (s, w, h) =>
-    S.wood(w, h, '#5e1a14', { planks: 1 }) +
-    rect(14, 14, w - 28, h - 28, 'fill="none" stroke="url(#gold)" stroke-width="3"') +
-    L('diya', 34, 22, 140) +
-    two(s.mr, s.en, [204, 28, 410, 126], {
-      fm: 'vesper',
-      fe: 'cinzel',
-      xm: metal('gold', 6),
-      xe: metal('gold', 2),
-      r: 0.7,
-      ls: 0.2,
-    }) +
-    veg(650, 38, 24) +
-    tag('शुद्ध शाकाहारी', 682, 38, 106, 24, '#ffe9b0', 'mukta8', 'l') +
-    tag('टेबल शेअर करावे लागेल.', 650, 78, 138, 22, '#ffe9b0', 'mukta6') +
-    tag('लागेलच.', 650, 106, 138, 27, '#ffb14a', 'kalam') +
-    tag('सन १९६८', 650, 144, 138, 21, '#ffe9b0', 'mukta6'),
-  (s, w, h) =>
-    S.flex(w, h, '#ffd24a', '#f2a417', { rays: 0.22, rx: 0.15 }) +
-    L('idli', 20, 18, 166) +
-    T(s.mr, [204, 18, 420, 106], { f: 'baloo8', fx: outblock('#a30f14', '#fff', 8, '#5a0606', 5), a: 'l' }) +
-    T(s.en, [204, 134, 420, 40], { f: 'right', fx: outl('#7a1010', '#fff', 5), a: 'l', ls: 0.08 }) +
-    rect(646, 28, 150, 138, 'rx="10" fill="#0f6b34"') +
-    list(['सांबार: पुन्हा मिळेल', 'चटणी: विचार करू', 'वाटी: परत द्यावी'], 656, 42, 130, 26, 40, '#fff', 'mukta8') +
-    S.flexover(w, h),
+    P('M20 128A118 118 0 0 1 244 128M58 140A80 80 0 0 1 206 140', 'fill="none" stroke="#8a7a74" stroke-width="3"') +
+    rect(34, 92, 196, 66, 'rx="8" fill="#2a0c18"') +
+    T(s.mr, [46, 98, 172, 54], { f: 'baloo8', fx: neon('#ff5aa8', 3.6) }) +
+    T('Rooperi', [262, 22, 350, 110], { f: 'pacifico', fx: channel(s.fg, '#2e0a16', 4) }) +
+    tag('सन १९६८ · दाक्षिणात्य पदार्थ', 270, 142, 340, 26, s.fg, 'mukta6') +
+    veg(640, 34, 22) +
+    tag('शुद्ध शाकाहारी', 670, 34, 120, 23, s.fg, 'mukta8', 'l') +
+    tag('टेबल शेअर करावे लागेल.', 640, 78, 152, 24, s.fg, 'mukta6') +
+    tag('लागेलच.', 640, 112, 152, 38, '#c2185b', 'kalam'),
+  // orange thin round letters on white, all small
   (s, w, h) =>
     S.box(w, h, s.bg, { tubes: 5 }) +
-    L('pot', 22, 32, 128) +
-    T(s.mr, [168, 24, 630, 88], { f: 'mukta8', fx: outl('#fff', '#7a0a12', 6), a: 'l' }) +
-    strip(s.en, 168, 124, 300, 44, '#ffd21a', '#a80d18') +
-    tag('आमची कोठेही शाखा नाही.', 486, 124, 308, 28, '#fff', 'mukta8', 'l') +
-    tag('स्थापना १९३९', 486, 158, 200, 16, '#ffd9a8', 'mukta6', 'l'),
+    L('idli', 22, 20, 156) +
+    T('idlishwar', [200, 20, 420, 96], {
+      f: 'jost',
+      fx: [[0, 0, `fill="${s.fg}" stroke="${s.fg}" stroke-width="2.6"`]],
+      a: 'l',
+      ls: 0.01,
+    }) +
+    T(s.mr, [202, 126, 220, 44], { f: 'baloo8', c: s.fg, a: 'l' }) +
+    tag('ओट्यावर बसा.', 440, 134, 180, 28, '#4a3a2a', 'kalam', 'l') +
+    rect(646, 24, 150, 146, `rx="10" fill="${s.fg}"`) +
+    list(['सांबार: पुन्हा मिळेल', 'चटणी: विचार करू', 'वाटी: परत द्यावी'], 656, 40, 130, 26, 42, '#fff', 'mukta8'),
+  (s, w, h) =>
+    S.box(w, h, s.bg, { tubes: 5, fr: '#ffc40c', ft: 12 }) +
+    L('pot', 26, 36, 122) +
+    T(s.mr, [168, 26, 624, 84], { f: 'mukta8', fx: outl('#fff', '#7a0a12', 6), a: 'l' }) +
+    T('Gitalé BANDHU', [168, 126, 250, 40], { f: 'play', c: '#ffd21a', a: 'l' }) +
+    strip('दुपारी १ ते ४ बंद', 436, 124, 172, 44, '#ffd21a', '#a80d18') +
+    tag('आमची कोठेही', 622, 124, 172, 21, '#fff', 'mukta8', 'l') +
+    tag('शाखा नाही.', 622, 148, 172, 21, '#fff', 'mukta8', 'l'),
   (s, w, h) =>
     S.wood(w, h, '#3c1712', { planks: 1, wash: 5 }) +
     T(s.en, [60, 30, w - 120, 88], { f: 'playi', fx: metal('rose', 5, '#4a2018'), ls: 0.16 }) +
@@ -2668,6 +2687,56 @@ const B = [
     }) +
     list(['दंड · बैठका · मुद्गल', 'दूध ₹४० · बदाम ₹१०', 'आरसा मोफत'], 624, 38, 168, 27, 36, '#fff'),
 ];
+// what the boards in city/street.mjs are drawn with
+const KIT = {
+  T,
+  S,
+  L,
+  R,
+  C,
+  P,
+  E,
+  rect,
+  full,
+  two,
+  tag,
+  strip,
+  list,
+  chip,
+  burst,
+  veg,
+  nonveg,
+  toran,
+  corners,
+  ticker,
+  age,
+  nimbu,
+  kites,
+  tee,
+  flower,
+  bulbs,
+  gecko,
+  pagdi,
+  times,
+  rnd,
+  pick,
+  litl,
+  channel,
+  haloed,
+  neon,
+  neonfill,
+  metal,
+  sticker,
+  outl,
+  outblock,
+  block,
+  flat,
+  dark,
+  lite,
+  mix,
+  lum,
+};
+Object.assign(LOGO, emblems(KIT));
 // near-white boards would burn out under the game's sign lamps, so they are painted a step darker
 const calm = (c) => {
   const l = /^#/.test(c ?? '') ? lum(c) : 0;
@@ -2685,6 +2754,7 @@ const SHEET = (n, k, cell) =>
   `<div style="position:relative;width:${CW * k * 2}px;height:${CH * k * Math.ceil(n.length / 2)}px;background:#222">${n.map((i, j) => cell(i, (j % 2) * CW * k, (j >> 1) * CH * k, k)).join('')}</div>`;
 // The atlas is drawn in bands of a few rows, so that one Chrome screenshot stays small.
 function signs(o = {}) {
+  if (B.length < SIGNS.length) B.push(...painters(KIT, STREET));
   if (B.length !== SIGNS.length) throw Error(`${B.length} boards for ${SIGNS.length} signs`);
   const cell = (i, x, y, k = 1) => {
     seed = 1000 + i * 7919;
@@ -2704,8 +2774,8 @@ function signs(o = {}) {
     w: 4096,
     h: y1 - y0,
     W: 4096,
-    H: 4096,
-    bands: 8,
+    H: 8192,
+    bands: 16,
     out: 'public/tex/signs.webp',
     html:
       DEFS() +
@@ -6534,7 +6604,7 @@ async function main() {
     return [r, await p.screenshot({ timeout: 100000 })];
   };
   // A big atlas is made in bands (--bands=0-2 renders only those); --pack joins what is on disk.
-  const BIG = { signs: [4096, 4096, 8], boards: [4096, 2048, 4], rooms: [4096, 2048, 16] };
+  const BIG = { signs: [4096, 8192, 16], boards: [4096, 2048, 4], rooms: [4096, 2048, 16] };
   try {
     await p.goto(`http://localhost:${srv.address().port}/`);
     await p.waitForFunction('window.ready');

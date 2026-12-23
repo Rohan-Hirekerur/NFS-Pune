@@ -9,7 +9,19 @@ import earcut from 'earcut';
 import { SITES as ALL_SITES } from '../src/world/city/landmarks.js';
 import * as Auto from './area/auto.mjs';
 import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, ROOT } from './area/world.mjs';
-import { signFor, isHero, KIND, fillerSign, SIGNS, roomOf, ROADS, HOUSES, PATYA } from './city/brands.mjs';
+import {
+  signFor,
+  isHero,
+  KIND,
+  fillerSign,
+  SIGNS,
+  roomOf,
+  twinOf,
+  boardOf,
+  ROADS,
+  HOUSES,
+  PATYA,
+} from './city/brands.mjs';
 const T0 = Date.now(),
   ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--')),
   ID = process.argv.find((a) => a.startsWith('--area='))?.slice(7) ?? 'deccan',
@@ -949,11 +961,23 @@ for (const [, q, u] of wanted)
       if (!seen.has(u.s)) break;
     }
     seen.add(u.s);
-    u.poi = 1;
+    u.poi = q.name;
     matched++;
   }
+// Boards chosen by hand, areas/<id>/shops.json. They change what a shop is called, never where shops are, so the rest of the city stays as it was.
+const chosen = new Map();
+for (const [x, z, id] of A.chosen.shops) {
+  const u = units.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)),
+    s = boardOf(id);
+  if (s < 0) throw Error(`areas/${ID}/shops.json: there is no board "${id}"`);
+  if (Math.hypot(u.x - x, u.z - z) > 1 || chosen.has(u))
+    throw Error(`areas/${ID}/shops.json: no shopfront for "${id}" at ${x}, ${z}`);
+  chosen.set(u, s);
+}
+const boardFor = (u) => chosen.get(u) ?? (twinOf(u.poi) >= 0 ? twinOf(u.poi) : u.s);
 const street = (f) => (A.shops[f.name] ? A.shops[f.name] : f.imp === 0 ? 'jm' : f.imp === 1 ? 'mid' : 'lane');
 let shopCount = 0;
+const shopList = []; // every shopfront, for choosing boards by hand
 for (const f of fronts) {
   const has = f.u.some((u) => u.s >= 0),
     P = f.b.k || f.b.a > 5200 ? 0 : { fc: 0.97, jm: 0.94, mid: has ? 0.75 : 0.42, lane: has ? 0.35 : 0.07 }[street(f)],
@@ -975,7 +999,10 @@ for (const f of fronts) {
     f.b.shop = 1;
     const open = u.poi ? rnd() < 0.96 : rnd() < 0.8;
     u.o = open ? 1 : 0;
-    f.b.f.push([f.i, u.k, f.u.length, u.s, roomOf(SIGNS[u.s].cat), u.o, f.imp]);
+    const s = boardFor(u);
+    chosen.delete(u);
+    shopList.push([r2(u.x), r2(u.z), f.name ?? '', SIGNS[s].id ?? SIGNS[s].en, u.poi ?? '']);
+    f.b.f.push([f.i, u.k, f.u.length, s, roomOf(SIGNS[s].cat), SIGNS[s].generic || SIGNS[s].filler ? u.o : 1, f.imp]); // a famous place is never found shut
     for (let k = 0.5; k < 9; k += 1)
       for (let l = -3; l <= 3; l++) {
         const c = cellAt(u.x + f.nx * k - f.nz * l, u.z + f.nz * k + f.nx * l);
@@ -983,6 +1010,8 @@ for (const f of fronts) {
       }
   }
 }
+
+if (chosen.size) throw Error(`areas/${ID}/shops.json: ${chosen.size} boards for shopfronts that are empty`);
 
 // --- where things stand. `block` keeps them from overlapping.
 const taken = new Map(),
@@ -1950,11 +1979,15 @@ const map = {
   landmarks: landmarks.map((l) => ({ ...l, x: r2(l.x), z: r2(l.z), h: r2(l.h), y: r2(ground(l.x, l.z)) })),
   houses: HOUSES.length,
   patya: PATYA.length,
+  upstairs: A.chosen.upstairs?.map(boardOf),
   tiles: outTiles,
 };
 fs.mkdirSync(new URL('.', raw(A.out)), { recursive: true });
 fs.writeFileSync(raw(`${A.out}.json`), JSON.stringify(map));
 fs.writeFileSync(raw(`${A.out}.bin`), Buffer.concat(chunks));
+
+fs.mkdirSync(raw(dataDir(ID)), { recursive: true });
+fs.writeFileSync(raw(`${dataDir(ID)}shopfronts.json`), JSON.stringify(shopList).replaceAll('],[', '],\n['));
 
 // --- top-down preview for checking by eye
 if (ARGS[0]) {

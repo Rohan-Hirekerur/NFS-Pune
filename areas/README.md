@@ -13,6 +13,7 @@ npm run check -- --area=kothrud            # speed and pictures on the phone
 ```
 
 - `area.json`: the settings, edited by hand. The script writes it once and does not change it afterwards.
+- `shops.json`: boards chosen by hand, shop by shop (below). Optional.
 - `todo.md`: what the script could not build or had to guess. Tick items and write notes: both stay when it is written again.
 - `public/areas/<id>/`: the built map, about 6 MB, as the game loads it. In git, because the published game is built from there.
 - `public/areas/index.json`: the list of all areas for the menu and the city map. A test fails when it is out of date.
@@ -34,6 +35,15 @@ All areas share one origin (JM Road at Sambhaji Park), one height above the sea 
 5. **Open it:** `"ready": true`. A test refuses this while the key places are not ticked.
 
 **One rule:** the tools must not know any area by name. If something is special about one area, it goes into its `area.json`. If the script cannot do it, it goes on the to-do list.
+
+## Shops chosen by hand
+
+The script gives every shop a board: the twin of a famous one if the map knows its name, otherwise any that fits. That repeats itself, so the main streets of a finished area are chosen by hand in `shops.json`:
+
+- `shops`: `[x, z, "board"]`, one for each shopfront. The board is the `id` in `tools/city/street.mjs`, or the English line of one in `tools/city/brands.mjs`.
+- `upstairs`: the boards that may hang over the shops, such as classes and clinics.
+
+`data/areas/<id>/shopfronts.json` lists all shopfronts after `npm run map` or `npm run area`: x, z, street, board, real name. A place without a shop, or a board that does not exist, stops the build and says which.
 
 ## Fields of area.json
 

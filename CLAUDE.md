@@ -17,8 +17,10 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 ## The user's taste
 
 - **Quality is never traded away.** Not for the laptop, not for speed of delivery. Find savings that leave the picture the same.
-- **The more curated for Pune, the better.** What they praised most: Marathi name plates, Bal Gandharva Ranga Mandir, and "other touches like that". Marathi comes first on signs, English second. Dry Puneri humour is welcome (rude house notices, "bun maska at Cafe Best Luck").
+- **The more curated for Pune, the better.** What they praised most: Marathi name plates, Bal Gandharva Ranga Mandir, and "other touches like that". Marathi comes first on signs, English second. Dry Puneri humour is welcome (rude house notices, "bun maska at Cafe FoodLuck").
 - **Parody shops, placed from map data.** A real shop becomes an invented one of the same kind in the same spot: a Nike store becomes "Check Sports" with a check mark, Starbucks becomes "Starpaisa".
+- **Famous places must be recognised at once** (user, 23 Dec 2026): "make it more obvious in terms of names and colors, for example how bilseri does with bisleri. Colors same, slightly different name and logo". Their own examples: Gitale for Chitale, FoodLuck Cafe for Goodluck. So look up what the real board looks like first, keep its colours, change the name by one sound, and draw our own emblem.
+- **No repeating shops.** Who hangs where on a main street is chosen by hand while refining an area, "not a part of automation script": `areas/<id>/shops.json`. JM Road and FC Road are done.
 - **Music: upbeat, street and Indian** (user, 23 Dec 2026). Marathi house with rap, dhol-tasha with something to accompany it, in the menus too. Not lo-fi, and nothing that "feels too western". "Dhol and tasha together set a melody": the familiar beat must be recognisable, with the new tune on top. `docs/music.md`.
 - **Two ways to drive** (user, 23 Dec 2026): "an option in the gameplay settings to select between arcade and realistic driving modes. This will be available only in free roam." Arcade like the street racers this game follows, realistic like a console simulation that stays playable on a controller. "Also add controls per car like grip/traction control, drift etc".
 - **Use good free 3D models** wherever they fit, instead of generating everything.

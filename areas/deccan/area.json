@@ -9,8 +9,8 @@
   "box": {"x0":-920,"z0":-900,"x1":704,"z1":804},
   "play": [[-505,-780],[-345,-790],[-300,-735],[-150,-690],[30,-675],[160,-625],[330,-545],[470,-790],[585,-765],[450,-520],[370,-390],[300,-285],[325,-150],[205,-160],[95,25],[10,95],[-55,190],[-100,330],[-205,470],[-255,600],[-375,672],[-480,706],[-520,640],[-500,440],[-560,250],[-600,20],[-612,-222],[-764,-236],[-778,-290],[-762,-350],[-772,-420],[-758,-484],[-640,-474],[-585,-470],[-535,-650]],
   "places": [
-    {"id":"goodluck","mr":"गुडलक चौक","en":"Goodluck Chowk","line":"Bun maska at Cafe Best Luck, then a red light","x":-481.8,"z":404.2,"h":-1.804},
-    {"id":"fcroad","mr":"फर्ग्युसन रस्ता","en":"FC Road","line":"Dosa queues at Vaijayanti, college gate ahead","x":-557.8,"z":-59.4,"h":-1.678},
+    {"id":"goodluck","mr":"गुडलक चौक","en":"Goodluck Chowk","line":"Bun maska at Cafe FoodLuck, then a red light","x":-481.8,"z":404.2,"h":-1.804},
+    {"id":"fcroad","mr":"फर्ग्युसन रस्ता","en":"FC Road","line":"Dosa queues at Vaishakhi, college gate ahead","x":-557.8,"z":-59.4,"h":-1.678},
     {"id":"balgandharva","mr":"बालगंधर्व","en":"Balgandharva","line":"JM Road, and the third bell has already rung","x":231.6,"z":-306.2,"h":2.081},
     {"id":"sambhaji","mr":"संभाजी उद्यान","en":"Sambhaji Park","line":"Halfway down JM Road, under the old trees","x":27.7,"z":-43.7,"h":2.231},
     {"id":"deccan","mr":"डेक्कन","en":"Deccan","line":"Where JM Road ends and FC Road begins","x":-433.6,"z":603.4,"h":-1.822},

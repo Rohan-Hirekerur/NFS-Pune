@@ -1,3 +1,4 @@
+import { STREET } from './street.mjs';
 // Shop names for the game. Real businesses in the map data only decide where a shop is and what it sells; what is painted on the board is invented here.
 // [pattern on the real name, category, Marathi line, English line, background, ink, logo, style]
 export const HEROES = [
@@ -14,14 +15,14 @@ export const HEROES = [
   [/^Mad Over/i, 'bakery', 'वडा वेडे', 'MAD OVER VADA', '#ff5a9d', '#ffffff', 'ring', 'round'],
   [/^Barbeque/i, 'restaurant', 'चुलीवर नेशन', 'CHULIVAR NATION', '#1a1512', '#ff7a1a', 'fire', 'heavy'],
   [/^Naturals/i, 'icecream', 'नैसर्गिक आईस्क्रीम', 'NAISARGIK', '#f7f3e6', '#2f7d32', 'leaf', 'serif'],
-  [/^Cafe Good Luck/i, 'irani', 'कॅफे बेस्ट लक', 'CAFE BEST LUCK', '#7a1414', '#ffe9b0', 'est', 'serif'],
-  [/^Vaishali/i, 'udupi', 'वैजयंती', 'VAIJAYANTI', '#0f5a34', '#fff3c4', 'lotus', 'serif'],
-  [/^Roopali/i, 'udupi', 'दीपाली', 'DEEPALI', '#8f1d1d', '#ffe9b0', 'diya', 'serif'],
-  [/^Wadeshwar/i, 'udupi', 'इडलीश्वर', 'IDLISHWAR', '#f2b417', '#7a1010', 'idli', 'heavy'],
-  [/^Chitale/i, 'sweets', 'चविष्ट बंधू मिठाईवाले', 'दुपारी १ ते ४ बंद', '#d11f2a', '#ffffff', 'pot', 'serif'],
+  [/^Cafe Good Luck/i, 'irani', 'कॅफे फूडलक', 'CAFE FOODLUCK', '#e0212d', '#ffffff', 'est', 'serif'],
+  [/^Vaishali/i, 'udupi', 'वैशाखी', 'VAISHAKHI', '#f4f4f0', '#1f6b45', 'lotus', 'serif'],
+  [/^Roopali/i, 'udupi', 'रूपेरी', 'ROOPERI', '#f6f2ec', '#6e1f33', 'diya', 'serif'],
+  [/^Wadeshwar/i, 'udupi', 'इडलीश्वर', 'IDLISHWAR', '#fbf8f2', '#f0801c', 'idli', 'heavy'],
+  [/^Chitale/i, 'sweets', 'गितळे बंधू मिठाईवाले', 'GITALE BANDHU MITHAIWALE', '#e0182a', '#ffffff', 'pot', 'serif'],
   [/^Raymond/i, 'clothes', 'राजमंड', 'RAJMOND', '#8c1119', '#ffffff', '', 'serif'],
   [/Benetton/i, 'clothes', '', 'UNITED COLOURS OF SHANIWAR', '#0a8f3c', '#ffffff', '', 'sans'],
-  [/^Bata$/i, 'shoes', 'पायताण', 'Paytaan', '#d1101f', '#ffffff', '', 'script'],
+  [/^Bata$/i, 'shoes', 'बटाटा', 'Batata', '#d1101f', '#ffffff', '', 'script'],
   [/^Blackberrys/i, 'clothes', 'जांभूळ मेन्सवेअर', 'JAMBHUL', '#1b1026', '#e9dcff', 'dots', 'sans'],
   [/^Samsonite/i, 'bags', 'सामान नाईट', 'SAMAAN NITE', '#111827', '#ffffff', 'bag', 'sans'],
   [/^Allen Solly/i, 'clothes', '', 'Anna Solly', '#f4f1ea', '#b3202a', '', 'serif'],
@@ -68,7 +69,7 @@ export const HEROES = [
   [/^Indian Overseas/i, 'bank', 'इंडियन अंडरग्राउंड बँक', 'INDIAN UNDERGROUND BANK', '#17407f', '#ffffff', 'coin', 'sans'],
   [/Bank|बँक|सोसायटी|एक्झिक्युटर/i, 'bank', 'मुठा सहकारी बँक', 'MUTHA CO-OP BANK LTD.', '#f2f5fa', '#12489c', 'coin', 'sans'],
   [/^Thomas Cook/i, 'office', 'थॉमस आचारी ट्रॅव्हल्स', 'THOMAS AACHARI TRAVELS', '#0a2f6b', '#ffd21a', 'globe', 'serif'],
-  [/^Joshi Wad/i, 'fastfood', 'कुलकर्णी वडेवाले', 'KULKARNI WADEWALE', '#ffcf1a', '#b00f16', 'vada', 'heavy'],
+  [/^Joshi Wad/i, 'fastfood', 'जोशीले वडेवाले', 'JOSHILE WADEWALE', '#ffcf1a', '#b00f16', 'vada', 'heavy'],
   [/^Jumbo King/i, 'fastfood', 'जम्बो राजा वडापाव', 'JUMBO RAJA', '#ffc20e', '#5a0f0f', 'crown', 'heavy'],
   [/^Venky/i, 'fastfood', 'कोंबडी एक्सप्रेस', 'KOMBDI XPRESS', '#e3131b', '#ffffff', 'hen', 'italic'],
   [/^R Deccan/i, 'cinema', 'मध्यंतर टॉकीज', 'MADHYANTAR TALKIES', '#1a0b2e', '#ffcf5a', 'film', 'heavy'],
@@ -154,7 +155,12 @@ export const GENERIC = [
 export const SIGNS = [
   ...HEROES.map(([, cat, mr, en, bg, fg, logo, style]) => ({ cat, mr, en, bg, fg, logo, style })),
   ...GENERIC.map(([cat, mr, en, bg, fg, logo, style]) => ({ cat, mr, en, bg, fg, logo, style, generic: 1 })),
+  ...STREET, // hand-picked for a street, never dealt out by the script
 ];
+// the board with this name in areas/<id>/shops.json: its id, or for the older ones the English line
+export const boardOf = (id) => SIGNS.findIndex((s) => (s.id ?? s.en) === id);
+// the closer twin of a famous shop, if it has one
+export const twinOf = (name) => SIGNS.findIndex((s) => s.of?.test(name ?? ''));
 // rooms seen through the shop windows; several trades share one
 export const ROOMS = [
   'clothes',
