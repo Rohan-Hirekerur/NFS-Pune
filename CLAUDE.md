@@ -4,7 +4,9 @@ Read this first in every session, and keep it current: when a milestone lands, a
 
 ## The game
 
-Need for Speed Underground 2, set at night on the real streets of Pune, in the browser. The user's words: "graphics and gameplay like NFS Underground 2, but for the streets of Pune", "at least to the level of NFSU2, the more realistic the better".
+Night driving in tuner cars on the real streets of Pune, in the browser, in the spirit of the street racers of the early 2000s. Their graphics and gameplay are the least it has to reach, and in the user's words "the more realistic the better".
+
+**The name is Pune Underground**, for the game and for the repository (user, 23 Dec 2026, to stay clear of a well-known racing series and its publisher). Do not name that series in anything public: code, notes, commit messages, releases. The notice in the credits that the game is not affiliated with the publisher stays. The folder on the user's laptop keeps its old name, because notes and history are tied to its path.
 
 **The feel**
 - Night, just after rain. Black wet asphalt that mirrors neon, shop signs, tail lamps and sodium street lamps. Dark sky, warm lamps, strong colour from shops. If a change makes the road grey, flat or washed out, it is wrong.
@@ -31,7 +33,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 - **It must run on the phone with the laptop off.** `npm run phone:install` stores the whole game on the phone. The one-file version opens in Chrome on any tablet or phone. The user picks it up on the tablet from GitHub releases, not from the Downloads folder (asked 22 Dec 2026), so publish every version that is good to play: commit, then `npm run release -- "What changed"`. GitHub tests it, builds it and attaches it.
 - **Never leave a broken version.** The user works within a session limit, so finish and commit one change at a time, and keep the last good build playable.
 - **Automate the first draft, refine by hand** (asked 22 Dec 2026, to save the user's tokens). `npm run check` before every commit instead of single tests, builds and phone runs. `npm run area -- "Name"` for every new part of the city, then work through `areas/<id>/todo.md` together: read the list, not the map data. "Keep checking that the automation is not adding too many one-offs. If that seems to be happening, we can always keep automation out." So the tools know no area by name (a test checks it), what is special goes into `area.json`, and what the script cannot do goes on the list, not into more code.
-- **Commit as you go**, in small commits that say what changed and why. The repository is public: https://github.com/Rohan-Hirekerur/NFS-Pune. Making a release pushes the commits too; otherwise push only when asked.
+- **Commit as you go**, in small commits that say what changed and why. The repository is public: https://github.com/Rohan-Hirekerur/Pune-Underground. Making a release pushes the commits too; otherwise push only when asked.
 
 ## Milestones
 
@@ -81,7 +83,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 1. Driving feel and handling (suggested, not yet confirmed), or the graphics steps 2 and 3 above.
 2. Refine Kothrud together from `areas/kothrud/todo.md`, then set `"ready": true`.
    - [ ] **Sanity tests that every new area must pass before it is opened** (user, 23 Dec 2026; do it together with Kothrud). They are for cases like these two: the gate of Hongkong Lane stood in the middle of JM Road, and in Kothrud the user could drive through a flyover, because it joined the road underneath. So at least: nothing solid on a drivable road, and roads that cross at different heights are never joined or in each other's way. `tests/world.test.mjs` already checks gates, stalls and solid things, but only on today's map; run such tests on every area. General rules only, no area by name. An area that fails must not be set to `"ready": true`.
-- **On hold (user, 22 Dec 2026): GitHub Pages** at https://rohan-hirekerur.github.io/NFS-Pune/. Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
+- **On hold (user, 22 Dec 2026): GitHub Pages** at https://rohan-hirekerur.github.io/Pune-Underground/. Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/sw.js`, the manifest) and has to work under `/Pune-Underground/`. The user must set Settings, Pages, Source to GitHub Actions.
 
 **Planned, in the user's order**
 - Driving feel and handling.

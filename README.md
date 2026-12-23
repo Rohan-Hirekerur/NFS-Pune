@@ -45,7 +45,7 @@ npm run file    # builds, then writes release/Pune-Underground.html (about 58 MB
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 ```
 
-Download [the newest release](https://github.com/Rohan-Hirekerur/NFS-Pune/releases/latest/download/Pune-Underground.html) on an Android tablet or phone and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: download the new one from the same link.
+Download [the newest release](https://github.com/Rohan-Hirekerur/Pune-Underground/releases/latest/download/Pune-Underground.html) on an Android tablet or phone and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: download the new one from the same link.
 
 ### Graphics levels
 

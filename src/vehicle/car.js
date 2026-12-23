@@ -1,4 +1,4 @@
-// Loads the car, merges it by material, and gives the paint NFSU2-style light streaks.
+// Loads the car, merges it by material, and gives the paint long light streaks, as in the street racers of the early 2000s.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
