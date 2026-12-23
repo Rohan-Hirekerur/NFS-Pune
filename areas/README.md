@@ -22,6 +22,17 @@ All areas share one origin (JM Road at Sambhaji Park), one height above the sea 
 
 **Unfinished areas are part of the game.** The city map shows them under thin clouds, with thick clouds over everything that is not built. While driving in one, the picture is a little darker and a road-works board says that it is still being built. When its to-do list is done, set `"ready": true` and run `npm run area`: the clouds open the next time the player looks at the map.
 
+## How a new part of the city is made
+
+1. **Draft:** `npm run area -- "Name"`. Look at the pictures and drive it once.
+2. **Key places, together with the user.** The first item on the list. The script asks Wikidata which places there somebody wrote about. Then search the web for what no database knows: food and tea, shops, theatres, temples, gardens, hills, festivals, old stories, local jokes. Show the list with a suggestion for each, and agree on it before building:
+   - public places (streets, temples, theatres, parks, stations, statues) get their real name, and a gate, a sign or a model of their own;
+   - businesses get an invented twin of the same kind in the same spot, with a name that makes a local smile;
+   - habits and jokes become notices, signs or small scenes.
+3. **Refine:** work through the list, the most important first. Show pictures on the way, above all of signs and places.
+4. **Sanity tests,** then a drive on the phone at 60 fps.
+5. **Open it:** `"ready": true`. A test refuses this while the key places are not ticked.
+
 **One rule:** the tools must not know any area by name. If something is special about one area, it goes into its `area.json`. If the script cannot do it, it goes on the to-do list.
 
 ## Fields of area.json

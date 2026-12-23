@@ -6,7 +6,7 @@
 // The draft is part of the game at once, under thin clouds on the city map. `"ready": true` in its area.json takes the clouds away.
 // Afterwards: npm run dev and open http://localhost:5199/?area=kothrud, or npm run check -- --area=kothrud for pictures and speed on the phone.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
-import * as W from './area/world.mjs'; import * as From from './area/sources.mjs'; import { publicPlaces } from './area/auto.mjs'; import { writeTodo } from './area/todo.mjs'; import { writeIndex } from './area/index.mjs';
+import * as W from './area/world.mjs'; import * as From from './area/sources.mjs'; import { publicPlaces } from './area/auto.mjs'; import { known, keyPlaces } from './area/known.mjs'; import { writeTodo } from './area/todo.mjs'; import { writeIndex } from './area/index.mjs';
 const ROOT = path.join(import.meta.dirname, '..'); process.chdir(ROOT); const args = process.argv.slice(2), opt = Object.fromEntries(args.filter((a) => a.startsWith('--')).map((a) => { const [k, v = '1'] = a.slice(2).split('='); return [k, v]; })), name = args.find((a) => !a.startsWith('--')), T0 = Date.now(), step = (t) => console.log(`${String(Math.round((Date.now() - T0) / 1000)).padStart(4)} s  ${t}`), J = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const run = (file, a) => new Promise((ok) => { const p = spawn('node', [file, ...a], { cwd: ROOT }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d)); p.on('close', (code) => ok({ code, out })); });
 // one field a line, lists of things one a line, so that it can be edited by hand and compared in git
@@ -30,6 +30,7 @@ const RAW = { osm: `${D}osm.json`, terrain: `${D}terrain`, heights: `${D}heights
 if (need(RAW.osm)) jobs.push(From.osm(cfg.bbox).then((r) => { fs.writeFileSync(RAW.osm, JSON.stringify(r)); step(`streets, houses and shops: ${r.elements.length} things from ${r.source}`); }));
 if (need(`${RAW.terrain}.bin`)) jobs.push(From.terrain(cfg.bbox).then((r) => { put(RAW.terrain, r); step('height of the ground'); }));
 if (need(`${RAW.heights}.bin`) && !(fs.existsSync(`${D}heights.none`) && !opt.download)) jobs.push(From.heights(cfg.bbox, 'data/areas').then((r) => { if (r) { put(RAW.heights, r); step('heights of the buildings'); } else { fs.writeFileSync(`${D}heights.none`, ''); step('no building heights for this area: they will be guessed'); } }));
+if (cfg.auto !== false && need(`${D}known.json`)) jobs.push(known(cfg.bbox).then((l) => { fs.writeFileSync(`${D}known.json`, JSON.stringify(l)); step(`places somebody wrote about: ${l.length}`); }).catch((e) => step(`well known places: ${e.message}. Asked again next time`)));
 await Promise.all(jobs).catch((e) => stop(`Download failed: ${e.message}\nWhat arrived is kept. Run the same command again.`));
 if (cfg.auto === false) { console.log('The downloads are complete. This is the map of the game itself: build it with npm run map'); process.exit(0); }
 
@@ -42,6 +43,7 @@ const paint = async () => { const { paintArea } = await import('./area/paint.mjs
 await build(); step('streets, houses, shops, trees and people'); if (!cfg.places) { cfg.places = J(`${G}map.json`).places; save(FILE, cfg); }
 const painted = await paint(); if (painted.letters) { const m = J(`${G}map.json`); m.letters = J(`${D}letters.json`); fs.writeFileSync(`${G}map.json`, JSON.stringify(m)); } step(painted.failed ? `name boards not painted: ${painted.failed}` : `${painted.boards} road boards and ${painted.letters} names painted`);
 const { area, findings } = J(`${D}map.findings.json`); if (painted.failed) findings.unshift({ id: 'paint', part: 'names', weight: 9, what: 'The name boards could not be painted', now: 'Road boards show the names of today\'s area, and boards of public places are empty.', fix: `The reason was: ${painted.failed}. Painting needs Google Chrome on this computer. Then run the same command again.` });
+findings.push(...keyPlaces(fs.existsSync(`${D}known.json`) ? J(`${D}known.json`) : null, cfg.play, cfg.title));
 const { tryout } = await import('./area/tryout.mjs'); findings.push(...tryout(`${G}map`)); step('traffic tried out');
 const map = J(`${G}map.json`); { const r = await run('tools/preview.mjs', [`--map=${G}map`, `${D}preview.png`, ...map.places.slice(0, 4).map((p) => `${p.x},${p.z},${p.h},2.2`)]); step(r.code ? `no preview: ${r.out.slice(-200)}` : 'preview pictures (shapes only)'); }
 

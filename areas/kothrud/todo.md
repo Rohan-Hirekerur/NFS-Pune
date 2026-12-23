@@ -1,6 +1,6 @@
 # Kothrud: what is left to do
 
-A first draft, built by `npm run area -- kothrud` on 22 December 2026 from OpenStreetMap (state of 2026-12-22). It has 31.68 km of road, 1976 buildings, 226 buildings with shops and 3 junctions with signals. 18 of 29 streets have a Marathi name, 42 road boards and 0 name boards of public places are up.
+A first draft, built by `npm run area -- kothrud` on 23 December 2026 from OpenStreetMap (state of 2026-12-22). It has 31.68 km of road, 1976 buildings, 226 buildings with shops and 3 junctions with signals. 18 of 29 streets have a Marathi name, 42 road boards and 0 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 
@@ -25,6 +25,10 @@ Check on the map which is wrong. A house that is in the way: `"clear": [["house"
 
 ## Places people would recognise
 
+- [ ] **Decide together what Kothrud is known for.** Wikidata knows Unit for Research and Development of Information Products. It does not know where people eat, meet and stroll. Just outside the edge: Yashwantrao Chavan Natya Gruha (यशवंतराव चव्हाण नाट्यगृह), 114 m. Moving the edge (`"play"` in area.json) would take it in. <!-- key-places -->
+  - Fix: Search the web for what people come here for: food and tea, shops, temples, theatres, gardens, hills, statues, festivals, old stories and local jokes. Show the user the list with a suggestion for each (real name for a public place, an invented twin for a business, a sign, or a joke), agree on it, and write it down as notes here. An area cannot be opened before this is ticked.
+- [ ] **Well known: Unit for Research and Development of Information Products, facility.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=kothrud&at=-4426,1522,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50674&mlon=73.80437#map=19/18.50674/73.80437) · x -4426, z 1522 <!-- known-Q30263057 -->
+  - Fix: Look at it in the game and compare with photos on Wikimedia Commons. Would someone from here recognise it? If not, it needs a gate, a sign or a model of its own.
 - [ ] **The metro line was built from the map: 14 pieces and 1 station.** 7 pillars had no room beside the tarmac and are missing. All stations look like Deccan Gymkhana, with the pagdi roof. The entrances and lifts are missing. [in the game](http://localhost:5199/?area=kothrud&at=-4734,1462,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50728&mlon=73.80145#map=19/18.50728/73.80145) · x -4734, z 1462 <!-- metro -->
   - Fix: Compare with photos. A plain station roof would be a new kind next to `station` in tools/landmarks/parts/d.js.
 - [ ] **Water is not drawn: 4 streams and ponds.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=kothrud&at=-5145,1609,0) · [on the map](https://www.openstreetmap.org/way/211087202) · x -5145, z 1609 <!-- water -->
