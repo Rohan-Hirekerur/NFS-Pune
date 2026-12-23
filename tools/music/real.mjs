@@ -1,4 +1,4 @@
-// Real drums: a dhol-tasha group recorded in the street in Thane (CREDITS.md). People do not play to a grid, so every beat is found first and then moved to its place.
+// Real drums: a dhol-tasha group recorded in the street in Thane (CREDITS.md). People do not play to a grid, so the beats are found first, and the recording is then stretched a little to fit them.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { RATE, low, high } from './synth.mjs';
@@ -48,19 +48,79 @@ export const beats = (x, bpm) => {
   for (; at >= 0; at = from[at]) list.unshift((at * HOP) / RATE - 0.012);
   return list.filter((t) => t > 0);
 };
-// Every beat as a sound of its own, faded at both ends so that it can stand next to any other
-export const slices = (name, bpm, to) => {
+// A passage played on without a cut, stretched so gently that its beats fall on the tempo `to`. A tasha is one long roll: cut into beats and glued together, it sounds chopped.
+// It copies the recording as it is and only now and then, where two places sound alike, steps a few milliseconds ahead or back.
+// Starts at the first full bar from beat `first` of the recording and holds `count` beats, with `lead` seconds more on both sides to fade in
+export const passage = (name, bpm, to, first, count, lead = 0.06) => {
   const x = load(name),
-    at = beats(x, bpm),
-    n = Math.round((60 / to) * RATE),
-    fade = Math.round(0.008 * RATE);
-  return at.slice(0, -1).map((t) => {
-    const o = Math.round(t * RATE),
-      b = new Float32Array(n + fade);
-    for (let i = 0; i < b.length; i++)
-      b[i] = (x[o + i] ?? 0) * Math.min(1, i / fade) * Math.min(1, (b.length - i) / fade);
-    return b;
-  });
+    raw = beats(x, bpm),
+    // the pulse of the group, not the hand of one player: a straight line through nine beats
+    at = raw.map((_, i) => {
+      const l = Math.max(0, i - 4),
+        r = Math.min(raw.length - 1, i + 4),
+        n = r - l + 1,
+        mid = (l + r) / 2;
+      let sum = 0,
+        up = 0,
+        sq = 0;
+      for (let k = l; k <= r; k++) {
+        sum += raw[k];
+        up += (k - mid) * raw[k];
+        sq += (k - mid) ** 2;
+      }
+      return sum / n + ((i - mid) * up) / sq;
+    }),
+    T = 60 / to,
+    WIN = 2048,
+    HOP2 = WIN / 2,
+    REACH = 660, // 15 ms: nobody hears a player that far beside the beat
+    out = new Float32Array(Math.ceil((count * T + 2 * lead) * RATE));
+  if (first + count >= at.length) throw Error(`${name}: only ${at.length} beats`);
+  // the bar begins where the big drums are strongest
+  const skin = low(low(x.slice(), 170), 170),
+    weight = (f) => {
+      let e = 0;
+      for (let b = f; b < at.length; b += 4)
+        for (let i = 0; i < 0.12 * RATE; i++) e += (skin[Math.round(at[b] * RATE) + i] ?? 0) ** 2;
+      return e / Math.ceil((at.length - f) / 4);
+    };
+  for (let f = first + 1, end = first + 4; f < end && f + count < at.length; f++)
+    if (weight(f) > weight(first)) first = f;
+  const where = (sec) => {
+    const b = first + (sec - lead) / T,
+      k = Math.min(at.length - 2, Math.max(0, Math.floor(b)));
+    return Math.round((at[k] + (b - k) * (at[k + 1] - at[k])) * RATE);
+  };
+  let from = where(0),
+    steps = 0;
+  for (let o = 0; o < out.length; o += HOP2) {
+    if (o) {
+      const goal = where(o / RATE),
+        next = from + HOP2;
+      from = next;
+      if (Math.abs(goal - next) > REACH) {
+        let top = -Infinity;
+        for (let c = goal - 500; c <= goal + 500; c += 2) {
+          let v = 0,
+            e = 1e-6;
+          for (let i = 0; i < HOP2; i += 3) {
+            const y = x[c + i] ?? 0;
+            v += y * (x[next + i] ?? 0);
+            e += y * y;
+          }
+          v = (v / Math.sqrt(e)) * (1 - 0.35 * (Math.abs(c - goal) / 500) ** 2);
+          if (v > top) {
+            top = v;
+            from = c;
+          }
+        }
+        steps++;
+      }
+    }
+    for (let i = 0; i < WIN && o + i < out.length; i++)
+      out[o + i] += (x[from + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / WIN));
+  }
+  return Object.assign(out, { steps });
 };
 // Single strokes of the big drums: the ones that stand out most from what sounds before them
 export const strokes = (name, count, seconds = 0.26) => {

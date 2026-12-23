@@ -1,13 +1,11 @@
 // One song in two forms, from the brief in docs/music.md: "एक ते चार बंद" for driving, and "कट्टा" for the menus, which is the same song heard from the corner where friends sit.
-//   node tools/music/street.mjs <drive-a|drive-b|menu-a|menu-b> out.wav
-// drive-a: house, the reed and the synths lead. drive-b: the procession leads, tutari and brass, the kick follows the dhol.
-// menu-a: the house beat from down the road. menu-b: the same tempo felt at half the speed, heavy and slow.
-import { Mix, rnd, hz, high, deep, kick, clap, dhol, tili, tasha, zanj, tutari, shout } from './synth.mjs';
+//   node tools/music/street.mjs <drive|beat|menu> out.wav
+// beat: the driving song without the shouting crowd, for a generator or a singer who brings a real one
+import { Mix, RATE, rnd, hz, low, high, deep, kick, clap, dhol, tili, tasha, zanj, tutari, shout } from './synth.mjs';
 import { sanai, stab, strings, growl, hat, rise, shutter, scooter } from './club.mjs';
-import { slices, strokes } from './real.mjs';
-const [take = 'drive-a', out = 'out.wav'] = process.argv.slice(2),
-  menu = take.startsWith('menu'),
-  second = take.endsWith('b'),
+import { passage, strokes } from './real.mjs';
+const [take = 'drive', out = 'out.wav'] = process.argv.slice(2),
+  menu = take === 'menu',
   TEMPO = 124,
   BEAT = 60 / TEMPO,
   BAR = 4 * BEAT,
@@ -99,11 +97,16 @@ const S = 0,
     [n - 24, n - 12, r, M],
   ],
   ROOTS = [S, S, d - 12, n - 12];
-// 2.7: the recording is quiet; below 110 Hz the kick and the bass are alone
-const near = (b) => high(b, 110).map((v) => v * 2.7),
-  A = slices('thane-a.mp3', 122.25, TEMPO).map(near),
-  B = slices('thane-b.mp3', 123.75, TEMPO).map(near),
-  BOOM = [...strokes('thane-a.mp3', 5), ...strokes('thane-b.mp3', 5)];
+// The recording is quiet, and its big drums would blur the kick, so the group brings the tasha and the skin of the dhol, a little brighter than the phone heard it.
+const near = (b) => {
+    const top = high(b.slice(), 3000);
+    return high(high(b, 270), 270).map((v, i) => (v + top[i] * 1.5) * 3);
+  },
+  LEAD = 0.06,
+  ROLL = near(passage('thane-b.mp3', 123.5, TEMPO, 1, 32, LEAD)),
+  GROOVE = near(passage('thane-c.mp3', 120.5, TEMPO, 1, 32, LEAD)),
+  // single strokes without the bit of tasha that is on them, which would be cut off with every stroke
+  BOOM = strokes('thane-a.mp3', 10).map((b) => high(low(low(b, 1300), 1300), 110).map((v) => v * 1.5));
 // f(seconds, loudness, step) for every mark of a bar in sixteenths: X loud, x half, o soft
 const hit = (row, bar, f) =>
   [...row].forEach((c, i) => {
@@ -111,28 +114,40 @@ const hit = (row, bar, f) =>
       f(bar * BAR + (i + (i % 2 ? 0.08 : 0)) * STEP + rnd(-0.003, 0.003), c === 'X' ? 1 : c === 'x' ? 0.6 : 0.3, i);
   });
 const thud = (t, v = 1) => {
-    drums.add(kick(50, 0.11, 2.6), t, 0.62 * v, 0, 0.01);
+    drums.add(kick(56, 0.09, 2.6), t, 0.54 * v, 0, 0.01);
     kicks.push(t);
   },
-  // a real stroke for the skin and the street, a computed one for the weight below it
+  // a real stroke for the skin and the street, a computed one for a little weight below it
   boom = (t, v) => {
-    drums.add(BOOM[Math.floor(rnd(BOOM.length))], t, 0.95 * v, rnd(-0.35, 0.35), 0.12);
-    drums.add(dhol(), t, 0.27 * v, 0, 0.12);
+    drums.add(BOOM[Math.floor(rnd(BOOM.length))], t, 0.78 * v, rnd(-0.35, 0.35), 0.12);
+    drums.add(dhol(), t, 0.15 * v, 0, 0.12);
   },
   crack = (t, v) => {
     drums.add(tili(), t, 0.42 * v, 0.3, 0.2);
     drums.add(tili(), t + 0.008, 0.34 * v, -0.35, 0.2);
   },
-  cane = (t, v) => drums.add(tasha(1 + Math.floor(rnd(4))), t, 1.15 * v, rnd(-0.5, 0.5), 0.15),
-  // the recorded group, four beats a bar, in the order they were played
-  group = (bar, v, from = A, wet = 0.08) => {
-    for (let b = 0; b < 4; b++) {
-      const s = from[(bar * 4 + b) % (Math.floor(from.length / 4) * 4)];
-      drums.add(s, (bar * 4 + b) * BEAT, v, -0.45, wet);
-      drums.add(s, (bar * 4 + b) * BEAT + 0.013, v * 0.85, 0.45, wet);
+  // the recorded group, played on without a break. grow: [loudness, bars from the start] in steps, with a straight line between them
+  group = (from, bar, grow, wet = 0.1) => {
+    const bars = grow.at(-1)[1],
+      b = from.slice(0, Math.ceil((bars * BAR + 2 * LEAD) * RATE)),
+      edge = 2 * LEAD * RATE;
+    let k = 0;
+    for (let i = 0; i < b.length; i++) {
+      const at = (i / RATE - LEAD) / BAR;
+      while (k < grow.length - 2 && at > grow[k + 1][1]) k++;
+      const [v, a] = grow[k],
+        [w, z] = grow[k + 1],
+        s = Math.min(1, Math.max(0, (at - a) / (z - a)));
+      b[i] *= (v + (w - v) * s) * Math.sqrt(Math.min(1, i / edge, (b.length - i) / edge));
     }
+    const t = bar * BAR - LEAD;
+    drums.add(b, t, 1, 0, wet);
+    // width that cancels out on a single speaker, instead of making the drums hollow there
+    drums.add(b, t + 0.017, 0.3, -1, 0);
+    drums.add(b, t + 0.017, -0.3, 1, 0);
   },
   crowd = (t, v = 1, f = 195, vowel = [650, 1150, 2500]) => {
+    if (take === 'beat') return;
     drums.add(shout(f, vowel, 0.27), t, 1.25 * v, -0.4, 0.3);
     drums.add(shout(f * 1.13, vowel, 0.27), t + 0.012, 1.1 * v, 0.4, 0.3);
   },
@@ -140,19 +155,36 @@ const thud = (t, v = 1) => {
     crowd(bar * BAR + 2 * BEAT, v);
     crowd(bar * BAR + 3 * BEAT, v);
   },
+  // two canes of our own, only to push a roll of the group over the edge
   roll = (t, steps, v = 1) => {
-    for (let i = 0; i < steps * 2; i++) cane(t + i * STEP * 0.5, v * (0.25 + (0.75 * i) / (steps * 2)));
+    for (let i = 0; i < steps * 2; i++)
+      drums.add(
+        tasha(1 + Math.floor(rnd(4))),
+        t + i * STEP * 0.5,
+        0.55 * v * (0.2 + (0.8 * i) / (steps * 2)),
+        rnd(-0.5, 0.5),
+        0.3,
+      );
   },
   wide = (make, t, v, wet) => {
     music.add(make(0), t, v, -0.75, wet);
     music.add(make(1), t, v, 0.75, wet);
   },
-  chords = (row, bar, i, v, o) =>
-    hit(row, bar, (t, k) => wide((ear) => stab(CHORDS[i % 4], SA * 2, STEP * 1.6, { ...o, ear }), t, v * k, 0.25)),
-  bass = (row, bar, i, v, bite = 1) =>
-    hit(row, bar, (t, k, at) =>
+  chords = (bar, i, v, o) =>
+    hit('..X..X....X..X..', bar, (t, k) =>
+      wide((ear) => stab(CHORDS[i % 4], SA * 2, STEP * 1.6, { ...o, ear }), t, v * k, 0.25),
+    ),
+  // Between 65 and 125 Hz: deeper is mud on small speakers and tiring on large ones
+  deepest = (s) => {
+    let f = hz(s, SA);
+    while (f > 125) f /= 2;
+    while (f < 65) f *= 2;
+    return f;
+  },
+  bass = (bar, i, v, bite = 1.4) =>
+    hit('..xX..xX..xX..xX', bar, (t, k, at) =>
       music.add(
-        growl(hz(ROOTS[i % 4] - 24 + (at % 8 === 7 ? 12 : 0), SA), STEP * 1.25, bite),
+        growl(deepest(ROOTS[i % 4]) * (at % 8 === 7 ? 2 : 1), STEP * 1.25, bite),
         t,
         v * (0.55 + 0.45 * k),
         0,
@@ -181,81 +213,171 @@ const thud = (t, v = 1) => {
   };
 const FOUR = 'X...X...X...X...',
   NASHIK = ['X..X..X.X..X..X.', 'X..X..X.X.X.XXX.'],
-  OFF = '..X...X...X...X.',
-  RUN = '..xX..xX..xX..xX';
+  OFF = '..X...X...X...X.';
 let bar = 0;
 PARTS.forEach(([part, bars], q) => {
+  const later = q > 4;
+  // what the group does in each part: one long breath, louder towards what comes next
+  if (part === 'intro')
+    group(ROLL, bar, [
+      [0.1, 0],
+      [0.55, 1],
+      [0.6, 3],
+      [0.95, 4],
+    ]);
+  if (part === 'verse')
+    group(GROOVE, bar, [
+      [0.46, 0],
+      [0.46, 7],
+      [0.7, 8],
+    ]);
+  if (part === 'call')
+    group(ROLL, bar, [
+      [0.4, 0],
+      [0.55, 2],
+      [1, 4],
+    ]);
+  if (part === 'chorus')
+    group(q === 7 ? GROOVE : ROLL, bar, [
+      [0.62, 0],
+      [0.62, 7],
+      [0.85, 8],
+    ]);
+  if (part === 'riff')
+    group(GROOVE, bar, [
+      [0.62, 0],
+      [0.62, 3.8],
+      [1.05, 4],
+      [1.05, 8],
+    ]);
+  if (part === 'bridge')
+    group(
+      ROLL,
+      bar,
+      [
+        [0.9, 0],
+        [0.8, 3],
+        [0.45, 4.5],
+        [0.5, 6],
+        [1, 8],
+      ],
+      0.2,
+    );
+  if (part === 'out')
+    group(ROLL, bar, [
+      [0.8, 0],
+      [0.8, 1.7],
+      [0, 2.1],
+    ]);
+  if (part === 'far')
+    group(
+      GROOVE,
+      bar,
+      [
+        [0.38, 0],
+        [0.38, bars],
+      ],
+      0.5,
+    );
+  if (part === 'sit')
+    group(
+      ROLL,
+      bar,
+      [
+        [0.36, 0],
+        [0.36, 7],
+        [0.46, 8],
+      ],
+      0.2,
+    );
+  if (part === 'talk')
+    group(
+      GROOVE,
+      bar,
+      [
+        [0.36, 0],
+        [0.36, 8],
+      ],
+      0.2,
+    );
+  if (part === 'quiet')
+    group(
+      ROLL,
+      bar,
+      [
+        [0.4, 0],
+        [0.4, 2],
+        [0.62, 4],
+      ],
+      0.45,
+    );
   for (let i = 0; i < bars; i++, bar++) {
     const t = bar * BAR,
       odd = i % 2,
-      last = i === bars - 1,
-      later = q > 4;
+      last = i === bars - 1;
     if (part === 'intro') {
       if (i === 0) {
         drums.add(shutter(), t, 0.75, 0, 0.35);
-        drums.add(scooter(), t + 3 * BEAT, 0.5, 0.6, 0.4);
-        drums.add(scooter(0.2), t + 3.5 * BEAT, 0.5, 0.6, 0.4);
-      } else group(bar, 0.75, B);
-      if (i > 0) hit(NASHIK[odd], bar, boom);
+        drums.add(scooter(), t + 3 * BEAT, 0.45, 0.6, 0.4);
+        drums.add(scooter(0.2), t + 3.5 * BEAT, 0.45, 0.6, 0.4);
+      } else hit(NASHIK[odd], bar, boom);
       if (i > 1) hit(FOUR, bar, thud);
       if (last) {
         roll(t + 2 * BEAT, 8, 0.8);
-        music.add(rise(2 * BAR), t - BAR, 0.7, 0, 0.2);
+        music.add(rise(2 * BAR), t - BAR, 0.6, 0, 0.2);
       }
     }
     if (part === 'verse') {
-      // room for the voice: what plays here is low, short or far to the side
-      hit(second ? (odd ? 'X..x..X...X.....' : 'X..x..X.....X...') : FOUR, bar, thud);
-      bass(second ? (odd ? 'X..x..X...X..x..' : 'X..x..X.....X.x.') : RUN, bar, i, 0.4, 1.4);
-      for (const b of [1, 3]) drums.add(clap(), t + b * BEAT, 0.8, 0, 0.15);
-      hit(OFF, bar, (a, v) => drums.add(hat(0.05), a, 0.3 * v, 0.25, 0.05));
-      group(bar, second ? 0.34 : 0.24, A);
-      if (second || later) hit(odd ? '..........X.X.X.' : '......X.......X.', bar, (a, v) => boom(a, v * 0.75));
-      if (i % 4 === 3) (second ? horn : reed)(bar, 3, 0.4, 0.45);
+      // room for the voice: what plays here is low, soft or far to the side
+      hit(FOUR, bar, thud);
+      bass(bar, i, 0.36);
+      for (const b of [1, 3]) drums.add(clap(), t + b * BEAT, 0.85, 0, 0.15);
+      hit(OFF, bar, (a, v) => drums.add(hat(0.05), a, 0.22 * v, 0.25, 0.05));
+      hit(odd ? '..........X.X.X.' : '......X.......X.', bar, (a, v) => boom(a, v * (later ? 0.75 : 0.5)));
+      if (i % 4 === 3) reed(bar, 3, 0.36, 0.45);
       if (last) roll(t + 3 * BEAT, 4, 0.8);
     }
     if (part === 'call') {
       hit(i > 1 ? 'X.X.X.X.X.X.X.X.' : FOUR, bar, (a, v) => boom(a, v * 0.9));
       hit('....X.......X...', bar, crack);
-      group(bar, 0.4, B);
       crowd(t + 2 * BEAT, 0.8, 205, [420, 2000, 2750]);
       crowd(t + 3 * BEAT, 0.7, 180, [420, 2000, 2750]);
-      wide((ear) => strings(CHORDS[[0, 2, 3, 3][i]], SA, BAR, ear), t, 0.5 + i * 0.1, 0.3);
-      if (i === 2) music.add(rise(2 * BAR), t, 0.9, 0, 0.2);
+      wide((ear) => strings(CHORDS[[0, 2, 3, 3][i]], SA, BAR, ear), t, 0.45 + i * 0.1, 0.3);
+      if (i === 2) music.add(rise(2 * BAR), t, 0.7, 0, 0.2);
       if (last) roll(t + 2 * BEAT, 8, 1);
     }
     if (part === 'chorus' || part === 'riff') {
-      const words = part === 'chorus';
-      hit(second ? NASHIK[odd].replace(/x/g, '.') : FOUR, bar, (a, v) => thud(a, second ? v * 0.8 : v));
-      hit(NASHIK[odd], bar, (a, v) => boom(a, v * (second ? 1.05 : 0.72)));
+      const words = part === 'chorus',
+        // the second half of the riff belongs to the drums: tasha in front, no tune, no chords
+        solo = !words && i > 3;
+      hit(FOUR, bar, thud);
+      hit(NASHIK[odd], bar, (a, v) => boom(a, v * (solo ? 0.95 : 0.72)));
       hit('....X.......X...', bar, crack);
-      for (const b of [1, 3]) drums.add(clap(), t + b * BEAT, 1, 0, 0.18);
-      hit(OFF, bar, (a, v) => drums.add(hat(0.09), a, 0.42 * v, -0.2, 0.06));
-      for (const b of [0.5, 2.5]) drums.add(zanj(0.25), t + b * BEAT, 0.7, -0.45, 0.2);
-      group(bar, second ? 0.62 : 0.42, odd ? B : A);
-      bass(second ? '..X..X....X..X..' : RUN, bar, i, 0.5, 1.4);
-      chords(second ? 'X.....X...X.....' : '..X..X....X..X..', bar, i, second ? 0.34 : 0.32, {});
-      if (second) horn(bar, i, words ? 0.55 : 0.85);
-      if (!second || !words) reed(bar, i, words ? 0.42 : second ? 0.45 : 0.72);
+      for (const b of [1, 3]) drums.add(clap(), t + b * BEAT, solo ? 0.7 : 0.95, 0, 0.18);
+      hit(OFF, bar, (a, v) => drums.add(hat(0.09), a, 0.3 * v, -0.2, 0.06));
+      for (const b of [0.5, 2.5]) drums.add(zanj(0.25), t + b * BEAT, 0.6, -0.45, 0.2);
+      bass(bar, i, solo ? 0.24 : 0.36);
+      if (!solo) {
+        chords(bar, i, 0.32, {});
+        reed(bar, i, words ? 0.42 : 0.7);
+      }
       if (words && !odd) closed(bar, 0.95);
       if (i === 0) drums.add(zanj(0.9), t, 0.45, 0, 0.4);
       if (last) roll(t + 3 * BEAT, 4, 0.9);
     }
     if (part === 'bridge') {
       // half the speed: the procession alone, then the film strings, then everything rises again
-      group(bar, i < 4 ? 0.7 : 0.45, B, 0.16);
       hit(odd ? 'X.......X.X.....' : 'X.........X.....', bar, (a, v) => boom(a, v * 1.1));
       hit('........X.......', bar, crack);
-      wide((ear) => strings(CHORDS[i % 4], SA, BAR, ear), t, 0.75, 0.35);
-      music.add(deep(hz(ROOTS[i % 4] - 24, SA), BAR * 0.95), t, 0.36, 0, 0);
+      if (i > 2) wide((ear) => strings(CHORDS[i % 4], SA, BAR, ear), t, i === 3 ? 0.4 : 0.7, 0.35);
+      music.add(deep(deepest(ROOTS[i % 4]), BAR * 0.95), t, 0.22, 0, 0);
       if (i > 3) reed(bar, i, 0.4, 0.5);
-      else if (!odd) horn(bar, i, 0.4, 0.55);
-      if (i === 6) music.add(rise(2 * BAR), t, 0.9, 0, 0.2);
+      else if (!odd) horn(bar, i, 0.36, 0.55);
+      if (i === 6) music.add(rise(2 * BAR), t, 0.7, 0, 0.2);
       if (last) roll(t, 16, 1);
     }
     if (part === 'out') {
       if (i < 2) {
-        group(bar, 0.6, B);
         hit(NASHIK[odd], bar, boom);
         hit(FOUR, bar, thud);
       }
@@ -269,33 +391,40 @@ PARTS.forEach(([part, bars], q) => {
     }
     // the menus: nothing here may cover a click or ask for attention, but the foot should move
     if (menu) {
-      const far = part === 'far',
-        quiet = part === 'quiet',
-        talk = part === 'talk';
-      if (!quiet) {
-        if (second) hit(odd ? 'X......X..X.....' : 'X.........X.....', bar, (a, v) => thud(a, v * (far ? 0.6 : 0.85)));
-        else hit(FOUR, bar, (a, v) => thud(a, v * (far ? 0.5 : 0.72)));
-        if (second) music.add(deep(hz(ROOTS[i % 4] - 24, SA), BAR * 0.6), t, far ? 0.26 : 0.4, 0, 0);
-        else bass(RUN, bar, i, far ? 0.28 : 0.38, far ? 0.4 : 0.9);
+      const far = part === 'far';
+      if (part !== 'quiet') {
+        hit(FOUR, bar, (a, v) => thud(a, v * (far ? 0.5 : 0.74)));
+        bass(bar, i, far ? 0.2 : 0.28, far ? 0.6 : 1.1);
       }
-      if (!far && !quiet) {
-        if (second) drums.add(clap(), t + 2 * BEAT, 0.95, 0, 0.25);
-        else for (const b of [1, 3]) drums.add(clap(), t + b * BEAT, 0.7, 0, 0.2);
-        hit(second ? 'x.x.x.xxx.x.x.x.' : OFF, bar, (a, v) => drums.add(hat(0.045), a, 0.24 * v, 0.3, 0.06));
-        hit(odd ? '......X...X.X.X.' : '......X.......X.', bar, (a, v) => boom(a, v * 0.5));
+      if (part === 'sit' || part === 'talk') {
+        for (const b of [1, 3]) drums.add(clap(), t + b * BEAT, 0.6, 0, 0.2);
+        hit(OFF, bar, (a, v) => drums.add(hat(0.045), a, 0.2 * v, 0.3, 0.06));
+        hit(odd ? '......X...X.X.X.' : '......X.......X.', bar, (a, v) => boom(a, v * 0.55));
       }
-      group(bar, far ? 0.2 : quiet ? 0.34 : 0.26, second ? B : A, far || quiet ? 0.5 : 0.15);
-      if (talk) {
-        chords(second ? 'X.....x.........' : '..X..X....X..X..', bar, i, 0.27, { open: 2600, shut: 700 });
-        if (i % 4 > 1) (second ? horn : reed)(bar, i, 0.26, 0.6);
+      if (part === 'talk') {
+        chords(bar, i, 0.24, { open: 2600, shut: 700 });
+        if (i % 4 > 1) reed(bar, i, 0.26, 0.6);
       }
-      if (quiet) wide((ear) => strings(CHORDS[i % 4], SA, BAR, ear), t, 0.5, 0.4);
-      if (quiet && last) roll(t + 3 * BEAT, 4, 0.5);
+      if (part === 'quiet') {
+        wide((ear) => strings(CHORDS[i % 4], SA, BAR, ear), t, 0.45, 0.4);
+        if (last) roll(t + 3 * BEAT, 4, 0.5);
+      }
       if (far && i === 2) drums.add(scooter(0.1), t + 2.5 * BEAT, 0.16, 0.7, 0.8);
     }
   }
 });
 // Everything but the drums steps back when the kick lands
-music.duck(kicks, menu ? 0.4 : 0.55, 0.1);
+music.duck(kicks, menu ? 0.35 : 0.45, 0.1);
 for (const k of ['l', 'r', 'room']) music[k].forEach((v, i) => (drums[k][i] += v));
-drums.finish({ size: 0.8, decay: 0.72, dark: 5200, level: 0.7, peak: 0.89, drive: menu ? 1.5 : 1.9 }).save(out);
+// Below 45 Hz there is only rumble. The filter first hears the end of the loop, so that the seam stays silent
+for (const k of ['l', 'r'])
+  for (let twice = 0; twice < 2; twice++) {
+    const b = drums[k],
+      lead = b.slice(-RATE),
+      all = new Float32Array(RATE + b.length);
+    all.set(lead);
+    all.set(b, RATE);
+    b.set(high(all, 45).subarray(RATE));
+  }
+// little drive: pressed hard, every kick would push the tasha down for a moment
+drums.finish({ size: 0.8, decay: 0.72, dark: 6000, level: 0.7, peak: 0.89, drive: 1.35 }).save(out);

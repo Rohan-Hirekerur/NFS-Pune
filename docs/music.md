@@ -36,10 +36,10 @@ What made the first one sound western, so that it does not come back: dhol mostl
 ### Words
 
 ```
-[Intro - spoken, old shopkeeper, then a shutter slams]
+[Intro - 0:00 - spoken, annoyed old shopkeeper]
 दुकान बंद आहे. पाटी वाचता येत नाही का?
 
-[Verse 1 - rap]
+[Verse 1 - 0:08 - rap, one line per bar]
 रात्रीचे बारा, पाऊस थांबला
 ओल्या रस्त्यावर निऑन सांडला
 सिग्नल लाल, पण मूड हिरवा
@@ -49,19 +49,25 @@ What made the first one sound western, so that it does not come back: dhol mostl
 एफसी ते जेएम, मारली फेरी
 आई म्हणते, कधी येतोस घरी?
 
-[Pre-Chorus - call and response with a crowd]
+[Pre-Chorus - 0:23 - rapper asks, crowd answers in brackets]
 पार्किंग? (नाही! कधीच नव्हतं!)
 पत्ता? (पाटी वाच, लिहिलं होतं!)
 हॉर्न? (नको रे, सिग्नल बहिरा!)
 काका? (बघतात, देतात पहारा!)
 
-[Chorus - crowd shouts]
+[Chorus - 0:31 - everyone shouts, one line per bar]
+दुपारी एक ते चार, बंद! बंद!
+रात्री एक ते चार, गाडी बेधुंद!
+दुपारी एक ते चार, बंद! बंद!
+रात्री एक ते चार, रस्ता स्वच्छंद!
 दुपारी एक ते चार, बंद! बंद!
 रात्री एक ते चार, गाडी बेधुंद!
 दुपारी एक ते चार, बंद! बंद!
 रात्री एक ते चार, रस्ता स्वच्छंद!
 
-[Verse 2 - rap]
+[Instrumental - 0:46 - sanai riff, then tasha solo, no voice]
+
+[Verse 2 - 1:02 - rap, one line per bar]
 लकडी पूल, खाली नदी
 घरी वेळेत गेलास कधी?
 सल्ला मोफत, स्तुती नाही
@@ -71,31 +77,39 @@ What made the first one sound western, so that it does not come back: dhol mostl
 रिक्षावाले म्हणतात, तिकडे नाही जाणार!
 मग मीच काकांना पेठेत नेणार!
 
-[Pre-Chorus - call and response with a crowd]
+[Pre-Chorus - 1:17 - rapper asks, crowd answers in brackets]
 पार्किंग? (नाही! कधीच नव्हतं!)
 पत्ता? (पाटी वाच, लिहिलं होतं!)
 हॉर्न? (नको रे, सिग्नल बहिरा!)
 काका? (बघतात, देतात पहारा!)
 
-[Chorus - crowd shouts]
+[Chorus - 1:25 - everyone shouts, one line per bar]
+दुपारी एक ते चार, बंद! बंद!
+रात्री एक ते चार, गाडी बेधुंद!
+दुपारी एक ते चार, बंद! बंद!
+रात्री एक ते चार, रस्ता स्वच्छंद!
 दुपारी एक ते चार, बंद! बंद!
 रात्री एक ते चार, गाडी बेधुंद!
 दुपारी एक ते चार, बंद! बंद!
 रात्री एक ते चार, रस्ता स्वच्छंद!
 
-[Bridge - half time, only dhol and tutari]
+[Bridge - 1:41 - half time, slow and mocking, two bars per line]
 हळू चालव, हळू चालव
 पुणे कुठेही जात नाही
 घाई आहे? घाई आहे?
 मग कालच का निघाला नाहीस?
 
-[Final Chorus - everyone]
+[Final Chorus - 1:56 - everyone, one line per bar]
+दुपारी एक ते चार, बंद! बंद!
+रात्री एक ते चार, पुणे बेधुंद!
+दुपारी एक ते चार, बंद! बंद!
+रात्री एक ते चार, रस्ता स्वच्छंद!
 दुपारी एक ते चार, बंद! बंद!
 रात्री एक ते चार, पुणे बेधुंद!
 दुपारी एक ते चार, बंद! बंद!
 रात्री एक ते चार, रस्ता स्वच्छंद!
 
-[Outro - spoken, old shopkeeper]
+[Outro - 2:12 - spoken, old shopkeeper]
 आवाज कमी करा. एक वाजलाय.
 ```
 
@@ -127,7 +141,7 @@ What made the first one sound western, so that it does not come back: dhol mostl
 
 **In the game now:** still the first two tracks, "पावसानंतर" and a beat for "एक ते चार बंद" at 98 beats a minute, until the user has chosen.
 
-**Drafts, 23 December 2026,** from `tools/music/street.mjs`, to be judged by the user on [a private page](https://claude.ai/artifact/WY7FYviJzC4SMDopH11vJ7): A and B for driving, C and D for the menus. No words yet, but the parts are in the order of the lyrics. In the first mix the synths were 14 dB above the recorded drums; now the drums are level with them.
+**Drafts, 23 December 2026,** on [a private page](https://claude.ai/artifact/WY7FYviJzC4SMDopH11vJ7), from `tools/music/street.mjs`. Of the first four the user liked the house beat (A) and its menu twin (C). Second round: the tasha without cuts, a lighter low end, four bars that belong to the tasha alone. `street.mjs beat` renders the driving song without the computed crowd, to give to a generator.
 
 **The voice,** agreed with the user: first a take from acemusic.ai (below). If that does not work, the user tries a paid service. Its terms must allow use in a public game.
 
@@ -141,14 +155,16 @@ What made the first one sound western, so that it does not come back: dhol mostl
 
 The first row was read again on 23 December 2026: section 4.2 of the terms covers v1.5 and v1.5 XL only. The list of languages in the model's code has Hindi and no Marathi, so listen for ळ (हळू, वेळेत), which Hindi does not have.
 
-Settings: language Hindi, 124 beats a minute, F minor, 4/4, 2:20. Words as above, with their headings. Style:
+### Prompt, with our track attached
 
-> Marathi house music, energetic Indian club rap, 124 bpm four-on-the-floor kick, live dhol tasha festival procession drums, nasal sanai shehnai riff in Phrygian mode, rolling offbeat bass, wide synth stabs, tutari brass horn, claps, crowd shouting the hook back, confident playful young male rapper with a fast crisp street flow, night drive, punchy modern mix
+Agreed with the user, 23 December 2026: the finished track is attached, and the generator adds the voice. If there is a choice, "add vocals", not "cover" or "remix", which build the music anew. A file with only the voice is worth more than a finished mix: it can be laid over our own track, which then still loops. The words above go into the field for lyrics, this into the one for the style:
+
+> Marathi house rap over the attached instrumental. Keep the instrumental exactly as it is: 124 BPM, 4/4, F minor with a flat second, real dhol-tasha drums, sanai riff. Add vocals only, no new drums or instruments. Lead: confident young male rapper from Pune with a natural Marathi accent, close to the microphone, crisp fast flow right on the beat, playful and sarcastic, never angry. Crowd: a group of friends shouting the answers in brackets and the whole chorus, like a Ganpati procession. An annoyed old shopkeeper speaks the first and the last line. The chorus is a simple chant that sticks after one listen. All words in Marathi, not Hindi, with a clear ळ. Natural voices, no heavy autotune, no long sung notes, no extra words. Vocals clear in front of the drums.
 
 ## Putting a track into the game
 
 - `src/game/music.js` lists the tracks: file, seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3 MB each.
-- `node tools/music/build.mjs` renders the two that are in the game again, `node tools/music/street.mjs drive-a out.wav` a draft. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.
+- `node tools/music/build.mjs` renders the two that are in the game again, `node tools/music/street.mjs drive out.wav` a draft. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.
 - Any other recording: `node tools/music/fit.mjs <recording> <name> --loop=56x98` cuts that many bars at that tempo, brings them to the loudness of the other tracks (-15 LUFS), packs them, and prints the line for `src/game/music.js`. Without `--loop`, the whole song repeats.
 - Measured on the phone at the volumes the game starts with: engine about -21 dB, driving music -28 in the verses, menu track -33. Before that the driving music was 14 dB under the engine, and nobody would have heard it.
 - A track by someone else needs its line in `src/game/credits.js` and `CREDITS.md`.
