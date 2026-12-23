@@ -1229,7 +1229,28 @@ for (const q of LINE.sites)
     }
     if (q.legs.length < 4) {
       delete q.legs;
-      found.push({ k: 'legs', x: q.x, z: q.z, t: q.en });
+      // the street runs under one side of it: two rows then, each leg wherever there is no tarmac
+      q.posts = [];
+      for (let u = -60; u <= 60; u += 15)
+        for (const s of [-1, 1]) {
+          const w = [9.5, 10.5, 8.5, 11.5, 7.5, 6.5, 5.5, 4.5, 3.5]
+            .map((d) => d * s)
+            .find((d) =>
+              [0, 0.7, 1.1].every((r) =>
+                [0, 1, 2, 3, 4, 5].every((k) => {
+                  const a = u + Math.cos(k * 1.047) * r,
+                    b = d + Math.sin(k * 1.047) * r;
+                  return ![2, 3].includes(
+                    at(q.x + Math.cos(q.h) * a - Math.sin(q.h) * b, q.z + Math.sin(q.h) * a + Math.cos(q.h) * b),
+                  );
+                }),
+              ),
+            );
+          if (w === undefined) continue;
+          q.posts.push([u, w]);
+          take(q.x + Math.cos(q.h) * u - Math.sin(q.h) * w, q.z + Math.sin(q.h) * u + Math.cos(q.h) * w, 1.2);
+        }
+      if (q.posts.length < 9) found.push({ k: 'legs', x: q.x, z: q.z, t: q.en });
     }
   }
 // the researched sites correct what the map data says, and add what it does not have
@@ -1237,7 +1258,7 @@ for (const q of SITES) {
   const i = landmarks.findIndex((l) => l.k === q.k && Math.hypot(l.x - q.x, l.z - q.z) < 25),
     { ...o } = q;
   if (i < 0) landmarks.push(o);
-  else landmarks[i] = { ...landmarks[i], ...o };
+  else landmarks[i] = LINE.sites.includes(q) ? { ...o, ...landmarks[i] } : { ...landmarks[i], ...o }; // what is written by hand wins
   if (roomFor(q)) take(q.x, q.z, roomFor(q));
   if (['chowk', 'deccansign', 'jmgate', 'statue'].includes(q.k)) take(q.x, q.z, 3.4);
   for (const [x, z] of q.pier ?? []) take(x, z, q.k === 'metro' ? 2.2 : 0.8);

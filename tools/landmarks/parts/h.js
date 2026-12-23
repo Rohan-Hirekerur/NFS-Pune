@@ -366,12 +366,14 @@ function stationPlain(g, l, ctx) {
     ],
     N = 28;
   for (const s of [0, 1]) {
-    const f = F.at(0, 0, 0, s * PI);
-    for (let k = 0; k + 1 < prof.length; k++) {
+    const f = F.at(0, 0, 0, s * PI),
+      skin = SKIN[l.look]; // j.js
+    skin?.(f, s, X, prof);
+    for (let k = 0; k + 1 < prof.length && l.look !== 'film'; k++) {
       const [w0, v0] = prof[k],
         [w1, v1] = prof[k + 1],
         up = (v) => 0.3 + 0.9 * Math.max(0, 1 - (v + 7) / 14);
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < N && !skin; i++) {
         const a = lerp(-X, X, i / N),
           b = lerp(-X, X, (i + 1) / N),
           q = i % 2 ? 0.84 : 1,
@@ -395,7 +397,7 @@ function stationPlain(g, l, ctx) {
       }
     }
     // pale edge of each shell, seen from down the road
-    for (const u of [-X, X])
+    for (const u of skin ? [] : [-X, X])
       f.tube(
         prof.map(([w, v]) => [u, v, w, 0.17]),
         3,
@@ -424,7 +426,8 @@ function stationPlain(g, l, ctx) {
         );
     }
     // on the street side, over the traffic
-    metroBoard(f, l.n, 0, -2.8, 12.8, 15, 3.1);
+    if (l.look === 'film') metroBoard(f, l.n, 0, -7.75, 11.2, 11, 1.6);
+    else metroBoard(f, l.n, 0, -2.8, 12.8, 15, 3.1);
     // the end below the platform is blank concrete round the girder
     const e = F.at(s ? -X + 2 : X - 2, 0, 0, s ? PI / 2 : -PI / 2);
     for (const [a, b] of [
@@ -459,11 +462,10 @@ function stationPlain(g, l, ctx) {
     };
   for (let u = -52.5; u <= 53; u += 15)
     for (const w of [-6, 6]) F.bx(u - 1.1, u + 1.1, -6.95, -6.85, w - 0.07, w + 0.07, COOL, 't');
-  for (const u of l.legs ?? range(9, (i) => i * 15 - 60)) {
-    beam(u);
-    if (l.legs) leg(u, 0, 1, 1);
-    else for (const w of [-9.5, 9.5]) leg(u, w, 0.8, 0.6);
-  }
+  // one row of legs between the two halves of the street, or two rows wherever there was room. The map counts along the track, this frame against it
+  for (const u of l.legs ?? new Set(l.posts.map((p) => p[0]))) beam(-u);
+  for (const u of l.legs ?? []) leg(-u, 0, 1, 1);
+  for (const [u, w] of l.posts ?? []) leg(-u, -w, 0.8, 0.6);
   for (const u of [-45, -15, 15, 45]) glowAt(F, ctx, u, -7.6, 0, [58, 64, 68], 15);
 }
 
