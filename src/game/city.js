@@ -297,6 +297,7 @@ export class City {
   }
   update(dt, input = NONE) {
     this.events.length = 0; this.time += dt; const c = this.player, p = c.phys; c.input = input; p.update(dt, input, this.world); this._limits(c); this._see(); this.horn -= dt;
+    { const a = Math.abs(p.driftAngle); if (p.speed > 9 && a > 0.2 && a < 1.7) p.nitro = Math.min(1, p.nitro + dt * 0.07); } // slides refill nitrous
     for (const t of this.traffic) { this._keep(t, dt); if (t.d) this._drive(t, dt); } this._contact(); this._limits(c);
     c.lift += (this.map.lift(p.x, p.z) - c.lift) * Math.min(1, dt * 14); c.y = this.map.height(p.x, p.z) + c.lift; this._name(dt); if (p.impact > 1.5) this.events.push({ type: 'hit', v: p.impact, ...p.hit });
     c.stuck = this.map.surface(p.x, p.z) === 3 ? c.stuck + dt : 0; if (c.stuck > 0.25) this.respawn(c);
