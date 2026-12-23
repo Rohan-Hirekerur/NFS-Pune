@@ -3,7 +3,8 @@
 // On top of that: gear changes, the limiter, a blip when changing down, crackle in the exhaust after lifting off, and the turbo.
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   ease = (t) => t * t * (3 - 2 * t);
-export const REDLINE = 7600;
+export const REDLINE = 7600,
+  LIMIT = 1.005; // share of it where the ignition is cut
 // Shares and speeds of a row of loops [at, long, rpm, fit] when the recording turns at r
 export function row(loops, r) {
   let i = 0;
@@ -102,7 +103,19 @@ export class Roar {
       o.start();
       return { o, m };
     });
-    Object.assign(this, { foot: 0, gear: 1, boost: 0, bark: 0, blip: 0, was: 0, high: 0, t: 0 });
+    Object.assign(this, {
+      foot: 0,
+      gear: 1,
+      boost: 0,
+      bark: 0,
+      blip: 0,
+      was: 0,
+      high: 0,
+      beat: 0,
+      sag: 0,
+      dead: false,
+      t: 0,
+    });
   }
   // Which car is heard. The other one fades out when the new one is ready.
   car(id) {
@@ -172,10 +185,16 @@ export class Roar {
     const off = t < (this.cut ?? 0);
     if (!off) this.bark *= Math.exp(-dt / 0.22);
     this.blip *= Math.exp(-dt / 0.11);
-    // at the limiter the ignition stutters
-    const stutter = rev > 0.985 && foot > 0.3 && (t * 15) % 1 < 0.45,
-      want = off || stutter ? 0 : Math.max(foot, this.blip * 0.8);
-    this.foot += (want - this.foot) * (1 - Math.exp(-dt / (want > this.foot ? 0.035 : 0.06)));
+    // The limiter cuts the ignition ten times a second: the revs fall, and it catches again with a crack in the exhaust.
+    // Held on one note instead, an engine on the spot sounds like a scream. At top speed the Sahyadri turns at 7590, which must not set it off.
+    const limit = rev > LIMIT && foot > 0.3;
+    this.beat = limit ? this.beat + dt * 10.5 : 0;
+    const dead = limit && this.beat % 1 < 0.45,
+      want = off || dead ? 0 : Math.max(foot, this.blip * 0.8);
+    if (dead && !this.dead && loud && Math.random() < 0.75) this.pop(0.02, 0.22 + Math.random() * 0.3);
+    this.dead = dead;
+    this.sag = dead ? Math.min(0.09, this.sag + dt * 1.7) : this.sag * Math.exp(-dt / 0.035);
+    this.foot += (want - this.foot) * (1 - Math.exp(-dt / (limit ? 0.016 : want > this.foot ? 0.035 : 0.06)));
     const pull = this.foot;
     // lifting off at high revs: what is left burns in the exhaust
     if (foot > 0.6) this.high = Math.max(this.high * Math.exp(-dt / 0.4), rev);
@@ -189,7 +208,7 @@ export class Roar {
     const swing =
         (0.003 + clamp(p.slide ?? 0) * foot * 0.026) * (Math.sin(t * 11.3) + Math.sin(t * 17.9 + 1) * 0.7) +
         0.004 * Math.sin(t * 2.3) * Math.sin(t * 0.9),
-      r = Math.max(600, p.rpm * (1 + swing + this.bark * 0.012)) * v.k;
+      r = Math.max(600, p.rpm * (1 - this.sag) * (1 + swing + this.bark * 0.012)) * v.k;
     for (const [loops, now] of [
       [v.on, n.on],
       [v.off, n.off],
@@ -199,7 +218,7 @@ export class Roar {
         set(now[i].g.gain, gain, 0.02);
       });
     set(this.pull.gain, pull ** 0.8 * (1 + this.bark * 0.25), 0.012);
-    set(this.coast.gain, (1 - pull) ** 0.8 * v.coast, 0.02);
+    set(this.coast.gain, (1 - pull) ** 0.8 * v.coast * (dead ? 0.35 : 1), limit ? 0.01 : 0.02);
     set(this.mouth.frequency, 700 + 1500 * rev + pull * (1500 + 5200 * rev * rev), 0.03);
     set(this.level.gain, loud * v.gain * (0.5 + 0.62 * rev) * (0.72 + 0.28 * pull), 0.03);
     // the turbo needs a moment to wake up, and is gone at once

@@ -52,7 +52,7 @@ class Context {
 }
 globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
 const { Audio } = await import('../src/game/audio.js'),
-  { MARK, REDLINE, late, row } = await import('../src/game/roar.js'),
+  { LIMIT, MARK, REDLINE, late, row } = await import('../src/game/roar.js'),
   { scream } = await import('../src/game/squeal.js'),
   { VOICES, TYRES } = await import('../src/game/voices.js'),
   { CARS } = await import('../src/vehicle/cars.js'),
@@ -119,6 +119,35 @@ test('the engine pulls louder than it rolls, and is silent when nobody drives', 
   a.update(car(), false);
   assert.equal(a.roar.level.gain.value, 0);
   assert.equal(a.squeal.level.gain.value, 0);
+});
+// Share of the pull and pitch of the loops, picture by picture
+const watch = (o, n = 60) => {
+  const pull = [],
+    pitch = [];
+  drive(o, 1, 60);
+  for (let i = 0; i < n; i++) {
+    drive(o, 1, 1);
+    pull.push(a.roar.pull.gain.value);
+    pitch.push(a.roar.now.on[0].s.playbackRate.value);
+  }
+  return {
+    cuts: pull.filter((v, i) => v < 0.5 && pull[i - 1] >= 0.5).length,
+    fall: 1 - Math.min(...pitch) / Math.max(...pitch),
+  };
+};
+test('held at the limiter on the spot, the engine bounces and does not hold a note', () => {
+  const { cuts, fall } = watch({ rpm: 7750, gear: 1, speed: 0, vf: 0 });
+  assert.ok(cuts >= 8 && cuts <= 12, `${cuts} cuts in a second`);
+  assert.ok(fall > 0.04 && fall < 0.12, `the revs fall by ${fall}`);
+});
+test('flat out at top speed no car reaches the limiter', () => {
+  for (const mode of ['arcade', 'real'])
+    for (const { id, spec, tune } of CARS) {
+      const p = new CarPhysics(spec, { mode, tune });
+      for (let i = 0; i < 50 * 60; i++) p.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: 0, nitro: 1 });
+      assert.ok(p.rpm < REDLINE * LIMIT, `${id} ${mode}: ${p.rpm}`);
+      assert.equal(watch({ rpm: p.rpm, gear: p.gear }).cuts, 0);
+    }
 });
 test('lifting off at high revs crackles, at low revs it does not', () => {
   const bangs = (rpm) => {

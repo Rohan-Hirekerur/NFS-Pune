@@ -13,7 +13,8 @@ export function scream({ front, rear, spin, v, slip = 0 }) {
     },
     // full brakes slide by a tenth and can be heard, a front that pushes wide says so clearly
     lock: { gain: (1 - Math.exp(-Math.max(0, front - 0.03) / 0.11)) * fast, rate: 0.86 + 0.16 * clamp(v / 40) },
-    burn: { gain: burn, rate: 0.74 + 0.16 * clamp(spin) },
+    // the engine is loud on the spot, so there the wheels are too
+    burn: { gain: burn * (1 + 0.35 * clamp(1.5 - v / 4)), rate: 0.7 + 0.14 * clamp(spin) },
   };
 }
 const ease = (t) => t * t * (3 - 2 * t);
