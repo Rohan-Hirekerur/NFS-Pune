@@ -7,7 +7,8 @@ const at = (f) => new URL(f, ROOT),
   HOLD = 14, // metres past the line in which the ground still has exactly the old height, so that the cells on both sides of it share their corners
   FADE = 90, // metres in which it goes over to the new height
   EASE = 45, // metres in which a street goes over to its new line and width
-  SAME = 1.6; // metres: lines of the same street in both parts are never farther apart
+  SAME = 2.2, // metres: lines of the same street in both parts are never farther apart, not even in a bend
+  PAST = 12; // metres past the line in which an older street that goes on is still followed, so that a bend on the line has one shape
 const ease = (v) => 0.5 + 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, v))),
   dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const inside = (p, x, z) => {
@@ -169,17 +170,18 @@ export function neighbours(ids) {
           continue;
         }
         const pin = e.p.map((q, i) => {
-          if (!there[i]) return null;
+          if (!there[i] && !old.some((o) => o.scene.some((r) => toEdge(r, ...q) < PAST))) return null;
           let m = null;
           for (const o of all) {
             if (o.k !== e.k || o.name !== e.name) continue;
             const n = nearest(o.p, ...q);
+            if (!there[i] && n.t === (n.i === 1 ? 0 : 1) && (n.i === 1 || n.i === o.p.length - 1)) continue; // it has ended before
             if (n.d < (m?.d ?? SAME)) m = { d: n.d, q: n.q, hw: o.hw[n.i - 1] + (o.hw[n.i] - o.hw[n.i - 1]) * n.t };
           }
           return m;
         });
         // the older part has not built it, so there is a wall or a garden: it ends on the line
-        if (pin.filter(Boolean).length < there.filter(Boolean).length * 0.9) {
+        if (pin.filter((m, i) => m && there[i]).length < there.filter(Boolean).length * 0.9) {
           const i = there.indexOf(false),
             run = [];
           for (let k = i; k >= 0 && k < e.p.length && !there[k]; k++) run.push(k);

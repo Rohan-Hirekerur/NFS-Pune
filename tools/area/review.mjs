@@ -515,14 +515,15 @@ export function review(o) {
       `${some(stops.map((s) => s.t || `${R(s.x)}, ${R(s.z)}`))}. Free a spot with \`"clear"\`.`,
       [stops[0].x, stops[0].z],
     );
-  add(
-    'looks',
-    1.5,
-    'edge',
-    `The edge of the area is a plain rectangle: ${plural(bars.length, 'street ends', 'streets end')} at a barricade`,
-    'It is not where one would stop, for example at a river or a main road.',
-    'Draw a better edge: `"play"` in area.json is a list of corners [x, z].',
-  );
+  if (A.play.length < 9)
+    add(
+      'looks',
+      1.5,
+      'edge',
+      `The edge of the area is a plain rectangle: ${plural(bars.length, 'street ends', 'streets end')} at a barricade`,
+      'It is not where one would stop, for example at a river or a main road.',
+      'Draw a better edge: `"play"` in area.json is a list of corners [x, z].',
+    );
   const parks = ways
     .filter((w) => w.tags.leisure === 'pitch' || w.tags.leisure === 'playground')
     .filter((w) => pts(w).some(([x, z]) => inPlay(x, z)));

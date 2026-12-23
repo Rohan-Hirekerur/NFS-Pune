@@ -72,7 +72,7 @@ Every map is built 85 m beyond its barricades. When a newer area names an older 
 2. **`box` must hold the whole strip** where the two meet.
 3. **Build the older area first,** then the newer one. After a change of the older one, build the newer one again.
 4. **Look at the fit:** `node tools/area/seamcheck.mjs <newer> <older>` lists edges of streets, heights, houses and barricades that do not match. `tests/join.test.mjs` checks every pair, lets a car drive across and sends five minutes of traffic over the seam.
-5. **Do not let the line run through a junction.** The rounded corners are cut differently on both sides there, up to 2 m apart. Move `play` instead.
+5. **Better no junction on the line.** The older part does not round a corner that lies beyond it. The newer one then lays a kerb along the line and follows a bend of the older street for 12 m more, which is enough for lanes. For a main road move `play` instead, but only that of an area without `shops.json`: 8 m more of Kothrud would have emptied 132 shopfronts chosen by hand.
 
 Streets that the older area has not built end at the line and stand on the to-do list.
 

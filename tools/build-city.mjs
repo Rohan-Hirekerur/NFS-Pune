@@ -10,7 +10,7 @@ import { SITES as ALL_SITES } from '../src/world/city/landmarks.js';
 import * as Auto from './area/auto.mjs';
 import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, gameDir, ROOT } from './area/world.mjs';
 import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
-import { neighbours, leaveSeam } from './area/seam.mjs';
+import { neighbours, leaveSeam, toEdge } from './area/seam.mjs';
 import { UPSTAIRS } from '../src/world/city/tile.js';
 import { NEIGHBOUR } from '../src/world/city/grid.js';
 import {
@@ -568,7 +568,23 @@ const cut = OLD.scenes.length
     : null,
   GROUND = cut ? op(D, SCENE, cut) : SCENE,
   tidyUp = (l) => C.Clipper.CleanPolygons(l, 0.04 * S).filter((p) => p.length > 2);
-const Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split]), SCENE)),
+// Tarmac that would end at a garden of an older part gets a kerb there. That happens where the line runs through a junction: the older part does not round a corner that lies beyond it.
+// First as much is kept clear beside the older streets as is added afterwards, so streets that go on lose nothing.
+const EDGING = 1.3,
+  gardens = OLD.old.flatMap((o) => {
+    const near = o.edges.filter((e) => e.p.some((q) => o.scene.some((r) => toEdge(r, ...q) < 40))),
+      road = op(
+        U,
+        near.flatMap((e) => strip(e, 0)),
+      );
+    return op(
+      D,
+      o.scene.map((r) => toC(ccw(r))),
+      grow([...road, ...grow(grow(road, 4.2), -4.2)], EDGING),
+    );
+  }),
+  ends = cut ? grow(grow(op(I, grow(gardens, EDGING), op(D, op(U, [...R0, ...Rf]), cut)), -0.1), 0.1) : [];
+const Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split, ...ends]), SCENE)),
   R = cut ? tidyUp(op(D, Rall, cut)) : Rall;
 // paved ground that is not a footpath, and lanes for walking only
 const inFore = (x, z) => A.paved.some((q) => inside(q.p, x, z)),
@@ -588,6 +604,7 @@ const W0 = op(U, [
     ...A.paved.map((q) => toC(ccw(q.p))),
     ...A.lanes.map((l) => toC(laneBox(l, 4))),
     ...split,
+    ...ends,
   ]),
   Wall = tidyUp(op(D, op(I, op(U, [...W0, ...grow(grow(W0, 3), -3)]), SCENE), Rall)),
   W = cut ? tidyUp(op(D, Wall, cut)) : Wall;
@@ -1311,12 +1328,14 @@ for (const entry of PUBLIC) {
   named++;
 }
 // road name boards, on a post at the corner where a named road begins
+const mine = (e) => e.p.filter((q) => !theirs(...q)).length / e.p.length; // what lies in an older part has its boards there
 const keys = AUTO
     ? [
         ...edges
           .filter((e) => nameFor(e.name)[0] && e.name)
-          .reduce((m, e) => m.set(e.name, (m.get(e.name) ?? 0) + e.len * [4, 2, 1, 0.3][e.c[2]]), new Map()),
+          .reduce((m, e) => m.set(e.name, (m.get(e.name) ?? 0) + e.len * mine(e) * [4, 2, 1, 0.3][e.c[2]]), new Map()),
       ]
+        .filter((q) => q[1] > 0)
         .sort((a, b) => b[1] - a[1])
         .map((q) => q[0])
         .filter((n, i, l) => l.findIndex((o) => nameFor(o)[0] === nameFor(n)[0]) === i)

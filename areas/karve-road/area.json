@@ -1,0 +1,50 @@
+{
+  "title": "Karve Road",
+  "mr": "कर्वे रस्ता",
+  "ready": false,
+  "joins": ["deccan","kothrud"],
+  "middle": {"x":-1560,"z":1310},
+  "bbox": [73.81519,18.498,73.84543,18.51761],
+  "box": {"x0":-3096,"z0":508,"x1":-280,"z1":2172},
+  "play": [[-455,642],[-472,628],[-500,624],[-545,640],[-592,668],[-612,690],[-640,680],[-790,668],[-884,735],[-1084,830],[-1284,933],[-1409,990],[-1560,1035],[-1700,1022],[-1810,1025],[-1870,1090],[-1925,1160],[-1930,1290],[-2010,1420],[-2120,1505],[-2230,1510],[-2280,1460],[-2370,1350],[-2480,1215],[-2600,1080],[-2690,1010],[-2800,985],[-2960,1000],[-2960,2050],[-2840,2035],[-2740,1990],[-2600,1905],[-2440,1880],[-2340,1805],[-2200,1812],[-2030,1760],[-1925,1640],[-1890,1560],[-1700,1590],[-1480,1570],[-1390,1560],[-1330,1510],[-1165,1412],[-1030,1322],[-895,1188],[-800,1085],[-805,1010],[-700,935],[-590,880],[-560,835],[-530,795],[-470,735],[-428,690]],
+  "public": [
+    {"mr":"आबासाहेब गरवारे महाविद्यालय","en":"ABASAHEB GARWARE COLLEGE","x":-802,"z":995,"c":1},
+    {"mr":"विमलाबाई गरवारे प्रशाला","en":"VIMLABAI GARWARE PRASHALA","x":-607,"z":771,"c":1},
+    {"mr":"स्वातंत्र्यवीर सावरकर स्मारक","en":"SAVARKAR SMARAK","x":-568,"z":824,"c":1},
+    {"mr":"डेक्कन जिमखाना पोलीस चौकी","en":"DECCAN GYMKHANA POLICE CHOWKI","x":-625,"z":703,"c":2},
+    {"mr":"धोंडूमामा साठे होमिओपॅथिक महाविद्यालय","en":"DHONDUMAMA SATHE HOMOEOPATHIC COLLEGE","x":-1029,"z":1200,"c":1},
+    {"mr":"कलमाडी शामराव हायस्कूल","en":"KALMADI SHAMRAO HIGH SCHOOL","x":-1338,"z":964,"c":1},
+    {"mr":"एरंडवणे अग्निशमन केंद्र","en":"ERANDWANE FIRE STATION","x":-1426,"z":1530,"c":0},
+    {"mr":"सेंट क्रिस्पिन्स चर्च","en":"ST. CRISPIN'S CHURCH","x":-1500,"z":1363,"c":1},
+    {"mr":"एरंडवणे माध्यमिक विद्यालय","en":"ERANDWANE MADHYAMIK VIDYALAYA","x":-1809,"z":1200,"c":1},
+    {"mr":"एसएनडीटी महिला विद्यापीठ","en":"SNDT WOMEN'S UNIVERSITY","x":-1906,"z":1251,"c":1},
+    {"mr":"दशभुजा मंदिर","en":"DASHABHUJA MANDIR","x":-2159,"z":1626,"c":1},
+    {"mr":"पौड फाटा पोलीस चौकी","en":"PAUD PHATA POLICE CHOWKI","x":-2291,"z":1553,"c":2},
+    {"mr":"मारुती मंदिर","en":"MARUTI MANDIR","x":-2725,"z":1885,"c":1},
+    {"mr":"एक्स सर्व्हिसमन कॉलनी पोस्ट ऑफिस","en":"EX-SERVICEMEN COLONY POST OFFICE","x":-2817,"z":989,"c":4}
+  ],
+  "places": [
+    {"id":"nalstop","mr":"नळ स्टॉप","en":"Nal Stop","line":"Road, flyover, metro: three floors, and the jam is on yours","x":-1463.3,"z":1254.8,"h":2.647},
+    {"id":"karveroad","mr":"कर्वे रस्ता","en":"Karve Road","line":"Deccan behind you, Kothrud 3 km ahead, the metro overhead","x":-560.5,"z":797.9,"h":2.588},
+    {"id":"garware","mr":"गरवारे महाविद्यालय","en":"Garware College","line":"The metro stops at the gate. Attendance is still low","x":-898.5,"z":958.2,"h":2.662},
+    {"id":"paudphata","mr":"पौड फाटा","en":"Paud Phata","line":"Left for Karve Road, right for Paud Road. Decide early","x":-2093.8,"z":1583.5,"h":2.728},
+    {"id":"dashabhuja","mr":"दशभुजा मंदिर","en":"Dashabhuja Mandir","line":"A quick namaskar without letting go of the wheel","x":-2230.7,"z":1605.5,"h":0.056},
+    {"id":"lawcollege","mr":"लॉ कॉलेज रस्ता","en":"Law College Road","line":"Future lawyers, future film stars, the same red light","x":-1696.4,"z":1214.7,"h":1.082},
+    {"id":"prabhat","mr":"प्रभात रस्ता","en":"Prabhat Road","line":"Old bungalows, and lanes that are counted, not named","x":-718.6,"z":707.1,"h":-3.04},
+    {"id":"khilare","mr":"खिलारे पथ","en":"Khilare Path","line":"How locals get past Nal Stop. Tell nobody","x":-1041.5,"z":1247.2,"h":-2.285}
+  ],
+  "names": {
+    "Shivtirth Road": ["शिवतीर्थ रस्ता","Shivtirth Road"],
+    "Theerthankar Vasupujya Swami Marg": ["तीर्थंकर वासुपूज्य स्वामी मार्ग","Tirthankar Vasupujya Swami Marg"],
+    "Jayaram Shiledar Path": ["जयराम शिलेदार पथ","Jayaram Shiledar Path"],
+    "Major General Paranjape Marg": ["मेजर जनरल परांजपे मार्ग","Major General Paranjape Marg"],
+    "Vaman Niwas Road": ["वामन निवास रस्ता","Vaman Niwas Road"],
+    "Birmal Path": ["बिरमल पथ","Birmal Path"],
+    "Canal Road": ["कॅनॉल रस्ता","Canal Road"],
+    "Patwardhan Road": ["पटवर्धन रस्ता","Patwardhan Road"],
+    "Gangaram Dhanvat Path": ["गंगाराम धनवट पथ","Gangaram Dhanvat Path"],
+    "JP Naik Road | Navketan Socity 6th Lane | Lane Number 6": ["जे. पी. नाईक रस्ता","J. P. Naik Road"],
+    "8th Lane": ["आठवी गल्ली","8th Lane"],
+    "ARAI Road": ["एआरएआय रस्ता","ARAI Road"]
+  }
+}

@@ -76,7 +76,7 @@ test('all parts together answer like the part one is in', () => {
         z = b.z0 + rnd() * (b.z1 - b.z0);
       if (own.surface(x, z) === NEIGHBOUR || (!own.surface(x, z) && touches(m.area).length)) continue;
       assert.equal(town.surface(x, z), own.surface(x, z));
-      assert.equal(town.height(x, z), own.height(x, z));
+      assert.ok(Math.abs(town.height(x, z) - own.height(x, z)) < 1e-9); // the same corners, reached from another origin
       const w = town.wall(x, z),
         o = own.wall(x, z);
       if (own.inPlay(x, z)) {

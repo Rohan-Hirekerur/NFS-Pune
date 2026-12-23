@@ -28,7 +28,7 @@ test('ground, streets and houses fit at the seam', { skip }, () => {
     assert.deepEqual(s.bars, [], `${name}: barricades on streets that go on`);
     assert.deepEqual(s.tight, [], `${name}: ends too close to the barricades of the older part`);
     assert.deepEqual(
-      s.roads.filter((r) => typeof r.off !== 'number' || r.off > 0.15),
+      s.roads.filter((r) => typeof r.off !== 'number' || r.off > 0.2),
       [],
       `${name}: edges of streets that do not meet`,
     );

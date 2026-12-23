@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { City, CityMap } from '../../src/game/city.js';
 import { Colliders } from '../../src/world/colliders.js';
+import { NEIGHBOUR } from '../../src/world/city/grid.js';
 export function tryout(file, secs = 45) {
   const json = JSON.parse(fs.readFileSync(`${file}.json`)),
     raw = fs.readFileSync(`${file}.bin`),
@@ -39,7 +40,7 @@ export function tryout(file, secs = 45) {
         if (!t.d) continue;
         const s = map.surface(t.x, t.z);
         if (s === 3) note('wall', t.x, t.z, t.kind);
-        else if (s !== 2 && !t.seg) note('kerb', t.x, t.z, t.kind);
+        else if (s !== 2 && s !== NEIGHBOUR && !t.seg) note('kerb', t.x, t.z, t.kind);
         if (t.stuck > 12 && !t.lead?.player) note('stuck', t.x, t.z, t.kind);
       }
     }
