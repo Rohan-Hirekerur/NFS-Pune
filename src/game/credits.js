@@ -35,6 +35,11 @@ export const CREDITS = [
   'Sneaker — meerschaumdigital — CC BY 4.0 — https://sketchfab.com/3d-models/647fc7d0e3ea47d0a9c325060831ab0c — tinted, rendered to an image',
   'Creative Commons Sandals — rafuq — CC BY 4.0 — https://sketchfab.com/3d-models/af3c587256c146baa928c71ffe9eff77 — tinted, rendered to an image',
   'Shop interiors, utility box and chairs — Poly Haven artists — CC0 — https://polyhaven.com — rendered to pictures or simplified',
+  'BMWM3_01.wav — ikbenraar — CC BY 4.0 — https://freesound.org/s/415276/ — voice of the Dakkhan 88: cut into loops at fixed revs, wind and road removed',
+  'Import car revs on Chassis Dyno with Turbo.wav — editboy23 — CC0 — https://freesound.org/s/496171/ — voice of the Sahyadri GT: cut into loops at fixed revs, fans removed',
+  'Chrysler LHS tire squeal 04, Nissan Maxima burnout — audible-edge — CC0 — https://freesound.org/s/71739/ — tyres: made into loops, engine removed',
+  'G39-21-Tire Squeals.wav — craigsmith — CC0 — https://freesound.org/s/438638/ — tyres under braking: made into a loop',
+  'Car Antilag — modusmogulus — CC0 — https://freesound.org/s/797835/ — exhaust: ten single bangs',
   'Lettering — Ek Type, Indian Type Foundry, Catherine Leigh Schmidt and other Google Fonts authors — SIL OFL 1.1 — https://fonts.google.com — drawn into textures, no font files included',
 ];
 // The map, the terrain and the first car, in their own words

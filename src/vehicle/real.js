@@ -188,7 +188,11 @@ export function step(car, dt, input) {
     slipping = turning < launch;
   q.grab = car.shift > 0 ? 0 : Math.min(1, q.grab + dt * 9);
   const heard = Math.max(car.shift > 0 ? car.rpm : 0, turning, slipping ? launch : 0);
-  car.rpm += (Math.min(heard, k.redline + 150) - car.rpm) * ease(dt, 18);
+  // held on the brake or the handbrake, the engine runs free
+  const free = (hb || input.brake > 0.5) && v < 2;
+  car.rpm +=
+    (Math.min(free ? lerp(k.idle, k.redline * 1.05, input.throttle) : heard, k.redline + 150) - car.rpm) *
+    ease(dt, free ? 4 : 18);
   // Nobody changes down in the middle of a slide, or up because the wheels are spinning: then the engine runs into its limiter.
   if (Math.abs(beta) > 0.2) car.held = Math.max(car.held, 0.35);
   gearbox(

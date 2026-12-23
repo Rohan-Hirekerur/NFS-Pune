@@ -151,6 +151,7 @@ async function boot() {
   const bay = new Bay({
     choices,
     car: (id) => useCar(id),
+    rev: () => audio.show(choices.car),
     paint: () => G.car.setPaint(choices.paint),
     turn: (dx, dy) => {
       S.eye.yaw += dx * 5;
@@ -397,6 +398,7 @@ async function boot() {
   async function enter(inside) {
     const n = ++door;
     S.fade = 0;
+    audio.hush();
     await rest(190);
     if (n !== door) return;
     S.room = inside;
@@ -404,7 +406,9 @@ async function boot() {
     dress();
     pose(0);
     await first();
-    if (n === door) S.fade = 1;
+    if (n !== door) return;
+    S.fade = 1;
+    if (inside) audio.show(player.info.id);
   }
   // How the car drives: the player's choice, which counts in free roam. A race brings its own way of driving.
   function handle() {
@@ -414,6 +418,8 @@ async function boot() {
     player = G.car = c;
     handle();
     [sim.body.half, sim.body.wide] = c.info.half;
+    if (S.room) audio.show(c.info.id);
+    else audio.voice(c.info.id);
   }
   wear(player);
   dress(); // each car has its own handling and size
@@ -691,7 +697,7 @@ async function boot() {
     // backwards in a spin is not reverse gear
     S.rev = P.vf < -0.5 && (S.rev || (input.state.brake > 0.1 && !input.state.handbrake));
     if (S.view === 'drive') {
-      audio.update(P, true);
+      audio.update(P, true, input.state.throttle);
       hud.update({
         x: P.x,
         z: P.z,
@@ -716,6 +722,7 @@ async function boot() {
     S.shake = Math.max(0, S.shake - dt * 2.6);
     if (!G.freeCam) {
       if (S.room) {
+        audio.parade();
         // round the car, never through a wall. Left alone, it turns by itself
         const E = S.eye,
           k = Math.min(1, dt * 9);

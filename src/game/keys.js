@@ -9,6 +9,7 @@ export const PAD = [
   ['L stick', 'L stick', 'Steer'],
   ['R2', 'RT', 'Accelerate'],
   ['L2', 'LT', 'Brake, reverse'],
+  ['L2 + R2', 'LT + RT', 'Rev the engine, standing still'],
   [CIRCLE, 'B', 'Handbrake, to drift'],
   [CROSS, 'A', 'Nitrous'],
   ['R stick', 'R stick', 'Look around'],
@@ -21,6 +22,7 @@ export const PAD = [
 ];
 export const KEYS = [
   ['W A S D', 'Drive and steer, or the arrows'],
+  ['W + S', 'Rev the engine, standing still'],
   ['Space', 'Handbrake, to drift'],
   ['Shift', 'Nitrous'],
   ['Drag', 'Look around, with the mouse'],

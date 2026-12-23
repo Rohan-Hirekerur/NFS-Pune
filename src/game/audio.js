@@ -1,6 +1,10 @@
-// Everything here is synthesised: engine, tyres, nitrous, wind, impacts and beeps. The only audio files are the music (music.js).
+// All sounds of the game. The car is made of recordings: the engine in roar.js, the tyres in squeal.js. The music is in music.js; nitrous, wind, impacts, horns and beeps are computed here.
 // Only nitrous may hiss: the player asked for no hiss while accelerating.
 import { Music } from './music.js';
+import { Roar } from './roar.js';
+import { Squeal } from './squeal.js';
+import { VOICES, TYRES } from './voices.js';
+const CAR = 0.62; // engine and tyres next to everything else
 export class Audio {
   constructor() {
     this.music = new Music();
@@ -13,48 +17,23 @@ export class Audio {
     this.loud = 0.86 * v * v;
     if (this.out) this.out.gain.setTargetAtTime(this.loud, this.ctx.currentTime, 0.03);
   }
-  start() {
+  // c: another place to play into, for measuring
+  start(c = this.ctx ?? new AudioContext()) {
     if (this.ctx) {
       this.ctx.resume();
       return;
     }
-    const c = (this.ctx = new AudioContext()),
-      out = (this.out = c.createGain()),
+    this.ctx = c;
+    const out = (this.out = c.createGain()),
       comp = c.createDynamicsCompressor();
     out.gain.value = this.loud;
+    // only the loudest moments are held down, or a screeching tyre would push the engine away
+    comp.threshold.value = -13;
+    comp.ratio.value = 5;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.16;
     out.connect(comp);
     comp.connect(c.destination);
-    const shape = c.createWaveShaper(),
-      curve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) {
-      const x = i / 512 - 1;
-      curve[i] = Math.tanh(x * 2.6);
-    }
-    shape.curve = curve;
-    const lp = (this.lp = c.createBiquadFilter());
-    lp.type = 'lowpass';
-    lp.Q.value = 1.4;
-    this.eng = c.createGain();
-    this.eng.gain.value = 0;
-    shape.connect(lp);
-    lp.connect(this.eng);
-    this.eng.connect(out);
-    this.osc = [
-      [0.5, 'sawtooth', 0.34],
-      [1, 'sawtooth', 0.42],
-      [1.5, 'triangle', 0.24],
-      [2, 'square', 0.13],
-      [3.02, 'sawtooth', 0.09],
-    ].map(([m, type, g]) => {
-      const o = c.createOscillator(),
-        a = c.createGain();
-      o.type = type;
-      a.gain.value = g;
-      o.connect(a);
-      a.connect(shape);
-      o.start();
-      return { o, m };
-    });
     const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate),
       d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -76,7 +55,10 @@ export class Audio {
       return { b, g };
     };
     this.music.start(c);
-    this.skid = noise('bandpass', 950, 5);
+    this.squeal = new Squeal(c, out, TYRES);
+    this.roar = new Roar(c, out, VOICES, buf, () => this.squeal.pops);
+    this.roar.car(this.car);
+    this.scrub = noise('bandpass', 950, 1.2);
     this.wind = noise('lowpass', 500, 0.5);
     this.nos = noise('highpass', 2600, 0.8);
   }
@@ -89,24 +71,59 @@ export class Audio {
     if (on) this.ctx?.suspend();
     else this.wake();
   }
-  update(p, on) {
+  // p: the car (physics.js). foot: how far the accelerator is pressed
+  update(p, on, foot = 0) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime,
       s = (a, v, k = 0.05) => a.setTargetAtTime(v, t, k),
-      f = (p.rpm / 60) * 2,
-      load = p.shift > 0 ? 0.35 : 1,
-      m = this.muted || !on ? 0 : 1;
-    for (const { o, m: k } of this.osc) s(o.frequency, f * k, 0.02);
-    s(this.lp.frequency, 380 + p.rpm * 0.42 + (p.ax > 1 ? 900 : 0), 0.06);
-    s(this.eng.gain, m * load * (0.1 + (p.rpm / 7600) * 0.16));
-    const sp = p.speed,
-      // wet tyres hiss long before they howl, and the front ones, when they push wide, sound a little higher
-      [front, rear] = p.skid,
-      slip = Math.max(front * 0.8, rear);
-    s(this.skid.g.gain, m * Math.min(0.3, slip * 0.36));
-    s(this.skid.b.frequency, 780 + Math.min(sp, 40) * 9 + (front > rear ? 160 : 0));
+      m = this.muted || !on ? 0 : 1,
+      sp = p.speed,
+      [front, rear] = p.skid;
+    this.demo = null;
+    this.voice(p.k.id);
+    this.roar.update({ rpm: p.rpm, throttle: foot, gear: p.gear, slide: Math.max(rear, p.wheelspin) }, m * CAR);
+    // a start with the foot down chirps in the arcade mode, even when the wheels hold
+    const start = p.mode === 'arcade' && foot > 0.9 && p.gear === 1 && p.vf > 0.2 ? 0.34 * Math.max(0, 1 - sp / 8) : 0,
+      spin = Math.max(start, p.wheelspin);
+    this.squeal.update({ front, rear, spin, v: sp, slip: Math.abs(p.driftAngle) }, m * CAR);
+    // wet tyres rush long before they howl
+    s(this.scrub.g.gain, m * Math.min(0.09, Math.max(front, rear) * 0.2) * Math.min(1, sp / 8));
+    s(this.scrub.b.frequency, 620 + Math.min(sp, 40) * 9);
     s(this.wind.g.gain, m * Math.min(0.24, (sp / 80) ** 2 * 0.4));
     s(this.nos.g.gain, m * (p.boosting ? 0.17 : 0), 0.08);
+  }
+  // Which car is heard, by its id. May be called before there is any sound.
+  voice(id) {
+    this.car = id;
+    return this.roar?.car(id);
+  }
+  // In the garage: two stabs at the accelerator, and it dies down again
+  show(id) {
+    if (!this.ctx) return;
+    this.demo = null;
+    Promise.resolve(this.voice(id)).then(() => {
+      if (this.car === id) this.demo = { from: this.ctx.currentTime + 0.05, rpm: 950, was: this.ctx.currentTime };
+    });
+  }
+  // Every frame while the garage is open
+  parade() {
+    const d = this.demo;
+    if (!d) return;
+    const now = this.ctx.currentTime,
+      t = now - d.from,
+      foot = (t > 0.35 && t < 0.62) || (t > 1.1 && t < 1.95) ? 1 : 0,
+      loud = Math.min(1, Math.max(0, t / 0.12)) * Math.min(1, Math.max(0, (4.6 - t) / 1.2));
+    d.rpm += ((foot ? 9200 : 950) - d.rpm) * (1 - Math.exp(-(now - d.was) * (foot ? 2.6 : 1.7)));
+    d.rpm = Math.min(d.rpm, 7650);
+    d.was = now;
+    this.roar.update({ rpm: d.rpm, throttle: foot, gear: 1 }, this.muted ? 0 : loud * CAR);
+    if (t > 4.8) this.demo = null;
+  }
+  // Leaving the garage in the middle of it
+  hush() {
+    if (!this.demo) return;
+    this.demo = null;
+    this.roar.update({ rpm: 950, throttle: 0, gear: 1 }, 0);
   }
   hit(v) {
     if (!this.ctx || this.muted) return;

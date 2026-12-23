@@ -20,6 +20,19 @@ The game shows the map, car and model credits under Settings, About. They must s
 | "कट्टा" (The hangout), menus | Written for this game around the recorded dhol-tasha group below. All other instruments are computed by `tools/music/` | Part of the project |
 | Dhol-tasha group in the menu track (`tools/music/thane-a.mp3`, `thane-b.mp3`, `thane-open.mp3`) | ["Dhol_Tasha_Maharashtra_Urban_2"](https://freesound.org/s/712286/), a street performance in Thane, by prospekt42 on Freesound. Three passages, stretched to an even tempo and mixed | CC0 |
 
+## Sounds of the cars
+
+From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/`, `tools/sound/build.mjs` makes `public/sound/` from them. Everything else that is heard, such as horns, nitrous and wind, is computed in `src/game/audio.js`.
+
+| Recording | Author | Licence | Used for |
+| --- | --- | --- | --- |
+| [Import car revs on Chassis Dyno with Turbo.wav](https://freesound.org/s/496171/) (`turbo-six.mp3`) | editboy23 | CC0 | engine of the Sahyadri GT: loops at fixed revs, fans removed |
+| [BMWM3_01.wav](https://freesound.org/s/415276/) (`m3-road.mp3`) | ikbenraar | CC BY 4.0 | engine of the Dakkhan 88: loops at fixed revs, wind and road removed |
+| [Chrysler LHS tire squeal 04 (04-25-2009).wav](https://freesound.org/s/71739/) (`circles.mp3`) | audible-edge | CC0 | tyres in a drift: a loop, engine removed |
+| [Nissan Maxima burnout (04-25-2009).wav](https://freesound.org/s/71740/) (`burnout.mp3`) | audible-edge | CC0 | spinning wheels: a loop |
+| [G39-21-Tire Squeals.wav](https://freesound.org/s/438638/) (`skids.mp3`) | craigsmith | CC0 | tyres under braking and pushing wide: a loop |
+| [Car Antilag (No cleanup, 32float)](https://freesound.org/s/797835/) (`anti-lag.mp3`) | modusmogulus | CC0 | bangs in the exhaust |
+
 ## Cars you can drive
 
 | Model | Author | Licence | Changes |

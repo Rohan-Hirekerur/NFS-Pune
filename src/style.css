@@ -886,6 +886,16 @@ kbd path {
   line-height: 1;
   padding: 0 0 6px;
 }
+/* lets the engine be heard */
+.who [data-rev] {
+  display: grid;
+  align-content: center;
+  width: auto;
+  padding: 4px 18px;
+}
+.who [data-rev] b {
+  font-size: clamp(20px, 1.8vw, 28px);
+}
 @media (hover: hover) {
   .who button:hover,
   .card [data-step]:hover {

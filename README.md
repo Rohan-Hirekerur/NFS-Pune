@@ -67,6 +67,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Action | Keyboard | PS5 controller | Other controllers |
 | --- | --- | --- | --- |
 | Accelerate / brake and reverse | W / S or arrows | R2 / L2 | RT / LT |
+| Rev the engine, standing still | W and S together | R2 and L2 together | RT and LT together |
 | Steer | A D or arrows | Left stick or D-pad | The same |
 | Nitrous | Shift or N | ✕ | A |
 | Drift (handbrake) | Space | ○, □ or R1 | B, X or RB |
@@ -97,7 +98,7 @@ The first tap, click or key on the title fills the screen and turns the sound on
 
 - **Drive** starts where the car stands.
 - **City map** has the parts of the city as tabs, and one card for the chosen place. Go through the places with the arrows, or tap any street to start right there.
-- **Garage** is a room of its own: both cars, their figures, and the paint. Drag to walk around the car.
+- **Garage** is a room of its own: both cars, their figures, and the paint. Drag to walk around the car. **Rev** lets its engine be heard.
 - **Settings** has tabs for display, game, sound, controls and about, where the credits are. The music of the menus and the music while driving have a volume of their own.
 
 Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
@@ -126,6 +127,8 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 | `src/world/garage.js` | The garage itself, built like a square of the city, 600 m beyond the edge of the map |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
 | `tools/music/build.mjs`, `fit.mjs` | Renders the game's own music into `public/music/`, or fits any other recording for it (both need ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |
+| `src/game/audio.js`, `roar.js`, `squeal.js` | All sounds: the engine and the tyres of the car from recordings, the rest computed |
+| `tools/sound/build.mjs`, `listen.mjs` | Cuts recordings of engines and tyres into loops for `public/sound/` (needs ffmpeg), and records a few scenes as the game plays them, to measure them. Which recording speaks for which car: `cast.mjs` |
 | `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
 | `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
 | `tools/fetch-assets.mjs` | Downloads the raw textures. `npm run area -- deccan` downloads the building heights, which are not in git |

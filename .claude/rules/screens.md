@@ -1,6 +1,8 @@
 ---
 paths:
-  - "src/game/{menus,settings,atlas,bay,title,hud,pad,input,keys,touch,dom,choices,audio,music}.js"
+  - "src/game/{menus,settings,atlas,bay,title,hud,pad,input,keys,touch,dom,choices,audio,music,roar,squeal,voices}.js"
+  - "tools/sound/*.mjs"
+  - "src/style.css"
   - "src/{keep,offline,screen,main}.js"
   - "public/sw.js"
   - "tools/single-file.mjs"
@@ -14,4 +16,8 @@ paths:
 - **Another graphics level reloads the page, and so does another part of the city:** `baton` in `src/keep.js` carries over what the player was doing.
 - **The game opens in the area played last.**
 - **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
+- **A rule for a screen names `.screen` too** (`.screen.garage`). The tiles of the main menu carry the same names, and a rule for `.garage` alone once made one see-through. A test looks for it.
+- **All loops of an engine run at once, always at the speed of the crankshaft,** heard or not. Only so do neighbours stay in step; starting one when it is needed would bring back the beating. New voices: `tools/sound/cast.mjs`, never `src/game/voices.js`.
+- **No hiss while accelerating** (the user's wish), so no blow-off sound at a gear change either. The turbo flutters only when the foot comes off.
+- **Measure a sound with `node tools/sound/listen.mjs <folder>`:** the real game code, no phone needed, a few seconds. How it sounds is for the user to judge.
 - **Music does not pass through the compressor of the engine,** which would make it pump. A page that nobody sees is silent.

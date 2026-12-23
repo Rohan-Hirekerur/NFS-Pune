@@ -11,17 +11,19 @@ const BARS = [
 ];
 export class Bay {
   // car(id) and paint(index): a choice was made. turn(dx, dy): look round the car, in shares of the screen
-  constructor({ choices, car, paint, turn }) {
+  // rev(): let the engine be heard
+  constructor({ choices, car, paint, turn, rev }) {
     this.c = choices;
     this.turn = turn;
     this.hints = ['cars', 'choose', 'turn', 'back'];
     this.el =
       $(`<section class="screen garage" aria-label="Garage" hidden><header class="top"><button class="back" data-back><i></i>Back</button><h2><span lang="mr">गॅरेज</span> Garage</h2></header>
-      <div class="who"><button data-car="-1" aria-label="Previous car">‹</button><div role="status"><span lang="mr"></span><b></b><small></small></div><button data-car="1" aria-label="Next car">›</button></div><dl class="figures"></dl><button class="tuned" data-go="setup"><span lang="mr">गाडीचा स्वभाव</span><b>Handling</b><small></small></button>
+      <div class="who"><button data-car="-1" aria-label="Previous car">‹</button><div role="status"><span lang="mr"></span><b></b><small></small></div><button data-car="1" aria-label="Next car">›</button><button data-rev aria-label="Hear the engine"><span lang="mr">ऐका</span><b>Rev</b></button></div><dl class="figures"></dl><button class="tuned" data-go="setup"><span lang="mr">गाडीचा स्वभाव</span><b>Handling</b><small></small></button>
       <div class="paint" role="group" aria-label="Paint"><p>Paint <output></output></p><div>${COLOURS.map(([n, c], i) => `<button data-paint="${i}" title="${n}" aria-label="${n}" aria-pressed="false" style="--c:${hex(c)}"><i></i></button>`).join('')}</div></div></section>`);
     this.el.addEventListener('click', (e) => {
-      const { car: n, paint: i } = e.target.closest('button')?.dataset ?? {};
+      const { car: n, paint: i, rev: r } = e.target.closest('button')?.dataset ?? {};
       if (n) this.tab(+n);
+      else if (r !== undefined) rev();
       else if (i) {
         this.c.set({ paints: { ...this.c.paints, [this.c.car]: +i } });
         paint();

@@ -162,7 +162,11 @@ export function step(car, dt, input) {
         ? Math.min(free, k.idle + 4200) * (1 - wheel / 9) + wheelRpm * (wheel / 9)
         : wheelRpm * (1 + 0.1 * q.mix * gas),
     );
-  car.rpm += (Math.min(want, k.redline + 150) - car.rpm) * Math.min(1, dt * 16);
+  // held on the brake or the handbrake, the engine runs free
+  const idles = (hb || input.brake > 0.5) && v < 2;
+  car.rpm +=
+    (Math.min(idles ? lerp(k.idle, k.redline * 1.05, gas) : want, k.redline + 150) - car.rpm) *
+    Math.min(1, dt * (idles ? 4 : 16));
   gearbox(car, dt, input, wheel, input.brake > 0.1 || hb || q.on);
   let drive = 0;
   if (car.shift === 0 && gas > 0 && wheelRpm < k.redline * 1.02)
