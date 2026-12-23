@@ -14,7 +14,7 @@ let kept = false; const keep = async () => { try { kept = (await nav.storage.per
 
 export function setupOffline(onState = () => {}) {
   let s = { state: '', done: 0, total: 0, bytes: 0, size: 0 }, reg = null, tries = 0, timer = 0, switching = false;
-  const set = (o) => { s = { ...s, why: undefined, ...o }; emit(); }, view = () => ({ ...s, installable: !!prompt, installed, kept, install: api.install, update: api.update }); emit = () => s.state && onState(view()); // silent until the first answer is known
+  const set = (o) => { s = { ...s, why: undefined, ...o }; emit(); }, view = () => ({ ...s, installable: !!prompt && s.state !== 'unavailable' /* a shortcut to a page that is not stored, or to a file, leads nowhere */, installed, kept, install: api.install, update: api.update }); emit = () => s.state && onState(view()); // silent until the first answer is known
   const api = {
     // Must be called from a tap. Resolves to true when the player accepts.
     install: async () => { const p = prompt; if (!p) return false; prompt = null; try { await p.prompt(); return (await p.userChoice).outcome === 'accepted'; } catch { return false; } finally { emit(); } },
