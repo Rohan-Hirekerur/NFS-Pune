@@ -6,7 +6,7 @@ const dist = path.join(import.meta.dirname, '../dist'), out = path.resolve(proce
 if (!fs.existsSync(path.join(dist, 'precache.json'))) { console.error('There is no finished build. Run: npm run build'); process.exit(1); }
 const list = JSON.parse(read('precache.json')), names = list.files.map((f) => f[0]), html = read('index.html').toString(), main = /src="\/(assets\/index-[^"]+\.js)"/.exec(html)[1], css = /href="\/(assets\/index-[^"]+\.css)"/.exec(html)[1];
 const SKIP = (n) => n === 'index.html' || n === main || n === css || n.startsWith('icons/') || n.endsWith('.webmanifest') || n === 'map/jm.json', pack = names.filter((n) => !SKIP(n)); // the last one is only for tests
-const TYPE = { '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary' };
+const TYPE = { '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
 const code = read(main).toString(), style = read(css).toString(); if (/<\/script/i.test(code) || /<\/style/i.test(style)) { console.error('The build contains a closing tag, which would cut the file short.'); process.exit(1); }
 
 // Runs before the game: hands it the packed files whenever it asks for one by its usual address

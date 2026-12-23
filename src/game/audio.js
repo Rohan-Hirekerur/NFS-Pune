@@ -1,6 +1,8 @@
-// Everything is synthesised: engine, tyres, nitrous, wind, impacts and beeps. No audio files. Only nitrous may hiss: the player asked for no hiss while accelerating.
+// Everything here is synthesised: engine, tyres, nitrous, wind, impacts and beeps. The only audio files are the music (music.js).
+// Only nitrous may hiss: the player asked for no hiss while accelerating.
+import { Music } from './music.js';
 export class Audio {
-  constructor() { this.ctx = null; this.muted = false; this.loud = 0.55; }
+  constructor() { this.music = new Music(); this.ctx = null; this.muted = false; this.loud = 0.55; }
   // 0 to 1, as chosen in the settings. Ears hear steps of volume as equal when the signal grows with the square.
   volume(v) { this.loud = 0.86 * v * v; if (this.out) this.out.gain.setTargetAtTime(this.loud, this.ctx.currentTime, 0.03); }
   start() {
@@ -9,10 +11,13 @@ export class Audio {
     this.osc = [[0.5, 'sawtooth', 0.34], [1, 'sawtooth', 0.42], [1.5, 'triangle', 0.24], [2, 'square', 0.13], [3.02, 'sawtooth', 0.09]].map(([m, type, g]) => { const o = c.createOscillator(), a = c.createGain(); o.type = type; a.gain.value = g; o.connect(a); a.connect(shape); o.start(); return { o, m }; });
     const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.buf = buf;
     const noise = (type, f, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(); return { b, g }; };
+    this.music.start(c);
     this.skid = noise('bandpass', 950, 5); this.wind = noise('lowpass', 500, 0.5); this.nos = noise('highpass', 2600, 0.8);
   }
   // A page may only make sound after the player has pressed something. Tries again when an earlier try came too soon.
   wake() { if (this.ctx?.state === 'suspended') this.ctx.resume(); }
+  // No music from a game that nobody sees
+  hide(on) { if (on) this.ctx?.suspend(); else this.wake(); }
   update(p, on) { if (!this.ctx) return; const t = this.ctx.currentTime, s = (a, v, k = 0.05) => a.setTargetAtTime(v, t, k), f = (p.rpm / 60) * 2, load = p.shift > 0 ? 0.35 : 1, m = this.muted || !on ? 0 : 1; for (const { o, m: k } of this.osc) s(o.frequency, f * k, 0.02); s(this.lp.frequency, 380 + p.rpm * 0.42 + (p.ax > 1 ? 900 : 0), 0.06); s(this.eng.gain, m * load * (0.1 + (p.rpm / 7600) * 0.16)); const sp = p.speed, slip = Math.max(0, Math.abs(p.slipR) - 0.12) * Math.min(1, sp / 8) + (sp > 1 ? 0 : p.wheelspin * 0.1); s(this.skid.g.gain, m * Math.min(0.3, slip * 0.75)); s(this.skid.b.frequency, 780 + sp * 9); s(this.wind.g.gain, m * Math.min(0.24, (sp / 80) ** 2 * 0.4)); s(this.nos.g.gain, m * (p.boosting ? 0.17 : 0), 0.08); }
   hit(v) { if (!this.ctx || this.muted) return; const c = this.ctx, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = this.buf; b.type = 'lowpass'; b.frequency.setValueAtTime(1800, t); b.frequency.exponentialRampToValueAtTime(90, t + 0.3); g.gain.setValueAtTime(Math.min(0.9, v * 0.07), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38); s.connect(b); b.connect(g); g.connect(this.out); s.start(t, Math.random(), 0.4); }
   // Pune's other language. Two notes a little apart; scooters are thin and high, buses deep.

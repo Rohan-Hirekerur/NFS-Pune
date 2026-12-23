@@ -12,6 +12,12 @@ The game shows the map, car and model credits under Settings, About. They must s
 | Asphalt, paving, plaster, soil, bark, night sky | [Poly Haven](https://polyhaven.com) | CC0 |
 | Engine | Three.js | MIT |
 
+## Music
+
+| Track | Source | Licence |
+| --- | --- | --- |
+| "पावसानंतर" (After the rain), menus; "एक ते चार बंद" (Closed from one to four), driving, so far without its words | Written for this game. Every instrument is computed by `tools/music/`, no recordings or samples | Part of the project |
+
 ## Cars you can drive
 
 | Model | Author | Licence | Changes |

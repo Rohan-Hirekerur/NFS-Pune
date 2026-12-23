@@ -73,6 +73,7 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - **To see on the phone what a computer draws,** add `touch=0&gfx=full` or `gfx=ultra` to the address. Too slow to drive there, but right for pictures.
 - **Words that shaders reserve cannot name an attribute,** and the two languages reserve different ones: `from` breaks WebGPU, `half` breaks WebGL and turns the road green. Look at `gl` in the query too after adding one.
 - **Never shift the mirror image by the full normal map, and never scatter samples with noise.** Both flicker as soon as the car moves. Compare consecutive frames, not single pictures.
+- **Nobody but the user can judge music.** Claude measures loudness, tempo and spectrum, but does not hear. Put takes on a page where the user can play them at equal loudness, and let them choose. Lyrics, briefs and licences are in `docs/music.md`; generated songs only from a service whose free songs may be used in a public game.
 - **Full screen and sound start only inside a tap, a click or a button press,** and asking for full screen uses that tap up. Buttons that need the tap for something else, such as installing, carry `data-raw`.
 - **Changing how many lights shine compiles every material again.** Only the chosen car's headlamps are lit, also in the garage (`dress` in `src/main.js`).
 - **Tests on the phone start behind the title,** where nothing is drawn: call `G.menus.start('home')` or `G.drive()` first.

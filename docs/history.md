@@ -44,3 +44,7 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - City map: parts of the city as tabs, one card for the chosen place instead of a list, and a tap on any street starts there.
   - Garage: a real room, 600 m beyond the map, with both cars, their measured figures and the paint.
   - Sliding refills nitrous again. That was lost when the open world replaced the first version.
+- **Music** (23 Dec 2026, user's request: a subtle track for the menus, an upbeat street rap for driving, volumes in the settings). Briefs, lyrics, what was found and which generators may be used: `docs/music.md`.
+  - Two tracks take turns with a short fade, and each goes on where it stopped (`src/game/music.js`). They do not pass through the compressor of the engine, which would make them pump. A page that nobody sees is silent.
+  - Both are our own so far, computed by `tools/music/`. The driving song is still without its words.
+  - Starts 0.4 s after the first tap on the phone.

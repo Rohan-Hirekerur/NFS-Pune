@@ -88,7 +88,7 @@ The first tap, click or key on the title fills the screen and turns the sound on
 - **Drive** starts where the car stands.
 - **City map** has the parts of the city as tabs, and one card for the chosen place. Go through the places with the arrows, or tap any street to start right there.
 - **Garage** is a room of its own: both cars, their figures, and the paint. Drag to walk around the car.
-- **Settings** has tabs for display, game, sound, controls and about, where the credits are.
+- **Settings** has tabs for display, game, sound, controls and about, where the credits are. The music of the menus and the music while driving have a volume of their own.
 
 Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
 
@@ -115,6 +115,7 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 | `src/game/choices.js`, `src/screen.js` | What the player chose, kept on the device, and full screen |
 | `src/world/garage.js` | The garage itself, built like a square of the city, 600 m beyond the edge of the map |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
+| `tools/music/build.mjs` | Renders the game's own music into `public/music/` (needs ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |
 | `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
 | `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
 | `tools/fetch-assets.mjs` | Downloads the raw textures. `npm run area -- deccan` downloads the building heights, which are not in git |
