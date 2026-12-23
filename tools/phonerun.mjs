@@ -1,6 +1,8 @@
 // Runs the game on an Android phone over USB and reports real frame timings. Needs USB debugging allowed on the phone.
-// Opens one new Chrome tab, talks only to that tab, and closes it at the end. Hard limit 170 s.
+// Opens one new Chrome tab, talks only to that tab, and closes it at the end. Hard limit 170 s, or as much as MINUTES and LAPS need.
 // Args: "query,query,..." [screenshot-prefix] [place,place,...]. Each query is loaded in turn and driven for 6 s from each place. ADB=path to adb.
+// FLY=82 lets the camera fly along the longest road and back at so many metres a second, low over the asphalt, and tells whether squares of the city arrive in time.
+// The fastest car reaches 82. LAPS=5 does it five times, to see whether memory grows.
 // MINUTES=3 keeps driving afterwards and prints a line every 30 s, to see whether heat slows the phone down.
 import fs from 'node:fs';
 import { adb, sh, state, obstacle, heat, server } from './phone-usb.mjs';
@@ -37,7 +39,7 @@ setTimeout(
     console.log('TIME LIMIT');
     done(1);
   },
-  170000 + 60000 * (process.env.MINUTES ?? 0),
+  170000 + 60000 * (process.env.MINUTES ?? 0) + (process.env.FLY ? 90000 * (process.env.LAPS ?? 1) : 0),
 );
 try {
   sh(
@@ -136,6 +138,14 @@ try {
       }
     }
   }
+  for (let k = 0; process.env.FLY && k < (process.env.LAPS ?? 1); k++)
+    console.log(
+      `flight ${k + 1}`.padEnd(10),
+      await ev(
+        `const V=${Number(process.env.FLY)},S=G.hud.streets,r=[...S.runs].sort((a,b)=>b.len-a.len)[0],C=G.city,c=G.camera,N=(t)=>Math.hypot(Math.max(t.x-c.position.x,0,c.position.x-t.x-128),Math.max(t.z-c.position.z,0,c.position.z-t.z-128)),was={...C.took},T=[];let near=1e9,most=0,f0=G.frames,x=performance.now(),t0=x;const at=(s)=>S.along(r,s<r.len?s:2*r.len-s);C.took.worst=0;G.freeCam=1;await new Promise(done=>{const f=()=>{const n=performance.now(),s=(n-t0)/1000*V;if(G.frames!==f0){f0=G.frames;T.push(n-x);x=n;if(s>200)G.map.tiles.forEach((t,k)=>{const q=C.tiles.get(k);if(!q||q.meshes.some(o=>o.fresh))near=Math.min(near,N(t))});most=Math.max(most,C.bytes)}const p=at(s),q=at(s+25);c.position.set(p.x,G.ground.height(p.x,p.z)+2.2,p.z);c.lookAt(q.x,G.ground.height(q.x,q.z)+2,q.z);s<2*r.len-30?requestAnimationFrame(f):done()};requestAnimationFrame(f)});G.freeCam=0;const q=(a,f)=>[...a].sort((x,y)=>x-y)[Math.floor(a.length*f)].toFixed(1),n=C.took.n-was.n,m=performance.memory;return r.en+' '+Math.round(r.len)+' m | '+(1000*T.length/T.reduce((a,b)=>a+b,0)).toFixed(1)+' fps p95 '+q(T,.95)+' p99 '+q(T,.99)+' worst '+q(T,.9999)+' over 34 ms: '+T.filter(v=>v>34).length+' | nearest missing square '+Math.round(near)+' m (seen up to 430) | built '+n+', each '+((C.took.ms-was.ms)/Math.max(1,n)).toFixed(0)+' ms, worst '+C.took.worst.toFixed(0)+' | map opened in '+C.took.open.toFixed(0)+' ms | squares '+C.tiles.size+', at most '+Math.round(most/1e6)+' MB | '+G.renderer.info.memory.geometries+' geometries, page '+Math.round((m?.usedJSHeapSize??0)/1e6)+' MB'`,
+      ),
+      heat(),
+    );
   for (let k = 0; k < 2 * (process.env.MINUTES ?? 0); k++)
     console.log(
       `${(k + 1) * 30} s`.padEnd(8),

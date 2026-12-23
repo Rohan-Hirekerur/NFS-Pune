@@ -226,7 +226,7 @@ export class CityTrees {
     lm.depthWrite = false;
     lm.depthFunc = THREE.EqualDepth;
     for (const m of [wm, lm, cut]) still(m);
-    this.list = [];
+    this.squares = new Map(); // square of the city -> its trees and bushes, and where they are
     this.sets = [];
     const mesh = (g, m, n, name) => {
       const o = new THREE.InstancedMesh(g, m, n);
@@ -262,7 +262,6 @@ export class CityTrees {
       const b = makeBush(s, i === 1);
       return { near: [mesh(b.near, lm, 60, 'bushes')], far: [mesh(b.far, lm, 160, 'far bushes')] };
     });
-    this.low = [];
     this.tris = this.sets.map(({ near, far }) => [...near, ...far].map((o) => o.geometry.index.count / 3));
     this.F = new THREE.Frustum();
     this.M = new THREE.Matrix4();
@@ -270,12 +269,28 @@ export class CityTrees {
     this.at = [1e9, 0, 0, 0, 0];
     this.dirty = true;
   }
-  add(list) {
+  drop(key) {
+    if (this.squares.delete(key)) this.dirty = true;
+  }
+  add(list, key) {
+    if (!list.length) return;
     const Q = new THREE.Quaternion(),
-      up = new THREE.Vector3(0, 1, 0);
+      up = new THREE.Vector3(0, 1, 0),
+      tall = [],
+      low = [],
+      mid = (k) => (Math.min(...list.map((t) => t[k])) + Math.max(...list.map((t) => t[k]))) / 2,
+      x0 = mid(0),
+      z0 = mid(2);
+    this.squares.set(key, {
+      tall,
+      low,
+      x: x0,
+      z: z0,
+      r: Math.max(...list.map((t) => Math.hypot(t[0] - x0, t[2] - z0))),
+    });
     for (const [x, y, z, v, size, sort] of list) {
       if (size) {
-        this.low.push({
+        low.push({
           x,
           y,
           z,
@@ -290,7 +305,7 @@ export class CityTrees {
       }
       const k = Math.floor(v * 997) % 997,
         s = 0.8 + ((k * 7) % 100) / 250;
-      this.list.push({
+      tall.push({
         x,
         y,
         z,
@@ -323,24 +338,34 @@ export class CityTrees {
     const put = (o, m) => {
       if (o.count < o.instanceMatrix.count) o.instanceMatrix.array.set(m, o.count++ * 16);
     };
-    for (const t of this.list) {
-      const d = Math.hypot(t.x - p.x, t.z - p.z);
-      if (d > FAR) continue;
-      this.S.center.set(t.x, t.y + 7, t.z);
-      if (d > 12 && !this.F.intersectsSphere(this.S)) continue;
-      const s = this.sets[t.shape];
-      put(d < NEAR ? s.near[0] : s.far[0], t.m);
+    // nearest squares first, so that a full list drops the farthest trees
+    const near = [...this.squares.values()];
+    for (const s of near) s.d = Math.hypot(s.x - p.x, s.z - p.z) - s.r;
+    near.sort((a, b) => a.d - b.d);
+    for (const q of near) {
+      if (q.d > FAR) break;
+      for (const t of q.tall) {
+        const d = Math.hypot(t.x - p.x, t.z - p.z);
+        if (d > FAR) continue;
+        this.S.center.set(t.x, t.y + 7, t.z);
+        if (d > 12 && !this.F.intersectsSphere(this.S)) continue;
+        const s = this.sets[t.shape];
+        put(d < NEAR ? s.near[0] : s.far[0], t.m);
+      }
     }
     this.S.radius = 1.6;
-    for (const t of this.low) {
-      const dx = t.x - p.x,
-        dz = t.z - p.z,
-        d = dx * dx + dz * dz;
-      if (d > BUSH_FAR * BUSH_FAR) continue;
-      this.S.center.set(t.x, t.y + 0.8, t.z);
-      if (!this.F.intersectsSphere(this.S)) continue;
-      const s = this.bushes[t.shape];
-      put(d < BUSH_NEAR * BUSH_NEAR ? s.near[0] : s.far[0], t.m);
+    for (const q of near) {
+      if (q.d > BUSH_FAR) break;
+      for (const t of q.low) {
+        const dx = t.x - p.x,
+          dz = t.z - p.z,
+          d = dx * dx + dz * dz;
+        if (d > BUSH_FAR * BUSH_FAR) continue;
+        this.S.center.set(t.x, t.y + 0.8, t.z);
+        if (!this.F.intersectsSphere(this.S)) continue;
+        const s = this.bushes[t.shape];
+        put(d < BUSH_NEAR * BUSH_NEAR ? s.near[0] : s.far[0], t.m);
+      }
     }
     this.S.radius = 11;
     for (const s of all) {

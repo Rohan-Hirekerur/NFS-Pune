@@ -13,7 +13,10 @@ paths:
 What was tried and measured before is in `docs/history.md`. Read it before changing reflections or graphics speed.
 
 - **Mirror layers:** layer 0 appears in the wet-road reflection, layer 1 only in the main view. Wet ground must stay on layer 1.
-- **Street lamps are baked** into a lookup table once, before the first picture (`src/render/streetlights.js`). Every light must be known by then; `cityLights` in `src/world/city/tile.js` collects them.
+- **Street lamps are baked** square by square into a table (`bakeSquares` in `src/world/city/grid.js`), which the ground looks up (`src/render/streetlights.js`). `cityLights` in `src/world/city/tile.js` collects them all when the map is opened. A square can have 128 lamps; a test counts them.
+- **Lamps and kerbs are kept for a window of 1,408 m around the car, not for the map.** It wraps round, so whatever is wanted there must be put in again when the car comes near (`_claim` in `src/world/city/world.js`). The garage has its own lamps in it while it is open.
+- **Squares of the city come and go** (`src/world/city/world.js`). Whatever a square brings with it, such as meshes, props, walls, trees or lights, is put up under the key of the square and taken away in `drop`. `tests/stream.test.mjs` finds what stays behind.
+- **three.js frees a mesh only when the mesh itself gets a `dispose` event,** not just its geometry. And it throws a shader away with the last thing that uses it, so the tiny pieces from `probe` are never disposed of, or the game would stop to compile in the middle of a drive.
 - **The sky photo must not light the wet ground.** It contains street lamps of its own, which appear as white pools on the road. That is why the ground materials set their own `envNode`.
 - **Few materials.** Each new lit material adds to the first visit's wait. Reuse the ones in `src/world/city/materials.js`.
 - **Changing how many lights shine compiles every material again.** Only the chosen car's headlamps are lit, also in the garage (`dress` in `src/main.js`).

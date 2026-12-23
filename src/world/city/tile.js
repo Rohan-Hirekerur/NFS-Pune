@@ -117,8 +117,24 @@ const b = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255)),
 export { col, u8 };
 const u8 = (a) => Uint8Array.from(a, (v) => Math.max(0, Math.min(255, Math.round(v * 255)))),
   index = (a, n) => (n < 65536 ? Uint16Array.from(a) : Uint32Array.from(a));
+// the ball that holds all points: x, y, z and its radius, as three.js would work it out
+const ball = (p) => {
+  const lo = [1e9, 1e9, 1e9],
+    hi = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < p.length; i++) {
+    const k = i % 3;
+    if (p[i] < lo[k]) lo[k] = p[i];
+    if (p[i] > hi[k]) hi[k] = p[i];
+  }
+  const c = lo.map((v, k) => (v + hi[k]) / 2);
+  let r = 0;
+  for (let i = 0; i < p.length; i += 3)
+    r = Math.max(r, (p[i] - c[0]) ** 2 + (p[i + 1] - c[1]) ** 2 + (p[i + 2] - c[2]) ** 2);
+  return [...c, Math.sqrt(r)];
+};
 export const pack = (mat, g, extra = {}) => ({
   mat,
+  ball: ball(g.pos),
   p: Float32Array.from(g.pos),
   n: i8(g.nor),
   i: index(g.idx, g.n),

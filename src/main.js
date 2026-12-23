@@ -26,6 +26,7 @@ import { Steady } from './render/steady.js';
 import { Streaks } from './render/streaks.js';
 import { Colliders } from './world/colliders.js';
 import { CityWorld } from './world/city/world.js';
+import { bakeSquares } from './world/city/grid.js';
 import { time as signalTime } from './world/city/materials.js';
 import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
@@ -269,13 +270,13 @@ async function boot() {
     pool = props.pool({ scene, max: LIGHT ? 110 : 170, near: LIGHT ? 26 : 40, far: LIGHT ? 150 : 210 }),
     refl = makeReflection(scene, camera),
     streaks = new Streaks(ground.surface.bind(ground)),
-    city = new CityWorld({ scene, map, bin, refl, streaks, colliders, props: pool });
+    city = new CityWorld({ scene, map, bin, refl, streaks, lamps: street, colliders, props: pool });
   for (const k of pool.kind) k.lods[1].m.layers.set(1); // distant vehicles are left out of the puddles
   const shop = { x: (map.box.x0 + map.box.x1) / 2, y: 0, z: map.box.z1 + 600 },
-    room = buildGarage(boards, shop);
+    room = buildGarage(boards, shop),
+    roomLamps = bakeSquares(room.lights);
   city.stand('garage', room, room.x, room.z, room.size); // the garage, beyond the edge of the map
   await city.first;
-  G.grid = street.bake([...city.lights, ...room.lights], 8);
   mark('lights');
   city.request(home.x, home.z);
   const env = new HDRLoader().loadAsync('/env/night.hdr'),
@@ -323,7 +324,6 @@ async function boot() {
     scene.environment = e;
     scene.environmentIntensity = 0.35;
   }
-  city.request(home.x, home.z);
   const sim = new City(ground, colliders, {
       seed: Math.floor(Math.random() * 1e6) + 1,
       density: choices.density * (LIGHT ? 0.75 : 1),
@@ -409,6 +409,7 @@ async function boot() {
     await rest(190);
     if (n !== door) return;
     S.room = inside;
+    city.indoors(inside ? roomLamps : null);
     if (inside) Object.assign(S.eye, { yaw: 0.66, pitch: 0.12, y: 0.66, p: 0.12, rest: 0 });
     dress();
     pose(0);
@@ -602,9 +603,7 @@ async function boot() {
     const n = ++trip,
       p = typeof to === 'string' ? here.places.find((q) => q.id === to) : to;
     S.fade = 0;
-    city.request(p.x, p.z);
-    await new Promise((r) => setTimeout(r, dip));
-    await city.ready(p.x, p.z, 130);
+    await Promise.all([city.ready(p.x, p.z, 210), rest(dip)]);
     if (n !== trip) return;
     sim.place(p.x, p.z, p.h);
     S.camH = p.h;
@@ -638,7 +637,8 @@ async function boot() {
     arcade: { swing: 0.76, turn: 7, fov: 0.3, boost: 9, blur: 1, pull: 0.055 },
     real: { swing: 0.5, turn: 8.5, fov: 0.17, boost: 5, blur: 0.6, pull: 0.035 },
   };
-  const look = new THREE.Vector3(),
+  const covered = ['map', 'title'], // screens that hide the city, so it is not drawn
+    look = new THREE.Vector3(),
     HOLD = { throttle: 0, brake: 0, steer: -0.6, handbrake: 1, nitro: 0 },
     fov = (f) => {
       if (Math.abs(f - camera.fov) > 0.04) {
@@ -808,7 +808,10 @@ async function boot() {
       }
     }
     camera.updateMatrixWorld();
-    city.update(camera);
+    {
+      const at = G.freeCam ? camera.position : P;
+      city.update(camera, at.x, at.z, !covered.includes(menus.top));
+    }
     for (let i = (moving.length = 0); !S.room && i < sim.traffic.length; i++) {
       const t = sim.traffic[i];
       if (!t.d) continue;
@@ -934,8 +937,8 @@ async function boot() {
     packer.step();
     /* pictures that arrived late */ frame(dt);
     const t1 = performance.now();
-    if (menus.top !== 'map' && menus.top !== 'title') pipe.rp.render();
-    /* these two cover the whole screen */ G.frames++;
+    if (!covered.includes(menus.top)) pipe.rp.render();
+    G.frames++;
     {
       const i = renderer.info.render,
         o = G.stats;

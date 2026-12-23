@@ -1,20 +1,38 @@
-// Static 2D collision world: wall segments and round posts in a uniform grid.
+// Static 2D collision world: wall segments and round posts in a uniform grid. What belongs to one square of the city can be taken away again.
 const CELL = 12,
   key = (i, j) => (i * 73856093) ^ (j * 19349663);
 export class Colliders {
   constructor() {
     this.grid = new Map();
     this.count = 0;
+    this.own = null; // the square that whatever is put up now belongs to
+    this.cells = new Map(); // square -> the cells of the grid that it reaches into
   }
   _put(o, x0, z0, x1, z1) {
+    o.own = this.own;
+    if (!this.cells.has(o.own)) this.cells.set(o.own, new Set());
+    const mine = this.cells.get(o.own);
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
       for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
         const k = key(i, j);
         let c = this.grid.get(k);
         if (!c) this.grid.set(k, (c = []));
         c.push(o);
+        mine.add(k);
       }
     this.count++;
+  }
+  // Takes away everything that belongs to a square
+  drop(own) {
+    const gone = new Set();
+    for (const k of this.cells.get(own) ?? []) {
+      const c = this.grid.get(k),
+        left = c.filter((o) => o.own !== own || !gone.add(o));
+      if (left.length) this.grid.set(k, left);
+      else this.grid.delete(k);
+    }
+    this.cells.delete(own);
+    this.count -= gone.size;
   }
   segment(ax, az, bx, bz, tag) {
     this._put(

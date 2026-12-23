@@ -37,6 +37,7 @@ import { LIGHT, TOUCH } from '../../quality.js';
 import { tamed } from '../../render/reflection.js';
 import { packed } from '../../render/pack.js';
 import { FL } from './tile.js';
+import { GRID, WINDOW } from './grid.js';
 const tl = new THREE.TextureLoader(),
   REP = THREE.RepeatWrapping;
 export const tex = (f, srgb, aniso = 8) => {
@@ -83,7 +84,8 @@ const mirrored = (refl, bump, rough) =>
     return sum.div(all);
   })();
 export const shine = uniform(new THREE.Vector2(0.48, 0.75)).setGroup(renderGroup); // how much of the mirror image shows: on wet asphalt, and in puddles
-export function groundMaterials(refl, map, edgeTex, streaks) {
+// edgeTex: how far each square metre of road is from its kerb, for the window around the car (grid.js)
+export function groundMaterials(refl, edgeTex, streaks) {
   const A = [tex('asphalt_diff', 1), tex('asphalt_nor'), tex('asphalt_rough')],
     P = [tex('pavers_diff', 1), tex('pavers_nor'), tex('pavers_rough')],
     W = tex('worn_diff', 1),
@@ -101,10 +103,7 @@ export function groundMaterials(refl, map, edgeTex, streaks) {
       gut = float(0),
       smoothTar = float(0);
     if (road) {
-      const e = texture(
-        edgeTex,
-        xz.sub(vec2(map.box.x0, map.box.z0)).div(vec2(map.box.x1 - map.box.x0, map.box.z1 - map.box.z0)),
-      ).r.mul(7.97);
+      const e = texture(edgeTex, xz.sub(vec2(GRID.x0, GRID.z0)).div(WINDOW)).r.mul(7.97);
       gut = smoothstep(1.5, 0.15, e);
       base = base.mul(
         mix(vec3(1), vec3(0.62, 0.55, 0.46), smoothstep(1.3, 0.1, e.add(noise2(xz.mul(0.8)).mul(0.5))).mul(0.75)),

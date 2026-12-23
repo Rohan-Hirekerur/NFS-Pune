@@ -150,9 +150,10 @@ export class Streaks {
     this.solid.renderOrder = -1;
     this.scene.add(this.solid);
   }
-  add(list, x, z, s) {
+  add(list, x, z, s, key) {
     if (list?.length)
       this.squares.push({
+        key,
         list,
         x: x + s / 2,
         z: z + s / 2,
@@ -161,6 +162,9 @@ export class Streaks {
         seen: new Float32Array(list.length / E).fill(-1),
         d: 0,
       });
+  }
+  drop(key) {
+    this.squares = this.squares.filter((s) => s.key !== key);
   }
   // is there a house between this light and the camera? 0 to 1, soft at corners
   open(x, z) {

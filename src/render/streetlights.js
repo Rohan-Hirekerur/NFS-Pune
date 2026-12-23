@@ -1,6 +1,7 @@
-// The street's lamps and shop lights never move, so which ones reach each patch of ground is worked out once at load.
+// The street's lamps and shop lights never move, so which ones reach each patch of ground is worked out beforehand, square by square (src/world/city/grid.js).
 // A pixel looks up its patch and shades only those few lights. Nothing runs per frame, and it works on WebGL 2 as well.
-import { Lighting, LightsNode, DataTexture, FloatType, RGBAFormat } from 'three/webgpu';
+// The tables cover a window around the car, always of the same size, so the city can be as large as it likes.
+import { Lighting, LightsNode, DataTexture, FloatType, UnsignedByteType, RGBAFormat } from 'three/webgpu';
 import {
   Fn,
   Loop,
@@ -12,62 +13,16 @@ import {
   vec4,
   ivec2,
   dot,
-  clamp,
   textureLoad,
   positionWorld,
   positionView,
   cameraViewMatrix,
   directPointLight,
 } from 'three/tsl';
-const CELL = 6;
-// lights: [{ x, y, z, r, g, b, range, decay }] with colour already multiplied by intensity
-export function bakeGrid(lights, max) {
-  const per = Math.ceil(max / 4),
-    X = lights.map((l) => l.x),
-    Z = lights.map((l) => l.z),
-    far = Math.max(...lights.map((l) => l.range)) + CELL * 2,
-    x0 = Math.min(...X) - far,
-    z0 = Math.min(...Z) - far,
-    w = Math.ceil((Math.max(...X) + far - x0) / CELL),
-    h = Math.ceil((Math.max(...Z) + far - z0) / CELL);
-  const lists = new Map();
-  lights.forEach((l, id) => {
-    const a = Math.floor((l.x - l.range - x0) / CELL),
-      b = Math.floor((l.x + l.range - x0) / CELL),
-      c = Math.floor((l.z - l.range - z0) / CELL),
-      d = Math.floor((l.z + l.range - z0) / CELL);
-    for (let j = c; j <= d; j++)
-      for (let i = a; i <= b; i++) {
-        const cx = x0 + (i + 0.5) * CELL,
-          cz = z0 + (j + 0.5) * CELL,
-          nx = Math.max(0, Math.abs(cx - l.x) - CELL / 2),
-          nz = Math.max(0, Math.abs(cz - l.z) - CELL / 2),
-          near = Math.hypot(nx, nz);
-        if (near >= l.range) continue;
-        const k = j * w + i;
-        if (!lists.has(k)) lists.set(k, []);
-        lists.get(k).push([id + 1, ((l.r + l.g + l.b) * (1 - near / l.range) ** 2) / (near * near + 9)]);
-      }
-  });
-  const cells = new Float32Array(w * per * h * 4);
-  let most = 0;
-  for (const [k, list] of lists) {
-    most = Math.max(most, list.length);
-    list.sort((a, b) => b[1] - a[1]);
-    const i = k % w,
-      j = (k - i) / w;
-    list.slice(0, max).forEach(([id], n) => (cells[(j * w * per + i * per) * 4 + n] = id));
-  }
-  const n = lights.length,
-    table = new Float32Array(n * 2 * 4);
-  lights.forEach((l, i) => {
-    table.set([l.x, l.y, l.z, l.range], i * 4);
-    table.set([l.r, l.g, l.b, l.decay], (n + i) * 4);
-  });
-  return { cells, table, n, w, h, per, x0, z0, max, most };
-}
-const tex = (d, w, h) => {
-  const t = new DataTexture(d, w, h, RGBAFormat, FloatType);
+import { GRID, SPAN, FINE, CELL, MOST, ROW, placeOf } from '../world/city/grid.js';
+const SIDE = SPAN * FINE; // patches along the window
+const tex = (d, w, h, type) => {
+  const t = new DataTexture(d, w, h, RGBAFormat, type);
   t.needsUpdate = true;
   return t;
 };
@@ -87,18 +42,22 @@ class StreetLightsNode extends LightsNode {
     super.setupLights(builder, lightNodes);
     if (!g) return;
     Fn(() => {
-      const c = ivec2(
-        clamp(positionWorld.xz.sub(vec2(g.x0, g.z0)).div(CELL).floor(), vec2(0), vec2(g.w - 1, g.h - 1)),
-      ).toVar(); // the outermost patches are always empty
-      Loop(g.max, ({ i }) => {
+      // which patch, counted round the window. The half keeps a chip that divides a little short from landing one window too far
+      const p = positionWorld.xz.sub(vec2(GRID.x0, GRID.z0)).div(CELL).floor().toVar(),
+        c = ivec2(p.sub(p.add(0.5).div(SIDE).floor().mul(SIDE))).toVar(),
+        row = c.y.div(FINE).mul(SPAN).add(c.x.div(FINE)).toVar();
+      Loop(MOST, ({ i }) => {
         const id = int(
-          textureLoad(g.cellTex, ivec2(c.x.mul(g.per).add(int(i).div(4)), c.y)).element(int(i).mod(4)),
+          textureLoad(g.cellTex, ivec2(c.x.mul(MOST / 4).add(int(i).div(4)), c.y))
+            .element(int(i).mod(4))
+            .mul(255)
+            .add(0.5),
         ).toVar();
         If(id.equal(0), () => {
           Break();
         });
-        const a = textureLoad(g.tableTex, ivec2(id.sub(1), 0)).toVar(),
-          b = textureLoad(g.tableTex, ivec2(id.sub(1), 1)),
+        const a = textureLoad(g.tableTex, ivec2(id.sub(1).mul(2), row)).toVar(),
+          b = textureLoad(g.tableTex, ivec2(id.sub(1).mul(2).add(1), row)),
           v = cameraViewMatrix.mul(vec4(a.xyz, 1)).xyz.sub(positionView).toVar();
         If(dot(v, v).lessThan(a.w.mul(a.w)), () => {
           builder.lightsNode.setupDirectLight(
@@ -123,12 +82,27 @@ class StreetLightsNode extends LightsNode {
   }
 }
 export class StreetLighting extends Lighting {
-  bake(lights, max) {
-    const g = bakeGrid(lights, max);
-    g.cellTex = tex(g.cells, g.w * g.per, g.h);
-    g.tableTex = tex(g.table, g.n, 2);
-    this.grid = g;
-    return g;
+  constructor() {
+    super();
+    this.cells = new Uint8Array(SIDE * SIDE * MOST);
+    this.table = new Float32Array(SPAN * SPAN * ROW * 8);
+    this.grid = {
+      cellTex: tex(this.cells, (SIDE * MOST) / 4, SIDE, UnsignedByteType),
+      tableTex: tex(this.table, ROW * 2, SPAN * SPAN, FloatType),
+    };
+  }
+  // The lamps of one square, from bakeSquares, take its place in the window. Without lamps it is dark
+  put(i, j, { cells, lights } = {}) {
+    const place = placeOf(i, j),
+      at = (Math.floor(place / SPAN) * FINE * SIDE + (place % SPAN) * FINE) * MOST,
+      n = FINE * MOST;
+    for (let r = 0; r < FINE; r++) {
+      const o = at + r * SIDE * MOST;
+      if (cells) this.cells.set(cells.subarray(r * n, r * n + n), o);
+      else this.cells.fill(0, o, o + n);
+    }
+    if (lights) this.table.set(lights, place * ROW * 8);
+    this.grid.cellTex.needsUpdate = this.grid.tableTex.needsUpdate = true;
   }
   createNode(lights = []) {
     return new StreetLightsNode(this.grid).setLights(lights);
