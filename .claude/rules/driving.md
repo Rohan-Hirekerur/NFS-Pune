@@ -13,6 +13,7 @@ paths:
 - **The choice between the two counts in free roam only.** A race brings its own (`handle` in `src/main.js`).
 - **Measure before and after:** `node tools/handling.mjs`, also with settings: `node tools/handling.mjs retro real traction=off balance=5`. Look at a whole manoeuvre over time as well; a good final number can hide a snap or a wobble.
 - **A setting needs both ends and the middle tested,** with thumb, keys and controller. A thumb gives full throttle or none.
+- **The gearbox is shared by both models** (`gearbox` in `engine.js`). The gear decides how much power reaches the wheels in a bend, so a change there can start or end a slide: run the tests of both models. A thumb on a touch screen lifts off and presses again all the time, and the gear must survive that.
 - **The body leans on `car.sway`** in both models, because a kerb kicks the same numbers. The camera from the bonnet follows it.
 - **What is seen and heard comes from `car.skid`** (front, rear, 0 to 1), not from slip angles, which mean something else in each model.
 - **How it feels is for the user to judge.** Numbers show delay, wobble and spins, not whether it is fun.

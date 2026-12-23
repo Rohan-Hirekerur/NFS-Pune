@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CarPhysics } from '../src/vehicle/physics.js';
+import { CARS } from '../src/vehicle/cars.js';
+import { revs } from '../src/vehicle/engine.js';
 import { Colliders } from '../src/world/colliders.js';
 import { Spine, HALF } from '../src/world/spine.js';
 const I = (o) => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, ...o });
@@ -76,6 +78,65 @@ test('the gearbox follows the right foot', () => {
     run(k, 9, I());
     run(k, 4, I({ brake: 0.5 }));
     assert.equal(k.gear, 1);
+  }
+});
+// Every gear change on the way: [second, gear before, gear after, revs after it]
+const changes = (c, list) => {
+  const out = [];
+  let t = 0;
+  for (const [s, o] of list)
+    for (let i = 0; i < s * 60; i++) {
+      const g = c.gear;
+      c.update(1 / 60, I(o));
+      t += 1 / 60;
+      if (c.gear !== g) out.push([t, g, c.gear, revs(c, c.vf)]);
+    }
+  return out;
+};
+const at = (info, mode, kmh) => {
+  const c = new CarPhysics(info.spec, { mode, tune: info.tune });
+  run(c, 40, (s, q) => I({ throttle: q.kmh < kmh ? 1 : 0.15 }));
+  return c;
+};
+for (const mode of ['arcade', 'real'])
+  test(`the gearbox while slowing down (${mode})`, () => {
+    for (const info of CARS) {
+      const name = `${info.id}: `;
+      // hard brakes: down one by one, early enough to help, never beyond what the engine takes
+      const c = at(info, mode, 160),
+        top = c.gear,
+        hard = changes(c, [[6, { brake: 1 }]]);
+      assert.equal(c.gear, 1);
+      assert.ok(hard.length === top - 1 && hard.every(([, a, b]) => b === a - 1), name + JSON.stringify(hard));
+      assert.ok(hard[0][0] < 1.9, `${name}the first after ${hard[0][0]} s`);
+      for (const [, , g, r] of hard) assert.ok(r < 5500 && (g === 1 || r > 4500), `${name}${r} revs in gear ${g}`);
+      for (let i = 1; i < hard.length; i++) assert.ok(hard[i][0] - hard[i - 1][0] > 0.27, name + 'too hurried');
+      // gentle brakes: the same, but quietly
+      const soft = changes(at(info, mode, 70), [[9, { brake: 0.18 }]]);
+      assert.ok(soft.length && soft.every(([, a, b, r]) => b < a && r < 3200), name + JSON.stringify(soft));
+      // lifting for a moment changes nothing; rolling along for longer changes up
+      const l = at(info, mode, 100),
+        g = l.gear;
+      assert.equal(changes(l, [[1, {}]]).length, 0, name + 'lets go of the gear');
+      run(l, 6, I());
+      assert.ok(l.gear > g, name + 'never changes up');
+      // after hard brakes it is ready: the foot comes down and nothing goes up
+      const b = at(info, mode, 140),
+        out = changes(b, [[1.2, { brake: 1 }], [0.6, {}], [1, { throttle: 1 }]]); // prettier-ignore
+      assert.ok(out.length && out.every(([, x, y]) => y < x), name + JSON.stringify(out));
+    }
+  });
+test('a stab at the brake leaves the gear alone, and a floored pedal goes straight to the right one', () => {
+  for (const info of CARS) {
+    assert.equal(changes(at(info, 'arcade', 100), [[0.3, { brake: 1 }], [0.3, {}]]).length, 0, info.id); // prettier-ignore
+    const c = at(info, 'arcade', 60);
+    run(c, 60, (s, q) => I({ throttle: Math.max(0, Math.min(1, (62 - q.kmh) * 0.08 + 0.12)) }));
+    const from = c.gear,
+      kick = changes(c, [[0.8, { throttle: 1 }]]);
+    assert.ok(
+      from >= 4 && kick.length === 1 && kick[0][2] <= from - 2 && kick[0][0] < 0.3,
+      `${from}: ${JSON.stringify(kick)}`,
+    );
   }
 });
 test('brakes from 100 km/h in a believable distance and stays stopped', () => {

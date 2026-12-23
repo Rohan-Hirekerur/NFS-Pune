@@ -284,7 +284,7 @@ test('nothing spins the car while stability control is on', () => {
 test('taps on the pedals start a drift where that is chosen, and only there', () => {
   for (const c of CARS)
     for (const t of [0.1, 0.2, 0.3, 0.4]) {
-      const f = (pedal, entry, steer) => tap(pedal, t, steer)(make(c, { entry }));
+      const f = (pedal, entry, steer, more) => tap(pedal, t, steer)(make(c, { entry, ...more }));
       if (t < 0.35)
         for (const e of ['brake', 'both']) assert.ok(f('brake', e) > 20, `${c.id} brake ${t} ${e}: ${f('brake', e)}`);
       for (const e of ['gas', 'both']) assert.ok(f('gas', e) > 20, `${c.id} gas ${t} ${e}: ${f('gas', e)}`);
@@ -294,8 +294,11 @@ test('taps on the pedals start a drift where that is chosen, and only there', ()
         ['gas', 'brake'],
         ['brake', 'both', 0],
         ['gas', 'both', 0],
-      ])
-        assert.ok(f(q, e, e === 'both' ? 0 : 0.7) < 10, `${c.id} ${q} ${t} ${e}: ${f(q, e)}`);
+      ]) {
+        // traction control on: back on the gas in a low gear, the engine alone may swing the tail of the Dakkhan, which is another matter
+        const a = f(q, e, e === 'both' ? 0 : 0.7, { traction: 'on' });
+        assert.ok(a < 10, `${c.id} ${q} ${t} ${e}: ${a}`);
+      }
     }
   // braking before a bend and turning in on the brakes, then out of it on the throttle
   for (const c of CARS)

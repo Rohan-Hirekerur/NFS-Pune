@@ -199,7 +199,8 @@ test('real: traction control in three steps', () => {
     most(make(DAK, { traction }), 2, pedals({ throttle: 1, nitro }), (q) => q.wheelspin);
   assert.ok(start('on') < 0.05 && start('on', 1) < 0.05, 'on holds the wheels');
   assert.ok(start('off') > 1, 'off lets them spin');
-  assert.ok(figure('0-100 s', DAK, { traction: 'off' }) > figure('0-100 s', DAK) + 0.2, 'power has to be metered');
+  const [held, free] = ['on', 'off'].map((traction) => figure('0-100 s', DAK, { traction }));
+  assert.ok(free > held + 0.2, `power has to be metered: ${free} against ${held}`);
 });
 test('real: the handbrake swings the tail round', () => {
   for (const car of CARS) {
