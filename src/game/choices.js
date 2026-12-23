@@ -37,6 +37,7 @@ export class Choices {
     this.carVolume = part(o.carVolume, 0.8);
     this.menuMusic = part(o.menuMusic, 0.7);
     this.driveMusic = part(o.driveMusic, 0.8);
+    this.song = typeof o.song === 'string' ? o.song : ''; // the file of the driving song heard last
     this.shake = yes(o.shake);
     this.triggers = one(STRENGTHS, o.triggers, 'light');
     this.full = yes(o.full);

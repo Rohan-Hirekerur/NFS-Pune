@@ -145,6 +145,7 @@ async function boot() {
       pad.quiet = !choices.shake;
       triggers.use(choices.triggers);
     };
+  audio.music.follow('drive', choices.song, (song) => song !== choices.song && choices.set({ song }));
   tune();
   const settings = new Settings({
     choices,

@@ -38,7 +38,11 @@ const MIN = { volume: 0.1, carVolume: 0, menuMusic: 0, driveMusic: 0 },
       text,
       `<div class="pick steps" role="group"><button data-set="${name}" data-v="-" aria-label="${title}: quieter" ${v <= MIN[name] ? 'disabled' : ''}>−</button><output>${Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.round(v * 10) ? 'on' : ''}"></i>`).join('')}<b>${v ? `${Math.round(v * 100)}%` : 'Off'}</b></output><button data-set="${name}" data-v="+" aria-label="${title}: louder" ${v >= 1 ? 'disabled' : ''}>+</button></div>`,
     );
-const tune = (k) => `<span lang="mr">${TRACKS[k].mr}</span> (${TRACKS[k].en})`;
+const tune = (k) =>
+  [TRACKS[k]]
+    .flat()
+    .map((t) => `<span lang="mr">${t.mr}</span> (${t.en})`)
+    .join(', ');
 export class Settings {
   // set(name, value): a choice was made. restart(level): draw at another level, which opens the game again. triggers: the connection from trigger.js
   constructor({ choices, set, restart, triggers }) {

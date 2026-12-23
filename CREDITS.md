@@ -17,6 +17,7 @@ The game shows the map, car and model credits under Settings, About. They must s
 | Track | Source | Licence |
 | --- | --- | --- |
 | "एक ते चार बंद" (Closed from one to four), driving | Words and beat written for this game. Voices and music generated from them with Google's generative AI, 23 December 2026, and marked by Google as such (SynthID) | Google claims no ownership of generated content ([terms](https://policies.google.com/terms), read 23 December 2026) |
+| "डिपर मार" (Flash your lights), driving | Words written for this game. Voices and music generated from them with Google's generative AI, 23 December 2026, and marked by Google as such (SynthID) | As above |
 | "कट्टा" (The hangout), menus | Written for this game around the recorded dhol-tasha group below. All other instruments are computed by `tools/music/` | Part of the project |
 | Dhol-tasha group in the menu track (`tools/music/thane-a.mp3`, `thane-b.mp3`, `thane-open.mp3`) | ["Dhol_Tasha_Maharashtra_Urban_2"](https://freesound.org/s/712286/), a street performance in Thane, by prospekt42 on Freesound. Three passages, stretched to an even tempo and mixed | CC0 |
 

@@ -35,8 +35,9 @@ function sound() {
             this.g = g;
           },
           disconnect() {},
-          start(_, at) {
+          start(_, at, length) {
             log.push([this.buffer.from, at]);
+            this.length = length;
             c.playing.add(this);
           },
           stop() {
@@ -164,6 +165,59 @@ test('the pause menu holds the music back, except while its volume is being set'
   m.play('menu', 1);
   assert.equal(loud(), 0.5);
 });
+test('songs take turns: each to its end, once, and a new game begins with the one that was not heard last', async (t) => {
+  const asked = fake(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tick = async () => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    },
+    open = async (last) => {
+      const c = sound(),
+        known = [],
+        m = new Music({
+          menu: { file: 'a', loop: 10, gain: 1 },
+          drive: [
+            { file: 'b', loop: 20, gain: 1 },
+            { file: 'c', loop: 30, gain: 1 },
+          ],
+        });
+      m.follow('drive', last, (f) => known.push(f));
+      m.tune({ menu: 0.5, drive: 0.5 });
+      m.start(c);
+      m.play('drive');
+      await tick();
+      return { c, m, known };
+    },
+    { c, m, known } = await open(''),
+    [b] = c.playing;
+  assert.deepEqual(heard(c), ['b']);
+  assert.ok(!b.loop && Math.abs(b.length - 20) < 1e-9, 'from the first sound to the last');
+  assert.ok(b.g.gain.speed < 0.02, 'the first word is not faded over');
+  // a pause in the middle is not an end
+  c.currentTime = 5;
+  m.play('menu');
+  t.mock.timers.tick(1200);
+  b.onended();
+  m.play('drive');
+  await tick();
+  const [again] = [...c.playing].filter((s) => s.buffer.from === 'b');
+  assert.ok(Math.abs(c.log.at(-1)[1] - (LAP + 5)) < 1e-6 && Math.abs(again.length - 15) < 1e-6);
+  t.mock.timers.tick(1200);
+  c.playing.delete(again);
+  again.onended();
+  await tick();
+  assert.deepEqual(heard(c), ['c']);
+  assert.deepEqual(c.log.at(-1), ['c', LAP]);
+  const [last] = c.playing;
+  c.playing.delete(last);
+  last.onended();
+  await tick();
+  assert.deepEqual(c.log.at(-1), ['b', LAP], 'and round again, from the beginning');
+  assert.equal(asked.filter((f) => f === 'b').length, 2, 'a song that is over does not stay in memory');
+  assert.deepEqual([...new Set(known)], ['b', 'c']);
+  assert.deepEqual(heard((await open('b')).c), ['c']);
+  assert.deepEqual(heard((await open('gone long ago')).c), ['b']);
+});
 test('a missing file leaves the game silent instead of broken', async (t) => {
   fake(t);
   const c = sound(),
@@ -174,7 +228,7 @@ test('a missing file leaves the game silent instead of broken', async (t) => {
   assert.equal(c.playing.size, 0);
 });
 test('the tracks are there, small enough, and their files hold the loop with something to spare on both sides', () => {
-  for (const t of Object.values(TRACKS)) {
+  for (const t of Object.values(TRACKS).flat()) {
     const b = fs.readFileSync(path.join(root, 'public', t.file));
     assert.ok(b.length < 3e6, `${t.file} is ${b.length} bytes`);
     const seconds = (b.length * 8) / 160e3,

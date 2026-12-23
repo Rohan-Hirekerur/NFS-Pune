@@ -1,6 +1,6 @@
 # Music
 
-Two tracks to begin with: one for the menus, one for driving. A second song for driving is a draft. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
+Two tracks to begin with: one for the menus, one for driving. A second song for driving followed on the same day. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
 
 Rules for both: a licence that allows a public game (CC0, CC BY, or made by us), a line in `src/game/credits.js` and `CREDITS.md`, under 3 MB, and good after the twentieth time.
 
@@ -134,7 +134,7 @@ What made the first one sound western, so that it does not come back: dhol mostl
 
 ## 3. Driving, second song: "डिपर मार" (Flash your lights)
 
-**A draft of 23 December 2026, not yet agreed.** The user asked for "another soundtrack for the game (drive time). Keep it street style, can be a marathi, english or hindi or any combination of these".
+**In the game since 23 December 2026,** as a take the user made with Gemini from the words and the prompt below. The user asked for "another soundtrack for the game (drive time). Keep it street style, can be a marathi, english or hindi or any combination of these".
 
 | | |
 | --- | --- |
@@ -269,7 +269,7 @@ If the field is small:
 4. Listen for: "डिपर मार" clear and the same every time; everything silent for a moment after "बास!"; ळ in सकाळचा, सगळं and मोकळा; the Marathi verse not turned into Hindi; a horn that is a tune and not traffic.
 5. The best quality on offer, WAV before MP3, and the voice as a file of its own if the service gives one.
 
-In the game: the player in `src/game/music.js` knows one track for driving, so two songs that take turns need a small change there.
+The take: 137 seconds from the first shout to the last, so the whole song plays, and then the other one. By its loudness and spectrum, the parts begin within two seconds of the times given above. It was 3.6 dB louder than the tracks of the game and is now level with them.
 
 ## What was found (23 December 2026)
 
@@ -310,6 +310,7 @@ Here "cover" or "remix" is right, with as much influence of the attached sound a
 
 ## Putting a track into the game
 
+- Several songs under one name, as for driving, take turns: each plays to its end, and the game opens with the one that follows the song heard last. A new song goes to the front of its list.
 - `src/game/music.js` lists the tracks: file, seconds of an opening that is heard only once (`intro`, may be missing), seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3 MB each.
 - `node tools/music/build.mjs` renders the track of the menus (`street.mjs menu-long`), fits it for the game and prints its line for `TRACKS`, `node tools/music/street.mjs drive out.wav` a draft. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.
 - Any other recording: `node tools/music/fit.mjs <recording> <name> --loop=56x98` cuts that many bars at that tempo, brings them to the loudness of the other tracks (-15 LUFS), packs them, and prints the line for `src/game/music.js`. Without `--loop`, the whole song repeats.

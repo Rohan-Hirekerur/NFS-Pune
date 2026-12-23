@@ -1,26 +1,37 @@
-// The music: one track for the menus, one for driving. Each goes on where it stopped, so a short pause does not start the song again.
+// The music: one track for the menus, songs that take turns for driving. Each goes on where it stopped, so a short pause does not start the song again.
 // loop: seconds that repeat, as bars × beats × 60 / tempo, or the length of a whole song. A file holds LAP more on both sides, taken from the other end of the loop, so the seam is silent even though every decoder puts a different bit of silence in front of an MP3.
 // intro: seconds that are heard only once, before the part that repeats. For the menus that is a tasha alone, and the dhol that comes in
 // gain: how loud the track is next to the engine when its volume is at 100%
 export const LAP = 0.25,
   TRACKS = {
     menu: { file: '/music/katta.mp3', intro: 19.3548, loop: 85.1613, gain: 1.1, mr: 'कट्टा', en: 'The hangout' },
-    drive: {
-      file: '/music/one-to-four.mp3',
-      loop: 139.4308,
-      gain: 1.1,
-      mr: 'एक ते चार बंद',
-      en: 'Closed from one to four',
-    },
+    drive: [
+      { file: '/music/dipper-maar.mp3', loop: 137.1376, gain: 1.1, mr: 'डिपर मार', en: 'Flash your lights' },
+      { file: '/music/one-to-four.mp3', loop: 139.4308, gain: 1.1, mr: 'एक ते चार बंद', en: 'Closed from one to four' },
+    ],
   };
-const EDGE = 0.1;
+const EDGE = 0.1,
+  next = (list, i) => list[(i + 1) % list.length];
 export class Music {
   constructor(tracks = TRACKS) {
     this.want = 'menu';
     this.trial = '';
     this.dim = 1;
     this.level = null;
-    this.tracks = Object.fromEntries(Object.entries(tracks).map(([k, t]) => [k, { ...t, at: LAP }]));
+    this.songs = Object.fromEntries(
+      Object.entries(tracks).map(([k, l]) => [k, [l].flat().map((t) => ({ ...t, at: LAP }))]),
+    );
+    this.tracks = Object.fromEntries(Object.entries(this.songs).map(([k, l]) => [k, l[0]])); // the one of each whose turn it is
+  }
+  // Begins with the song that follows this file, the one heard last time, or a short drive would always bring the same one.
+  // heard(file): called when one of several songs starts. Before the first sound
+  follow(name, file, heard) {
+    const l = this.songs[name];
+    this.tracks[name] = next(
+      l,
+      l.findIndex((t) => t.file === file),
+    );
+    this.heard = heard;
   }
   // c: the audio context, which exists from the player's first tap
   start(c) {
@@ -59,8 +70,9 @@ export class Music {
       if (goal > 0 && !t.source) this.begin(name, t);
       if (!t.source) continue;
       t.out.gain.cancelScheduledValues(c.currentTime);
-      // an opening starts with its first stroke, not with a fade
-      t.out.gain.setTargetAtTime(goal, c.currentTime, goal === 0 ? 0.16 : t.intro && t.at === LAP ? 0.004 : 0.35);
+      // from the beginning, a song starts with its first stroke or word, not with a fade
+      const first = t.at === LAP && c.currentTime - t.since < 0.1;
+      t.out.gain.setTargetAtTime(goal, c.currentTime, goal === 0 ? 0.16 : first ? 0.004 : 0.35);
       clearTimeout(t.stop);
       t.stop = goal > 0 ? 0 : setTimeout(() => this.end(t), 1100);
     }
@@ -91,13 +103,26 @@ export class Music {
     t.out = c.createGain();
     t.out.gain.value = 0;
     s.buffer = t.buffer;
-    s.loop = true;
+    s.loop = this.songs[name].length === 1;
     s.loopStart = EDGE + (t.intro ?? 0);
     s.loopEnd = s.loopStart + t.loop;
     s.connect(t.out);
     t.out.connect(c.destination);
-    s.start(0, t.at);
+    if (s.loop) s.start(0, t.at);
+    else {
+      s.start(0, t.at, LAP + t.loop - t.at);
+      s.onended = () => t.source === s && this.over(name, t);
+      this.heard?.(t.file);
+    }
     t.since = c.currentTime;
+  }
+  // A song has come to its end: the next one, after the breath it takes to unpack it. Unpacked, a song takes 50 MB, so this one is let go.
+  over(name, t) {
+    this.end(t);
+    t.at = LAP;
+    t.buffer = t.sound = null;
+    this.tracks[name] = next(this.songs[name], this.songs[name].indexOf(t));
+    this.turn();
   }
   end(t) {
     if (!t.source) return;
