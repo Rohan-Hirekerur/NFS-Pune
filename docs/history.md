@@ -76,7 +76,7 @@ Finished work, oldest first, with the measurements behind it. What is still to d
     | 0 to 100 | 3.6 s | 4.7 s | 4.5 s | 7.4 s |
     | 100 to 0 | 33 m | 43 m | 34 m | 47 m |
     | Cornering at 80 km/h | 1.42 g | 0.90 g | 1.33 g | 0.81 g |
-    | Full brakes in a bend | 3° | 3° | 4° | 5° |
+    | Full brakes in a bend | 3° | 3° | 5° | 5° |
 
   - `tools/handling.mjs` measures all of this in a second. `tests/streets.test.mjs` drives 2.1 km through Deccan with a thumb, keys and a controller, through the game's own input. It found what the figures did not: steering that is strictly in proportion does nothing for a short tap on a key. With a slight curve the car was off the road 0.9 % of the time instead of 5.1 %. A stronger curve made the thumb weave.
   - Physics steps now fit each picture exactly. Before, a remainder was carried over, and the city moved some centimetres more or less from one picture to the next.
@@ -84,3 +84,4 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Arcade leads the nose along a brushed wall. Pressing Drift on the touch screen brings the throttle along, so no handbrake turn was possible there: now holding it below 45 km/h turns the car round.
   - The bonnet camera sat inside the dashboard of the Sahyadri. Every car has its own place for it now (`eye` in `cars.js`).
   - Known: a drift of 30° in the realistic mode hardly loses speed, and the scores of the old drift event in `src/game/race.js` were made for the old model.
+  - The user: "It's good for now, but will do more testing." The second round is #27.

@@ -26,4 +26,5 @@ description: Bring a finished piece of work home in this project - check, notes,
 7. **Hand it over:**
    - for the phone: `npm run phone:install`;
    - for the tablet, and for everyone: `npm run release -- "What changed"`. This pushes all commits and publishes. Do it for versions that are good to play, and not while the user is still deciding about something in it. Look in on the build afterwards: `.tools/gh/bin/gh run list --limit 1`.
+   - when another session has unfinished files in the folder, the release script refuses. Leave them alone and release from a clean copy of what is committed: `git clone -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" . <scratchpad>/release`, there `git remote set-url origin` with the address on GitHub, then `node tools/release.mjs "What changed"`;
 8. **Tell the user** what is new, where to go in the game to see it, what is still open, and show a picture.
