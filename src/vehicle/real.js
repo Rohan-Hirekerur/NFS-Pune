@@ -29,6 +29,8 @@ const SHEET = {
     lazy: 48 /* Nm with which the engine holds the car back at 5000 revs */,
     lock: 0.3 /* how much of the pull the differential can move from one wheel to the other */,
     wide: 0.12 /* slip angle at which a tyre is at its best, radians */,
+    angle: [13, 34] /* the Drift button: how far the car stands across with the wheel straight, and fully turned */,
+    kick: 1.9 /* and how hard it may let the clutch bite, as a multiple of what the engine gives */,
   },
   retro: {
     peakTorque: 218,
@@ -54,6 +56,8 @@ const SHEET = {
     lazy: 85,
     lock: 0.4,
     wide: 0.14,
+    angle: [15, 40],
+    kick: 2.2,
   },
 };
 const LONG = 0.1 /* slip along the wheel at which a tyre is at its best */,
@@ -93,6 +97,12 @@ export function prepare(k, tune) {
     drag: k.drag * (1 + 0.14 * d),
     hands: 2.7 * 1.5 ** s /* full locks each second */,
     reach: k.wide * (0.75 + 0.2 * s),
+    low: (k.angle[0] * (1 + 0.2 * b)) / 57.3,
+    high: Math.min(
+      0.69,
+      (k.angle[1] * (1 + 0.2 * b)) / 57.3,
+    ) /* no further than the front wheels can steer against it */,
+    whirl: 3.6 /* slip of the rear wheels in a led drift with the wheel straight */,
     traction: tune.traction,
     abs: tune.abs === 'on',
     // How far the car may stand across the road before the stability control steps in. Who asks for wheelspin gets a little more room.
@@ -109,6 +119,13 @@ export function start(car) {
     grab: 1 /* how far the clutch has closed after a change of gear */,
     back: false,
     rest: 0,
+    dir: 0 /* the way a drift led by the button turns, 0 when there is none */,
+    out: 0 /* seconds for which such a drift is still being caught */,
+    kick: 0,
+    tail: 0 /* the turning force of the rear wheels, Nm */,
+    nose: 1 /* what the front wheels can hold, N */,
+    lever: false,
+    both: false,
     esc: 0,
     tc: 0,
     abs: 0,
@@ -129,7 +146,11 @@ export function step(car, dt, input) {
     R = k.wheelR,
     sp = Math.abs(vf),
     v = Math.hypot(vf, vr),
-    hb = input.handbrake || input.drift ? 1 : 0;
+    both = !!(input.handbrake && input.drift);
+  // The touch screen has one button for the handbrake and for drifting. Pressed when slow with the wheel fully turned, it is the handbrake.
+  if (both && !q.both) q.lever = v < 12.5 && Math.abs(input.steer) > 0.8;
+  q.both = both;
+  const hb = input.handbrake && (!both || q.lever) ? 1 : 0;
   // The automatic goes into reverse after the car has stood on the brake for a moment, and back when the throttle is pressed.
   q.rest = v < 0.5 && input.brake > 0.1 ? q.rest + dt : 0;
   if (q.rest > 0.15 && input.throttle < 0.1) q.back = true;
@@ -153,7 +174,50 @@ export function step(car, dt, input) {
     aim = clamp(ask * lock + lerp(own, beta * 0.85, loose), -MAXLOCK, MAXLOCK),
     counter = (aim - car.steer) * beta > 0 && Math.abs(beta) > 0.08,
     hand = m.hands * (counter ? 0.45 + Math.abs(beta) : Math.abs(aim) < Math.abs(car.steer) ? lock * 1.4 : lock) * dt;
-  car.steer += clamp(aim - car.steer, -hand, hand);
+  // The Drift button is a skilled driver: a kick of the clutch breaks the rear loose, and then the front wheels point where the front axle goes and lean on the
+  // road only as much as they can hold. The wheel says how far across, the right foot keeps the rear spinning. Let go, and the same driver catches the car.
+  const turned = v > 1 ? Math.atan2(vr, vf) : 0;
+  if (input.drift && !hb && v > 5 && vf > 0) {
+    const s = Math.sign(input.steer);
+    if ((!q.dir && Math.abs(input.steer) > 0.1) || input.steer * q.dir < -0.5) {
+      q.dir = !q.dir && Math.abs(turned) > 0.15 ? -Math.sign(turned) : s;
+      q.kick = 1;
+    }
+    if (q.out < 0.8) q.kick = 1;
+    q.out = q.dir ? 0.8 : 0;
+  } else if (
+    !q.dir &&
+    m.esc &&
+    !hb &&
+    v > 6 &&
+    vf > 0 &&
+    Math.abs(turned) > 0.2 &&
+    input.steer * Math.sign(turned) > -0.06
+  ) {
+    // A slide that began by itself, and a wheel held straight or against it: the driver has had enough of it, and the stability control sees that too
+    q.dir = -Math.sign(turned);
+    q.out = 0.79;
+  } else if (q.dir && ((q.out -= dt) <= 0 || Math.abs(turned) < 0.05 || v < 4 || vf < 0 || hb)) q.dir = 0;
+  const led = q.dir !== 0,
+    lets = led && q.out < 0.8,
+    into = input.steer * q.dir,
+    far = lets ? 0 : into > 0 ? lerp(m.low, m.high, into) : m.low * (1 + into * 2),
+    // how far the car is from the angle asked for, and how fast it gets there
+    short = led ? far + turned * q.dir : 0,
+    opens = led ? (r - q.ay / Math.max(v, 5)) * q.dir : 0;
+  if (led) {
+    // the turning force that the angle asks for, less what the rear wheels do already, is for the front wheels to make
+    const wish = k.inertia * (far > 0 || lets ? 26 * short - 9 * opens : 0) - q.tail * q.dir,
+      share = clamp(wish / (k.a * Math.max(1, q.nose)), -0.97, 0.97),
+      lean = (Math.tan(Math.asin(share) / C) / B) * k.wide,
+      go = clamp(Math.atan2(vr + k.a * r, vf) + q.dir * lean, -MAXLOCK, MAXLOCK);
+    // on the way out the hands take over again as the car comes straight
+    car.steer += clamp(
+      lerp(go, aim, lets ? clamp(1.4 - Math.abs(turned) / 0.07, 0, 1) : 0) - car.steer,
+      -6 * dt,
+      6 * dt,
+    );
+  } else car.steer += clamp(aim - car.steer, -hand, hand);
   const cs = Math.cos(car.steer),
     sn = Math.sin(car.steer);
 
@@ -175,7 +239,10 @@ export function step(car, dt, input) {
 
   // Stability control: looks at how far the car stands across its way and how fast that grows, takes the throttle back and brakes the outer front wheel.
   const grows = v > 2.5 ? (car.ay / v - r) * Math.sign(beta) : 0,
-    want = m.esc && v > 2.5 && !hb ? clamp((Math.abs(beta) + 0.22 * Math.max(-1, grows) - m.esc) * 9, 0, 1) : 0;
+    want =
+      m.esc && v > 2.5 && !hb && (!led || lets)
+        ? clamp((Math.abs(beta) + 0.22 * Math.max(-1, grows) - m.esc) * 9, 0, 1)
+        : 0;
   q.esc += (want - q.esc) * ease(dt, 30);
   const outer = beta < 0 ? 0 : 1;
 
@@ -218,6 +285,12 @@ export function step(car, dt, input) {
       ratio *
       Math.min(1, turning / k.idle - 1);
   engine *= halt ? 0 : q.grab * (1 - hb);
+  if (led && !lets && engine > 0) {
+    // the kick: for a moment the flywheel gives more than the engine, and half a throttle is enough for it
+    q.kick = Math.max(0, q.kick - dt / 0.7);
+    engine *= clamp(1.15 + short * 5 - opens * 0.6, 0.3, k.kick + 1.5 * q.kick) * lerp(1.7, 1, input.throttle);
+  }
+  const back = led && !lets ? 1 : k.rear;
   if (car.boosting) engine += k.nitroForce * R * cut * (1 - q.esc) * (1 - hb);
   if (reversing) engine = -3600 * input.brake * R * clamp((11.4 + vf) * 1.5, 0, 1);
   const spun = WHEEL + (slipping || hb ? 0 : (ENGINE * ratio * ratio * q.grab) / 4);
@@ -230,6 +303,8 @@ export function step(car, dt, input) {
   let Fx = 0,
     Fy = 0,
     Mz = 0,
+    nose = 0,
+    tail = 0,
     held = 0,
     asked = 0,
     released = 0,
@@ -244,7 +319,7 @@ export function step(car, dt, input) {
       ny = -vy / (ref * k.wide),
       // a tyre that carries more grips more, but not in proportion
       grip = Math.max(0, N[i] * (f ? m.muF : m.muR) * gripless * (1.13 - (0.52 * N[i]) / m.W));
-    let T = (engine * (f ? 1 - k.rear : k.rear)) / 2,
+    let T = (engine * (f ? 1 - back : back)) / 2,
       stopping = (stop * (f ? m.brakeF : 1 - m.brakeF)) / 2;
     if (T !== 0) {
       // the differential passes some of the pull from the faster wheel to the slower one
@@ -252,16 +327,25 @@ export function step(car, dt, input) {
         most = 40 + Math.abs(T) * m.lock;
       T += clamp(other, -most, most);
     }
-    if (T > 0 && m.traction !== 'off' && !reversing) {
+    if (T > 0 && (m.traction !== 'off' || lets) && !reversing && (!led || lets)) {
       // Traction control: no more than the tyre can pass on with this much slip. Sport lets it spin until the car stands across.
-      const some = m.traction === 'on' ? 0.9 : clamp(2.6 - Math.abs(beta) * 16, 0.12, 2),
-        n = m.traction === 'on' ? some * Math.sqrt(Math.max(0.08, 1 - ny * ny)) : some,
+      const some = m.traction === 'on' || lets ? 0.9 : clamp(2.6 - Math.abs(beta) * 16, 0.12, 2),
+        n = m.traction === 'on' || lets ? some * Math.sqrt(Math.max(0.08, 1 - ny * ny)) : some,
         most = grip * pull(Math.hypot(n, ny)) * n * R;
       asked += T;
       if (T > most) {
         held += T - most;
         T = most;
       }
+    }
+    if (led && !lets && !f && T > 0) {
+      // Wheels that spin fast push the car along and hardly hold it sideways. So the more the wheel is turned, the less they may spin: that bends the way it goes.
+      const n = clamp(lerp(m.whirl, 1.3, Math.abs(input.steer)) + Math.max(0, short - 0.08) * 12, 1.2, 5);
+      // what holds the wheel at that speed, and what brings it there in a tenth of a second
+      T = Math.min(
+        T,
+        grip * pull(Math.hypot(n, ny)) * n * R + Math.max(0, (vx * (1 + n * LONG)) / R - w[i]) * spun * 10,
+      );
     }
     // ABS holds each wheel just short of its best, and leaves more of the tyre to the bend when there is one. The engine must not lock the wheel either.
     if (m.abs && sp > 1.5 && (stopping > 0 || T < 0)) {
@@ -300,7 +384,12 @@ export function step(car, dt, input) {
     Fx += gx;
     Fy += gy;
     Mz += m.x[i] * gy - m.y[i] * gx;
+    if (f) nose += grip;
+    else tail += m.x[i] * gy - m.y[i] * gx;
   }
+
+  q.nose = nose;
+  q.tail = tail;
 
   // The car
   const drag = m.drag * v + (k.roll * (1 + 5 * car.offroad)) / (v + 0.3);

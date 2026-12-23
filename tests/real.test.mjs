@@ -69,6 +69,7 @@ const chaos = (seed, { handbrake = false } = {}) => {
         brake: f > 0.8 ? 1 : 0,
         nitro: d() < 0.1 ? 1 : 0,
         handbrake: handbrake && d() < 0.15 ? 1 : 0,
+        drift: d() < 0.15 ? 1 : 0,
       });
     }
     steer += Math.max(-0.07, Math.min(0.07, key - steer));
@@ -218,6 +219,133 @@ test('real: the handbrake swings the tail round', () => {
     assert.ok(Math.abs(slip(p)) < 6, 'and the helpers catch it');
   }
 });
+// a drift with the button: into the bend, and then the wheel where `steer` says
+const led = (p, kmh, steer, t = 3, more = {}, see = () => {}) => {
+  rolling(p, kmh);
+  run(
+    p,
+    t,
+    (s) =>
+      pedals({
+        steer: s < 0.7 ? Math.max(0.6, Math.abs(steer)) * (Math.sign(steer) || 1) : steer,
+        throttle: 1,
+        drift: 1,
+        ...more,
+      }),
+    see,
+  );
+  return p;
+};
+test('real: with the Drift button the front wheels hold and lead while the rear ones spin', () => {
+  for (const car of CARS)
+    for (const tune of [
+      {},
+      BARE,
+      { balance: -5, steering: -5 },
+      { balance: 5, steering: 5, traction: 'off', stability: 'off' },
+    ])
+      for (const kmh of [50, 80, 120]) {
+        const went = [],
+          angles = [0, 0.4, 0.7, 1].map((steer) => {
+            let nose = 0,
+              tail = 9,
+              from = 0;
+            const p = led(make(car, tune), kmh, steer, 3, {}, (s, q) => {
+              if (s < 1.2) return;
+              from ||= Math.atan2(q.vz, q.vx);
+              nose = Math.max(nose, q.real.slip[0], q.real.slip[1]);
+              tail = Math.min(tail, q.real.slip[2], q.real.slip[3]);
+            });
+            const name = `${car.name} ${JSON.stringify(tune)} at ${kmh}, wheel ${steer}`;
+            assert.ok(nose < 1.05, `${name}: front slips ${nose}`);
+            assert.ok(tail > 1, `${name}: rear slips only ${tail}`);
+            if (steer < 0.5 && tune.balance !== -5)
+              assert.ok(p.turns[1] > p.speed * 1.08, `${name}: the rear wheels spin`);
+            const turn = Math.atan2(p.vz, p.vx) - from;
+            went.push(Math.atan2(Math.sin(turn), Math.cos(turn)) / p.speed);
+            return slip(p);
+          });
+        rising(angles.slice(0, 3), `${car.name} at ${kmh} ${JSON.stringify(tune)}: the wheel sets the angle`, 2);
+        // set up for grip and slow, the front tyres have nothing left for the last bit
+        assert.ok(angles[3] > angles[2] + (tune.balance === -5 ? -1 : 3), `${car.name} at ${kmh}: ${angles}`);
+        within(angles[0], 5, 20, 'least');
+        within(angles[3], 21, 50, 'most');
+        assert.ok(went[3] > went[0] * 1.2, `${car.name} at ${kmh}: the wheel tightens the bend: ${went}`);
+      }
+  // half a throttle holds it as well, and none does not
+  for (const car of CARS) {
+    assert.ok(slip(led(make(car), 70, 0.6, 3, { throttle: 0.5 })) > 18, car.name);
+    const p = make(car);
+    let at = 0;
+    led(p, 70, 0.6, 2, {}, (s, q) => void (at ||= slip(q) > 15 ? s : 0));
+    within(at, 0.2, 0.8, `${car.name}: seconds until it stands across`);
+    // steering well over throws it the other way
+    run(p, 1.6, pedals({ steer: -0.8, throttle: 1, drift: 1 }));
+    assert.ok(slip(p) < -18, `${car.name} to the other side: ${slip(p)}`);
+  }
+});
+test('real: letting go of the Drift button ends it, whatever the hands do and without a swing to the other side', () => {
+  for (const car of CARS)
+    for (const tune of [{}, BARE])
+      for (const kmh of [50, 80, 120])
+        for (const steer of [0, -0.5, -1])
+          for (const throttle of [0, 0.6, 1]) {
+            const p = led(make(car, tune), kmh, 0.6, 2),
+              l = [];
+            assert.ok(slip(p) > 15);
+            let t = 0,
+              over = 0;
+            run(
+              p,
+              2.5,
+              () => {
+                l.push(slip(p));
+                // steers against it until it is seen to be straight, a sixth of a second late
+                return pedals({ throttle, steer: Math.min(...l.slice(0, Math.max(1, l.length - 10))) < 8 ? 0 : steer });
+              },
+              (s, q) => {
+                if (Math.abs(slip(q)) > 5) t = s + 1 / 60;
+                over = Math.max(over, -slip(q));
+              },
+            );
+            assert.ok(
+              t < 0.95 && over < 4,
+              `${car.name} ${JSON.stringify(tune)} at ${kmh}, ${steer}, gas ${throttle}: ${t} s, ${over} past`,
+            );
+          }
+});
+test('real: a slide on the throttle ends when the wheel is straightened, as long as stability control is on', () => {
+  for (const car of CARS)
+    for (const steer of [0, -0.7]) {
+      const p = rolling(make(car, { traction: 'off' }), 75);
+      run(p, 1.8, (s) =>
+        pedals({ steer: s < 0.7 ? 0.9 : 0.5, throttle: s < 0.3 ? 0.4 : 1, handbrake: s < 0.3 ? 1 : 0 }),
+      );
+      assert.ok(slip(p) > 13, `${car.name}: ${slip(p)}`);
+      let t = 0,
+        over = 0;
+      run(
+        p,
+        2,
+        (s) => pedals({ steer: s < 0.4 ? steer : 0, throttle: 0.8 }),
+        (s, q) => {
+          if (Math.abs(slip(q)) > 5) t = s + 1 / 60;
+          over = Math.max(over, -slip(q));
+        },
+      );
+      assert.ok(t < 0.75 && over < 3, `${car.name}, ${steer}: ${t} s, ${over} past`);
+    }
+});
+test('real: the one button of the touch screen is the handbrake when slow, and a drift when fast', () => {
+  for (const car of CARS) {
+    const p = rolling(make(car), 40);
+    run(p, 4, pedals({ steer: 1, throttle: 1, handbrake: 1, drift: 1 }), (s, q) => q.speed < 0.5);
+    assert.ok(p.h * DEG > 100, `${car.name} comes round by ${p.h * DEG}`);
+    const q = led(make(car), 75, 0.7, 2, { handbrake: 1 });
+    within(slip(q), 18, 45, car.name);
+    assert.ok(q.turns[1] > q.vf * 1.05, 'the rear wheels spin and are not held');
+  }
+});
 test('real: locked wheels go straight on, ABS steers', () => {
   for (const car of CARS) {
     const turned = (abs) => {
@@ -248,7 +376,8 @@ test('real: the helpers catch whatever the pedals do, and without them nothing b
         );
         assert.ok(Math.hypot(q.ax, q.ay) < 1.4 * G && Math.abs(q.r) < 5 && q.kmh < 290, 'possible');
       });
-      const calm = run(p, 20, pedals({ brake: 0.5 }), (s, q) => q.speed < 0.3 && Math.abs(q.r) < 0.02);
+      // the lever, because the brake drives backwards if the car was reversing just now
+      const calm = run(p, 20, pedals({ handbrake: 1 }), (s, q) => q.speed < 0.3 && Math.abs(q.r) < 0.02);
       assert.ok(calm < 12, `comes to rest: ${calm}`);
     }
   }
