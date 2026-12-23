@@ -1,4 +1,5 @@
-// Renders the music and packs it for the game: node tools/music/build.mjs [after-rain|one-to-four]. Needs ffmpeg.
+// Renders the music that is computed and packs it for the game: node tools/music/build.mjs. Needs ffmpeg.
+// The driving song is not computed: see fit.mjs and docs/music.md
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,10 +12,7 @@ const run = promisify(execFile),
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'music-'));
 fs.mkdirSync(out, { recursive: true });
 await Promise.all(
-  [
-    ['after-rain', '128k'],
-    ['one-to-four', '160k'],
-  ]
+  [['after-rain', '128k']]
     .filter(([n]) => !only || n === only)
     .map(async ([name, rate]) => {
       const wav = path.join(tmp, `${name}.wav`),

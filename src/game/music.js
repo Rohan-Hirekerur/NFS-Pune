@@ -1,12 +1,12 @@
 // The music: one track for the menus, one for driving. Each goes on where it stopped, so a short pause does not start the song again.
-// loop: seconds that repeat, as bars × beats × 60 / tempo. A file holds LAP more on both sides, taken from the other end of the loop, so the seam is silent even though every decoder puts a different bit of silence in front of an MP3.
+// loop: seconds that repeat, as bars × beats × 60 / tempo, or the length of a whole song. A file holds LAP more on both sides, taken from the other end of the loop, so the seam is silent even though every decoder puts a different bit of silence in front of an MP3.
 // gain: how loud the track is next to the engine when its volume is at 100%
 export const LAP = 0.25,
   TRACKS = {
     menu: { file: '/music/after-rain.mp3', loop: (40 * 4 * 60) / 72, gain: 1.1, mr: 'पावसानंतर', en: 'After the rain' },
     drive: {
       file: '/music/one-to-four.mp3',
-      loop: (56 * 4 * 60) / 98,
+      loop: 139.4308,
       gain: 1.1,
       mr: 'एक ते चार बंद',
       en: 'Closed from one to four',

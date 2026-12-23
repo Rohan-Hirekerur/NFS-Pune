@@ -16,7 +16,8 @@ The game shows the map, car and model credits under Settings, About. They must s
 
 | Track | Source | Licence |
 | --- | --- | --- |
-| "पावसानंतर" (After the rain), menus; "एक ते चार बंद" (Closed from one to four), driving, so far without its words | Written for this game. Every instrument is computed by `tools/music/`, no recordings or samples | Part of the project |
+| "एक ते चार बंद" (Closed from one to four), driving | Words and beat written for this game. Voices and music generated from them with Google's generative AI, 23 December 2026, and marked by Google as such (SynthID) | Google claims no ownership of generated content ([terms](https://policies.google.com/terms), read 23 December 2026) |
+| "पावसानंतर" (After the rain), menus | Written for this game. Every instrument is computed by `tools/music/`, no recordings or samples | Part of the project |
 | Dhol-tasha group in the drafts of the new music (`tools/music/thane-a.mp3`, `thane-b.mp3`, `thane-open.mp3`), not in the game yet | ["Dhol_Tasha_Maharashtra_Urban_2"](https://freesound.org/s/712286/) by prospekt42 on Freesound, three passages | CC0 |
 
 ## Cars you can drive
