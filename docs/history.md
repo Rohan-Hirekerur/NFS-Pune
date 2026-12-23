@@ -134,6 +134,7 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Over Bluetooth, the first message makes the controller report its buttons in another form. Chrome on Windows does not understand that form, so there it works by cable only.
   - Expected, not proven: buttons and vibration go on working on Android. A message to the triggers may end a running shake, so the rest of it is played again.
   - On the S26 it cannot work for now (looked up on the phone, 23 Dec 2026). It has Android 17 (One UI 9.0, patch of 5 December) and Chrome 159, and `navigator.hid` is there. But the system knows no permission `ACCESS_HID` and runs no service for such devices, so there is no entry in the settings either, and Chrome answers with an empty list after 2 ms without showing a window. The game now recognises that and says so. After an update of the phone: `adb shell pm list permissions | grep ACCESS_HID`.
+  - The one-file version can do it on a computer: a page opened from a file counts as secure in Chrome 159, has `navigator.hid`, and opens the window for choosing. On Windows by cable.
   - With traction control on, the accelerator never gives way, because the wheels never spin. To feel it: Dakkhan, realistic, traction control off.
 - **Room for a larger Kothrud** (23 Dec 2026; #6).
   - An area can have shop boards of its own: `areas/<id>/boards.mjs`, painted on a sheet of its own on which some general boards give up their place. The general sheet is full, and most of its twins stand for shops that only JM Road and FC Road have.

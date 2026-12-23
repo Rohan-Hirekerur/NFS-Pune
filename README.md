@@ -38,14 +38,15 @@ To update, connect the phone and run the same command. Only changed files are se
 
 The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not store games from an address with a home-made certificate. A public https website can: the first visit stores the game, and later visits work offline.
 
-### One file for a tablet
+### One file for a tablet or another computer
 
 ```sh
-npm run file    # builds, then writes release/Pune-Underground.html (about 65 MB)
+npm run file    # builds, then writes release/Pune-Underground.html (about 80 MB)
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
+npm run release -- --experimental "What to try"    # the same as a pre-release: the link below stays on the last good version
 ```
 
-Download [the newest release](https://github.com/Rohan-Hirekerur/Pune-Underground/releases/latest/download/Pune-Underground.html) on an Android tablet or phone and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: download the new one from the same link.
+Download [the newest release](https://github.com/Rohan-Hirekerur/Pune-Underground/releases/latest/download/Pune-Underground.html) on an Android tablet, a phone or a computer and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: download the new one from the same link.
 
 ### Graphics levels
 
@@ -80,7 +81,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Drive or pause | Esc | Options | Start |
 | Sound | M | In the settings | In the settings |
 
-Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
+Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. Slides refill nitrous.
 
@@ -116,7 +117,7 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 
 - **From map data:** the course of every road and lane, building footprints, mapped trees, traffic signal positions, petrol pumps, the metro line and stations, and the type and position of mapped shops.
 - **From measurements:** the terrain, and most building heights (a satellite-derived estimate).
-- **Modelled from reference photos:** Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks and others in `src/world/city/landmarks.js`.
+- **Modelled from reference photos:** Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks, in Kothrud the Yashwantrao Chavan theatre, the bus stand, the Karve statue and the gate of Mrutyunjayeshwar, and others in `src/world/city/landmarks.js`.
 - **Invented:** façade details, shop names, adverts, extra kerbside trees, parked vehicles and road markings. Real shops are replaced by made-up ones of the same kind. Road widths are estimates. Some road directions are simplified.
 
 ## How it fits together

@@ -1,4 +1,4 @@
-# A pushed version tag becomes a GitHub release with the one-file game attached. Started by `npm run release`.
+# A pushed version tag becomes a GitHub release with the one-file game attached. Started by `npm run release`. A tag that ends in -experimental becomes a pre-release.
 name: Release
 on:
   push:
@@ -21,4 +21,6 @@ jobs:
         run: |
           git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" release/Pune-Underground.html --verify-tag --latest --title "Pune Underground ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          kind=--latest; title="Pune Underground ${GITHUB_REF_NAME#v}"
+          case "$GITHUB_REF_NAME" in *-experimental) kind=--prerelease; title="${title%-experimental} (experimental)";; esac
+          gh release create "$GITHUB_REF_NAME" release/Pune-Underground.html --verify-tag "$kind" --title "$title" --notes-file notes.md
