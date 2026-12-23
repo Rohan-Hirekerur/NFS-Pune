@@ -178,6 +178,8 @@ node tools/phonebench.mjs                               # what each part of the 
 
 ## What is planned
 
+`npm run copy -- <name>` makes a working copy of the project in a few seconds, with the downloads that git leaves out. It is for several changes at the same time, above all by Claude's agents, see `tools/copy.mjs`.
+
 Wishes, faults and plans are [issues](https://github.com/Rohan-Hirekerur/Pune-Underground/issues). `npm run board` lists them by column and moves them, see `tools/board.mjs`. What was built and measured so far: [docs/history.md](docs/history.md).
 
 ## Credits

@@ -73,7 +73,7 @@ The user, 23 Dec 2026: "Depending on nature of task, the agents can be given a s
 - **Check before using it.** Open the places it names, run the test, look at the picture. "Not found" from an agent is a hint, not a fact.
 - **Weak result:** more thinking first, then the larger model, not the same again. When it happens twice for one kind of work, change the definition.
 - **Fable and `max` only when the user asks for them.**
-- **No two agents in the same files,** and heavy jobs take turns.
+- **No two agents in the same files,** and heavy jobs take turns. Agents that change code at the same time each get a working copy: `npm run copy -- <name>`, and `--patch` to bring the work here. The session reviews, checks and commits it, one after the other.
 
 ## Where the rest is written down
 
