@@ -1,5 +1,5 @@
 // All sounds of the game. The car is made of recordings: the engine in roar.js, the tyres in squeal.js. The music is in music.js; nitrous, wind, impacts, horns and beeps are computed here.
-// Only nitrous may hiss: the player asked for no hiss while accelerating.
+// Pulling in a gear must not hiss, as the player asked: only nitrous does, and the turbo for half a second when it lets go of its air.
 import { Music } from './music.js';
 import { Roar } from './roar.js';
 import { Squeal } from './squeal.js';

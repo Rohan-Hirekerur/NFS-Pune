@@ -18,6 +18,6 @@ paths:
 - **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
 - **A rule for a screen names `.screen` too** (`.screen.garage`). The tiles of the main menu carry the same names, and a rule for `.garage` alone once made one see-through. A test looks for it.
 - **All loops of an engine run at once, always at the speed of the crankshaft,** heard or not. Only so do neighbours stay in step; starting one when it is needed would bring back the beating. New voices: `tools/sound/cast.mjs`, never `src/game/voices.js`.
-- **No hiss while accelerating** (the user's wish), so no blow-off sound at a gear change either. The turbo flutters only when the foot comes off.
+- **No hiss while pulling in a gear** (the user's wish). Allowed are nitrous and the turbo of the Sahyadri, which lets go of its air for half a second when the foot comes off and at every change up ("Turbo changes can be added", 23 Dec 2026).
 - **Measure a sound with `node tools/sound/listen.mjs <folder>`:** the real game code, no phone needed, a few seconds. How it sounds is for the user to judge.
 - **Music does not pass through the compressor of the engine,** which would make it pump. A page that nobody sees is silent.

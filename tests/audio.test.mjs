@@ -83,15 +83,31 @@ const car = (o) => ({ k: { id: 'concept' }, mode: 'arcade', rpm: 6000, gear: 3, 
         return t + (f.type === 'highpass' || f.frequency.value > 2000 ? f.to[0].gain.value : 0);
       }, 0);
   };
-test('accelerating does not hiss, at any speed', () => {
-  for (const speed of [0, 5, 20, 40, 70]) for (const rpm of [1500, 4000, 7500]) assert.equal(hiss({ speed, rpm }), 0);
-  const n = sources.length;
-  drive({ gear: 4 }); // nor does a gear change: the turbo only lets go of its air when the foot comes off
-  assert.ok(sources.slice(n).every((s) => !s.buffer.noise));
+// how often the turbo lets go of its air
+const breaths = (o, foot, n) => {
+  const from = sources.length;
+  drive(o, foot, n);
+  return sources.slice(from).filter((s) => s.buffer.noise).length;
+};
+test('accelerating in a gear does not hiss, at any speed', () => {
+  for (const speed of [0, 5, 20, 40, 70])
+    for (const rpm of [1500, 4000, 7500]) {
+      const from = sources.length;
+      assert.equal(hiss({ speed, rpm }), 0);
+      assert.ok(sources.slice(from).every((s) => !s.buffer.noise));
+    }
 });
 test('nitrous still does', () => {
   assert.ok(hiss({ boosting: true }) > 0.1);
   assert.equal(hiss({}), 0);
+});
+test('the turbo breathes out once at a change up, and only when it had pressure', () => {
+  drive({ rpm: 7000 }, 1, 120);
+  assert.equal(breaths({ gear: 4 }), 1);
+  assert.equal(breaths({ gear: 3 }), 0); // changing down
+  drive({ rpm: 1800 }, 1, 120);
+  assert.equal(breaths({ rpm: 1800, gear: 4 }), 0);
+  drive({ rpm: 1800, gear: 3 }, 1, 120);
 });
 test('the engine pulls louder than it rolls, and is silent when nobody drives', () => {
   drive({}, 1);

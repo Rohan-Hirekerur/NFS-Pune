@@ -162,6 +162,7 @@ export class Roar {
       this.cut = t + 0.13;
       this.bark = 1;
       if (rev > 0.55) this.pop(0.03, 0.55 + 0.4 * rev);
+      if (this.boost > 0.25) this.flutter(this.boost * 0.8);
       this.clack(0.5);
     } else if (p.gear < this.gear && loud) {
       this.blip = 1;
@@ -228,7 +229,7 @@ export class Roar {
       t += 0.03 + Math.random() ** 2 * 0.2;
     }
   }
-  // The air that the closed throttle sends back through the turbo: a flutter that slows down. Only ever heard with the foot off.
+  // The air that the closed throttle sends back through the turbo: a flutter that slows down. Heard when the foot comes off and at every change up.
   flutter(v) {
     const c = this.c,
       t = c.currentTime + 0.02,
