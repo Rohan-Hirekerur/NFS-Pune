@@ -206,6 +206,28 @@ export async function loadCar(id = 'concept', onProgress) {
   });
   return { id, gltf, src, box, size, scale, alongZ, wheels, parts };
 }
+// How far a wheel is turned away from straight ahead in the model, as the rotation that undoes it. The Sahyadri was modelled with its front wheels steered by 30 degrees;
+// steering and rolling on top of that made them wobble. The axle is the axis of the wheel that points most to the side. toGame: from the model to the game, where the car looks along x.
+export function straighten(wheel, toGame) {
+  const m = toGame.clone().multiply(wheel.matrixWorld),
+    [axle] = [0, 1, 2]
+      .map((k) => new THREE.Vector3().setFromMatrixColumn(m, k).normalize())
+      .sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
+  if (axle.z < 0) axle.negate();
+  return new THREE.Matrix4().makeRotationFromQuaternion(
+    new THREE.Quaternion().setFromUnitVectors(axle, new THREE.Vector3(0, 0, 1)),
+  );
+}
+// The rotation round the axle that brings a brake caliper to where it is bolted on: behind the front axle, ahead of the rear one. The model has them wherever its wheels had rolled to.
+export function bolted(points, front) {
+  let x = 0,
+    y = 0;
+  for (let i = 0; i < points.count; i++) {
+    x += points.getX(i);
+    y += points.getY(i);
+  }
+  return new THREE.Matrix4().makeRotationZ((front ? Math.PI : 0) - Math.atan2(y, x));
+}
 export function buildCar(data, U, paint = {}) {
   const { id, box, scale, alongZ, parts, wheels } = data,
     root = new THREE.Group(),
@@ -219,7 +241,8 @@ export function buildCar(data, U, paint = {}) {
     .makeRotationY(ang)
     .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
     .multiply(new THREE.Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z));
-  const hubs = {};
+  const hubs = {},
+    turns = {}; // from the car to the hub of a wheel that points straight ahead
   for (const w of wheels) {
     // the model's wheel nodes are not at the axle, so take the centre of the wheel itself
     const p = new THREE.Box3().setFromObject(w).getCenter(new THREE.Vector3()).applyMatrix4(M),
@@ -229,6 +252,7 @@ export function buildCar(data, U, paint = {}) {
     steer.add(spin);
     root.add(steer);
     hubs[w.name] = { steer, spin, p, front: /Front/.test(w.name) };
+    turns[w.name] = straighten(w, M).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
   }
   // Three materials cover the whole car; colour, roughness, metalness and lamp type travel with the vertices.
   const rain = LIGHT ? null : rained(),
@@ -326,14 +350,13 @@ export function buildCar(data, U, paint = {}) {
         (/^Disc/.test(mat.name) && !spin),
       k = `${w ? w.name : 'body'}|${spin ? 1 : 0}|${kind}|${hidden ? 1 : 0}`;
     if (!groups.has(k)) groups.set(k, { w, spin, kind, hidden, geos: [] });
-    const inv = w
-      ? new THREE.Matrix4().makeTranslation(-hubs[w.name].p.x, -hubs[w.name].p.y, -hubs[w.name].p.z)
-      : new THREE.Matrix4();
+    const inv = w ? turns[w.name] : new THREE.Matrix4();
     for (const o of list) {
       const shade = o.geometry.attributes.color;
       /* optional: rgb multiplies the part's colour, w is lamp brightness, 0 to 2 */ let g = o.geometry
         .clone()
         .applyMatrix4(inv.clone().multiply(M).multiply(o.matrixWorld));
+      if (w && !spin) g.applyMatrix4(bolted(g.attributes.position, hubs[w.name].front));
       const keep = kind === 'plate' ? ['position', 'normal', 'uv'] : ['position', 'normal'];
       for (const q of Object.keys(g.attributes)) if (!keep.includes(q)) g.deleteAttribute(q);
       if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);

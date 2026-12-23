@@ -21,3 +21,4 @@ What was tried and measured before is in `docs/history.md`. Read it before chang
 - **Never shift the mirror image by the full normal map, and never scatter samples with noise.** Both flicker as soon as the car moves. Compare consecutive frames, not single pictures.
 - **`src/render/still.js` materials must not hold values that change over time**, unless they are in `renderGroup`. The traffic signals are the exception and are left out.
 - **Budget that holds 60 fps on the phone:** about 1.0 million triangles and 300 draws.
+- **A free car model may be posed,** with wheels steered or rolled. `straighten` in `src/vehicle/car.js` undoes it, and `tests/wheels.test.mjs` checks the wheels of every car.
