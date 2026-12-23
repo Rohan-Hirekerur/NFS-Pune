@@ -24,6 +24,11 @@ const thin = (p, e) => {
   }
   return k ? [...thin(p.slice(0, k + 1), e).slice(0, -1), ...thin(p.slice(k), e)] : [a, b];
 };
+// An area comes after those it joins: where both have built, the older one stays as it is. The number says how many steps it is away from an area that joins nothing.
+const rank = (id, seen = []) => {
+  if (seen.includes(id)) throw new Error(`These areas join each other in a circle: ${[...seen, id].join(' > ')}`);
+  return readArea(id).joins.reduce((n, j) => Math.max(n, 1 + rank(j, [...seen, id])), 0);
+};
 export function makeIndex() {
   const l = [];
   for (const d of fs.readdirSync(at('areas/'), { withFileTypes: true })) {
@@ -37,6 +42,8 @@ export function makeIndex() {
       title: a.title,
       mr: a.mr,
       ready: a.ready,
+      joins: a.joins,
+      rank: rank(a.id),
       map: served(a.out),
       boards: fs.existsSync(at(own)) ? served(own) : 'tex/boards.json',
       box: a.box,

@@ -15,11 +15,9 @@ const A0 = 215,
     return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${Math.abs(a - b) > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   };
 export class Hud {
-  // streets: StreetMap; here: the part of the city that is loaded; map(): opens the city map
-  constructor({ streets, here, map }) {
+  // streets: StreetMap; map(): opens the city map
+  constructor({ streets, map }) {
     this.streets = streets;
-    this.here = here;
-    this.draft = !here.ready;
     this.at = { x: 0, z: 0, h: 0 };
     this.last = {};
     this.lit = [0, 0, 0];
@@ -37,7 +35,7 @@ export class Hud {
       return `<line x1="${100 + c * 78}" y1="${100 + s * 78}" x2="${100 + c * 88}" y2="${100 + s * 88}" class="${i > 6 ? 'red' : ''}"/><text x="${100 + c * 66}" y="${104 + s * 66}">${i}</text>`;
     }).join('');
     this.hud = $(
-      `<section class="hud ${this.draft ? 'draft' : ''}" hidden>${this.draft ? `<p class="works"><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b>${this.here.title} is still being built</b></p>` : ''}<div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
+      `<section class="hud" hidden><p class="works" hidden><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b></b></p><div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
     );
     this.mini = $('<button class="mini" hidden aria-label="Open the map"><canvas></canvas></button>');
     this.mini.onclick = map;
@@ -55,6 +53,14 @@ export class Hud {
       gear: q('.gear'),
       aids: AIDS.map(([k]) => q(`[data-aid=${k}]`)),
     };
+  }
+  // here: the part of the city the car is in. A first draft has a board from the road works
+  enter(here) {
+    const w = this.hud.querySelector('.works');
+    w.hidden = here.ready;
+    w.querySelector('b').textContent = `${here.title} is still being built`;
+    this.hud.classList.toggle('draft', !here.ready);
+    this.M = null; // the small map is drawn again from its streets
   }
   show(on) {
     this.hud.hidden = this.mini.hidden = !on;

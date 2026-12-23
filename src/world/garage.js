@@ -1,5 +1,5 @@
 // The garage: a workshop somewhere under Pune, wet floor, tube lights, neon, and the notices of its owner. Built like a square of the city, from the same materials, so it costs no new shaders.
-// It stands 600 m beyond the edge of the map. Whatever hides, sorts and lights the streets by distance then works for it as well, and the two never see each other.
+// It stands 600 m beyond the edge of the whole city. Whatever hides, sorts and lights the streets by distance then works for it as well, and the two never see each other.
 import { GeoCore } from './geo-core.js';
 import { GLOW, pack, col, u8 } from './city/tile.js';
 import { emitters } from './city/emitters.js';

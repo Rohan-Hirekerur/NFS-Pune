@@ -33,7 +33,8 @@ import { loadProps } from './world/props.js';
 import { loadCar, buildCar, streakUniforms } from './vehicle/car.js';
 import { CARS, carById } from './vehicle/cars.js';
 import { changeUp } from './vehicle/engine.js';
-import { City, CityMap } from './game/city.js';
+import { City } from './game/city.js';
+import { Town, openNet } from './game/town.js';
 import { Input } from './game/input.js';
 import { Pad, B } from './game/pad.js';
 import { Triggers } from './game/trigger.js';
@@ -82,15 +83,25 @@ async function boot() {
   const early = setInterval(() => {
     if (pad.poll() && pad.hits.size) title.press();
   }, 60); // a controller can start the game too
-  const { areas, here } = await loadAreas(get),
-    next = baton.take(); // next: what the player was doing before the page had to be loaded again
-  const [map, bin, boards] = await Promise.all([
-    get(`/${here.map}.json`, 'json'),
-    get(`/${here.map}.bin`, 'arrayBuffer'),
-    get(`/${here.boards}`, 'json').catch(() => ({ size: [4096, 2048], items: {} })),
+  const loaded = await loadAreas(get),
+    { areas } = loaded,
+    next = baton.take(), // next: what the player was doing before the page had to be loaded again
+    files = async (a) => {
+      const [map, bin, boards] = await Promise.all([
+        get(`/${a.map}.json`, 'json'),
+        get(`/${a.map}.bin`, 'arrayBuffer'),
+        get(`/${a.boards}`, 'json').catch(() => ({ size: [4096, 2048], items: {} })),
+      ]);
+      map.boards = boards;
+      return { map, bin };
+    };
+  let { here } = loaded; // the part of the city the car is in
+  const [{ map, bin }, net, lanes] = await Promise.all([
+    files(here),
+    get('/areas/net.json', 'json'),
+    get('/areas/net.bin', 'arrayBuffer'),
   ]);
-  map.boards = boards;
-  const ground = new CityMap(map, bin),
+  const ground = new Town(openNet(net, lanes)),
     colliders = new Colliders(),
     scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.25, 520),
@@ -111,9 +122,11 @@ async function boot() {
         ? Object.fromEntries(['x', 'z', 'h'].map((k, i) => [k, Number((next?.at ?? Q.get('at').split(','))[i] ?? 0)]))
         : choices.spot;
 
+  ground.add(here, map, bin);
+
   // --- the screens. They may only change after everything is loaded, so what they call can be defined further down
-  const streets = new StreetMap(map, { areas, here }),
-    hud = new Hud({ streets, here, map: () => menus.go('map') }),
+  const streets = new StreetMap(areas),
+    hud = new Hud({ streets, map: () => menus.go('map') }),
     atlas = new Atlas({
       streets,
       areas,
@@ -121,7 +134,15 @@ async function boot() {
       ground,
       at: Object.assign(hud.at, { x: home.x, z: home.z, h: home.h }),
       go: (p) => goTo(p),
-    });
+    }),
+    arrive = (a, map) => {
+      here = a;
+      streets.show(a, map);
+      hud.enter(a);
+      atlas.settle(a);
+      choices.places = a.places;
+    };
+  arrive(here, map);
   const where = () => {
     const c = here.places.find((q) => Math.hypot(q.x - hud.at.x, q.z - hud.at.z) < 25);
     return c ? { mr: c.mr, en: c.en, chosen: c.id } : atlas.street(hud.at.x, hud.at.z);
@@ -221,7 +242,9 @@ async function boot() {
     packer,
     scene,
     camera,
-    map,
+    get map() {
+      return city.parts.get(here.id).map;
+    },
     ground,
     colliders,
     S,
@@ -271,13 +294,14 @@ async function boot() {
     pool = props.pool({ scene, max: LIGHT ? 110 : 170, near: LIGHT ? 26 : 40, far: LIGHT ? 150 : 210 }),
     refl = makeReflection(scene, camera),
     streaks = new Streaks(ground.surface.bind(ground)),
-    city = new CityWorld({ scene, map, bin, refl, streaks, lamps: street, colliders, props: pool });
+    city = new CityWorld({ scene, refl, streaks, lamps: street, colliders, props: pool }),
+    open = city.open(here, map, bin);
   for (const k of pool.kind) k.lods[1].m.layers.set(1); // distant vehicles are left out of the puddles
-  const shop = { x: (map.box.x0 + map.box.x1) / 2, y: 0, z: map.box.z1 + 600 },
-    room = buildGarage(boards, shop),
+  const shop = { x: (map.box.x0 + map.box.x1) / 2, y: 0, z: Math.max(...areas.map((a) => a.box.z1)) + 600 },
+    room = buildGarage(map.boards, shop),
     roomLamps = bakeSquares(room.lights);
-  city.stand('garage', room, room.x, room.z, room.size); // the garage, beyond the edge of the map
-  await city.first;
+  city.stand('garage', room, room.x, room.z, room.size); // the garage, beyond the edge of the city
+  await open;
   mark('lights');
   city.request(home.x, home.z);
   const env = new HDRLoader().loadAsync('/env/night.hdr'),
@@ -318,6 +342,7 @@ async function boot() {
       return cars.get(id);
     };
   await city.ready(home.x, home.z, 210, (f) => title.progress(0.04 + f * 0.36));
+  await city.parts.get(here.id).painted;
   mark('streets');
   {
     const e = await env;
@@ -438,7 +463,8 @@ async function boot() {
   const slope = { x: 0, z: 0 },
     tilt = new THREE.Vector3(),
     Z = new THREE.Vector3(0, 0, 1),
-    line = { s: 0, x: 0, z: 0 };
+    line = { s: 0, x: 0, z: 0 },
+    under = {}; // the road under the car
   const pose = (dt) => {
     if (S.room) {
       park(player, BAY.car);
@@ -471,20 +497,16 @@ async function boot() {
     }
     refl.target.position.set(P.x, c.y - c.lift, P.z);
     refl.target.quaternion.setFromUnitVectors(Z, tilt.set(-slope.x, 1, -slope.z).normalize());
-    const s = ground._near(P.x, P.z);
-    if (s >= 0) {
-      const A = ground.segs,
-        ex = A[s + 2] - A[s],
-        ez = A[s + 3] - A[s + 1],
-        L = Math.hypot(ex, ez) || 1,
-        f = ex * ch + ez * sh < 0 ? -1 : 1,
-        tx = (ex / L) * f,
-        tz = (ez / L) * f;
+    const r = ground.road(P.x, P.z, under);
+    if (r) {
+      const f = r.tx * ch + r.tz * sh < 0 ? -1 : 1,
+        tx = r.tx * f,
+        tz = r.tz * f;
       line.s += (P.x - line.x) * tx + (P.z - line.z) * tz;
       line.x = P.x;
       line.z = P.z;
       U.s.value = line.s % 5200;
-      U.lat.value = clamp((P.x - A[s]) * -tz + (P.z - A[s + 1]) * tx, -9, 9);
+      U.lat.value = clamp((P.x - r.ax) * -tz + (P.z - r.az) * tx, -9, 9);
       U.tan.value.set(tx, tz);
       U.right.value.set(-tz, tx);
     }
@@ -585,7 +607,7 @@ async function boot() {
       if (was === 'menu') {
         S.camH = P.h;
         S.boom = 1;
-        sim.sign.on = -1;
+        sim.sign.on = null;
       }
       return;
     }
@@ -598,37 +620,52 @@ async function boot() {
   const drive = () => menus.start('drive'),
     pause = () => menus.start('pause'),
     toMenu = () => menus.start('home');
-  // Go somewhere else: dip to black, wait for its streets if they are still being built, and come back. to: a place, or its id
+  // Go somewhere else: dip to black, wait for its streets if they are still being built, and come back. to: a place, or its id. area: the part of the city it is in.
+  // One that is not loaded yet is opened first, and those it does not touch are closed.
   let trip = 0;
-  async function travel(to, dip = 260) {
+  async function travel(to, dip = 260, area = here) {
     const n = ++trip,
-      p = typeof to === 'string' ? here.places.find((q) => q.id === to) : to;
+      p = typeof to === 'string' ? area.places.find((q) => q.id === to) : to;
     S.fade = 0;
-    await Promise.all([city.ready(p.x, p.z, 210), rest(dip)]);
+    const reach = async () => {
+      if (!city.parts.has(area.id)) {
+        const { map, bin } = await files(area);
+        await city.open(area, map, bin);
+        ground.add(area, map, bin);
+      }
+      await city.ready(p.x, p.z, 210);
+      await city.parts.get(area.id).painted;
+    };
+    await Promise.all([reach(), rest(dip)]);
     if (n !== trip) return;
+    if (area !== here) arrive(area, city.parts.get(area.id).map);
     sim.place(p.x, p.z, p.h);
+    for (const a of areas)
+      if (a !== area && city.parts.has(a.id) && !a.joins.includes(area.id) && !area.joins.includes(a.id)) {
+        city.close(a.id);
+        ground.remove(a.id);
+      }
+    city.free();
     S.camH = p.h;
     fx.clear();
     pose(0);
     frame(1 / 60);
     S.fade = 1;
   }
-  // From the city map. Another part of the city starts afresh, so that this one leaves the memory; the game then opens at that place, ready to drive.
+  // From the city map, to any part of the city
   async function goTo(p) {
-    if (p.area !== here) {
-      choices.saved.set({ area: p.area.id, place: p.own });
-      baton.pass({ go: 'drive' });
-      await menus.unguard();
-      return reopen({ area: p.area.id, at: null });
-    }
-    choices.set({ area: here.id, ...(p.own && { place: p.own }) });
     menus.busy = true;
     S.fade = pipe.U.fade.value = 0;
     try {
-      await travel(p, 0);
-    } finally {
+      await travel(p, 0, p.area);
+      choices.set({ area: p.area.id, ...(p.own && { place: p.own }) });
+    } catch (e) {
+      console.error(e);
+      S.fade = 1;
       menus.busy = false;
+      return atlas.lost(p); // no network, and that part has never been here before
     }
+    menus.busy = false;
     menus.start('drive');
   }
   Object.assign(G, { drive, pause, toMenu, travel, useCar });

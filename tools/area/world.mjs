@@ -15,6 +15,7 @@ export const toLL = (x, z) => [ORIGIN.lon + x / KX, ORIGIN.lat - z / KZ],
 const EMPTY = {
   auto: true,
   ready: false,
+  joins: [],
   names: {},
   sites: [],
   rises: [],

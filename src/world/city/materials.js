@@ -40,8 +40,9 @@ import { FL } from './tile.js';
 import { GRID, WINDOW } from './grid.js';
 const tl = new THREE.TextureLoader(),
   REP = THREE.RepeatWrapping;
-export const tex = (f, srgb, aniso = 8) => {
-  const t = tl.load(f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`);
+// done: called when the picture is there, or missing
+export const tex = (f, srgb, aniso = 8, done) => {
+  const t = tl.load(f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`, done, undefined, done);
   t.wrapS = t.wrapT = REP;
   t.anisotropy = aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -408,18 +409,63 @@ export function shopMaterial() {
   return m;
 }
 const pow5 = (n) => n.clamp(0, 1).pow(5);
-export function atlasMaterial(file, gain) {
+function atlasMaterial(picture, gain) {
   const m = new THREE.MeshLambertNodeMaterial(),
-    t = tex(file, 1),
-    k = texture(t, uv()).rgb;
+    k = picture.sample(uv()).rgb;
   m.colorNode = k.mul(0.5);
   m.emissiveNode = k.mul(attribute('glow', 'float')).mul(gain);
-  m.userData.map = t;
   return m;
+}
+// The boards of one part of the city: over its shops, on its roads and houses, and its traffic lights, whose numbers are painted on the same sheet as the road boards.
+// Every part that is loaded has its own pictures. There are as many sheets as parts can be loaded at once, all made at the start, because hanging up a picture is
+// quick and compiling a shader is not.
+export class Sheet {
+  constructor() {
+    this.blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    Object.assign(this.blank, {
+      wrapS: REP,
+      wrapT: REP,
+      magFilter: THREE.LinearFilter,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      colorSpace: THREE.SRGBColorSpace,
+      generateMipmaps: true,
+      needsUpdate: true,
+    }); // filtered like a real picture, or three.js would compile the shaders again for one
+    this.part = null; // whose it is
+    this.signs = texture(this.blank);
+    this.boards = texture(this.blank);
+    this.timer = uniform(new THREE.Vector4()); // where the numbers are, as shares of the sheet
+    this.mats = {
+      sign: atlasMaterial(this.signs, 1.7),
+      board: atlasMaterial(this.boards, 1.15),
+      sig: signalMaterial(this.boards, this.timer),
+    };
+  }
+  // map: a part of the city with its boards. Resolves when the pictures have arrived
+  show(part, map) {
+    this.part = part;
+    const { file, items, size } = map.boards,
+      r = items.timer;
+    if (r) this.timer.value.set(r[0] / size[0], 1 - r[1] / size[1], r[2] / size[0], r[3] / size[1]);
+    else this.timer.value.set(0, 0, 0, 0);
+    return Promise.all(
+      [
+        [this.signs, map.signs ?? 'signs.webp'],
+        [this.boards, file ?? 'boards.webp'],
+      ].map(([node, f]) => new Promise((ok) => (node.value = tex(f, 1, 8, ok)))),
+    );
+  }
+  clear() {
+    this.part = null;
+    for (const node of [this.signs, this.boards]) {
+      if (node.value !== this.blank) node.value.dispose();
+      node.value = this.blank;
+    }
+  }
 }
 
 // --- traffic lights work themselves out from the clock, with the same rule the traffic uses
-export function signalMaterial(boards, timer) {
+function signalMaterial(boards, timer) {
   const m = new THREE.MeshBasicNodeMaterial(),
     a = attribute('sg', 'vec4'),
     kind = a.x,
@@ -437,26 +483,18 @@ export function signalMaterial(boards, timer) {
       .add(vec3(0.04, 1, 0.42).mul(is(2))),
     dots = smoothstep(1.15, 0.2, uv().x).mul(0.6).add(0.4),
     lamp = hue.mul(on.mul(7).mul(dots).add(0.035));
-  let digit = vec3(0);
-  if (timer) {
-    const [x, y, w, h] = timer.r,
-      [BW, BH] = timer.size,
-      left = green
-        .mul(from.add(9).sub(u))
-        .add(amber.mul(from.add(11.5).sub(u)))
-        .add(red.mul(from.sub(u).add(cyc).mod(cyc)))
-        .ceil(),
-      d = select(kind.lessThan(3.5), floor(left.div(10)), left.mod(10)),
-      cw = w / 10,
-      st = vec2(
-        float(x)
-          .add(d.add(uv().x.mul(0.96).add(0.02)).mul(cw))
-          .div(BW),
-        float(1).sub(float(y).add(float(1).sub(uv().y).mul(h)).div(BH)),
-      ),
-      lum = texture(boards, st).level(0).rgb.length();
+  const left = green
+      .mul(from.add(9).sub(u))
+      .add(amber.mul(from.add(11.5).sub(u)))
+      .add(red.mul(from.sub(u).add(cyc).mod(cyc)))
+      .ceil(),
+    d = select(kind.lessThan(3.5), floor(left.div(10)), left.mod(10)),
+    st = vec2(
+      timer.x.add(d.add(uv().x.mul(0.96).add(0.02)).mul(timer.z).div(10)),
+      timer.y.sub(float(1).sub(uv().y).mul(timer.w)),
+    ),
+    lum = boards.sample(st).level(0).rgb.length(),
     digit = mix(vec3(1, 0.06, 0.03), vec3(0.05, 1, 0.4), green).mul(lum.mul(3.4));
-  }
   m.colorNode = tamed(mix(lamp, digit, step(2.5, kind)));
   return m;
 }

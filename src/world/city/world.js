@@ -6,14 +6,13 @@ import {
   toneMaterial,
   wallMaterial,
   shopMaterial,
-  atlasMaterial,
-  signalMaterial,
+  Sheet,
   hazeMaterial,
   shadeMaterial,
 } from './materials.js';
 import { CityTrees } from './trees.js';
 import { still } from '../../render/still.js';
-import { TILE, SPAN, WINDOW, placeOf } from './grid.js';
+import { TILE, GRID, SPAN, WINDOW, placeOf, squareOf } from './grid.js';
 const ATTR = {
   p: ['position', 3],
   n: ['normal', 4, true],
@@ -33,17 +32,20 @@ const MIRRORED = new Set(['tone0', 'wall', 'shop', 'sign', 'board', 'sig']),
 export const BUILD = 560,
   KEEP = 700,
   ROOM = 110e6,
-  SPARE = 80e6;
+  SPARE = 80e6,
+  TOGETHER = 3; // parts of the city that can be open at the same time
 const FEED = 6e5, // bytes that go to the graphics chip in one picture, so that a large square does not hold it up
   A_FEW = 3, // meshes that come or go in one picture. With several chores in one picture, twice as many were late on a warm phone
   STEP = 24; // metres between two looks at what is missing
 export class CityWorld {
   // lamps: StreetLighting
-  constructor({ scene, map, bin, refl, streaks, lamps, colliders, props }) {
-    Object.assign(this, { scene, map, streaks, lamps, colliders, props });
+  constructor({ scene, refl, streaks, lamps, colliders, props }) {
+    Object.assign(this, { scene, streaks, lamps, colliders, props });
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.tiles = new Map();
+    this.parts = new Map(); // the parts of the city that are open: id -> { id, map, sheet, up }
+    this.tiles = new Map(); // what stands. The key of a square is `part/number in its map`
+    this.grounds = new Map(); // the lamps and kerbs of the squares around the car, over all parts: `i,j` -> what bakeSquare gives, and the kerbs
     this.waiting = [];
     this.at = [1e9, 0]; // where the camera was when it was last decided what to show
     this.mid = [1e9, 0]; // where the car was when squares were last asked for
@@ -55,7 +57,7 @@ export class CityWorld {
     this.inside = null;
     this.trips = 0;
     this.bad = new Set();
-    this.took = { open: 0, n: 0, ms: 0, worst: 0 }; // how long the worker needs, for tools/phonelook.mjs
+    this.took = { open: 0, n: 0, ms: 0, worst: 0 }; // how long the worker needs, for tools/phonerun.mjs
     this.edge = new THREE.DataTexture(new Uint8Array(WINDOW * WINDOW), WINDOW, WINDOW, THREE.RedFormat);
     Object.assign(this.edge, {
       magFilter: THREE.LinearFilter,
@@ -64,74 +66,139 @@ export class CityWorld {
       wrapT: THREE.RepeatWrapping,
       needsUpdate: true,
     });
-    const plain = toneMaterial(),
-      boards = atlasMaterial(map.boards.file ?? 'boards.webp', 1.15),
-      g = groundMaterials(refl, this.edge, streaks),
-      B = map.boards;
+    const plain = toneMaterial();
+    this.sheets = Array.from({ length: TOGETHER }, () => new Sheet());
     this.mats = {
-      ...g,
+      ...groundMaterials(refl, this.edge, streaks),
       tone0: plain,
       tone1: plain,
       fine: plain,
       wall: wallMaterial(),
       shop: shopMaterial(),
-      sign: atlasMaterial(map.signs ?? 'signs.webp', 1.7),
-      board: boards,
-      sig: signalMaterial(boards.userData.map, B.items.timer && { r: B.items.timer, size: B.size }),
       haze: hazeMaterial(),
       shade: shadeMaterial(),
     };
-    for (const [k, m] of Object.entries(this.mats))
-      if (k !== 'sig') still(m); /* the signals count down, so they are the exception */
+    for (const m of Object.values(this.mats)) still(m);
+    for (const { mats } of this.sheets) [mats.sign, mats.board].forEach(still); // the signals count down, so they are the exception
     this.trees = new CityTrees(scene);
     this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    this.first = new Promise((ok, no) => {
-      this.worker.onmessage = ({ data: d }) => {
-        if (d.open) {
-          this.took.open = d.ms;
-          ok();
-        } else if (d.tile) {
-          const t = d.tile;
-          this.took.n++;
-          this.took.ms += t.ms;
-          this.took.worst = Math.max(this.took.worst, t.ms);
-          if (this.tiles.has(t.index) || this.waiting.some((w) => w.index === t.index)) return; // asked for twice
-          this.bytes += t.bytes;
-          this.waiting.push(t);
-        } else if (d.error) {
-          console.error(d.error);
-          this.failed = d.error;
-          this.bad.add(d.index); // not again
-        } else if (d.done) this.request(...this.mid);
-      };
-      this.worker.onerror = (e) => no(new Error(`The city builder stopped: ${e.message}`));
-    });
-    this.worker.postMessage({ map, bin });
+    this.worker.onmessage = ({ data }) => this._hear(data);
+    this.worker.onerror = (e) => {
+      this.failed = `The city builder stopped: ${e.message}`;
+      for (const p of this.parts.values()) p.no(new Error(this.failed));
+    };
+  }
+  // Opens a part of the city, so that its squares can be built. area: its line in public/areas/index.json. Resolves when its squares can be asked for. Its boards
+  // may take longer: parts.get(id).painted
+  open(area, map, bin) {
+    const sheet = this.sheets.find((s) => !s.part);
+    if (!sheet) throw new Error(`No more than ${TOGETHER} parts of the city can be open`);
+    const p = { id: area.id, map, sheet, up: false },
+      told = new Promise((ok, no) => Object.assign(p, { ok, no }));
+    this.parts.set(p.id, p);
+    this.worker.postMessage({ open: { id: p.id, rank: area.rank, map, bin } });
+    p.painted = sheet.show(p.id, map);
+    return told;
+  }
+  close(id) {
+    const p = this.parts.get(id);
+    if (!p) return;
+    this.parts.delete(id);
+    this.worker.postMessage({ close: id });
+    this.waiting = this.waiting.filter((t) => t.part !== id || ((this.bytes -= t.bytes), false));
+    for (const [k, t] of this.tiles) if (t.part === id) this.drop(k);
+    // the boards in the garage are the same on every sheet
+    const other = this.parts.values().next().value;
+    for (const t of this.tiles.values())
+      if (t.sheet === p.sheet && other) {
+        t.sheet = other.sheet;
+        for (const o of t.meshes) if (other.sheet.mats[o.name]) o.material = other.sheet.mats[o.name];
+      }
+    p.sheet.clear();
+  }
+  // Around a part that came or went, lamps and kerbs are worked out again. What is there stays until the new ones arrive.
+  _forget(box) {
+    const [i0, j0] = squareOf(box.x0, box.z0),
+      [i1, j1] = squareOf(box.x1, box.z1);
+    for (const [k, g] of this.grounds)
+      if (g.i >= i0 - 1 && g.i <= i1 + 1 && g.j >= j0 - 1 && g.j <= j1 + 1) this.grounds.delete(k);
+  }
+  // what the worker says
+  _hear(d) {
+    if (d.open) {
+      const p = this.parts.get(d.open);
+      if (!p) return;
+      this.took.open = d.ms;
+      p.up = true;
+      this._forget(p.map.box);
+      if (this.mid[0] < 1e9) this.request(...this.mid);
+      p.ok();
+    } else if (d.closed) {
+      this._forget(d.closed);
+      if (!this.trips) this.request(...this.mid);
+    } else if (d.tile) {
+      const t = d.tile;
+      this.took.n++;
+      this.took.ms += t.ms;
+      this.took.worst = Math.max(this.took.worst, t.ms);
+      t.key = `${t.part}/${t.index}`;
+      if (!this.parts.has(t.part) || this.tiles.has(t.key) || this.waiting.some((w) => w.key === t.key)) return; // closed by now, or asked for twice
+      this.bytes += t.bytes;
+      this.waiting.push(t);
+    } else if (d.ground) {
+      const g = d.ground,
+        k = `${g.i},${g.j}`;
+      if (this.grounds.has(k)) return;
+      g.x = GRID.x0 + g.i * TILE;
+      g.z = GRID.z0 + g.j * TILE;
+      this.grounds.set(k, g);
+      if (!this.inside && CityWorld.near(g, ...this.mid, TILE) <= BUILD) this._lay([g]);
+    } else if (d.error) {
+      console.error(d.error);
+      this.failed = d.error;
+      if (d.job) this.bad.add(d.job.slice(1).join(d.job[0] === 'tile' ? '/' : ',')); // not again
+    } else if (d.done) this.request(...this.mid);
   }
   static near(t, x, z, s) {
     return Math.hypot(Math.max(t.x - x, 0, x - t.x - s), Math.max(t.z - z, 0, z - t.z - s));
   } // to the nearest edge of the square
+  // Everything within r metres of a point: [distance, key, what to ask the worker for], the ground of a square just before what stands on it
+  _around(x, z, r) {
+    const l = [];
+    for (const { id, map, up } of this.parts.values())
+      if (up)
+        map.tiles.forEach((t, k) => {
+          const d = CityWorld.near(t, x, z, TILE);
+          if (d <= r) l.push([d, `${id}/${k}`, ['tile', id, k]]);
+        });
+    const [i0, j0] = squareOf(x - BUILD, z - BUILD),
+      [i1, j1] = squareOf(x + BUILD, z + BUILD);
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const d = CityWorld.near({ x: GRID.x0 + i * TILE, z: GRID.z0 + j * TILE }, x, z, TILE);
+        if (d <= Math.min(r, BUILD)) l.push([d - 0.5, `${i},${j}`, ['ground', i, j]]);
+      }
+    return l.filter(([, k]) => !this.bad.has(k)).sort((a, b) => a[0] - b[0]);
+  }
+  _has(k) {
+    return this.tiles.has(k) || this.grounds.has(k);
+  }
   // Asks for the squares around this point that are not there yet, nearest first, and for farther ones while there is room
   request(x, z) {
     this.mid = [x, z];
-    const s = this.map.tile,
-      n = this.tiles.size + this.waiting.length,
-      order = this.map.tiles
-        .map((t, k) => [k, CityWorld.near(t, x, z, s)])
-        .filter(([k]) => !this.tiles.has(k) && !this.bad.has(k) && !this.waiting.some((w) => w.index === k))
-        .sort((a, b) => a[1] - b[1]);
+    for (const [k, g] of this.grounds) if (CityWorld.near(g, x, z, TILE) > KEEP) this.grounds.delete(k);
+    const n = this.tiles.size + this.waiting.length,
+      wait = new Set(this.waiting.map((t) => t.key));
     let spare = Math.floor((SPARE - this.bytes) / (n > 9 ? this.bytes / n : 6e5));
-    const want = order.filter(([, d]) => spare-- > 0 || d <= BUILD).map((q) => q[0]);
-    if (want.length) this.worker.postMessage({ order: want });
+    const order = this._around(x, z, 1e9)
+      .filter(([d, k, [what]]) => !this._has(k) && !wait.has(k) && (what === 'ground' || spare-- > 0 || d <= BUILD))
+      .map((q) => q[2]);
+    if (order.length) this.worker.postMessage({ order });
   }
   // Resolves when everything within r metres is standing
   async ready(x, z, r, onProgress) {
-    const s = this.map.tile,
-      need = this.map.tiles
-        .map((t, k) => [t, k])
-        .filter(([t]) => CityWorld.near(t, x, z, s) <= r)
-        .map((q) => q[1]),
-      left = () => need.filter((k) => !this.tiles.has(k)).length;
+    const need = this._around(x, z, r).map((q) => q[1]),
+      left = () => need.filter((k) => !this._has(k) && !this.bad.has(k)).length;
     this.trips++; // until the car is there, squares are not asked for around the place it leaves
     try {
       if (x !== this.mid[0] || z !== this.mid[1]) this.request(x, z);
@@ -151,19 +218,19 @@ export class CityWorld {
   }
   // gently: its meshes go to the graphics chip a few at a time
   _add(t, gently) {
-    const src = this.map.tiles[t.index];
-    this.colliders.own = t.index;
+    const { map, sheet } = this.parts.get(t.part),
+      src = map.tiles[t.index];
+    this.colliders.own = t.key;
     for (const c of t.collide) c.length === 5 ? this.colliders.segment(...c) : this.colliders.post(...c);
     this.colliders.own = null;
-    this.trees.add(t.trees, t.index);
-    this.stand(t.index, t, src.x, src.z, this.map.tile, gently);
-    if (!this.inside && CityWorld.near(src, ...this.mid, this.map.tile) <= BUILD) this._lay(t.ground);
+    this.trees.add(t.trees, t.key);
+    this.stand(t.key, t, src.x, src.z, TILE, gently, sheet);
   }
   // Puts up one square: meshes, props and the lights that draw streaks. The garage is one too, far outside the map.
-  stand(key, t, x, z, s, gently) {
-    const own = { key, x, z, s, meshes: [], ground: t.ground, bytes: t.bytes ?? 0 };
+  stand(key, t, x, z, s, gently, sheet = this.sheets[0]) {
+    const own = { key, part: t.part, x, z, s, meshes: [], bytes: t.bytes ?? 0, sheet };
     for (const m of t.meshes) {
-      const o = new THREE.Mesh(this._geo(m), this.mats[m.mat]);
+      const o = new THREE.Mesh(this._geo(m), this.mats[m.mat] ?? sheet.mats[m.mat]);
       o.name = m.mat;
       o.matrixAutoUpdate = false;
       o.static = m.mat !== 'sig';
@@ -191,7 +258,6 @@ export class CityWorld {
     this.gone.push(...t.meshes);
     this.fresh = this.fresh.filter((f) => f.own !== t);
     this.warm = this.warm.filter((f) => f.own !== t);
-    this.places = this.places.map((g) => (t.ground.includes(g) ? null : g));
     this.props?.removeStatic(key);
     this.streaks.drop(key);
     this.trees.drop(key);
@@ -199,7 +265,7 @@ export class CityWorld {
     this.tiles.delete(key);
     this.bytes -= t.bytes;
   }
-  // The lamps and kerbs of a square take their place in the window around the car
+  // The lamps and kerbs of these squares take their places in the window around the car
   _lay(ground) {
     for (const g of ground) {
       const p = placeOf(g.i, g.j);
@@ -218,16 +284,15 @@ export class CityWorld {
   }
   _claim() {
     if (this.inside) return this._lay(this.inside);
-    for (const t of this.tiles.values())
-      if (t.ground && CityWorld.near(t, ...this.mid, t.s) <= BUILD) this._lay(t.ground);
+    this._lay([...this.grounds.values()].filter((g) => CityWorld.near(g, ...this.mid, TILE) <= BUILD));
   }
   // The garage has lamps of its own. They take the place of a street far away, while the picture is dark: ground is what bakeSquares gives, or null for the street
   indoors(ground) {
     this.inside = ground;
     this._claim();
   }
-  // Frees what dropped squares took up on the graphics chip
-  _free(n = this.gone.length) {
+  // Frees what dropped squares took up on the graphics chip: a few meshes for each picture, or all of them while the picture is dark
+  free(n = this.gone.length) {
     for (const o of this.gone.splice(0, n)) {
       o.dispatchEvent({ type: 'dispose' }); // three.js keeps what it prepared for a mesh until the mesh itself says that it goes
       o.geometry.dispose();
@@ -266,12 +331,13 @@ export class CityWorld {
         shade: { uv: z(6) },
       },
       G = new THREE.Group();
-    for (const [k, e] of Object.entries(X)) {
-      const o = new THREE.Mesh(this._geo({ ...tri, ...e }), this.mats[k]);
-      o.layers.set(MIRRORED.has(k) ? 0 : 1);
-      o.frustumCulled = false;
-      G.add(o);
-    }
+    for (const [k, e] of Object.entries(X))
+      for (const m of this.mats[k] ? [this.mats[k]] : this.sheets.map((s) => s.mats[k])) {
+        const o = new THREE.Mesh(this._geo({ ...tri, ...e }), m);
+        o.layers.set(MIRRORED.has(k) ? 0 : 1);
+        o.frustumCulled = false;
+        G.add(o);
+      }
     this.scene.add(G);
     return G;
   }
@@ -297,7 +363,7 @@ export class CityWorld {
     // One chore for each picture: show new meshes to the graphics chip, put up a square, or throw one away
     const [feed, put, tidy] = this.fresh.length ? [seen] : this.waiting.length ? [false, true] : [false, false, true];
     if (put) this._add(this.waiting.shift(), seen);
-    if (tidy) this._free(A_FEW);
+    if (tidy) this.free(A_FEW);
     // each new mesh is drawn once wherever the camera looks, because only then does the graphics chip get it
     for (let n = 0; feed && this.fresh.length && this.warm.length < A_FEW;) {
       if (n && n + this.fresh[0].bytes > FEED) break;

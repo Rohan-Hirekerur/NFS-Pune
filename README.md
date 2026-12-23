@@ -146,6 +146,7 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 | `src/vehicle/` | The car and its crashes (`physics.js`), engine and gearbox (`engine.js`), the two ways to drive (`arcade.js`, `real.js`), what can be set per car (`handling.js`), and the two cars (`cars.js`) |
 | `tools/handling.mjs` | Drives every car through the same tests in both ways and prints what it does |
 | `src/game/city.js` | Traffic, signals, lanes, contact and road names, with no graphics code |
+| `src/game/town.js` | The parts of the city that are loaded, as if they were one, and the streets of the whole city for the traffic |
 | `src/game/race.js` | Race rules and drift scoring from the first version. Not used in free roam, kept for later |
 | `src/render/` | Reflections, bloom, speed blur, grading, effects and the baked street lighting |
 | `src/game/hud.js`, `streetmap.js`, `names.js` | The driving display, the streets of both maps, and the Marathi names |

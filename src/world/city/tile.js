@@ -1251,7 +1251,7 @@ class Nothing extends GeoCore {
   }
 }
 
-// Light sources are needed all at once, before the first picture, so they are worked out apart from the triangles.
+// The ground of a square is lit by lamps of the squares around it too, so all light sources are worked out at once and apart from the triangles.
 export function cityLights(map, G) {
   const L = [];
   const add = (x, y, z, r, g, b, i, range, decay = 1.7) =>
@@ -1266,14 +1266,21 @@ export function cityLights(map, G) {
     add(x, G.y(x, z) + 5, z, c[0] / 9, c[1] / 9, c[2] / 9, 46, 13);
   }
   // where several roads meet, each brings its own lamps; dim them together so a junction is about as bright as a street
-  const lamps = map.tiles.flatMap((t) => t.lamp),
+  const lamps = new Map(),
+    box = (v) => Math.floor(v / 19),
     crowd = (x, z) => {
       let n = 0;
-      for (const l of lamps)
-        if (Math.abs(l[0] - x) < 19 && Math.abs(l[1] - z) < 19)
-          n += Math.max(0, 1 - Math.hypot(l[0] - x, l[1] - z) / 19);
+      for (let a = box(x) - 1; a <= box(x) + 1; a++)
+        for (let b = box(z) - 1; b <= box(z) + 1; b++)
+          for (const l of lamps.get(`${a},${b}`) ?? []) n += Math.max(0, 1 - Math.hypot(l[0] - x, l[1] - z) / 19);
       return 1 / (1 + 0.55 * Math.max(0, n - 1.45));
     };
+  for (const t of map.tiles)
+    for (const l of t.lamp) {
+      const k = `${box(l[0])},${box(l[1])}`;
+      if (!lamps.has(k)) lamps.set(k, []);
+      lamps.get(k).push(l);
+    }
   for (const t of map.tiles) {
     for (const [x, z, tx, tz, reach, kind] of t.lamp) {
       const h = G.y(x, z) + KERB,

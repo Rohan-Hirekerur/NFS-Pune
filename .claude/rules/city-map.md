@@ -15,6 +15,8 @@ paths:
 
 - **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `tools/landmarks/sites.json`, then run `node tools/landmarks/build.mjs`. A test fails when it is out of date.
 - **`public/areas/index.json` is generated** from `areas/*/area.json` and the built maps, by `npm run area` and `npm run map`. Start places and the names of areas are in `area.json`, not in the code.
+- **`public/areas/net.json` and `net.bin` are generated** by the same commands (`tools/area/join.mjs`): the streets of the whole city for the traffic. A change of `Net` in `src/game/city.js` needs them made again; a test fails otherwise.
+- **Every part of the city counts its own streets and names.** Compare names by their text and roads by area and number, never by number alone (`src/game/town.js`).
 - **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
 - **Shop boards chosen by hand** are in `areas/<id>/shops.json`, laid over what the script dealt out. They change names, never where shops are. Dealing shops out differently in `tools/build-city.mjs` moves trees, people and parked scooters too, because everything draws on one row of random numbers.
 - **The order of the boards is their place on the sheet.** Add new ones at the end of `tools/city/street.mjs`, or replace one, then paint the sheet and rebuild the map together. Kothrud's map has the numbers of the older boards in it. An area with `areas/<id>/boards.mjs` has a sheet of its own, to be painted again too.

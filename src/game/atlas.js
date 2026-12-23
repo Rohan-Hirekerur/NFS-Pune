@@ -11,13 +11,10 @@ const ARROW = 'M10 0L-7.500 6.800L-3.500 0L-7.500 -6.800Z',
 const works = (a) => (a.ready ? '' : '<i class="works-mark" title="Still being built"></i>');
 export const far = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 export class Atlas {
-  // streets: StreetMap; areas and here: the parts of the city and the loaded one; ground: finds streets by position; at: where the car is, kept up to date by the driving display; go(spot): drive from there
+  // streets: StreetMap; areas and here: the parts of the city and the one the car is in; ground: finds streets by position; at: where the car is, kept up to date by the driving display; go(spot): drive from there
   constructor({ streets, areas, here, ground, at, go, back }) {
     Object.assign(this, { streets, areas, here, ground, at, go, back });
-    this.places = here.places;
-    this.spots = [here, ...areas.filter((a) => a !== here)].flatMap((a) =>
-      a.places.map((p) => ({ ...p, id: a === here ? p.id : `${a.id}/${p.id}`, own: p.id, area: a })),
-    );
+    this.spots = areas.flatMap((a) => a.places.map((p) => ({ ...p, id: `${a.id}/${p.id}`, own: p.id, area: a })));
     this.el =
       $(`<section class="screen city" aria-label="City map" hidden><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas>
       <div class="pins" aria-hidden="true">${this.spots.map((p) => `<button tabindex="-1" data-p="${p.id}"><i></i><span lang="mr">${p.mr}</span></button>`).join('')}<div class="mine" hidden><i></i></div>${areas.length > 1 ? areas.map((a) => `<button tabindex="-1" class="part ${a.ready ? '' : 'draft'}" data-area="${a.id}"><b lang="mr">${a.mr ?? a.title}</b><small>${a.mr ? a.title : ''}${a.ready ? '' : '<em>Still being built</em>'}</small></button>`).join('') : ''}<svg class="me" viewBox="-12 -12 24 24"><path d="${ARROW}"/></svg></div>
@@ -119,6 +116,11 @@ export class Atlas {
       }
     });
   }
+  // The car has come to another part of the city
+  settle(here) {
+    this.here = here;
+    this.V.words = null;
+  }
   // mode: 'home' or 'pause'. chosen: the place the car already waits at
   enter({ mode, chosen }) {
     const V = this.V;
@@ -129,7 +131,8 @@ export class Atlas {
     V.s = V.whole >= 0.5 ? V.whole : clamp(V.w / 1230, 0.32, 0.5);
     V.x = this.at.x;
     V.z = this.at.z;
-    this.pick(chosen ? this.spots.find((p) => p.id === chosen) : null, false);
+    V.area = this.here;
+    this.pick(chosen ? this.spots.find((p) => p.area === this.here && p.own === chosen) : null, false);
     this.open();
     this.wind();
     this.later();
@@ -214,6 +217,12 @@ export class Atlas {
       V.there.textContent = 'Opening…';
     }
     this.go(p);
+  }
+  // That part of the city could not be loaded
+  lost(p) {
+    this.V.leaving = false;
+    this.pick(p, false);
+    this.V.line.textContent = `${p.area.title} could not be loaded. Is there a connection?`;
   }
   step(n) {
     const l = this.spots.filter((p) => p.area === this.V.area),
@@ -519,7 +528,7 @@ export class Atlas {
         return c;
       },
       take = (c) => c.forEach((k) => used.add(k));
-    for (const p of this.places) take(cells(p.x + 44 / s, p.z, 0, 104, 10));
+    for (const p of this.here.places) take(cells(p.x + 44 / s, p.z, 0, 104, 10));
     for (const m of C.marks) take(cells(m.x, m.z, 0, 22, 10));
     take(cells(this.at.x, this.at.z, 0, 20, 9));
     const marks = () => {

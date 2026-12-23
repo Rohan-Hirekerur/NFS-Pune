@@ -69,7 +69,19 @@ const trace = (play, roads) => {
   return { lines, edge };
 };
 export class StreetMap {
-  constructor(map, { areas, here }) {
+  // areas: all parts of the city, in outline
+  constructor(areas) {
+    this.outlines = new Map(areas.map((a) => [a, trace(a.play, a.roads)]));
+    this.glyphs = {};
+    for (const [k, v] of Object.entries(KINDS)) this.glyphs[k] = new Path2D(v[2]);
+    {
+      const b = bounds(areas.flatMap((a) => a.play)),
+        m = areas.length > 1 ? 260 : 0;
+      this.area = { x0: b.x0 - m, x1: b.x1 + m, z0: b.z0 - m * 2.4 /* room for the signs */, z1: b.z1 + m };
+    } // the whole map: every part of the city, and some clouds around them
+  }
+  // The part of the city the car is in is drawn from its map, with every lane, the signals and the names
+  show(here, map) {
     this.map = map;
     this.box = map.box;
     this.near = [
@@ -78,12 +90,7 @@ export class StreetMap {
         map.roads.map((r) => [r.c, ...r.p]),
       ),
     ];
-    this.all = [...this.near, ...areas.filter((a) => a !== here).map((a) => trace(a.play, a.roads))];
-    {
-      const b = bounds(areas.flatMap((a) => a.play)),
-        m = areas.length > 1 ? 260 : 0;
-      this.area = { x0: b.x0 - m, x1: b.x1 + m, z0: b.z0 - m * 2.4 /* room for the signs */, z1: b.z1 + m };
-    } // the whole map: every part of the city, and some clouds around them
+    this.all = [...this.near, ...[...this.outlines].filter(([a]) => a !== here).map(([, t]) => t)];
     this.away = new Path2D();
     this.away.rect(
       this.area.x0 - 9e3,
@@ -99,8 +106,6 @@ export class StreetMap {
     }
     this.marks = (map.landmarks ?? []).filter((l) => KINDS[l.k]);
     this.signals = map.signals ?? [];
-    this.glyphs = {};
-    for (const [k, v] of Object.entries(KINDS)) this.glyphs[k] = new Path2D(v[2]);
     this.runs = this.chain();
     this.shields = this.runs
       .filter((r) => r.shield && r.len > 60)

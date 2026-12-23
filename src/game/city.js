@@ -120,12 +120,14 @@ export class CityMap {
   inPlay(x, z) {
     return this.wall(x, z, W).d > 0;
   }
-  // Inside two roads at once (a junction) the one you are deeper in wins. Returns the segment or -1.
-  _near(x, z) {
+  // The road at this point, or null. Inside two roads at once (a junction) the one you are deeper in wins. d: how far its middle line is, deep: how far its edge is
+  // (negative on the road itself), ax and az: where this straight piece of it begins, tx and tz: the way it runs, hw: half its width
+  road(x, z, out = {}) {
     const l = this.grid.get(Math.floor((z - this.box.z0) / CELL) * this.gw + Math.floor((x - this.box.x0) / CELL)),
       S = this.segs;
-    if (!l) return -1;
+    if (!l) return null;
     let best = 1e9,
+      near = 0,
       k = -1;
     for (let q = 0; q < l.length; q++) {
       const o = l[q] * 7,
@@ -138,52 +140,59 @@ export class CityMap {
       if (d > REACH || d - S[o + 4] >= best) continue;
       best = d - S[o + 4];
       k = o;
-      NEAR = d;
+      near = d;
     }
-    return k;
-  }
-  road(x, z) {
-    const k = this._near(x, z),
-      S = this.segs;
     if (k < 0) return null;
     const ex = S[k + 2] - S[k],
       ez = S[k + 3] - S[k + 1],
       L = len(ex, ez) || 1,
-      id = S[k + 5],
-      n = this.json.roads[id].n;
-    return { name: n < 0 ? null : this.names[n], id, d: NEAR, tx: ex / L, tz: ez / L, hw: S[k + 4], imp: S[k + 6] };
+      n = this.json.roads[S[k + 5]].n;
+    out.name = n < 0 ? null : this.names[n];
+    out.id = S[k + 5];
+    out.d = near;
+    out.deep = best;
+    out.ax = S[k];
+    out.az = S[k + 1];
+    out.tx = ex / L;
+    out.tz = ez / L;
+    out.hw = S[k + 4];
+    out.imp = S[k + 6];
+    return out;
   }
   get net() {
     return (this._net ??= new Net(this));
   }
-  // A safe place to put a car back on the road: left half, facing the way traffic goes (the way closest to h when both are allowed)
   nearestRoadPoint(x, z, h = null, min = 0) {
-    let best = 1e9,
-      D = null,
-      S = 0;
-    const c = h === null ? 1 : Math.cos(h),
-      s = h === null ? 0 : Math.sin(h);
-    for (const d of this.net.dirs) {
-      if (!d.live) continue;
-      for (let i = 0; i < d.n; i++) {
-        const q = len(d.x[i] - x, d.z[i] - z) + (h === null ? 0 : (1 - d.tx[i] * c - d.tz[i] * s) * (d.one ? 0.5 : 2));
-        if (q < best && q >= min) {
-          best = q;
-          D = d;
-          S = (i / (d.n - 1)) * d.L;
-        }
-      }
-    }
-    const lat = -D.hw / 2,
-      at = clamp(S, Math.min(3, D.L / 2), D.L - Math.min(3, D.L / 2));
-    onEdge(D, at, lat);
-    return { x: O.x, z: O.z, h: Math.atan2(O.tz, O.tx), y: this.height(O.x, O.z) };
+    return safePoint(this, x, z, h, min);
   }
 }
-let NEAR = 0,
-  OW = 0;
+let OW = 0;
 const W = {},
+  R = {},
   O = { x: 0, z: 0, tx: 1, tz: 0 };
+// A safe place to put a car back on the road: left half, facing the way traffic goes (the way closest to h when both are allowed). ground: CityMap or Town
+export function safePoint(ground, x, z, h = null, min = 0) {
+  let best = 1e9,
+    D = null,
+    S = 0;
+  const c = h === null ? 1 : Math.cos(h),
+    s = h === null ? 0 : Math.sin(h);
+  for (const d of ground.net.dirs) {
+    if (!d.live) continue;
+    for (let i = 0; i < d.n; i++) {
+      const q = len(d.x[i] - x, d.z[i] - z) + (h === null ? 0 : (1 - d.tx[i] * c - d.tz[i] * s) * (d.one ? 0.5 : 2));
+      if (q < best && q >= min) {
+        best = q;
+        D = d;
+        S = (i / (d.n - 1)) * d.L;
+      }
+    }
+  }
+  const lat = -D.hw / 2,
+    at = clamp(S, Math.min(3, D.L / 2), D.L - Math.min(3, D.L / 2));
+  onEdge(D, at, lat);
+  return { x: O.x, z: O.z, h: Math.atan2(O.tz, O.tx), y: ground.height(O.x, O.z) };
+}
 
 // ---------------------------------------------------------------- signals
 const phase = (sig, k, time) => {
@@ -283,10 +292,35 @@ const spread = (lo, hi, gap) => {
   const n = Math.max(1, Math.round((hi - lo) / gap));
   return Array.from({ length: n + 1 }, (_, i) => lo + ((hi - lo) * i) / n);
 };
+// Where vehicles keep on a road of this half width: the lanes, and the many lines a scooter can take
+export const lanes = (w, one) => ({
+  lanes: one
+    ? (w > 6.3 ? [-0.75, -0.25, 0.25, 0.75] : w > 5.3 ? [-2 / 3, 0, 2 / 3] : w > 3 ? [-0.5, 0.5] : [0]).map(
+        (l) => l * w,
+      )
+    : [-w / 2],
+  narrow: one ? spread(-w + 0.75, w - 0.75, 0.95) : spread(-w + 0.75, -0.75, 0.95),
+});
+// The points of a road in the way it is driven (g = 1, or -1 for the other way), with the way it runs at each of them
+export const along = (x, z, g) => {
+  const m = x.length,
+    X = g > 0 ? x : x.slice().reverse(),
+    Z = g > 0 ? z : z.slice().reverse(),
+    tx = new Float32Array(m),
+    tz = new Float32Array(m);
+  for (let i = 0; i < m; i++) {
+    const a = Math.max(0, i - 1),
+      b = Math.min(m - 1, i + 1),
+      d = len(X[b] - X[a], Z[b] - Z[a]) || 1;
+    tx[i] = (X[b] - X[a]) / d;
+    tz[i] = (Z[b] - Z[a]) / d;
+  }
+  return { x: X, z: Z, tx, tz };
+};
 const HAIR = 2.45,
   BIG = 4.95,
   tiny = (hw) => clamp(hw * 1.9, 4, 11);
-class Net {
+export class Net {
   constructor(map) {
     const { graph, roads } = map.json,
       E = graph.edges,
@@ -389,12 +423,7 @@ class Net {
     dirs.forEach((d, i) => {
       d.i = i;
       const w = d.hw;
-      d.lanes = d.one
-        ? (w > 6.3 ? [-0.75, -0.25, 0.25, 0.75] : w > 5.3 ? [-2 / 3, 0, 2 / 3] : w > 3 ? [-0.5, 0.5] : [0]).map(
-            (l) => l * w,
-          )
-        : [-w / 2];
-      d.narrow = d.one ? spread(-w + 0.75, w - 0.75, 0.95) : spread(-w + 0.75, -0.75, 0.95);
+      Object.assign(d, lanes(w, d.one));
       // Some old lanes are tighter than the map says. left/right = how far off the centre a vehicle can be at each point without scraping a wall.
       // Two one-way roads side by side in opposite directions (FC and JM Road at Deccan) overlap on the map: each keeps to its own half.
       const facing = [];
@@ -504,7 +533,7 @@ class Net {
         onEdge(q, q.t0, 0);
         let turn = wrap(Math.atan2(O.tz, O.tx) - h);
         if (Math.abs(turn) > HAIR) turn = Math.abs(turn) * Math.sign((O.z - hz) * ax - (O.x - hx) * az || 1);
-        d.turns.push({ d: q, turn, w: [10, 3, 0.7][q.imp] * (0.25 + (1 + Math.cos(turn)) * 0.5) ** 1.5 });
+        d.turns.push({ d: q, turn, w: 0, like: [10, 3, 0.7][q.imp] * (0.25 + (1 + Math.cos(turn)) * 0.5) ** 1.5 });
       }
       const t = { s: 0, out: 0, in: 0, nlat: 0, C: curve() },
         good = d.turns.filter((q) => {
@@ -518,9 +547,14 @@ class Net {
         });
       if (good.length || d.back) d.turns = good;
     }
-    // Forget one-way roads that lead out of the area; go into blind lanes only rarely
-    for (const d of dirs) d.live = d.core = !d.shut;
     for (const d of dirs) d.turns = d.turns.filter((t) => !t.d.shut);
+    this.reach();
+  }
+  // Which roads the traffic uses while only some parts of the city are loaded. open(d): is this road there?
+  reach(open = () => true) {
+    const { dirs } = this;
+    // Forget one-way roads that lead out of what is there; go into blind lanes only rarely
+    for (const d of dirs) d.live = d.core = !d.shut && open(d);
     for (const [key, ok] of [
       ['live', (d) => !!d.back],
       ['core', () => false],
@@ -533,10 +567,10 @@ class Net {
             again = true;
           }
       }
-    for (const d of dirs) d.turns.forEach((t) => (t.w *= t.d.core ? 1 : 0.03));
+    for (const d of dirs) for (const t of d.turns) t.w = t.like * (t.d.core ? 1 : 0.03);
     // Buses and trucks stay on wide roads. rest = how much wide road is left ahead.
-    for (const d of dirs) d.rest = d.hw >= BIG ? d.L : 0;
-    const wide = dirs.filter((d) => d.hw >= BIG);
+    for (const d of dirs) d.rest = d.hw >= BIG && open(d) ? d.L : 0;
+    const wide = dirs.filter((d) => d.rest);
     for (let k = 0, more = true; more && k < 80; k++) {
       more = false;
       for (const d of wide) {
@@ -587,21 +621,7 @@ class Net {
       x[i] = qx[j] + (qx[j + 1] - qx[j]) * t;
       z[i] = qz[j] + (qz[j + 1] - qz[j]) * t;
     }
-    const dir = (g) => {
-      const X = g > 0 ? x : x.slice().reverse(),
-        Z = g > 0 ? z : z.slice().reverse(),
-        tx = new Float32Array(m),
-        tz = new Float32Array(m);
-      for (let i = 0; i < m; i++) {
-        const a = Math.max(0, i - 1),
-          b = Math.min(m - 1, i + 1),
-          d = len(X[b] - X[a], Z[b] - Z[a]) || 1;
-        tx[i] = (X[b] - X[a]) / d;
-        tz[i] = (Z[b] - Z[a]) / d;
-      }
-      return { x: X, z: Z, tx, tz };
-    };
-    return { L, x, z, dir };
+    return { L, x, z, dir: (g) => along(x, z, g) };
   }
 }
 
@@ -856,7 +876,7 @@ export class City {
       seg: 0,
       d: null,
     }; // the player as the traffic sees it
-    this.sign = { n: -1, on: -1, t: 0, tick: 0 };
+    this.sign = { n: null, on: null, t: 0, tick: 0 }; // the street being passed, and the one last announced
     this.horn = 0;
     this._fill(Math.round(COUNT * density));
     const p = start ?? this._home();
@@ -1699,12 +1719,12 @@ export class City {
       p = this.player.phys;
     if ((s.tick -= dt) > 0) return;
     s.tick = 0.1;
-    const k = this.map._near(p.x, p.z),
-      S = this.map.segs,
-      n = k < 0 || NEAR > S[k + 4] + 2.5 ? -1 : this.map.json.roads[S[k + 5]].n;
-    this.player.road = n < 0 ? null : this.map.names[n];
-    if (n < 0 || n === s.on) {
-      s.n = -1;
+    const r = this.map.road(p.x, p.z, R),
+      name = r && r.d <= r.hw + 2.5 ? r.name : null,
+      n = name?.[1] ?? null; // by its text: every part of the city numbers its own names
+    this.player.road = name;
+    if (n === null || n === s.on) {
+      s.n = null;
       return;
     }
     if (n !== s.n) {
@@ -1714,8 +1734,8 @@ export class City {
     }
     if ((s.t += 0.1) > 0.55) {
       s.on = n;
-      s.n = -1;
-      this.events.push({ type: 'road', name: this.map.names[n] });
+      s.n = null;
+      this.events.push({ type: 'road', name });
     }
   }
   // Every wheel climbs a kerb by itself: the car noses up, leans when two wheels are on the footpath, and the body jumps

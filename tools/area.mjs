@@ -272,7 +272,9 @@ const map = J(`${G}map.json`);
 }
 
 writeIndex();
-step('on the city map');
+const { writeNet } = await import('./area/join.mjs');
+writeNet();
+step('on the city map, and its streets in the traffic of the whole city');
 
 // --- the list
 findings.sort((a, b) => b.weight - a.weight);

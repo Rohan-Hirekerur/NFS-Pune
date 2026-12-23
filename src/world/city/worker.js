@@ -1,108 +1,88 @@
-// Builds the city off the main thread, one square at a time, in the order the page asks for.
+// Builds the city off the main thread, one square at a time, in the order the page asks for. Several parts of the city can be open at once.
 import { Ground, buildTile, cityLights } from './tile.js';
 import { emitters } from './emitters.js';
-import { TILE, squareOf, bakeSquares } from './grid.js';
-let map,
-  bin,
-  G,
-  kerbs, // for each square metre of the map: how far it is from the kerb
-  lamps, // square of the city -> the lamps that light its ground
+import { NEIGHBOUR, squareOf, bakeSquare, kerbs } from './grid.js';
+let parts = [], // those that give way to others first: { id, rank, map, bin, G, lights: square of the city -> the lamps that stand in it }
   queue = [],
   busy = false;
-// how far each square metre of road is from its kerb, for gutters, puddles and grime
-function edges() {
-  const w = map.box.x1 - map.box.x0,
-    h = map.box.z1 - map.box.z0,
-    rle = new Uint16Array(bin, map.surface[0], map.surface[1]),
-    d = new Float32Array(w * h);
-  let i = 0;
-  for (let k = 0; k < rle.length; k += 2) {
-    if (rle[k] === 2) d.fill(99, i, i + rle[k + 1]);
-    i += rle[k + 1];
+const key = (i, j) => `${i},${j}`;
+function open({ id, rank, map, bin }) {
+  const G = new Ground(map, bin),
+    lights = new Map();
+  for (const l of cityLights(map, G)) {
+    const k = key(...squareOf(l.x, l.z));
+    if (!lights.has(k)) lights.set(k, []);
+    lights.get(k).push(l);
   }
-  for (let y = 1; y < h - 1; y++)
-    for (let x = 1; x < w - 1; x++) {
-      const k = y * w + x;
-      if (d[k]) d[k] = Math.min(d[k], d[k - 1] + 1, d[k - w] + 1, d[k - w - 1] + 1.41, d[k - w + 1] + 1.41);
-    }
-  for (let y = h - 2; y > 0; y--)
-    for (let x = w - 2; x > 0; x--) {
-      const k = y * w + x;
-      if (d[k]) d[k] = Math.min(d[k], d[k + 1] + 1, d[k + w] + 1, d[k + w + 1] + 1.41, d[k + w - 1] + 1.41);
-    }
-  const o = new Uint8Array(w * h);
-  for (let k = 0; k < o.length; k++) o[k] = Math.min(255, d[k] * 32);
-  return o;
+  parts = [...parts.filter((p) => p.id !== id), { id, rank, map, bin, G, lights }].sort((a, b) => b.rank - a.rank);
 }
-// the part of `kerbs` that belongs to one square
-function kerb(x, z) {
-  const w = map.box.x1 - map.box.x0,
-    h = map.box.z1 - map.box.z0,
-    a = x - map.box.x0,
-    b = z - map.box.z0,
-    o = new Uint8Array(TILE * TILE),
-    lo = Math.max(0, -a),
-    hi = Math.min(TILE, w - a);
-  if (hi > lo)
-    for (let r = Math.max(0, -b); r < Math.min(TILE, h - b); r++)
-      o.set(kerbs.subarray((b + r) * w + a + lo, (b + r) * w + a + hi), r * TILE + lo);
-  return o;
-}
-// Light also falls where no square is built, on whatever reaches out over the edge of the map. Those patches come with a square next to them.
-function share(list) {
-  const at = (t) => squareOf(t.x + 1, t.z + 1).join(),
-    have = new Set(map.tiles.map(at)),
-    by = new Map(list.map((l) => [`${l.i},${l.j}`, [l]]));
-  for (const [k, [l]] of by) {
-    if (have.has(k)) continue;
-    by.delete(k);
-    for (const [a, b] of [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => [a, b]))) {
-      const q = `${l.i + a},${l.j + b}`;
-      if (!have.has(q)) continue;
-      if (!by.has(q)) by.set(q, []);
-      by.get(q).push(l);
-      break;
-    }
+// what lies at a point, whichever part it belongs to
+const kind = (x, z) => {
+  for (const { map, G } of parts) {
+    const b = map.box;
+    if (x < b.x0 || z < b.z0 || x >= b.x1 || z >= b.z1) continue;
+    const k = G.kind(x, z);
+    if (k && k !== NEIGHBOUR) return k;
   }
-  return by;
-}
-const next = () => {
-  const k = queue.shift();
-  if (k === undefined) {
-    busy = false;
-    return postMessage({ done: true });
-  }
-  try {
-    const from = performance.now(),
-      s = map.tiles[k],
-      t = buildTile(map, bin, s, G),
-      [i, j] = squareOf(s.x + 1, s.z + 1),
+  return 0;
+};
+const make = {
+  // the houses, streets and everything else of one square of one part
+  tile(id, k) {
+    const { map, bin, G } = parts.find((p) => p.id === id),
+      t = buildTile(map, bin, map.tiles[k], G),
       buffers = t.meshes.flatMap((m) =>
         Object.values(m)
           .filter((v) => v?.buffer)
           .map((v) => v.buffer),
       );
+    t.part = id;
     t.index = k;
     t.glow = emitters(t.meshes);
     t.bytes = buffers.reduce((n, b) => n + b.byteLength, 0);
-    const near = lamps.get(`${i},${j}`) ?? [],
-      own = near.find((l) => l.i === i && l.j === j);
-    t.ground = [{ i, j, ...own, kerb: kerb(s.x, s.z) }, ...near.filter((l) => l !== own)];
-    t.ms = performance.now() - from;
-    postMessage({ tile: t }, [t.glow.buffer, t.ground[0].kerb.buffer, ...buffers]);
+    return [{ tile: t }, [t.glow.buffer, ...buffers]];
+  },
+  // the lamps and kerbs of one square of the city, from all parts together. No lamp shines farther than the next square
+  ground(i, j) {
+    const near = parts.flatMap((p) =>
+        [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => p.lights.get(key(i + a, j + b)) ?? [])),
+      ),
+      g = { ...bakeSquare(near, i, j), kerb: kerbs(kind, i, j) };
+    return [{ ground: g }, [g.cells.buffer, g.lights.buffer, g.kerb.buffer]];
+  },
+};
+const next = () => {
+  const job = queue.shift();
+  if (!job) {
+    busy = false;
+    return postMessage({ done: true });
+  }
+  const [what, ...at] = job;
+  try {
+    const from = performance.now(),
+      [m, buffers] = make[what](...at);
+    m[what].ms = performance.now() - from;
+    postMessage(m, buffers);
   } catch (e) {
-    postMessage({ error: `square ${k}: ${e.stack}`, index: k });
+    postMessage({ error: `${what} ${at}: ${e.stack}`, job });
   }
   setTimeout(next);
 };
 onmessage = ({ data }) => {
-  if (data.map) {
+  if (data.open) {
     const from = performance.now();
-    ({ map, bin } = data);
-    G = new Ground(map, bin);
-    kerbs = edges();
-    lamps = share(bakeSquares(cityLights(map, G)));
-    postMessage({ open: true, ms: performance.now() - from });
+    try {
+      open(data.open);
+      postMessage({ open: data.open.id, ms: performance.now() - from });
+    } catch (e) {
+      postMessage({ error: `${data.open.id} does not open: ${e.stack}` });
+    }
+  }
+  if (data.close) {
+    const box = parts.find((p) => p.id === data.close)?.map.box;
+    parts = parts.filter((p) => p.id !== data.close);
+    queue = queue.filter(([what, id]) => what !== 'tile' || id !== data.close);
+    if (box) postMessage({ closed: box });
   }
   if (data.order) {
     queue = data.order;

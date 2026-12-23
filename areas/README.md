@@ -18,9 +18,10 @@ npm run check -- --area=kothrud            # speed and pictures on the phone
 - `todo.md`: what the script could not build or had to guess. Tick items and write notes: both stay when it is written again.
 - `public/areas/<id>/`: the built map, about 6 MB, as the game loads it. In git, because the published game is built from there.
 - `public/areas/index.json`: the list of all areas for the menu and the city map. A test fails when it is out of date.
+- `public/areas/net.json` and `net.bin`: the streets of all areas as one network for the traffic, by `tools/area/join.mjs`. Roads of two areas that end at the same point are joined. A test fails when it is out of date.
 - `data/areas/<id>/`: downloads, pictures and working files. Not in git; the script makes them again.
 
-All areas share one origin (JM Road at Sambhaji Park), one height above the sea and one grid of squares, so drafts can be joined to the game's map later. Until then the game loads one area at a time.
+All areas share one origin (JM Road at Sambhaji Park), one height above the sea and one grid of squares, so they fit together. The city map goes from one to another without loading the page again. Driving across comes next (issue #9).
 
 **Unfinished areas are part of the game.** The city map shows them under thin clouds, with thick clouds over everything that is not built. While driving in one, the picture is a little darker and a road-works board says that it is still being built. When its to-do list is done, set `"ready": true` and run `npm run area`: the clouds open the next time the player looks at the map.
 
@@ -46,7 +47,7 @@ The script gives every shop a board: the twin of a famous one if the map knows i
 
 `data/areas/<id>/shopfronts.json` lists all shopfronts after `npm run map` or `npm run area`: x, z, street, board, real name. A place without a shop, or a board that does not exist, stops the build and says which.
 
-**Boards of an area's own.** The general sheet `public/tex/signs.webp` is full. The game loads one area at a time, so an area may have a sheet of its own. `boards.mjs` exports `BOARDS`, written like `STREET` in `tools/city/street.mjs`, each with `over`: the board whose place it takes, by its `id` or English line.
+**Boards of an area's own.** The general sheet `public/tex/signs.webp` is full. Every area that is loaded has its own place for a sheet, so it may bring one. `boards.mjs` exports `BOARDS`, written like `STREET` in `tools/city/street.mjs`, each with `over`: the board whose place it takes, by its `id` or English line.
 
 ```js
 import { shop } from '../../tools/city/street.mjs';
@@ -70,6 +71,7 @@ Positions are in metres: x is east, z is south. Every link in `todo.md` shows th
 | --- | --- |
 | `title`, `mr`, `middle` | The name in English and in Marathi, and the middle of the area |
 | `ready` | `true` when the area is finished: no clouds, no road-works board |
+| `joins` | The areas this one touches and gives way to, by their ids: `["deccan"]`. Those stay as they are |
 | `bbox` | What to download: west, south, east, north in degrees |
 | `box` | The squares the map is built on. Leave it as it is, or drafts will not fit together |
 | `play` | The edge of the drivable part, as a list of corners `[x, z]` |
