@@ -73,6 +73,7 @@ export function review(o) {
   const high = new Map();
   for (const { w, over } of SPAN.high) {
     const p = pts(w);
+    if (A.flyovers.some((f) => f.ways.includes(w.id))) continue;
     if (!p.some(([x, z]) => inPlay(x, z))) continue;
     const k = w.tags.name ?? `over ${over.tags.name ?? over.tags.railway ?? 'another road'}`,
       q = high.get(k) ?? { w, L: 0, p, over };
@@ -86,7 +87,7 @@ export function review(o) {
       `flyover-${q.w.id}`,
       `Flyover left out: ${k}, ${R(q.L)} m`,
       'The road stops at both ends of it, behind barricades or as a dead end.',
-      'If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. A bridge you can drive over and under needs new work in the game.',
+      'If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. To drive under it: `"flyovers"`, see areas/README.md. A bridge you can drive over and under needs new work in the game.',
       mid(q.p),
       `way/${q.w.id}`,
     );

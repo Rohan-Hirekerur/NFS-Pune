@@ -28,8 +28,9 @@ function metro(g, l, ctx) {
     rail = (q) => (l.top ? lerp(l.top[q.i - 1], l.top[q.i], q.k) : deckY(ctx, q.x, q.z)),
     n = Math.max(2, Math.round(A.L / 9)),
     pts = range(n + 1, (i) => {
-      const q = A.at((A.L * i) / n);
-      return [q.x, rail(q), q.z];
+      const q = A.at((A.L * i) / n),
+        e = l.auto ? (i === n) - !i : 0; // a hand's breadth into the next piece, or a crack shows in a bend
+      return [q.x + q.tx * e * 0.32, rail(q), q.z + q.tz * e * 0.32];
     }),
     C = MET;
   W.sweep(
@@ -1105,6 +1106,7 @@ const KINDS = {
   karve,
   metrogate,
   mrutyunjay,
+  flyover,
 };
 // the list below is the last word on where a landmark stands, so a correction here works before the map is built again
 export const LANDMARKS = Object.fromEntries(

@@ -11,6 +11,7 @@ import * as Auto from './area/auto.mjs';
 import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, gameDir, ROOT } from './area/world.mjs';
 import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
 import { neighbours, leaveSeam, toEdge } from './area/seam.mjs';
+import { flyovers, groundUnder, makeRoom } from './area/flyover.mjs';
 import { UPSTAIRS } from '../src/world/city/tile.js';
 import { NEIGHBOUR } from '../src/world/city/grid.js';
 import {
@@ -215,8 +216,13 @@ const tangent = (p, i) => {
 // --- what the map data can tell by itself. Today's area was worked out by hand instead ("auto": false)
 const AUTO = A.auto,
   NAMED = AUTO ? Auto.roadNames(ways) : new Map(),
+  FLY = flyovers(A.flyovers, ground), // the ones that are drawn, to drive under
+  UP = new Set(A.flyovers.flatMap((f) => f.ways)),
+  onRamp = (x, z) => FLY.some((f) => f.ramps.some((r) => inside(r, x, z))),
   SPAN = AUTO ? Auto.bridges(ways, pts) : { flat: new Set(), high: [] },
-  LINE = AUTO ? Auto.metro(ways, nodesT, nodes, pts, inScene, ground, OLD.rail) : { sites: [], stations: [] },
+  LINE = AUTO
+    ? Auto.metro(ways, nodesT, nodes, pts, inScene, groundUnder(FLY, ground, Auto.RAIL.track), OLD.rail)
+    : { sites: [], stations: [] },
   nameFor = (n) => A.names[n] ?? ROADS[n] ?? NAMED.get(n) ?? [n, n];
 
 // --- clipper, in millimetres
@@ -337,10 +343,10 @@ const inSite = (x, z, pad = 0) =>
           return Math.abs(dx * c + dz * q) < 68 && Math.abs(dz * c - dx * q) < 14;
         })()),
   );
-const OVERHEAD = SITES.filter((s) => ['metro', 'skywalk'].includes(s.k)).map((s) => [
-    two(s.p),
-    s.k === 'metro' ? 9 : 4.5,
-  ]),
+const OVERHEAD = [
+    ...SITES.filter((s) => ['metro', 'skywalk'].includes(s.k)).map((s) => [two(s.p), s.k === 'metro' ? 9 : 4.5]),
+    ...FLY.map((f) => [f.p, f.half + 3]),
+  ],
   underDeck = (x, z) => OVERHEAD.some(([l, d]) => toLine(x, z, l) < d);
 for (const w of ways) {
   if (!w.tags.building) continue;
@@ -416,6 +422,7 @@ const rways = ways.filter((w) => {
     !CLASS[k] ||
     g.tunnel === 'yes' ||
     g.area === 'yes' ||
+    UP.has(w.id) ||
     ((g.bridge === 'yes' || g.layer > 0) && !SPAN.flat.has(w.id))
   )
     return false;
@@ -501,6 +508,8 @@ for (const e of edges) {
     .slice(1)
     .reduce((s, q, i) => s + dist(q, e.p[i]), 0);
 }
+makeRoom(FLY, edges);
+for (const f of FLY) for (const r of f.ramps) fill([r], 3);
 // a new area: dividers between the two halves of a road that the map draws as two one-way lines. They open only where a road really crosses; a lane that joins one half does not open them.
 const dividers = AUTO
   ? Auto.dividers({
@@ -543,7 +552,7 @@ const strip = (e, extra) => {
   }
   return out;
 };
-const solid = [...buildings.map((b) => b.p), ...OLD.houses].map((p) => toC(p)),
+const solid = [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.ramps.map(ccw))].map((p) => toC(p)),
   R0 = op(
     U,
     edges.flatMap((e) => strip(e, 0)),
@@ -605,6 +614,7 @@ const W0 = op(U, [
     ...A.lanes.map((l) => toC(laneBox(l, 4))),
     ...split,
     ...ends,
+    ...FLY.flatMap((f) => strip({ p: f.p, hw: f.p.map(() => f.half) }, 0)), // no gardens under a flyover
   ]),
   Wall = tidyUp(op(D, op(I, op(U, [...W0, ...grow(grow(W0, 3), -3)]), SCENE), Rall)),
   W = cut ? tidyUp(op(D, Wall, cut)) : Wall;
@@ -1174,6 +1184,7 @@ for (const q of LINE.sites)
   if (q.pier)
     q.pier = q.pier
       .map(([x, z]) => {
+        if (onRamp(x, z)) return [x, z]; // it stands in the middle of the ramp
         const free = (u, v) =>
           [0, 0.7, 1.1].every((r) =>
             [0, 1, 2, 3, 4, 5].every(
@@ -1197,6 +1208,8 @@ for (const q of LINE.sites)
         return null;
       })
       .filter(Boolean);
+const carriers = LINE.sites.flatMap((q) => q.pier ?? []);
+for (const f of FLY) landmarks.push(...f.pieces(f.piers ? [] : carriers));
 // a station over a divided road stands on one row of legs in the middle, not on two rows beside the track
 for (const q of LINE.sites)
   if (q.k === 'station') {
@@ -1370,7 +1383,15 @@ for (const [n, l] of deg)
 // lamps
 let lampCount = 0;
 const lamp = (x, z, tx, tz, reach, kind) => {
-  if (theirs(x, z) || keepFree('lamp', x, z) || hitAny(x, z, 0.9) || at(x, z) === 2 || at(x, z) === 3) return;
+  if (
+    theirs(x, z) ||
+    keepFree('lamp', x, z) ||
+    FLY.some((f) => f.where(x, z).d < f.half + 0.3) ||
+    hitAny(x, z, 0.9) ||
+    at(x, z) === 2 ||
+    at(x, z) === 3
+  )
+    return;
   if (tileOf(x, z).lamp.some((l) => Math.hypot(l[0] - x, l[1] - z) < 9)) return;
   take(x, z, 0.5);
   lampCount++;

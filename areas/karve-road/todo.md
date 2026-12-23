@@ -1,19 +1,13 @@
 # Karve Road: what is left to do
 
-A first draft, built by `npm run area -- karve-road` on 23 December 2026 from OpenStreetMap (state of 2026-12-23). It has 28.25 km of road, 1212 buildings, 271 buildings with shops and 12 junctions with signals. 55 of 55 streets have a Marathi name, 76 road boards and 14 name boards of public places are up.
+A first draft, built by `npm run area -- karve-road` on 23 December 2026 from OpenStreetMap (state of 2026-12-23). It has 27.95 km of road, 1212 buildings, 288 buildings with shops and 12 junctions with signals. 53 of 53 streets have a Marathi name, 77 road boards and 14 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 
 ## Streets: wrong or missing
 
-- [ ] **Traffic gets stuck on a lane.** Seen while trying it out for 45 seconds from each of five start places. [in the game](http://localhost:5199/?area=karve-road&at=-3035,1116,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51041&mlon=73.81755#map=19/18.51041/73.81755) · x -3035, z 1116 <!-- stuck--152-56 -->
-  - Fix: Often a very short piece of road between two junctions, or a street that ends. Look at it on the map.
-
-If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. A bridge you can drive over and under needs new work in the game.
-
 - [ ] **Flyover left out: Chavan Bridge, 396 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-530,930,0) · [on the map](https://www.openstreetmap.org/way/23016238) · x -530, z 930 <!-- flyover-23016238 -->
-- [ ] **Flyover left out: Bharatratna Atal Bihari Vajpayee Flyover, 972 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-1361,1185,0) · [on the map](https://www.openstreetmap.org/way/1043506209) · x -1361, z 1185 <!-- flyover-1043506209 -->
-- [ ] **Flyover left out: Svatantryaveer Savarkar Flyover, 175 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-2221,1614,0) · [on the map](https://www.openstreetmap.org/way/1151682857) · x -2221, z 1614 <!-- flyover-1151682857 -->
+  - Fix: If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. To drive under it: `"flyovers"`, see areas/README.md. A bridge you can drive over and under needs new work in the game.
 
 Usually a missing link in the map data, or a road that only joins outside the area. Move the edge (`"play"`) to include the link or to leave the piece out:
 
@@ -36,7 +30,7 @@ Leave it if the place looks right. Otherwise move the `play` outline of this are
 
 - [ ] **Decide together what Karve Road is known for.** Wikidata knows Film and Television Institute of India, Bhaskaracharya Pratishthana, Dashabhuja Temple, Abasaheb Garware College, Deenanath Mangeshkar Hospital, Joshi's Museum of Miniature Railway, Deccan Gymkhana Ground, Chitale Bandhu Mithaiwale, Abhinava Vidyalaya, MES Garware College of Commerce, Sahyadri Hospital, Ovale. It does not know where people eat, meet and stroll. Just outside the edge: National Film Archive of India, 87 m; ILS Law College (आय.एल.एस. विधी महाविद्यालय), 260 m; Kamala Nehru Park, Pune, 268 m; Cafe Good Luck, 273 m; Stella Maris English School, 270 m; Pune Ganesh Visarajan Procession (पुण्यातील गणेश विसर्जन मिरवणूक), 162 m; New English School, Pune (न्यू इंग्लिश स्कूल, पुणे), 267 m; Panditrao Agashe School, 275 m; Kusumbai Motichand Planetarium, 267 m; Jayakar Bungalow, 86 m; Lakdi Pul Vitthal Mandir, 145 m; Sambhaji Bridge, 99 m; Golden Rock House, 112 m; LIC Building, 238 m; Gopal Krishna Gokhale Road, 279 m; Baba Bhide Bridge, 244 m; Kakasaheb Gadgil Bridge, 172 m. Moving the edge (`"play"` in area.json) would take them in. <!-- key-places -->
   - Fix: Search the web for what people come here for: food and tea, shops, temples, theatres, gardens, hills, statues, festivals, old stories and local jokes. Show the user the list with a suggestion for each (real name for a public place, an invented twin for a business, a sign, or a joke), agree on it, and write it down as notes here. An area cannot be opened before this is ticked.
-- [ ] **The metro line was built from the map: 26 pieces and 3 stations.** 11 pillars had no room beside the tarmac and are missing. One station has legs standing on the road. The stations have the usual blue-green shell, without what is special about each. The street entrances are missing. The lifts are missing. [in the game](http://localhost:5199/?area=karve-road&at=-2733,1123,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51034&mlon=73.82041#map=19/18.51034/73.82041) · x -2733, z 1123 <!-- metro -->
+- [ ] **The metro line was built from the map: 26 pieces and 3 stations.** 10 pillars had no room beside the tarmac and are missing. One station has legs standing on the road. The stations have the usual blue-green shell, without what is special about each. The street entrances are missing. The lifts are missing. [in the game](http://localhost:5199/?area=karve-road&at=-2733,1123,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51034&mlon=73.82041#map=19/18.51034/73.82041) · x -2733, z 1123 <!-- metro -->
   - Fix: Compare with photos. Entrances are placed with `metrogate` under `landmarks` in area.json: n is the Marathi name of the station, h the way out to the street, side where the road runs (1 right, -1 left).
 - [ ] **Water is not drawn: 1 stream or pond.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=karve-road&at=-2608,1508,0) · [on the map](https://www.openstreetmap.org/way/211087205) · x -2608, z 1508 <!-- water -->
   - Fix: Needs new work in the game: a ditch or a water surface, and railings on the small bridges.
@@ -100,12 +94,12 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
   - Fix: Add those worth a board to `"public"` in area.json as `{"mr": "", "en": "", "x": 0, "z": 0, "c": 1}`: Manoranjan Library (-2825, 1918), SNDT Women's University (-1906, 1251), Dhondumama Sathe Homoeopathic Medical College (-1029, 1200).
 - [ ] **3 well-known shops here have no parody yet.** Each became a general shop of the same kind. <!-- parodies -->
   - Fix: Invent one for the best of them in `HEROES` (tools/city/brands.mjs), then paint it: `node tools/build-signs.mjs signs`. They are: Domino's, Manyavar, Tata.
-- [ ] **26 streets have no road board: only the 33 biggest fit on the sheet.** Their names still appear on screen. <!-- road-boards -->
-  - Fix: A larger sheet, or shared ones. Without a board: Bhalba Kelkar Path, Yashwantrao Chavan Bridge, Shantabai Kalmadi Path, Major K. G. Pawar Path, Lane No 5, Dhondumama Sathe Path, Jagannath Tarte Path, Tirthankar Vasupujya Swami Marg, Mahadev Ghorpade Path, Keshavrao Sadoba Padale Chowk, Lakdi Pul, Pa. Pu. Vasudevashram Path and 14 more.
+- [ ] **24 streets have no road board: only the 33 biggest fit on the sheet.** Their names still appear on screen. <!-- road-boards -->
+  - Fix: A larger sheet, or shared ones. Without a board: Bhalba Kelkar Path, Yashwantrao Chavan Bridge, Shantabai Kalmadi Path, Major K. G. Pawar Path, Lane No 5, Dhondumama Sathe Path, Jagannath Tarte Path, Mahadev Ghorpade Path, Keshavrao Sadoba Padale Chowk, Lakdi Pul, Pa. Pu. Vasudevashram Path, Manohar Mahadev More Path and 12 more.
 - [ ] **11 kinds of shop are unknown to the game.** They became offices. <!-- shop-kinds -->
   - Fix: Add them to `KIND` in tools/city/brands.mjs: photo (1), hardware (1), interior_decoration (1), pet (1), dry_cleaning (1), car_parts (1), internet_cafe (1), events_venue (1), mobile_phone_accessories (1), mall (1), fire_station (1).
-- [ ] **6 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
-  - Fix: Lane 7, Svatantryaveer Savarkar Flyover, Shantisheela Society Lane, Bharatratna Atal Bihari Vajpayee Flyover, Gulwani Maharaj Path, P. S. Kale Path. Free a spot with `"clear"`, or leave it.
+- [ ] **5 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
+  - Fix: Lane 7, Shantisheela Society Lane, Gulwani Maharaj Path, P. S. Kale Path, Vasantrao Kane Path. Free a spot with `"clear"`, or leave it.
 
 ## Smaller things
 
@@ -116,6 +110,8 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 ## Done
 
+- [x] **Flyover left out: Bharatratna Atal Bihari Vajpayee Flyover, 972 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-1361,1185,0) · [on the map](https://www.openstreetmap.org/way/1043506209) · x -1361, z 1185 <!-- flyover-1043506209 -->
+- [x] **Flyover left out: Svatantryaveer Savarkar Flyover, 175 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-2221,1614,0) · [on the map](https://www.openstreetmap.org/way/1151682857) · x -2221, z 1614 <!-- flyover-1151682857 -->
 - [x] **248 m of street around Manohar Mahadev More Path is cut off from the rest.** No traffic reaches it and you cannot drive to it. [in the game](http://localhost:5199/?area=karve-road&at=-483,642,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51469&mlon=73.84172#map=19/18.51469/73.84172) · x -483, z 642 <!-- island-2517247251-2192941245 -->
 - [x] **Traffic cuts over the footpath on Karve Road.** Seen while trying it out for 45 seconds from each of five start places. [in the game](http://localhost:5199/?area=karve-road&at=-2900,1950,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50286&mlon=73.81883#map=19/18.50286/73.81883) · x -2900, z 1950 <!-- kerb--145-98 -->
 - [x] **Traffic cuts over the footpath on Karve Road.** Seen while trying it out for 45 seconds from each of five start places. [in the game](http://localhost:5199/?area=karve-road&at=-2861,1939,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50296&mlon=73.81920#map=19/18.50296/73.81920) · x -2861, z 1939 <!-- kerb--143-97 -->

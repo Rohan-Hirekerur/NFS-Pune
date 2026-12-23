@@ -20,6 +20,7 @@ let js = [
   R('f.js').trimEnd(),
   R('g.js').trimEnd(),
   R('h.js').trimEnd(),
+  R('i.js').trimEnd(),
   R('sites_head.js').trimEnd(),
   'export const SITES = [',
   hand.trimEnd(),
