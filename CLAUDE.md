@@ -80,6 +80,7 @@ Need for Speed Underground 2, set at night on the real streets of Pune, in the b
 **Start here next session** (order agreed 22 Dec 2026)
 1. Driving feel and handling (suggested, not yet confirmed), or the graphics steps 2 and 3 above.
 2. Refine Kothrud together from `areas/kothrud/todo.md`, then set `"ready": true`.
+   - [ ] **Sanity tests that every new area must pass before it is opened** (user, 23 Dec 2026; do it together with Kothrud). They are for cases like these two: the gate of Hongkong Lane stood in the middle of JM Road, and in Kothrud the user could drive through a flyover, because it joined the road underneath. So at least: nothing solid on a drivable road, and roads that cross at different heights are never joined or in each other's way. `tests/world.test.mjs` already checks gates, stalls and solid things, but only on today's map; run such tests on every area. General rules only, no area by name. An area that fails must not be set to `"ready": true`.
 - **On hold (user, 22 Dec 2026): GitHub Pages** at https://rohan-hirekerur.github.io/NFS-Pune/. Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/sw.js`, the manifest) and has to work under `/NFS-Pune/`. The user must set Settings, Pages, Source to GitHub Actions.
 
 **Planned, in the user's order**
