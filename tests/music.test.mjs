@@ -230,7 +230,7 @@ test('a missing file leaves the game silent instead of broken', async (t) => {
 test('the tracks are there, small enough, and their files hold the loop with something to spare on both sides', () => {
   for (const t of Object.values(TRACKS).flat()) {
     const b = fs.readFileSync(path.join(root, 'public', t.file));
-    assert.ok(b.length < 3e6, `${t.file} is ${b.length} bytes`);
+    assert.ok(b.length < 3.5e6, `${t.file} is ${b.length} bytes`);
     const seconds = (b.length * 8) / 160e3,
       played = (t.intro ?? 0) + t.loop;
     assert.ok(

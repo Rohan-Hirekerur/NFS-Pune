@@ -1,8 +1,8 @@
 # Music
 
-Two tracks to begin with: one for the menus, one for driving. A second song for driving followed on the same day, a third is a draft. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
+Two tracks to begin with: one for the menus, one for driving. A second song for driving and a third followed on the same day. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
 
-Rules for both: a licence that allows a public game (CC0, CC BY, or made by us), a line in `src/game/credits.js` and `CREDITS.md`, under 3 MB, and good after the twentieth time.
+Rules for both: a licence that allows a public game (CC0, CC BY, or made by us), a line in `src/game/credits.js` and `CREDITS.md`, under 3.5 MB, and good after the twentieth time.
 
 **First try, 23 December 2026, not liked.** Menus: "polar opposite", lo-fi where the game is upbeat and street. Driving: the upbeat was good, "but it feels too western and nothing curated to Pune/India is heard there". Both briefs below are new. The user's references, for the mood only and never to be copied: Taambdi Chaamdi and Kratex' Marathi house raps, Ajay-Atul's upbeat film songs, dhol-tasha "but may need accompaniment".
 
@@ -273,7 +273,7 @@ The take: 137 seconds from the first shout to the last, so the whole song plays,
 
 ## 4. Driving, third song: "आवाज येतोय का?" (Am I audible?)
 
-**A draft of 23 December 2026, no take yet.** The user asked for "marathi with english buzz words. As for style, let's keep it as EDM with deep male voice and trance like drop. Less and spaced out lyrics would be nice and long portion of music", and for an outline "with modulations and all".
+**In the game since 23 December 2026,** as a take the user made with Gemini from the message below. The user asked for "marathi with english buzz words. As for style, let's keep it as EDM with deep male voice and trance like drop. Less and spaced out lyrics would be nice and long portion of music", and for an outline "with modulations and all".
 
 | | |
 | --- | --- |
@@ -284,7 +284,9 @@ The take: 137 seconds from the first shout to the last, so the whole song plays,
 | Pune in it | EDM was asked for this time. The tasha rolls where a snare would, dhols double the kick, and the tune is a sanai's, so that it does not become the "too western" of the first try |
 | Form | 98 bars, 2:50, of which 48 are the two drops. Gemini makes up to about three minutes, and a full song needs its Pro model |
 
-In the game: a song longer than 2:29 is packed at 128 instead of 160 kbit/s to stay under 3 MB (`fit.mjs` does it), and `tests/music.test.mjs` reckons with 160, so the test has to learn it.
+**The take, measured:** 169 seconds, 136 beats a minute instead of 138. Verse, build, drop, second build, second drop and the last word on the phone lie within some seconds of the plan. Not followed: the song stays around B flat minor from beginning to end, both drops have the same notes, so there is no key change. The quiet breakdown became a second verse with the full kick. Before the drops the music breaks off only for a moment, not for a bar. So Gemini keeps sections, times and tempo, and does not follow written keys: do not build a song on them.
+
+It is packed at 160 kbit/s like the others. For that the limit for one file went from 3 to 3.5 MB.
 
 ### Prompt and words, one message for Gemini
 
@@ -435,7 +437,7 @@ Here "cover" or "remix" is right, with as much influence of the attached sound a
 ## Putting a track into the game
 
 - Several songs under one name, as for driving, take turns: each plays to its end, and the game opens with the one that follows the song heard last. A new song goes to the front of its list.
-- `src/game/music.js` lists the tracks: file, seconds of an opening that is heard only once (`intro`, may be missing), seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3 MB each.
+- `src/game/music.js` lists the tracks: file, seconds of an opening that is heard only once (`intro`, may be missing), seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3.5 MB each.
 - `node tools/music/build.mjs` renders the track of the menus (`street.mjs menu-long`), fits it for the game and prints its line for `TRACKS`, `node tools/music/street.mjs drive out.wav` a draft. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.
 - Any other recording: `node tools/music/fit.mjs <recording> <name> --loop=56x98` cuts that many bars at that tempo, brings them to the loudness of the other tracks (-15 LUFS), packs them, and prints the line for `src/game/music.js`. Without `--loop`, the whole song repeats.
 - Measured on the phone at the volumes the game starts with: engine about -21 dB, driving music -28 in the verses, menu track -33. Before that the driving music was 14 dB under the engine, and nobody would have heard it.

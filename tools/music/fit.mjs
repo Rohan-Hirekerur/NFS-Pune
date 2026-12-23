@@ -10,7 +10,7 @@ import { LAP } from '../../src/game/music.js';
 const LOUD = -15, // LUFS, where the tracks in the game are
   PEAK = -1,
   RATE = 44100,
-  MOST = 3e6,
+  MOST = 3.5e6, // nearly three minutes at 160 kbit/s
   opt = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3),
   [take, name] = process.argv.slice(2).filter((a) => !a.startsWith('--')),
   stop = (t) => {
@@ -67,5 +67,5 @@ execFileSync(
 const size = fs.statSync(out).size;
 console.log(`public/music/${name}.mp3: ${(size / 1e6).toFixed(2)} MB, ${loop.toFixed(1)} s that repeat
 loudness ${before} LUFS in the recording, ${loudness(['-i', out])} now (the game's tracks: about ${LOUD})
-${size > MOST ? 'Larger than 3 MB: choose fewer bars.\n' : ''}for TRACKS in src/game/music.js, with the names filled in:
+${size > MOST ? 'Larger than 3.5 MB: choose fewer bars.\n' : ''}for TRACKS in src/game/music.js, with the names filled in:
   { file: '/music/${name}.mp3', loop: ${bars ? `(${bars} * 4 * 60) / ${tempo}` : loop.toFixed(4)}, gain: 1.1, mr: '', en: '' },`);
