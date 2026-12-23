@@ -1,0 +1,136 @@
+// Drives every car through the same tests in both ways of driving, without a screen, and prints what it does: node tools/handling.mjs [car] [arcade|real] [setting=value ...]
+// The tests in tests/ use the same manoeuvres. Speeds in km/h, angles in degrees, distances in metres.
+import { CarPhysics } from '../src/vehicle/physics.js';
+import { MODES, setting } from '../src/vehicle/handling.js';
+import { CARS } from '../src/vehicle/cars.js';
+const DEG = 180 / Math.PI,
+  DT = 1 / 60;
+export const pedals = (o) => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, ...o });
+export const make = (car, mode = 'arcade', tune = {}) => new CarPhysics(car.spec, { mode, tune: setting(car, tune) });
+// Runs the car for `t` seconds. drive(s, p) gives the pedals; see(s, p) looks on after each picture, and returning true ends it
+export function run(p, t, drive, see = () => false, world) {
+  for (let i = 0; i < Math.round(t / DT); i++) {
+    p.update(DT, typeof drive === 'function' ? drive(i * DT, p) : drive, world);
+    if (see(i * DT, p)) return i * DT;
+  }
+  return t;
+}
+export const rolling = (p, kmh) => {
+  p.reset(0, 0, 0);
+  p.vx = p.vf = kmh / 3.6;
+  p.model.start(p);
+  return p;
+};
+// a right foot that keeps a speed
+export const cruise = (p, kmh) => Math.max(0, Math.min(1, (kmh - p.kmh) * 0.12 + 0.18));
+const angle = (p) => Math.abs(p.driftAngle) * DEG;
+
+export const TESTS = {
+  '0-100 s': (p) => run(p, 30, pedals({ throttle: 1 }), (s, q) => q.kmh >= 100),
+  top: (p) => {
+    run(p, 60, pedals({ throttle: 1 }));
+    return p.kmh;
+  },
+  '100-0 m': (p) => {
+    rolling(p, 100);
+    run(p, 9, pedals({ brake: 1 }), (s, q) => q.vf < 0.4);
+    return Math.hypot(p.x, p.z);
+  },
+  ...Object.fromEntries(
+    [50, 80, 130].map((v) => [
+      `g at ${v}`,
+      (p) => {
+        rolling(p, v);
+        let g = 0,
+          n = 0;
+        run(
+          p,
+          3.5,
+          (s, q) => pedals({ steer: 1, throttle: cruise(q, v) }),
+          (s, q) => {
+            if (s > 1.5) {
+              g += (Math.abs(q.r) * q.speed) / 9.81;
+              n++;
+            }
+          },
+        );
+        return g / n;
+      },
+    ]),
+  ),
+  // how long the car takes to follow the hands at 80: until it turns at nine tenths of its final rate
+  'answers s': (p) => {
+    const turn = (t) => {
+      rolling(p, 80);
+      const l = [];
+      run(
+        p,
+        t,
+        (s, q) => pedals({ steer: 0.5, throttle: cruise(q, 80) }),
+        (s, q) => void l.push(Math.abs(q.r)),
+      );
+      return l;
+    };
+    const l = turn(2.5),
+      end = l.slice(-30).reduce((a, b) => a + b, 0) / 30;
+    return l.findIndex((r) => r > end * 0.9) * DT;
+  },
+  // handbrake at 80 with the wheel turned, then full throttle: the largest angle, the speed two seconds later, and how long it takes to be straight after letting go
+  'drift °': (p) => drift(p).angle,
+  'drift keeps km/h': (p) => drift(p).kmh,
+  'straight after s': (p) => drift(p).out,
+  // full throttle out of a corner at 40
+  'power slide °': (p) => {
+    rolling(p, 40);
+    let a = 0;
+    run(p, 2.5, pedals({ steer: 0.8, throttle: 1 }), (s, q) => void (a = Math.max(a, angle(q))));
+    return a;
+  },
+  // full brakes in a bend at 100: how far the nose leaves the way it goes
+  'brake in bend °': (p) => {
+    rolling(p, 100);
+    let a = 0;
+    run(p, 0.8, (s, q) => pedals({ steer: 0.6, throttle: cruise(q, 100) }));
+    run(p, 1.6, pedals({ steer: 0.6, brake: 1 }), (s, q) => void (a = Math.max(a, q.kmh > 20 ? angle(q) : 0)));
+    return a;
+  },
+};
+export function drift(p) {
+  rolling(p, 80);
+  let a = 0;
+  run(
+    p,
+    2.4,
+    (s) => pedals({ steer: s < 0.7 ? 1 : 0.35, handbrake: s < 0.45 ? 1 : 0, throttle: s < 0.45 ? 0.3 : 1 }),
+    (s, q) => void (a = Math.max(a, angle(q))),
+  );
+  const kmh = p.kmh,
+    out = run(p, 5, pedals({ throttle: 0.4 }), (s, q) => angle(q) < 4 && Math.abs(q.r) < 0.12);
+  return { angle: a, kmh, out };
+}
+export function table(cars = CARS, modes = MODES.map((m) => m[0]), tune = {}) {
+  const heads = cars.flatMap((c) => modes.map((m) => [c, m]));
+  console.log(''.padEnd(18) + heads.map(([c, m]) => `${c.id} ${m}`.padStart(16)).join(''));
+  for (const [n, f] of Object.entries(TESTS))
+    console.log(
+      n.padEnd(18) +
+        heads
+          .map(([c, m]) =>
+            f(make(c, m, tune))
+              .toFixed(2)
+              .padStart(16),
+          )
+          .join(''),
+    );
+}
+if (import.meta.main) {
+  const a = process.argv.slice(2),
+    tune = Object.fromEntries(
+      a
+        .filter((q) => q.includes('='))
+        .map((q) => [q.split('=')[0], Number.isNaN(+q.split('=')[1]) ? q.split('=')[1] : +q.split('=')[1]]),
+    ),
+    cars = CARS.filter((c) => a.includes(c.id)),
+    modes = MODES.map((m) => m[0]).filter((m) => a.includes(m));
+  table(cars.length ? cars : CARS, modes.length ? modes : undefined, tune);
+}

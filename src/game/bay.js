@@ -2,6 +2,7 @@
 import { $, hex } from './dom.js';
 import { CARS, COLOURS, carById } from '../vehicle/cars.js';
 import { figures } from '../vehicle/figures.js';
+import { MODES } from '../vehicle/handling.js';
 const BARS = [
   ['0 to 100', (f) => `${f.sprint.toFixed(1)} s`, (f) => 1.5 - f.sprint / 6],
   ['Top speed', (f) => `${Math.round(f.top)} km/h`, (f) => f.top / 280],
@@ -16,7 +17,7 @@ export class Bay {
     this.hints = ['cars', 'choose', 'turn', 'back'];
     this.el =
       $(`<section class="screen garage" aria-label="Garage" hidden><header class="top"><button class="back" data-back><i></i>Back</button><h2><span lang="mr">गॅरेज</span> Garage</h2></header>
-      <div class="who"><button data-car="-1" aria-label="Previous car">‹</button><div role="status"><span lang="mr"></span><b></b><small></small></div><button data-car="1" aria-label="Next car">›</button></div><dl class="figures"></dl>
+      <div class="who"><button data-car="-1" aria-label="Previous car">‹</button><div role="status"><span lang="mr"></span><b></b><small></small></div><button data-car="1" aria-label="Next car">›</button></div><dl class="figures"></dl><button class="tuned" data-go="setup"><span lang="mr">गाडीचा स्वभाव</span><b>Handling</b><small></small></button>
       <div class="paint" role="group" aria-label="Paint"><p>Paint <output></output></p><div>${COLOURS.map(([n, c], i) => `<button data-paint="${i}" title="${n}" aria-label="${n}" aria-pressed="false" style="--c:${hex(c)}"><i></i></button>`).join('')}</div></div></section>`);
     this.el.addEventListener('click', (e) => {
       const { car: n, paint: i } = e.target.closest('button')?.dataset ?? {};
@@ -50,11 +51,13 @@ export class Bay {
   } // the frame moves to the paint of this car
   fill() {
     const c = carById(this.c.car),
-      f = figures(c),
+      f = figures(c, this.c.handling, this.c.setup),
       q = (s) => this.el.querySelector(s);
     q('.who span').textContent = c.marathi;
     q('.who b').textContent = c.name;
     q('.who small').textContent = `${c.year}. ${c.line}`;
+    q('.tuned small').textContent =
+      `${MODES.find((m) => m[0] === this.c.handling)[1]}, ${this.c.own ? 'your setting' : 'as it was built'}`;
     q('output').textContent = COLOURS[this.c.colour][0];
     this.el.querySelectorAll('[data-paint]').forEach((b, i) => b.setAttribute('aria-pressed', i === this.c.colour));
     const l = q('.figures');

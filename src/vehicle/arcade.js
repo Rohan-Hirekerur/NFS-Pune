@@ -1,0 +1,303 @@
+// Arcade driving. No tyre is simulated here: the model decides how far the car should turn and how far it should hang sideways, and brings it
+// there quickly and smoothly. So it can neither push wide nor snap round, and what the hands ask for is what happens. It has two halves:
+//   grip   the hands set the bend, and the car follows its nose
+//   drift  the hands set the angle (into the bend more, against it less), the throttle holds it, and the path keeps bending along
+// `mix` slides from one half to the other. A handbrake turn is a third thing: the car comes round once, half a turn, and stands.
+import { G, clamp, lerp, torque, revs, gearbox, settle } from './engine.js';
+const DEG = Math.PI / 180;
+// What a car is like in this way of driving. Angles in degrees, times in seconds, grip in g.
+const STYLE = {
+  // planted: slides only when told to, and is quick to come back
+  concept: {
+    grip: 1.39,
+    air: 0.11 /* extra grip at 130 km/h, as a share */,
+    power: 1 /* share of the engine that reaches the road */,
+    drag: 1.08,
+    bite: 1 /* rear grip under power */,
+    hands: 0.03 /* how long the wheels take to follow the hands */,
+    tail: 4 /* how far the tail hangs out at full grip */,
+    angle: [14, 42] /* drift with the wheel a little turned, and fully */,
+    swing: 2.1 /* fastest swing into a drift, radians per second */,
+    back: 5.4 /* how eagerly it comes straight again */,
+    fade: 0.45 /* how long a drift lives on without throttle */,
+    pull: 0.8 /* engine in a drift */,
+    lean: 3,
+  },
+  // light on its feet: slides readily, further, and leans more
+  retro: {
+    grip: 1.31,
+    air: 0.09,
+    power: 0.84,
+    drag: 1,
+    bite: 0.96,
+    hands: 0.034,
+    tail: 6,
+    angle: [16, 50],
+    swing: 2.5,
+    back: 4.5,
+    fade: 0.65,
+    pull: 0.95,
+    lean: 4.5,
+  },
+};
+// rivals and any car without an id of its own
+STYLE.default = STYLE.concept;
+const LOCK = 0.27 /* tightest bend of the front wheels, 1/m */,
+  SLOW = 6.5 /* m/s, below this no drift lives */,
+  WHIRL = 3; /* radians per second in a handbrake turn */
+export function prepare(k, tune) {
+  const s = STYLE[k.id] ?? STYLE.default,
+    b = tune.balance / 5,
+    d = tune.downforce / 5,
+    h = tune.steering / 5,
+    wide = 1 + (b > 0 ? 0.24 : 0.3) * b;
+  return {
+    grip: s.grip * (1 - 0.09 * b) * G,
+    air: (s.air + 0.09 * d) / 36 ** 2,
+    drag: k.drag * s.drag * (1 + 0.075 * d),
+    power: s.power,
+    bite: s.bite * (1 - 0.1 * b),
+    hands: s.hands * 2.3 ** -h,
+    ask: 0.98 + 0.13 * h /* share of the grip that full lock asks for */,
+    tail: s.tail * (1 + 0.4 * b) * DEG,
+    low: s.angle[0] * wide * DEG,
+    high: s.angle[1] * wide * DEG,
+    keep: 0.08 - 0.05 * b /* with less wheel than this a drift is over */,
+    swing: s.swing * (1 + 0.15 * b + 0.15 * h),
+    into: 4.6 * (1 + 0.2 * h) /* how eagerly it goes to the angle asked for */,
+    back: s.back * (1 - 0.3 * b),
+    fade: s.fade * (1 + (b > 0 ? 1.5 : 0.4) * b),
+    tire: Math.max(0, -b - 0.1) * 0.6 /* set up for grip, a drift dies away by itself */,
+    pull: s.pull,
+    lean: (s.lean * DEG) / (s.grip * G),
+    spin: { on: 0, sport: 0.18, off: 9 }[tune.traction] /* wheelspin that traction control lets through */,
+    slide: { on: 0, sport: 0.45, off: 0.75 }[tune.traction] /* how much of a drift the engine alone may start */,
+    esc: tune.stability !== 'off',
+    byBrake: tune.entry === 'brake' || tune.entry === 'both',
+    byGas: tune.entry === 'gas' || tune.entry === 'both',
+  };
+}
+export function start(car) {
+  car.aid.abs = 0; // no such thing here, and the other model may have left it lit
+  car.arcade = {
+    hand: 0 /* where the front wheels are, -1 to 1 */,
+    mix: 0 /* 0 grips, 1 drifts */,
+    on: false,
+    dir: 1 /* the way the drift turns */,
+    hold: 0 /* how much of its angle a drift still has */,
+    size: 1 /* 1, or less for a slide that only the engine began */,
+    age: 0,
+    left: 0 /* what is still to turn in a handbrake turn, radians */,
+    whirl: false,
+    held: 0 /* how long the handbrake has been on */,
+    from: 0 /* and how fast the car was when it was pulled */,
+    lost: false /* spinning because nobody caught it, not because the driver wanted to */,
+    loose: 0 /* what gets away without stability control, radians */,
+    brake: 0 /* how long the brake has been down */,
+    lift: 0 /* how long the throttle has been up */,
+    bent: [false, false] /* whether the wheel was turned when the brake went down, and when the throttle came up */,
+    armed: 0 /* a tap on the brake waits this long for the throttle */,
+    kick: 0 /* the first push of the nitrous */,
+    r: car.r /* the yaw rate this model left behind: what differs from it came from a knock */,
+    knock: 0,
+  };
+}
+function begin(q, dir, size = 1) {
+  q.on = true;
+  q.dir = dir;
+  q.size = size;
+  q.hold = 1;
+  q.age = 0;
+  q.loose = 0;
+}
+// Watches the feet for whatever may start a drift
+function entries(q, m, dt, input, v, slip, over) {
+  const side = Math.sign(q.hand),
+    turn = Math.abs(q.hand),
+    gas = input.throttle > 0.4;
+  if (input.brake > 0.3) {
+    if (q.brake === 0) q.bent[0] = turn > 0.3;
+    q.brake += dt;
+  } else {
+    // a short stab in a bend, not the long press before one
+    if (q.brake > 0.06 && q.brake < 0.36 && q.bent[0] && turn > 0.3) q.armed = 0.25;
+    q.brake = 0;
+  }
+  q.armed = Math.max(0, q.armed - dt);
+  const tapped = m.byBrake && q.armed > 0 && gas,
+    lifted = m.byGas && gas && q.lift > 0.07 && q.lift < 0.45 && q.bent[1] && turn > 0.3;
+  if (input.throttle < 0.15) {
+    if (q.lift === 0) q.bent[1] = turn > 0.3;
+    q.lift += dt;
+  } else if (gas) q.lift = 0;
+  // rolling backwards after a turn is no drift
+  if ((q.on && q.size === 1) || Math.abs(slip) > 1.3) return;
+  if ((input.handbrake && turn > 0.1 && v > SLOW + 0.5) || ((tapped || lifted) && v > 9)) {
+    q.armed = 0;
+    begin(q, side);
+  } else if (!q.on && m.slide && gas && over > 0.12 && turn > 0.35 && v > 4.5 && v < 22) begin(q, side, m.slide);
+}
+export function step(car, dt, input) {
+  const k = car.k,
+    m = car.m,
+    q = car.arcade,
+    vf = car.vf,
+    vr = car.vr,
+    sp = Math.abs(vf),
+    v = Math.hypot(vf, vr),
+    hb = input.handbrake ? 1 : 0,
+    gas = input.throttle,
+    surf = 1 - 0.3 * car.offroad,
+    grip = m.grip * surf * (1 + m.air * v * v) * (1 - 0.1 * input.brake);
+  q.hand += (clamp(input.steer, -1, 1) - q.hand) * Math.min(1, dt / m.hands);
+  // engine and gearbox
+  const wheel = q.mix > 0.5 ? v : sp,
+    wheelRpm = revs(car, wheel),
+    ratio = k.gears[car.gear - 1] * k.final,
+    reversing = input.brake > 0.1 && gas < 0.1 && vf < 1.2 && !q.on && !hb,
+    free = lerp(k.idle, k.redline * 0.8, gas),
+    want = Math.max(
+      k.idle,
+      car.gear === 1 && wheel < 9
+        ? Math.min(free, k.idle + 4200) * (1 - wheel / 9) + wheelRpm * (wheel / 9)
+        : wheelRpm * (1 + 0.1 * q.mix * gas),
+    );
+  car.rpm += (Math.min(want, k.redline + 150) - car.rpm) * Math.min(1, dt * 16);
+  gearbox(car, dt, input, wheel, input.brake > 0.1 || hb || q.on);
+  let drive = 0;
+  if (car.shift === 0 && gas > 0 && wheelRpm < k.redline * 1.02)
+    drive = (k.peakTorque * m.power * torque(car.rpm) * ratio * 0.88 * gas) / k.wheelR;
+  // what the rear tyres can take; a bend leaves them less
+  const share = clamp((car.r * vf) / grip, -1, 1),
+    load = k.mass * G * (k.a / (k.a + k.b)) + car.ax * k.mass * 0.19,
+    hook = load * k.gripR * m.bite * surf * Math.sqrt(1 - 0.55 * share * share),
+    over = drive / hook - 1;
+  car.wheelspin = clamp(over, 0, m.spin);
+  car.aid.tc += ((over > m.spin + 0.02 && !q.on ? 1 : 0) - car.aid.tc) * Math.min(1, dt * 12);
+  // spinning wheels push less than wheels that hold
+  if (over > 0) drive = hook * (1 - 0.14 * Math.min(1, car.wheelspin));
+  const slip = v > 1 ? -Math.atan2(vr, vf) : 0; // the nose is this far to the right of the way it goes
+  entries(q, m, dt, input, v, slip, over);
+
+  // --- a drift: which angle, and is it over? ---
+  let aim = 0,
+    esc = 0;
+  // The Drift button of the touch screen brings the throttle along. Pressed when slow and held down, it means the same; a drift that has
+  // slowed down while the button is held must not be thrown round by this.
+  if (!hb) q.held = 0;
+  else if ((q.held += dt) <= dt) q.from = v;
+  const pulled = gas < 0.3 || (q.held > 0.3 && q.from < 12.5 && Math.abs(q.hand) > 0.9);
+  if (!q.whirl && hb && pulled && Math.abs(slip) < 1.3 && Math.abs(q.hand) > 0.7 && v > 3.5 && v < 19.5) {
+    if (!q.on) begin(q, Math.sign(q.hand));
+    q.whirl = true;
+    q.left = Math.PI * 1.02 - Math.max(0, slip * q.dir);
+  }
+  if (q.whirl) {
+    // round once, then wait for the driver; letting go of the lever ends it sooner
+    q.left -= car.r * q.dir * dt;
+    if (v < 1.2 || (!hb && !q.lost) || ((gas > 0.3 || q.lost) && q.left < 0.3)) {
+      q.whirl = q.lost = false;
+      // only a tap: that was the start of a drift
+      q.on = v > SLOW && Math.abs(slip) < 1;
+    }
+  } else if (q.on) {
+    // steering well over to the other side throws the car into a drift that way
+    if (q.hand * q.dir < -0.4 && gas > 0.3) {
+      q.dir = -q.dir;
+      q.age = 0;
+    }
+    q.age += dt;
+    const into = q.hand * q.dir,
+      alive = (gas > 0.25 || hb) && !(q.size < 1 && over < 0 && v > 17) && q.age * m.tire < 1;
+    q.hold = clamp(
+      q.hold + (alive ? dt / 0.15 : (-dt * (1 + 1.5 * input.brake)) / m.fade),
+      0,
+      clamp((v - SLOW) / 2, 0, 1),
+    );
+    const wild = into > 0.92 && (gas > 0.3 || hb) && q.size === 1;
+    if (m.esc) esc = wild && slip * q.dir > m.high * 0.9 ? 1 : 0;
+    else q.loose = clamp(q.loose + (wild ? 0.55 : -1.6) * dt, 0, 1.2);
+    if (into > m.keep)
+      aim = q.dir * ((lerp(m.low, m.high, (into - m.keep) / (1 - m.keep)) + hb * 0.12) * q.size * q.hold + q.loose);
+    if (Math.abs(slip) > 1.32 && !m.esc) {
+      q.whirl = q.lost = true;
+      q.left = Math.PI - Math.abs(slip);
+      q.dir = Math.sign(slip);
+    } else if (((aim === 0 || q.hold === 0) && Math.abs(slip) < 0.075) || Math.abs(slip) > 1.5) q.on = false;
+  }
+  q.mix = clamp(q.mix + (q.on ? dt / 0.07 : -dt / 0.1), 0, 1);
+
+  // --- grip: the hands set the bend, the car follows its nose ---
+  const most = Math.min(LOCK, (m.ask * grip * (1 - 0.25 * clamp((v - 36) / 34, 0, 1))) / Math.max(1, vf * vf)),
+    // small movements count a little more than their share: a tap on a key must move the car, and full lock stays full lock
+    ask = q.hand * (1 + 0.35 * (1 - q.hand * q.hand)),
+    bend = clamp(ask * most, -grip / Math.max(1, vf * vf), grip / Math.max(1, vf * vf)),
+    // the tail hangs out a little, more under power and on the brakes
+    tail = m.tail * (1 + 0.3 * gas + input.brake * (m.esc ? 0.5 : 1.3)) * share * (vf > 0 ? 1 : 0),
+    calm = k.b * car.r - sp * tail,
+    astray = v > 3 && vf > 0 ? Math.atan2(vr, vf) - Math.atan2(calm, Math.max(sp, 3)) : 0,
+    stray = Math.sign(astray) * Math.max(0, Math.abs(astray) - 0.07);
+  if (m.esc && !q.on && Math.abs(stray) > 0.12) esc = 1;
+  // after a handbrake turn the car still rolls backwards for a moment: the wheels must not turn it back
+  const rGrip = bend * vf * (vf < 0 && gas > 0.1 ? 0 : 1) + stray * (m.esc ? 5 : 2),
+    aGrip = clamp(car.r * vf + (calm - vr) * 9, -grip, grip);
+
+  // --- drift: the path bends with the hands and with the nose, and the car turns about its middle to the angle asked for ---
+  const u = Math.max(v, 5);
+  let aAcross, aAlong, rDrift;
+  if (q.whirl) {
+    aAcross = 0;
+    aAlong = -0.72 * G * surf * Math.min(1, v);
+    rDrift = q.dir * clamp(q.left * 5, 0, WHIRL);
+  } else {
+    aAcross = 0.8 * grip * (0.68 * q.hand + 0.32 * clamp(slip / 0.35, -1, 1));
+    const out = Math.abs(aim) < Math.abs(slip) && aim * slip >= 0;
+    rDrift = aAcross / u + clamp((aim - slip) * (out ? m.back : m.into), -m.swing, m.swing);
+    aAlong =
+      (Math.min(drive, hook * 0.8) * m.pull * Math.cos(slip)) / k.mass -
+      (0.1 + 0.42 * Math.abs(Math.sin(slip))) * G * Math.min(1, v / 20) -
+      hb * (gas > 0.3 ? 0.06 : 0.35) * G;
+  }
+  // the car is quick to do what the hands ask, but a knock from traffic or a wall must still be felt, so that dies away slowly
+  q.knock = clamp(q.knock + car.r - q.r, -3, 3) * (1 - Math.min(1, dt / (m.esc ? 0.2 : 0.35)));
+  car.r += (lerp(rGrip, rDrift, q.mix) + q.knock - car.r) * Math.min(1, dt / lerp(0.035, 0.085, q.mix));
+  q.r = car.r;
+
+  // --- speed ---
+  q.kick = car.boosting ? Math.max(0, q.kick - dt / 0.5) : 1;
+  const push = car.boosting ? (k.nitroForce * (1 + 0.9 * q.kick)) / k.mass : 0,
+    stop =
+      input.brake * k.brake * surf * (reversing ? 0 : 1) +
+      k.roll * (1 + 5 * car.offroad) +
+      (gas < 0.05 ? 500 : 0) /* the engine holds back */,
+    air = (m.drag * v) / k.mass;
+  let ax = push - Math.sign(vf) * Math.min(1, sp / 0.6) * ((stop + (1 - q.mix) * hb * 3600) / k.mass) - air * vf,
+    ay = lerp(aGrip, 0, q.mix);
+  ax += (1 - q.mix) * (reversing ? (vf > -11 ? (-5200 * input.brake) / k.mass : 0) : drive / k.mass);
+  if (q.mix > 0 && v > 0.01) {
+    const c = vf / v,
+      s = vr / v;
+    ax += q.mix * (aAlong * c - aAcross * s);
+    ay += q.mix * (aAlong * s + aAcross * c);
+  }
+  car.vf = vf + ax * dt;
+  car.vr = vr + ay * dt;
+  if (gas < 0.02 && !reversing && Math.abs(car.vf) < 0.12) car.vf = 0;
+  car.ax += (ax - car.ax) * Math.min(1, dt * 10);
+  car.ay += (ay - car.ay) * Math.min(1, dt * 10);
+
+  // --- what is seen and heard ---
+  // the front wheels show the bend while gripping, and point the way the car goes in a drift
+  const shown = lerp(Math.atan(bend * (k.a + k.b)), clamp(-slip * 0.8 + q.hand * 0.2, -0.62, 0.62), q.mix);
+  car.steer += (shown - car.steer) * Math.min(1, dt * 30);
+  car.slipR = Math.atan2(vr - k.b * car.r, Math.max(sp, 3));
+  car.aid.esc += (esc - car.aid.esc) * Math.min(1, dt * 12);
+  settle(car, dt, clamp(-car.ay * m.lean, -0.1, 0.1), clamp(car.ax * 0.0055, -0.055, 0.04));
+  const fast = Math.min(1, v / 5);
+  car.skid[0] = clamp((input.brake - 0.8) * 0.5, 0, 0.1) * fast * (vf > 1 ? 1 : 0);
+  car.skid[1] = Math.min(
+    1,
+    fast * (q.mix * clamp(0.35 + Math.abs(slip) * 0.9, 0, 1) + (1 - q.mix) * (hb * 0.45 + 0.06 * share * share)) +
+      (v < 14 ? Math.min(1, car.wheelspin) * 0.7 : 0),
+  );
+}

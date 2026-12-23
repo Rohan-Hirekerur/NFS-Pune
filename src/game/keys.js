@@ -16,6 +16,7 @@ export const PAD = [
   [TRIANGLE, 'Y', 'Change camera'],
   ['Create', 'Back', 'City map'],
   ['D-pad ↑', 'D-pad ↑', 'Back on the road'],
+  ['D-pad ↓', 'D-pad ↓', 'Handling of the car'],
   ['Options', 'Start', 'Pause'],
 ];
 export const KEYS = [
@@ -26,6 +27,7 @@ export const KEYS = [
   ['B', 'Look back'],
   ['C', 'Change camera'],
   ['Tab', 'City map'],
+  ['H', 'Handling of the car'],
   ['R', 'Back on the road'],
   ['M', 'Sound on and off'],
   ['Esc', 'Pause'],
@@ -33,6 +35,7 @@ export const KEYS = [
 export const THUMBS = [
   ['Left thumb', 'Slide to steer, from wherever it lands'],
   ['Right thumb', 'Go, Brake, Drift, Nitro. It slides from one to the next'],
+  ['Drift, held down', 'Turns a slow car round, with the thumb fully over. In arcade driving'],
   ['Above the pedals', 'Drag to look around'],
   ['Round map', 'Tap for the city map'],
 ];

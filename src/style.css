@@ -687,6 +687,10 @@ kbd path {
   .pick button:not(:disabled):hover {
     background: #2b3442;
   }
+  .stock:not(:disabled):hover,
+  .tuning:hover {
+    background: #2b3442;
+  }
   .pick [aria-pressed='true']:hover {
     background: #2c5321;
   }
@@ -971,6 +975,104 @@ kbd path {
 .pad-on .paint button:focus i {
   outline: 3px solid #fff;
   outline-offset: 4px;
+}
+
+/* handling: a panel on the right, so that the car stays in view on the left */
+.tuned {
+  position: absolute;
+  left: var(--sx);
+  bottom: calc(max(var(--b), 4vh) + var(--foot) + clamp(84px, 9vw, 118px));
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 7px 18px 8px;
+  border: 0;
+  border-left: 4px solid var(--lime);
+  background: var(--panel);
+  text-align: left;
+  font-size: clamp(18px, 1.6vw, 24px);
+}
+.tuned span {
+  font-weight: 600;
+  color: var(--lime);
+}
+.tuned small {
+  grid-column: 1/-1;
+  font-size: clamp(13px, 1.1vw, 16px);
+  color: var(--dim);
+}
+.setup {
+  background: linear-gradient(270deg, rgba(5, 7, 11, 0.94) 52%, rgba(5, 7, 11, 0) 78%);
+}
+.setup > .desk {
+  position: absolute;
+  right: 0;
+  top: calc(var(--t) + 56px);
+  bottom: var(--foot);
+  width: min(680px, 64vw);
+  overflow: auto;
+  padding: 0 var(--sr) calc(var(--b) + 10px) 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #3b4555 transparent;
+}
+.which h3 {
+  font-size: 24px;
+  font-weight: 800;
+}
+.setup .row {
+  gap: 8px 18px;
+}
+.setup .row > div:first-child {
+  flex: 1 1 150px;
+}
+.setup .pick button {
+  min-width: 62px;
+  padding: 4px 13px;
+}
+.setup .knob {
+  position: static;
+}
+.setup .knob output {
+  gap: 3px;
+  padding: 0 8px;
+}
+.setup .knob span {
+  min-width: 52px;
+  font-size: 15px;
+  color: var(--dim);
+}
+.setup .knob span:first-child {
+  text-align: right;
+  padding-right: 5px;
+}
+.setup .knob span:last-child {
+  padding-left: 5px;
+}
+.setup .knob i {
+  width: 7px;
+}
+.setup .knob i.mid {
+  background: rgba(255, 255, 255, 0.42);
+}
+.setup .knob i.on {
+  background: var(--lime);
+}
+.setup .knob i.at {
+  background: #fff;
+}
+.stock,
+.tuning {
+  margin: 12px 4px;
+  min-height: 46px;
+  padding: 4px 20px;
+  border: 0;
+  background: #171d27;
+  font-size: 17px;
+  font-weight: 600;
+}
+.stock:disabled {
+  opacity: 0.4;
 }
 
 /* city map: streets, clouds, names and pins, with the parts of the city above and the chosen place below */
@@ -1315,6 +1417,25 @@ kbd path {
 }
 .nos.on {
   stroke: #c4ecff;
+}
+.aids {
+  position: absolute;
+  left: 50%;
+  top: 25%;
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.aids b {
+  color: #ffb000;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.aids .on {
+  opacity: 1;
 }
 .needle {
   position: absolute;
@@ -1673,6 +1794,10 @@ kbd path {
 }
 .is-touch .dial text {
   font-size: 0;
+}
+.is-touch .aids {
+  top: -14px;
+  font-size: 11px;
 }
 .is-touch .msg {
   font-size: 64px;

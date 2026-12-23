@@ -38,6 +38,7 @@ const ICON = {
   garage: '<path d="M3 21V9.500L12 4l9 5.500V21M7 21v-8h10v8M7 17h10"/>',
   settings:
     '<path d="M3 7h9M17 7h4M3 17h4M12 17h9"/><circle cx="14.500" cy="7" r="2.500"/><circle cx="9.500" cy="17" r="2.500"/>',
+  setup: '<path d="M12 3a9 9 0 1 0 9 9M12 12l6.500-6.500M12 12h.01M15 3.500l5.500 .1.1 5.400"/>',
   home: '<path d="M4 12h11M10 7l5 5-5 5M20 4v16"/>',
 };
 const icon = (k) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`,
@@ -50,8 +51,8 @@ const box = (e) => {
   return { x: r.x, y: r.y, w: r.width, h: r.height };
 };
 export class Menus {
-  // screens: title, atlas, garage, settings. where(): the street or place the car is at. world(view, room): 'menu', 'drive' or 'pause', and whether the garage is open. sound(kind): a small noise
-  constructor(root, { choices, hud, title, atlas, garage, settings, where, world, sound = () => {} }) {
+  // screens: title, atlas, garage, setup, settings. where(): the street or place the car is at. world(view, room): 'menu', 'drive' or 'pause', and whether the garage is open. sound(kind): a small noise
+  constructor(root, { choices, hud, title, atlas, garage, setup, settings, where, world, sound = () => {} }) {
     Object.assign(this, { choices, hud, where, world, sound });
     this.trail = new Trail();
     this.kind = TOUCH ? 'touch' : 'keys';
@@ -74,7 +75,7 @@ export class Menus {
     );
     const pause = plain(
       $(
-        `<section class="screen pause" aria-label="Paused" hidden><div class="acts"><h2><span lang="mr">जरा थांबा</span>Paused</h2><button data-go="drive" class="first">${icon('drive')}Resume</button><button data-go="map">${icon('map')}City map</button><button data-go="garage">${icon('garage')}Garage</button><button data-go="settings">${icon('settings')}Settings</button><button data-go="home">${icon('home')}Main menu</button></div><div class="board"><span lang="mr"></span><b></b></div><p class="news" role="status" hidden><span></span><button data-raw hidden></button></p></section>`,
+        `<section class="screen pause" aria-label="Paused" hidden><div class="acts"><h2><span lang="mr">जरा थांबा</span>Paused</h2><button data-go="drive" class="first">${icon('drive')}Resume</button><button data-go="map">${icon('map')}City map</button><button data-go="setup">${icon('setup')}Handling</button><button data-go="garage">${icon('garage')}Garage</button><button data-go="settings">${icon('settings')}Settings</button><button data-go="home">${icon('home')}Main menu</button></div><div class="board"><span lang="mr"></span><b></b></div><p class="news" role="status" hidden><span></span><button data-raw hidden></button></p></section>`,
       ),
       { hints: ['choose', 'map', 'back'] },
     );
@@ -85,11 +86,12 @@ export class Menus {
       pause,
       map: atlas,
       garage,
+      setup,
       settings,
       drive: { enter: () => hud.show(true), leave: () => hud.show(false) },
     };
     this.foot = $('<p class="hints" aria-hidden="true"></p>');
-    root.append(hud.hud, hud.mini, home.el, pause.el, garage.el, settings.el, atlas.el, this.foot);
+    root.append(hud.hud, hud.mini, home.el, pause.el, garage.el, setup.el, settings.el, atlas.el, this.foot);
     // Phones lose full screen easily; any button brings it back. Installing the game needs the tap for itself, so those buttons are left alone.
     root.addEventListener('click', (e) => {
       const b = e.target.closest?.('button');
@@ -157,7 +159,7 @@ export class Menus {
     this.hint();
     this.world(
       this.base === 'drive' && now !== 'drive' ? 'pause' : ({ drive: 'drive', pause: 'pause' }[this.base] ?? 'menu'),
-      now === 'garage',
+      this.trail.list.includes('garage'),
     );
     if (now === 'drive') {
       document.activeElement?.blur?.();
@@ -276,6 +278,9 @@ export class Menus {
       if (e.code === 'Tab') {
         take();
         if (!e.repeat) this.go('map');
+      } else if (e.code === 'KeyH') {
+        take();
+        if (!e.repeat) this.go('setup');
       }
       return;
     }

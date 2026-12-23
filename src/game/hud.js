@@ -1,6 +1,11 @@
 // The driving display: speed, gear and nitrous, the name plates of the streets, the drift angle, and the round map.
 import { $, clamp, calm, FONT } from './dom.js';
 import { marathi } from './names.js';
+const AIDS = [
+  ['tc', 'TC'],
+  ['abs', 'ABS'],
+  ['esc', 'ESC'],
+];
 const A0 = 215,
   A1 = -35,
   arc = (r, a, b) => {
@@ -17,6 +22,7 @@ export class Hud {
     this.draft = !here.ready;
     this.at = { x: 0, z: 0, h: 0 };
     this.last = {};
+    this.lit = [0, 0, 0];
     this.tick = 0;
     this.build(map);
     addEventListener('resize', () => {
@@ -31,7 +37,7 @@ export class Hud {
       return `<line x1="${100 + c * 78}" y1="${100 + s * 78}" x2="${100 + c * 88}" y2="${100 + s * 88}" class="${i > 6 ? 'red' : ''}"/><text x="${100 + c * 66}" y="${104 + s * 66}">${i}</text>`;
     }).join('');
     this.hud = $(
-      `<section class="hud ${this.draft ? 'draft' : ''}" hidden>${this.draft ? `<p class="works"><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b>${this.here.title} is still being built</b></p>` : ''}<div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div></div></section>`,
+      `<section class="hud ${this.draft ? 'draft' : ''}" hidden>${this.draft ? `<p class="works"><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b>${this.here.title} is still being built</b></p>` : ''}<div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
     );
     this.mini = $('<button class="mini" hidden aria-label="Open the map"><canvas></canvas></button>');
     this.mini.onclick = map;
@@ -47,6 +53,7 @@ export class Hud {
       needle: q('.needle'),
       speed: q('.speed b'),
       gear: q('.gear'),
+      aids: AIDS.map(([k]) => q(`[data-aid=${k}]`)),
     };
   }
   show(on) {
@@ -115,6 +122,11 @@ export class Hud {
       sliding = d > (this.last.dr ? 8 : 14) && s.kmh > 25;
     this.set('dr', sliding, (v) => e.slide.classList.toggle('show', v));
     if (sliding) this.set('da', d, (v) => (e.angle.textContent = `${v}°`));
+    // the warning lamps of a real dashboard: lit while a helper is at work, and long enough to be seen
+    AIDS.forEach(([k], i) => {
+      if ((s.aid?.[k] ?? 0) > 0.05) this.lit[i] = s.time + 0.3;
+      this.set(k, !!s.aid && this.lit[i] > s.time, (v) => e.aids[i].classList.toggle('on', v));
+    });
     if ((this.tick ^= 1)) this.drawMini(s);
   }
   sizeMini() {

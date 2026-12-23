@@ -1,0 +1,377 @@
+// How realistic driving has to feel, as numbers. The manoeuvres are those of tools/handling.mjs; angles in degrees, speeds in km/h, own setup unless it is named.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/handling.mjs';
+import { CARS } from '../src/vehicle/cars.js';
+const DEG = 180 / Math.PI,
+  G = 9.81,
+  [GT, DAK] = CARS,
+  BARE = { traction: 'off', stability: 'off', abs: 'off' },
+  make = (car, tune) => build(car, 'real', tune),
+  figure = (name, car, tune) => TESTS[name](make(car, tune)),
+  within = (v, a, b, what) => assert.ok(v >= a && v <= b, `${what}: ${v.toFixed(2)}, should be ${a} to ${b}`),
+  rising = (l, what, least = 0) =>
+    l.forEach((v, i) => i && assert.ok(v > l[i - 1] + least, `${what}: ${l.map((x) => x.toFixed(2)).join(' ')}`));
+// how far the nose is to the right of the way the car goes, also past 90 degrees
+const slip = (p) => (p.speed > 2 ? -Math.atan2(p.vr, p.vf) * DEG : 0),
+  most = (p, t, drive, of = (q) => Math.abs(slip(q)), world) => {
+    let m = 0;
+    run(p, t, drive, (s, q) => void (m = Math.max(m, of(q))), world);
+    return m;
+  };
+// Full throttle out of a bend. Without counter-steer, unless `driver` takes over
+const power = (car, tune, kmh = 40, t = 2) => {
+  const p = rolling(make(car, tune), kmh);
+  let at = 0;
+  const max = most(
+    p,
+    0.8 + t,
+    (s, q) => pedals({ steer: 0.7, throttle: s > 0.8 ? 1 : cruise(q, kmh) }),
+    (q) => Math.abs(slip(q)),
+  );
+  rolling(p, kmh);
+  run(
+    p,
+    0.8 + t,
+    (s, q) => pedals({ steer: 0.7, throttle: s > 0.8 ? 1 : cruise(q, kmh) }),
+    (s, q) => {
+      if (!at && slip(q) > 15) at = s - 0.8;
+    },
+  );
+  return { max, at };
+};
+// Holds a slide with a thumb: no quicker than from the middle to the end in a sixth of a second, and never looking ahead
+const thumb = (angle) => {
+  let steer = 0;
+  return (s, q) => {
+    const over = (angle - slip(q)) / DEG,
+      turns = q.ay / Math.max(q.speed, 4) - q.r,
+      want = s < 0.8 ? 0.7 : Math.max(-1, Math.min(1, 3 * over + 1.5 * turns));
+    steer += Math.max(-0.1, Math.min(0.1, want - steer));
+    return pedals({ steer, throttle: s < 0.8 ? cruise(q, 50) : Math.max(0.2, Math.min(1, 0.75 + over * 2)) });
+  };
+};
+const dice = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
+// Somebody who presses anything at any time
+const chaos = (seed, { handbrake = false } = {}) => {
+  const d = dice(seed);
+  let i = pedals({}),
+    next = 0,
+    key = 0,
+    steer = 0;
+  return (s) => {
+    if (s >= next) {
+      next = s + 0.2 + d() * 1.6;
+      const f = d();
+      key = d() < 0.3 ? 0 : Math.max(-1, Math.min(1, (d() * 2 - 1) * 1.6));
+      i = pedals({
+        throttle: f < 0.6 ? 1 : f < 0.7 ? 0.4 : 0,
+        brake: f > 0.8 ? 1 : 0,
+        nitro: d() < 0.1 ? 1 : 0,
+        handbrake: handbrake && d() < 0.15 ? 1 : 0,
+      });
+    }
+    steer += Math.max(-0.07, Math.min(0.07, key - steer));
+    i.steer = steer;
+    return i;
+  };
+};
+
+test('real: pulls away, stops and runs out of breath like the cars they are', () => {
+  within(figure('0-100 s', GT), 4.2, 5, 'Sahyadri 0-100');
+  within(figure('0-100 s', DAK, { traction: 'on' }), 6.4, 7.4, 'Dakkhan 0-100');
+  within(figure('top', GT), 250, 265, 'Sahyadri top');
+  within(figure('top', DAK), 220, 235, 'Dakkhan top');
+  for (const [car, a, b] of [
+    [GT, 40, 46],
+    [DAK, 45, 51],
+  ]) {
+    const on = figure('100-0 m', car),
+      off = figure('100-0 m', car, { abs: 'off' });
+    within(on, a, b, `${car.name} 100-0`);
+    assert.ok(off > on + 3, `${car.name}: locked wheels stop in ${off.toFixed(1)} m, ABS in ${on.toFixed(1)}`);
+  }
+});
+test('real: grip in bends, and a wheel that answers without swinging', () => {
+  for (const [car, a, b] of [
+    [GT, 0.85, 0.98],
+    [DAK, 0.76, 0.88],
+  ]) {
+    const slow = figure('g at 50', car),
+      mid = figure('g at 80', car),
+      fast = figure('g at 130', car);
+    within(slow, a, b, `${car.name} g at 50`);
+    within(mid, a, b, `${car.name} g at 80`);
+    assert.ok(fast > mid, 'downforce helps');
+    within(figure('answers s', car), 0.17, 0.35, `${car.name} answers`);
+    // after the first second the turning rate stays where it is
+    const p = rolling(make(car), 80),
+      l = [];
+    run(
+      p,
+      4,
+      (s, q) => pedals({ steer: 0.5, throttle: cruise(q, 80) }),
+      (s, q) => {
+        if (s > 1.5) l.push(q.r);
+      },
+    );
+    within(Math.max(...l) / Math.min(...l), 1, 1.35, `${car.name} swings`);
+  }
+});
+test('real: at the limit it runs wide and warns, with steady pedals and no helpers', () => {
+  for (const car of CARS)
+    for (const kmh of [50, 80, 130, 180])
+      for (const throttle of [0, 0.3, 0.5]) {
+        const p = rolling(make(car, BARE), kmh),
+          a = most(
+            p,
+            8,
+            (s) => pedals({ steer: Math.min(1, s / 3), throttle }),
+            (q) => (q.kmh > 30 ? Math.abs(slip(q)) : 0),
+          );
+        assert.ok(a < 10, `${car.name} at ${kmh}, throttle ${throttle}: ${a.toFixed(1)}`);
+      }
+});
+test('real: the weight moves, and the line follows it', () => {
+  const tightens = (car, pedal) => {
+    const bend = (change) => {
+      const p = rolling(make(car, { stability: 'off' }), 100);
+      run(p, 2, (s, q) =>
+        s < 1.5 || !change ? pedals({ steer: 0.5, throttle: cruise(q, 100) }) : pedals({ steer: 0.5, ...change }),
+      );
+      return p.r / p.speed;
+    };
+    return bend(pedal) / bend(null);
+  };
+  const lift = CARS.map((c) => tightens(c, {}));
+  assert.ok(lift[0] > 1.05, `lifting off: ${lift}`);
+  assert.ok(lift[1] > lift[0], `more in the Dakkhan: ${lift}`);
+  for (const car of CARS) {
+    assert.ok(tightens(car, { brake: 0.3 }) > 1.2, 'braking late turns the car in');
+    within(figure('brake in bend °', car), 0, 12, `${car.name} full brakes in a bend`);
+    const p = rolling(make(car), 100);
+    run(p, 0.6, pedals({ brake: 1 }));
+    assert.ok(p.sway.pitch < -0.01, 'the nose goes down');
+    const l = p.real.load;
+    assert.ok(l[0] + l[1] > 1.6 * (l[2] + l[3]), 'the tail goes light');
+    // four degrees for each g, or a little over two
+    rolling(p, 80);
+    run(p, 3, (s, q) => pedals({ steer: 1, throttle: cruise(q, 80) }));
+    assert.ok(p.sway.roll < 0, 'turning right, the left side goes down');
+    within((-p.sway.roll * DEG * G) / p.ay, car === GT ? 1.8 : 3.4, car === GT ? 2.8 : 4.6, `${car.name} leans`);
+  }
+});
+test('real: the Dakkhan slides on the throttle, can be held there, and spins when nobody holds it', () => {
+  const tune = { traction: 'off', stability: 'off' },
+    dak = power(DAK, tune),
+    gt = power(GT, tune);
+  within(dak.at, 0.4, 1.2, 'seconds to 15 degrees');
+  assert.ok(dak.max > 90, `spins: ${dak.max}`);
+  assert.ok(gt.max < dak.max / 2 && (gt.at === 0 || gt.at > dak.at), `the Sahyadri slides less: ${gt.max}`);
+  for (const angle of [25, 30]) {
+    const p = rolling(make(DAK, tune), 50);
+    let lost = 0,
+      n = 0;
+    run(p, 8, thumb(angle), (s, q) => {
+      if (s > 2.5) {
+        n++;
+        if (slip(q) < 20 || slip(q) > 40) lost++;
+      }
+    });
+    assert.ok(lost < n * 0.05, `held at ${angle}: ${lost} of ${n} pictures outside 20 to 40`);
+    assert.ok(p.kmh < 90, `a slide costs speed: ${p.kmh}`);
+    // let go of everything and it comes straight without a swing to the other side
+    const back = most(p, 3, pedals({}), (q) => -slip(q));
+    assert.ok(back < 15 && Math.abs(slip(p)) < 3, `swings back ${back.toFixed(1)}`);
+  }
+});
+test('real: traction control in three steps', () => {
+  for (const kmh of [40, 60]) {
+    const [on, sport, off] = ['on', 'sport', 'off'].map(
+      (traction) => power(DAK, { traction, stability: 'off' }, kmh).max,
+    );
+    within(on, 0, 8, 'on');
+    within(sport, 8, 16, 'sport');
+    assert.ok(off > 40, `off: ${off}`);
+  }
+  // full throttle from rest: nothing spins, or everything does
+  const start = (traction, nitro = 0) =>
+    most(make(DAK, { traction }), 2, pedals({ throttle: 1, nitro }), (q) => q.wheelspin);
+  assert.ok(start('on') < 0.05 && start('on', 1) < 0.05, 'on holds the wheels');
+  assert.ok(start('off') > 1, 'off lets them spin');
+  assert.ok(figure('0-100 s', DAK, { traction: 'off' }) > figure('0-100 s', DAK) + 0.2, 'power has to be metered');
+});
+test('real: the handbrake swings the tail round', () => {
+  for (const car of CARS) {
+    const p = rolling(make(car), 50);
+    run(
+      p,
+      5,
+      (s) => pedals({ steer: 1, handbrake: s > 0.15 ? 1 : 0 }),
+      (s, q) => q.speed < 0.5,
+    );
+    assert.ok(p.h * DEG > 120, `${car.name} comes round by ${(p.h * DEG).toFixed(0)}`);
+    rolling(p, 70);
+    const a = most(p, 3, (s) => pedals({ steer: 0.6, throttle: 0.4, handbrake: s > 0.4 && s < 0.8 ? 1 : 0 }));
+    within(a, 15, 45, `${car.name} a pull in a bend`);
+    assert.ok(Math.abs(slip(p)) < 6, 'and the helpers catch it');
+  }
+});
+test('real: locked wheels go straight on, ABS steers', () => {
+  for (const car of CARS) {
+    const turned = (abs) => {
+      const p = rolling(make(car, { abs, stability: 'off' }), 100);
+      run(p, 1.5, (s) => pedals({ brake: 1, steer: s > 0.4 ? 1 : 0 }));
+      return p;
+    };
+    const locked = turned('off');
+    assert.ok(Math.abs(locked.h * DEG) < 4, `locked: ${locked.h * DEG}`);
+    assert.ok(locked.skid[0] > 0.6 && locked.aid.abs === 0);
+    const free = turned('on');
+    assert.ok(free.h * DEG > 10 && free.aid.abs > 0.3 && free.skid[0] < 0.4, `ABS: ${free.h * DEG}`);
+    run(locked, 0.5, pedals({ steer: 1 }));
+    assert.ok(locked.r > 0.3, 'steers again as soon as the pedal is eased');
+  }
+});
+test('real: the helpers catch whatever the pedals do, and without them nothing breaks', () => {
+  for (const car of CARS) {
+    // reversing is no slide
+    const a = most(make(car), 120, chaos(7919), (q) => (q.vf > 0 || q.kmh > 45 ? Math.abs(slip(q)) : 0));
+    assert.ok(a < 45, `${car.name} with helpers: ${a.toFixed(0)}`);
+    for (const balance of [-5, 5]) {
+      const p = make(car, { ...BARE, balance, steering: 5 });
+      run(p, 120, chaos(104729, { handbrake: true }), (s, q) => {
+        assert.ok(
+          Number.isFinite(q.x + q.z + q.h + q.vf + q.r + q.rpm + q.sway.roll + q.skid[0] + q.wheelspin),
+          'a number',
+        );
+        assert.ok(Math.hypot(q.ax, q.ay) < 1.4 * G && Math.abs(q.r) < 5 && q.kmh < 290, 'possible');
+      });
+      const calm = run(p, 20, pedals({ brake: 0.5 }), (s, q) => q.speed < 0.3 && Math.abs(q.r) < 0.02);
+      assert.ok(calm < 12, `comes to rest: ${calm}`);
+    }
+  }
+});
+test('real: every setting makes a difference, and both ends can be driven', () => {
+  const all = [-5, 0, 5];
+  for (const car of CARS) {
+    rising(
+      all.map((balance) => power(car, { traction: 'off', stability: 'off', balance }).max),
+      `${car.name} balance, slide`,
+      5,
+    );
+    rising(
+      all.map((balance) => figure('brake in bend °', car, { balance })),
+      `${car.name} balance, braking in a bend`,
+      0.5,
+    );
+    rising(
+      all.map((steering) => -figure('answers s', car, { steering })),
+      `${car.name} steering`,
+      0.02,
+    );
+    rising(
+      all.map((downforce) => figure('g at 130', car, { downforce })),
+      `${car.name} downforce, grip`,
+      0.015,
+    );
+    rising(
+      all.map((downforce) => -figure('top', car, { downforce })),
+      `${car.name} downforce, top`,
+      5,
+    );
+    for (const balance of all)
+      for (const steering of all) {
+        const p = rolling(make(car, { balance, steering }), 110),
+          a = most(p, 4, (s, q) => pedals({ steer: s < 0.5 ? 1 : s < 1.1 ? -1 : 0, throttle: cruise(q, 110) }));
+        assert.ok(a < 20 && Math.abs(slip(p)) < 2, `${car.name} ${balance} ${steering} changes lanes: ${a.toFixed(1)}`);
+      }
+  }
+});
+test('real: calm at rest, in reverse and at walking pace', () => {
+  for (const car of CARS) {
+    const p = make(car);
+    run(p, 3, pedals({}));
+    assert.ok(p.speed < 1e-6 && Math.abs(p.x) < 1e-6 && Math.abs(p.sway.pitch) < 1e-6);
+    // a push from the side does not leave it rocking
+    p.vz = 1;
+    p.r = 1;
+    run(p, 1, pedals({}));
+    assert.ok(p.speed < 0.01 && Math.abs(p.r) < 0.01);
+    // full lock at walking pace
+    p.reset(0, 0, 0);
+    run(p, 8, (s, q) => pedals({ steer: 1, throttle: q.kmh < 6 ? 0.15 : 0 }));
+    within(p.speed / p.r, 5.3, 6, `${car.name} turning circle`);
+    // brakes to a stop, waits a moment, goes backwards, and the tail goes to the side the wheel points at
+    rolling(p, 30);
+    let stood = 0;
+    run(p, 8, pedals({ brake: 1 }), (s, q) => void (stood += Math.abs(q.vf) < 0.4 ? 1 : 0));
+    assert.ok(stood > 5, `stands for ${stood} pictures`);
+    within(-p.vf * 3.6, 36, 43, `${car.name} backwards`);
+    const h = p.h;
+    run(p, 1, pedals({ brake: 1, steer: 0.5 }));
+    assert.ok(p.h < h - 0.1, 'reversing with the wheel to the right swings the nose to the left');
+    const t = run(p, 6, pedals({ throttle: 1 }), (s, q) => q.vf > 1);
+    assert.ok(t < 3.5, `the throttle stops it and drives off: ${t}`);
+  }
+});
+test('real: left is the mirror of right', () => {
+  for (const car of CARS)
+    for (const tune of [{}, BARE]) {
+      const [a, b] = [1, -1].map((side) => {
+        const p = rolling(make(car, tune), 70),
+          d = chaos(31, { handbrake: true });
+        run(p, 8, (s) => {
+          const i = d(s);
+          return { ...i, steer: i.steer * side };
+        });
+        return p;
+      });
+      assert.ok(Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z + b.z) < 1e-6 && Math.abs(a.r + b.r) < 1e-6);
+      assert.equal(a.gear, b.gear);
+    }
+});
+test('real: off the road it grips less and rolls worse', () => {
+  const stop = (off) => {
+    const p = rolling(make(DAK), 60);
+    run(p, 20, pedals({ brake: 1 }), (s, q) => q.speed < 0.4, { offroad: () => off });
+    return p.x;
+  };
+  const coast = (off) => {
+    const p = rolling(make(DAK), 40);
+    run(p, 3, pedals({}), undefined, { offroad: () => off });
+    return -p.kmh;
+  };
+  rising([0, 0.5, 1].map(stop), 'stopping', 1);
+  rising([0, 0.5, 1].map(coast), 'coasting', 1);
+});
+test('real: marks, noise and lamps tell the truth', () => {
+  for (const car of CARS) {
+    const p = rolling(make(car), 80);
+    run(p, 3, (s, q) => pedals({ steer: 1, throttle: cruise(q, 80) }));
+    within(p.skid[0], 0.05, 0.35, `${car.name} at the limit`);
+    rolling(p, 80);
+    run(p, 1, (s, q) => pedals({ throttle: cruise(q, 80) }));
+    assert.deepEqual([p.aid.tc, p.aid.abs, p.aid.esc], [0, 0, 0]);
+    assert.ok(p.skid[0] < 0.01 && p.skid[1] < 0.01);
+    rolling(p, 60);
+    run(p, 0.6, pedals({ steer: 0.5, handbrake: 1 }));
+    assert.ok(p.skid[1] > 0.6, 'locked rear wheels');
+    // through half a minute of hard driving the lamps do not flicker
+    rolling(p, 90);
+    let n = 0,
+      was = {};
+    run(
+      p,
+      30,
+      (s) => pedals({ steer: Math.sin(s * 1.3), throttle: s % 6 < 4 ? 1 : 0, brake: s % 6 > 4.5 ? 1 : 0 }),
+      (s, q) => {
+        for (const k in q.aid) {
+          if (was[k] !== undefined && was[k] !== q.aid[k] > 0.05) n++;
+          was[k] = q.aid[k] > 0.05;
+        }
+      },
+    );
+    assert.ok(n < 60, `${n} changes`);
+  }
+});

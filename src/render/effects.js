@@ -41,7 +41,13 @@ class Dyn {
     this.pa.needsUpdate = this.ca.needsUpdate = true;
   }
 }
-const MARKS = 420,
+const MARKS = 640,
+  WHEELS = [
+    [1.3, -0.78],
+    [1.3, 0.78],
+    [-1.3, -0.78],
+    [-1.3, 0.78],
+  ] /* front pair, then rear pair: metres forwards and to the right */,
   OCT = Array.from({ length: 8 }, (_, i) => {
     const a = (i / 8) * 6.283 + 0.39;
     return [
@@ -122,17 +128,17 @@ export class Effects {
     for (const b of bodies) {
       const p = b.phys;
       if (!p) continue;
-      const sl =
-          Math.min(1, Math.max(0, Math.abs(p.slipR) - 0.13) * 2.4 + (p.speed < 12 ? p.wheelspin * 0.4 : 0)) *
-          (p.speed > 2 || p.wheelspin > 0.2 ? 1 : 0),
-        ch = Math.cos(b.h),
+      const ch = Math.cos(b.h),
         sh = Math.sin(b.h),
-        now = [-1, 1].map((s) => [b.x - ch * 1.3 - sh * s * 0.78, b.y + 0.022, b.z - sh * 1.3 + ch * s * 0.78]),
-        was = this.last.get(b.id);
-      if (sl > 0.08 && was && Math.hypot(now[0][0] - was[0][0], now[0][2] - was[0][2]) > 0.35) {
-        for (const s of [0, 1]) {
-          const a = was[s],
-            c = now[s],
+        now = WHEELS.map(([o, s]) => [b.x + ch * o - sh * s, b.y + 0.022, b.z + sh * o + ch * s]),
+        was = this.last.get(b.id),
+        far = was && Math.hypot(now[2][0] - was[2][0], now[2][2] - was[2][2]) > 0.35;
+      if (far)
+        for (const i of [0, 1, 2, 3]) {
+          const sl = p.skid[i >> 1];
+          if (sl < 0.08) continue;
+          const a = was[i],
+            c = now[i],
             dx = c[0] - a[0],
             dz = c[2] - a[2],
             L = Math.hypot(dx, dz) || 1,
@@ -156,16 +162,16 @@ export class Effects {
             this.mark = (this.mark + 1) % MARKS;
           }
         }
-        this.last.set(b.id, now);
-      } else if (!was || sl <= 0.08) this.last.set(b.id, now);
-      if (sl > 0.3 && Math.random() < dt * 55 * sl) {
-        const s = Math.random() < 0.5 ? 0 : 1,
-          q = this.puffs[this.pi++ % this.S];
-        Object.assign(q, {
+      if (far || !was || Math.max(p.skid[0], p.skid[1]) < 0.08) this.last.set(b.id, now);
+      for (const axle of [0, 1]) {
+        const sl = p.skid[axle];
+        if (sl < 0.3 || Math.random() > dt * 55 * sl) continue;
+        const at = now[axle * 2 + (Math.random() < 0.5 ? 0 : 1)];
+        Object.assign(this.puffs[this.pi++ % this.S], {
           t: 0,
-          x: now[s][0],
+          x: at[0],
           y: b.y + 0.25,
-          z: now[s][2],
+          z: at[2],
           vx: p.vx * 0.25 + (Math.random() - 0.5) * 2,
           vz: p.vz * 0.25 + (Math.random() - 0.5) * 2,
           s: 0.8,

@@ -20,6 +20,7 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - **The more curated for Pune, the better.** What they praised most: Marathi name plates, Bal Gandharva Ranga Mandir, and "other touches like that". Marathi comes first on signs, English second. Dry Puneri humour is welcome (rude house notices, "bun maska at Cafe Best Luck").
 - **Parody shops, placed from map data.** A real shop becomes an invented one of the same kind in the same spot: a Nike store becomes "Check Sports" with a check mark, Starbucks becomes "Starpaisa".
 - **Music: upbeat, street and Indian** (user, 23 Dec 2026). Marathi house with rap, dhol-tasha with something to accompany it, in the menus too. Not lo-fi, and nothing that "feels too western". "Dhol and tasha together set a melody": the familiar beat must be recognisable, with the new tune on top. `docs/music.md`.
+- **Two ways to drive** (user, 23 Dec 2026): "an option in the gameplay settings to select between arcade and realistic driving modes. This will be available only in free roam." Arcade like the street racers this game follows, realistic like a console simulation that stays playable on a controller. "Also add controls per car like grip/traction control, drift etc".
 - **Use good free 3D models** wherever they fit, instead of generating everything.
 - **Retro cars.** They asked for the feel of an E30 M3 or a 560 SEC.
 - **What they loved in the checkpoint (22 Dec 2026):** the Marathi road boards and the name plate that appears when you change streets, the Fergusson College building ("way over what I was expecting"), the map and the quick jump to places. "This is the perfect direction."
@@ -44,7 +45,7 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 
 ## Where the work stands
 
-**Playable now:** the open world of Deccan and Shivajinagar on phone, tablet and computer, a first draft of Kothrud under clouds, two cars, a garage, music in the menus and while driving, and offline play. What was built when, with the measurements behind it: `docs/history.md`. Read it before changing reflections, graphics speed or the menus.
+**Playable now:** the open world of Deccan and Shivajinagar on phone, tablet and computer, a first draft of Kothrud under clouds, two cars, two ways to drive with a setting for each car, a garage, music in the menus and while driving, and offline play. What was built when, with the measurements behind it: `docs/history.md`. Read it before changing reflections, graphics speed or the menus.
 
 **Open work is on GitHub, not in this file** (user, 23 Dec 2026): [the board](https://github.com/users/Rohan-Hirekerur/projects/1), made of the [issues](https://github.com/Rohan-Hirekerur/Pune-Underground/issues) of the repository. Columns: Ideas (not agreed), On hold, Later, Next (in order), In progress, To try (built, the user has not tried it yet), Done.
 
@@ -75,7 +76,7 @@ The user, 23 Dec 2026: "Depending on nature of task, the agents can be given a s
 ## Where the rest is written down
 
 - **`npm run code`** lists every code file with what it is for; `npm run code -- <word>` shows what is inside the files with that word in their path, with line numbers. Look there before searching. Search with `rg`: it skips generated files (`.ignore`), whose lines are up to a million characters long.
-- **`.claude/rules/`** holds what is easy to get wrong in one part of the code: drawing, the map and its models, menus and sound. Each file loads by itself when a file it belongs to is read.
+- **`.claude/rules/`** holds what is easy to get wrong in one part of the code: drawing, driving, the map and its models, menus and sound. Each file loads by itself when a file it belongs to is read.
 - **`.claude/skills/`** holds the work that comes back again and again and needs both scripts and judgement: `phone-test`, `finish-change`, `new-area`, `add-landmark`, `add-model`, `add-signs`, `add-music`. Follow the skill instead of working the steps out again, and correct it when a step turns out wrong.
 - **`docs/history.md`** says what was built and measured, `docs/music.md` everything about the music.
 - **What a script can do alone is a script; what needs a script and judgement is a skill** (user, 23 Dec 2026). A new one only when the same thing was done by hand for the third time.

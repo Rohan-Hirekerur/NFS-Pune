@@ -100,9 +100,11 @@ export class Audio {
     s(this.lp.frequency, 380 + p.rpm * 0.42 + (p.ax > 1 ? 900 : 0), 0.06);
     s(this.eng.gain, m * load * (0.1 + (p.rpm / 7600) * 0.16));
     const sp = p.speed,
-      slip = Math.max(0, Math.abs(p.slipR) - 0.12) * Math.min(1, sp / 8) + (sp > 1 ? 0 : p.wheelspin * 0.1);
-    s(this.skid.g.gain, m * Math.min(0.3, slip * 0.75));
-    s(this.skid.b.frequency, 780 + sp * 9);
+      // wet tyres hiss long before they howl, and the front ones, when they push wide, sound a little higher
+      [front, rear] = p.skid,
+      slip = Math.max(front * 0.8, rear);
+    s(this.skid.g.gain, m * Math.min(0.3, slip * 0.36));
+    s(this.skid.b.frequency, 780 + Math.min(sp, 40) * 9 + (front > rear ? 160 : 0));
     s(this.wind.g.gain, m * Math.min(0.24, (sp / 80) ** 2 * 0.4));
     s(this.nos.g.gain, m * (p.boosting ? 0.17 : 0), 0.08);
   }
@@ -123,6 +125,22 @@ export class Audio {
     b.connect(g);
     g.connect(this.out);
     s.start(t, Math.random(), 0.4);
+  }
+  // Two wheels over a kerb
+  thump(v) {
+    if (!this.ctx || this.muted) return;
+    const c = this.ctx,
+      o = c.createOscillator(),
+      g = c.createGain(),
+      t = c.currentTime;
+    o.frequency.setValueAtTime(88, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(0.5 * v, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g);
+    g.connect(this.out);
+    o.start(t);
+    o.stop(t + 0.17);
   }
   // Pune's other language. Two notes a little apart; scooters are thin and high, buses deep.
   honk(kind, v) {

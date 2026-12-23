@@ -1,10 +1,12 @@
 // What a car can do, measured by driving its physics on an empty straight road. The garage shows these, so they are always true.
 import { CarPhysics } from './physics.js';
+import { setting } from './handling.js';
 const I = (o) => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, ...o }),
   done = new Map();
-export function figures(car) {
-  if (done.has(car.id)) return done.get(car.id);
-  const p = new CarPhysics(car.spec),
+export function figures(car, mode = 'arcade', tune = setting(car)) {
+  const key = JSON.stringify([car.id, mode, tune]);
+  if (done.has(key)) return done.get(key);
+  const p = new CarPhysics(car.spec, { mode, tune }),
     dt = 1 / 60,
     go = I({ throttle: 1 }),
     stop = I({ brake: 1 });
@@ -24,8 +26,9 @@ export function figures(car) {
   }
   p.reset(0, 0, 0);
   p.vx = p.vf = 100 / 3.6;
+  p.model.start(p);
   for (let i = 0; i < 600 && p.vf > 0.3; i++) p.update(dt, stop);
   const f = { sprint, top: was, stop: p.x, mass: p.k.mass };
-  done.set(car.id, f);
+  done.set(key, f);
   return f;
 }

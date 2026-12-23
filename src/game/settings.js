@@ -1,11 +1,13 @@
 // The settings page. Each kind of setting has its own tab, and every choice works at once, except graphics, which need a restart.
 import { $ } from './dom.js';
 import { TRAFFIC, CAMERAS } from './choices.js';
+import { MODES } from '../vehicle/handling.js';
 import { table } from './keys.js';
 import { LEVEL, WEBGL, TOUCH, GPU } from '../quality.js';
 import { screenful } from '../screen.js';
 import { CREDITS, SOURCES, credit } from './credits.js';
 import { TRACKS } from './music.js';
+import { carById } from '../vehicle/cars.js';
 export const LEVELS = [
   ...(TOUCH ? [] : [['ultra', 'Ultra', 'Drawn larger than the screen, then scaled down. For gaming laptops']]),
   ['full', 'Full', TOUCH ? 'Everything, for strong phones and tablets' : 'Everything, in every pixel of the screen'],
@@ -69,6 +71,8 @@ export class Settings {
             )) +
         row('camera', 'Camera', about(CAMERAS, c.camera), pick('camera', CAMERAS, c.camera)),
       game: () =>
+        row('handling', 'Driving', about(MODES, c.handling), pick('handling', MODES, c.handling)) +
+        `<div class="restart"><p>For free roam. How grippy or loose each car is, its traction control and more, you set per car.</p><button class="tuning" data-go="setup">Handling of the ${carById(c.car).name}</button></div>` +
         row('traffic', 'Traffic', about(TRAFFIC, c.traffic), pick('traffic', TRAFFIC, c.traffic)) +
         row(
           'shake',

@@ -31,7 +31,6 @@ import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
 import { loadCar, buildCar, streakUniforms } from './vehicle/car.js';
 import { CARS, carById } from './vehicle/cars.js';
-import { SPEC } from './vehicle/physics.js';
 import { City, CityMap } from './game/city.js';
 import { Input } from './game/input.js';
 import { Pad, B } from './game/pad.js';
@@ -42,6 +41,7 @@ import { StreetMap } from './game/streetmap.js';
 import { Atlas } from './game/atlas.js';
 import { Title } from './game/title.js';
 import { Bay } from './game/bay.js';
+import { Setup } from './game/setup.js';
 import { Settings } from './game/settings.js';
 import { Menus, PadMenu } from './game/menus.js';
 import { Choices, CAMERAS } from './game/choices.js';
@@ -125,6 +125,7 @@ async function boot() {
       choices.set({ [k]: v });
       if (k === 'full') v ? screenful.enter() : screenful.leave();
       else if (k === 'traffic') G.sim.setDensity(choices.density * (LIGHT ? 0.75 : 1));
+      else if (k === 'handling') handle();
       else tune();
       if (k === 'driveMusic' && v) audio.music.sample('drive');
       else if (k === 'menuMusic') audio.music.play('menu');
@@ -157,12 +158,21 @@ async function boot() {
       S.eye.rest = 0;
     },
   });
+  const setup = new Setup({
+    choices,
+    set: (id, v) => {
+      choices.tune(id, v);
+      handle();
+    },
+    drive: (mode) => set('handling', mode),
+  });
   const menus = new Menus(document.getElementById('ui'), {
     choices,
     hud,
     title,
     atlas,
     garage: bay,
+    setup,
     settings,
     where,
     world: (view, room) => world(view, room),
@@ -396,9 +406,13 @@ async function boot() {
     await first();
     if (n === door) S.fade = 1;
   }
+  // How the car drives: the player's choice, which counts in free roam. A race brings its own way of driving.
+  function handle() {
+    P.setup(player.info.spec, { mode: choices.handling, tune: choices.setup });
+  }
   function wear(c) {
     player = G.car = c;
-    P.k = { ...SPEC, ...c.info.spec };
+    handle();
     [sim.body.half, sim.body.wide] = c.info.half;
   }
   wear(player);
@@ -429,12 +443,12 @@ async function boot() {
     slope.z += (gz - slope.z) * k; // eased, because the height map has creases
     player.root.position.set(P.x, c.y, P.z);
     player.root.rotation.set(
-      -Math.atan(slope.z * ch - slope.x * sh),
+      -Math.atan(slope.z * ch - slope.x * sh) + c.bank,
       -P.h,
-      Math.atan(slope.x * ch + slope.z * sh),
+      Math.atan(slope.x * ch + slope.z * sh) + c.tip,
       'YXZ',
     );
-    player.body.rotation.set(clamp(-P.ay * 0.0065, -0.075, 0.075), 0, clamp(P.ax * 0.0055, -0.05, 0.04));
+    player.body.rotation.set(P.sway.roll, 0, P.sway.pitch);
     for (const w of Object.values(player.hubs)) {
       if (w.front) w.steer.rotation.y = -P.steer;
       w.spin.rotation.z -= (P.vf / P.k.wheelR) * dt;
@@ -521,6 +535,7 @@ async function boot() {
     if (S.view !== 'drive') padMenu.update(dt);
     else if (pad.hit(B.options)) menus.start('pause');
     else if (pad.hit(B.create)) menus.go('map');
+    else if (pad.hit(B.down)) menus.go('setup');
     else {
       if (pad.hit(B.triangle)) onAction('camera');
       if (pad.hit(B.up)) onAction('reset');
@@ -603,6 +618,11 @@ async function boot() {
   }
   Object.assign(G, { drive, pause, toMenu, travel, useCar });
 
+  // swing: how much of the way it looks where the car goes and not where it points. pull: falls back under power, and closes up under braking
+  const VIEW = {
+    arcade: { swing: 0.76, turn: 7, fov: 0.3, boost: 9, blur: 1, pull: 0.055 },
+    real: { swing: 0.5, turn: 8.5, fov: 0.17, boost: 5, blur: 0.6, pull: 0.035 },
+  };
   const look = new THREE.Vector3(),
     HOLD = { throttle: 0, brake: 0, steer: -0.6, handbrake: 1, nitro: 0 },
     fov = (f) => {
@@ -658,12 +678,18 @@ async function boot() {
           else if (TOUCH && choices.shake && e.v > 2) navigator.vibrate?.(Math.min(60, e.v * 6));
           audio.hit(e.v);
           if (e.x !== undefined) fx.burst(e.x, y, e.z, e.v);
+        } else if (e.type === 'kerb') {
+          S.shake = Math.min(1, S.shake + e.v * 0.16);
+          pad.shake(0.35 * e.v, 0.2 * e.v, 90);
+          audio.thump(e.v);
         } else if (e.type === 'honk') {
           const d = Math.hypot(e.x - P.x, e.z - P.z);
           if (d < 60) audio.honk(e.kind, e.v / (1 + d * 0.12));
         } else if (e.type === 'road') hud.road(e.name);
       }
     fx.update(step, bodies, camera);
+    // backwards in a spin is not reverse gear
+    S.rev = P.vf < -0.5 && (S.rev || (input.state.brake > 0.1 && !input.state.handbrake));
     if (S.view === 'drive') {
       audio.update(P, true);
       hud.update({
@@ -672,17 +698,20 @@ async function boot() {
         h: P.h,
         kmh: P.speed * 3.6,
         rpm: P.rpm,
-        gear: P.vf < -0.5 ? 'R' : P.gear,
+        gear: S.rev ? 'R' : P.gear,
         nitro: P.nitro,
         boosting: P.boosting,
         driftAngle: P.speed > 5 ? wrap(Math.atan2(P.vz, P.vx) - P.h) : 0,
         time: sim.time,
+        aid: choices.handling === 'real' ? P.aid : null,
       });
     }
     if (S.view === 'drive' && pad.used) {
-      const slip = P.speed > 6 ? Math.abs(wrap(Math.atan2(P.vz, P.vx) - P.h)) : 0;
+      const [front, rear] = P.skid,
+        most = Math.max(front, rear);
       if (P.boosting) pad.shake(0.12, 0.34, 140);
-      else if (slip > 0.2 && slip < 2.2) pad.shake(0.05, Math.min(0.42, 0.1 + slip * 0.4), 140);
+      else if (choices.handling === 'real' && P.aid.abs > 0.05) pad.shake(0.28, 0.12, 70);
+      else if (most > 0.12) pad.shake(rear * 0.1, 0.06 + most * 0.34, 140); // sliding tyres are felt before they are heard
     }
     S.shake = Math.max(0, S.shake - dt * 2.6);
     if (!G.freeCam) {
@@ -698,6 +727,9 @@ async function boot() {
         camera.position.set(shop.x + at.x, shop.y + at.y, shop.z + at.z);
         look.set(shop.x, shop.y + 0.42, shop.z);
         camera.lookAt(look);
+        // the handling panel takes the right half, so the car makes room
+        S.aside = (S.aside ?? 0) + ((menus.top === 'setup' ? 1 : 0) - (S.aside ?? 0)) * Math.min(1, dt * 5);
+        camera.rotateY(-0.27 * S.aside * Math.min(1, camera.aspect / 2));
         fov(43);
       } else if (S.view === 'menu') {
         S.menuT += dt;
@@ -713,11 +745,13 @@ async function boot() {
         const back = input.lookBack(),
           V = input.look(dt, P.speed),
           dir = P.speed > 5 && P.vf > 0 ? Math.atan2(P.vz, P.vx) : P.h,
-          mixH = P.h + wrap(dir - P.h) * 0.72;
-        S.camH += wrap(mixH - S.camH) * Math.min(1, dt * 7);
+          W = VIEW[choices.handling],
+          mixH = P.h + wrap(dir - P.h) * W.swing;
+        S.camH += wrap(mixH - S.camH) * Math.min(1, dt * W.turn);
+        S.pull = (S.pull ?? 0) + (clamp(P.ax, -10, 7) * W.pull - (S.pull ?? 0)) * Math.min(1, dt * 3.5);
         const b = pipe.U.boost.value,
-          D = [5.5 + P.speed * 0.016 + b * 0.5, 8.2 + P.speed * 0.02, -0.9][S.cam],
-          H = [1.62, 2.7, 1.05][S.cam],
+          D = [5.5 + P.speed * 0.016 + b * 0.5 + S.pull, 8.2 + P.speed * 0.02 + S.pull, -player.info.eye[0]][S.cam],
+          H = [1.62, 2.7, player.info.eye[1]][S.cam],
           h = (S.cam === 2 ? P.h : S.camH) + (back ? Math.PI : 0) + V.yaw,
           far = 7 - 5.5 * Math.min(1, Math.abs(V.yaw) * 1.2),
           j = (S.shake * 0.12 + b * 0.012 + Math.max(0, P.speed - 45) * 0.0003) * (calm.matches ? 0 : 1),
@@ -741,16 +775,16 @@ async function boot() {
         look.set(
           P.x + ch * far,
           y +
-            [0.95, 0.9, 0.85][S.cam] -
+            [0.95, 0.9, player.info.eye[1] - 0.2][S.cam] -
             Math.min(0, V.pitch) * 7 -
-            (S.cam === 2 ? Math.max(0, V.pitch) * 3 : 0) +
+            (S.cam === 2 ? Math.max(0, V.pitch) * 3 - P.sway.pitch * far * 0.7 : 0) +
             ry +
             (S.cam === 2 ? 1 : 0.6) * (slope.x * ch + slope.z * sh) * 7,
           P.z + sh * far,
         );
         camera.lookAt(look);
-        camera.rotateZ(clamp(P.r * -0.012, -0.03, 0.03));
-        fov(60 + P.speed * 0.3 + b * 9);
+        camera.rotateZ(clamp(P.r * -0.012, -0.03, 0.03) - (S.cam === 2 ? P.sway.roll * 0.6 : 0));
+        fov(60 + P.speed * W.fov + b * W.boost);
       }
     }
     camera.updateMatrixWorld();
@@ -790,7 +824,7 @@ async function boot() {
         if (b) streaks.vehicle(t, b[3] * 0.94, b[4] * 0.46, b[5] * 0.86, props.lamps(t.kind, t.brake));
       }
     const on = S.view === 'drive';
-    pipe.U.speed.value = on ? clamp((P.speed - 14) / 52, 0, 1) : 0;
+    pipe.U.speed.value = on ? clamp((P.speed - 14) / 52, 0, 1) * VIEW[choices.handling].blur : 0;
     pipe.U.boost.value += ((on && P.boosting ? 1 : 0) - pipe.U.boost.value) * Math.min(1, dt * 6);
   }
   G.frame = frame;

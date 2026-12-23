@@ -1,0 +1,18 @@
+---
+paths:
+  - "src/vehicle/{physics,engine,arcade,real,handling,figures,cars}.js"
+  - "src/game/setup.js"
+  - "tools/handling.mjs"
+  - "tests/{physics,arcade,real,streets}.test.mjs"
+---
+
+# Driving: easy to get wrong
+
+- **Two models, one car.** `physics.js` holds the car, the kerbs and the crashes; `arcade.js` and `real.js` decide how it grips and slides, and each has a table at the top that says what every car is like in that way of driving. `spec` in `cars.js` counts for both.
+- **Take `vf`, `vr` and `r` afresh in every step.** Crashes with traffic and walls change them from outside.
+- **The choice between the two counts in free roam only.** A race brings its own (`handle` in `src/main.js`).
+- **Measure before and after:** `node tools/handling.mjs`, also with settings: `node tools/handling.mjs retro real traction=off balance=5`. Look at a whole manoeuvre over time as well; a good final number can hide a snap or a wobble.
+- **A setting needs both ends and the middle tested,** with thumb, keys and controller. A thumb gives full throttle or none.
+- **The body leans on `car.sway`** in both models, because a kerb kicks the same numbers. The camera from the bonnet follows it.
+- **What is seen and heard comes from `car.skid`** (front, rear, 0 to 1), not from slip angles, which mean something else in each model.
+- **How it feels is for the user to judge.** Numbers show delay, wobble and spins, not whether it is fun.

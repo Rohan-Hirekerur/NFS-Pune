@@ -1,5 +1,6 @@
-// The cars a player can choose. `spec` overrides SPEC in physics.js; `colours` are indices into the paint list, the first is the default;
-// `lights` is where the headlamp beams start (x forward, y up, ±z sideways, metres); `half` is half the car's length and width for spray, shadows and contacts.
+// The cars a player can choose. `spec` overrides SPEC in physics.js, and what a car is like in one way of driving stands in arcade.js and real.js under its id;
+// `tune` is how it is set up when nobody has touched it (handling.js); `colours` are indices into the paint list, the first is the default;
+// `lights` is where the headlamp beams start (x forward, y up, ±z sideways, metres); `eye` is where the bonnet camera sits (forward, up); `half` is half the car's length and width for spray, shadows and contacts.
 export const COLOURS = [
   ['Monsoon blue', 0x1d4dff],
   ['Kumkum red', 0xb80a12],
@@ -16,9 +17,10 @@ export const CARS = [
     marathi: 'सह्याद्री',
     year: 2026,
     line: 'Wide, planted and fast',
-    spec: {},
+    spec: { id: 'concept' },
     colours: [0],
     lights: { x: 1.975, y: 0.68, z: 0.68 },
+    eye: [1.33, 1.21],
     half: [2.25, 1],
   },
   {
@@ -27,7 +29,9 @@ export const CARS = [
     marathi: 'दख्खन',
     year: 1988,
     line: 'Light, boxy, happiest sideways',
+    tune: { entry: 'brake', traction: 'sport' },
     spec: {
+      id: 'retro',
       mass: 1120,
       inertia: 1440,
       a: 1.24,
@@ -44,6 +48,7 @@ export const CARS = [
     },
     colours: [6],
     lights: { x: 1.95, y: 0.58, z: 0.59 },
+    eye: [0.9, 1.15],
     half: [2.18, 0.86],
   },
 ];

@@ -104,7 +104,8 @@ function watch(c, secs, drive) {
       assert.ok(Number.isFinite(t.x + t.z + t.h + t.y + t.pitch + t.v), at);
       if (moved > 2) {
         r.pops++;
-        assert.ok(moved > 20, `jumped ${moved.toFixed(1)} m: ${at}`);
+        // a scooter that stood where the player is put back on the road makes room, and may turn up close by
+        assert.ok(moved > 20 || c.reset > c.time - 0.1, `jumped ${moved.toFixed(1)} m: ${at}`);
         assert.ok(
           far > 90 ||
             (t.x - p.x) * Math.cos(p.h) + (t.z - p.z) * Math.sin(p.h) < 0 ||

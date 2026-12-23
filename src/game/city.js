@@ -800,6 +800,13 @@ function path(t, a) {
   onEdge(t.n, s, t.nlat);
   return true;
 }
+// the player's wheels, metres forwards and to the right: front left, front right, rear left, rear right
+const WHEELS = [
+  [1.3, -0.78],
+  [1.3, 0.78],
+  [-1.3, -0.78],
+  [-1.3, 0.78],
+];
 export class City {
   constructor(map, colliders, { seed = 1, density = 1, spec = {}, start } = {}) {
     let s = (seed * 48271 + 11) % 2147483647;
@@ -818,7 +825,18 @@ export class City {
         return c === 2 ? 0 : c === 1 || c === 5 ? 0.5 : 1;
       },
     };
-    this.player = { phys: new CarPhysics(spec), player: true, input: { ...NONE }, y: 0, lift: 0, road: null, stuck: 0 };
+    this.player = {
+      phys: new CarPhysics(spec),
+      player: true,
+      input: { ...NONE },
+      y: 0,
+      lift: 0,
+      tip: 0,
+      bank: 0,
+      wheels: [0, 0, 0, 0],
+      road: null,
+      stuck: 0,
+    };
     this.cars = [this.player];
     this.body = {
       x: 0,
@@ -1643,6 +1661,8 @@ export class City {
     p.reset(x, z, h);
     c.stuck = 0;
     c.lift = this.map.lift(x, z);
+    c.tip = c.bank = 0;
+    c.wheels = [c.lift, c.lift, c.lift, c.lift];
     c.y = this.map.height(x, z) + c.lift;
     this._see();
     this.sign.tick = 0;
@@ -1698,6 +1718,25 @@ export class City {
       this.events.push({ type: 'road', name: this.map.names[n] });
     }
   }
+  // Every wheel climbs a kerb by itself: the car noses up, leans when two wheels are on the footpath, and the body jumps
+  _kerb(c, dt) {
+    const p = c.phys,
+      ch = Math.cos(p.h),
+      sh = Math.sin(p.h),
+      ease = Math.min(1, dt * (8 + p.speed)),
+      y = WHEELS.map(([o, s]) => this.map.lift(p.x + ch * o - sh * s, p.z + sh * o + ch * s));
+    for (const i of [0, 2]) {
+      const left = y[i] - c.wheels[i],
+        right = y[i + 1] - c.wheels[i + 1];
+      if (!left && !right) continue;
+      const v = p.bump((left + right) / 2, i ? -1 : 1, left - right);
+      if (v > 0.1) this.events.push({ type: 'kerb', v });
+    }
+    c.wheels = y;
+    c.lift += ((y[0] + y[1] + y[2] + y[3]) / 4 - c.lift) * ease;
+    c.tip += ((y[0] + y[1] - y[2] - y[3]) / 5.2 - c.tip) * ease;
+    c.bank += ((y[0] - y[1] + y[2] - y[3]) / 3.12 - c.bank) * ease;
+  }
   update(dt, input = NONE) {
     this.events.length = 0;
     this.time += dt;
@@ -1718,7 +1757,7 @@ export class City {
     }
     this._contact();
     this._limits(c);
-    c.lift += (this.map.lift(p.x, p.z) - c.lift) * Math.min(1, dt * 14);
+    this._kerb(c, dt);
     c.y = this.map.height(p.x, p.z) + c.lift;
     this._name(dt);
     if (p.impact > 1.5) this.events.push({ type: 'hit', v: p.impact, ...p.hit });

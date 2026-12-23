@@ -8,6 +8,7 @@ import { NOTICES } from '../src/game/title.js';
 import { hints, table, reminder } from '../src/game/keys.js';
 import { CARS, COLOURS } from '../src/vehicle/cars.js';
 import { figures } from '../src/vehicle/figures.js';
+import { MODES, CONTROLS, RANGE, STOCK, setting, shown, wordOf } from '../src/vehicle/handling.js';
 import { buildGarage, bayCamera, BAY } from '../src/world/garage.js';
 
 const PLACES = [
@@ -84,14 +85,61 @@ test('choices survive a reload, and nonsense falls back to something that works'
   assert.equal(bad.shake, true);
 });
 
-test('the figures in the garage come from the physics and are believable', () => {
-  for (const c of CARS) {
-    const f = figures(c);
-    assert.ok(f.sprint > 2.5 && f.sprint < 8, `${c.id} 0 to 100 in ${f.sprint}`);
-    assert.ok(f.top > 180 && f.top < 330, `${c.id} ${f.top} km/h`);
-    assert.ok(f.stop > 25 && f.stop < 55, `${c.id} stops in ${f.stop} m`);
-    assert.ok(f.mass > 800 && f.mass < 2000);
+test('every car keeps its own handling, and nonsense falls back to how it was built', () => {
+  const s = store(),
+    c = new Choices(PLACES, s),
+    [one, two] = CARS;
+  assert.equal(c.handling, 'arcade');
+  assert.equal(c.own, false);
+  c.set({ handling: 'real', car: one.id });
+  c.tune('balance', 4);
+  c.tune('traction', 'off');
+  assert.equal(c.own, true);
+  c.set({ car: two.id });
+  assert.equal(c.own, false);
+  assert.deepEqual(c.setup, setting(two));
+  const d = new Choices(PLACES, s);
+  assert.equal(d.handling, 'real');
+  d.set({ car: one.id });
+  assert.deepEqual([d.setup.balance, d.setup.traction, d.setup.steering], [4, 'off', 0]);
+  d.tune(null);
+  assert.equal(d.own, false);
+  const bad = new Choices(
+    PLACES,
+    store({
+      handling: 'gone',
+      setups: { [one.id]: { balance: 99, steering: 'much', traction: 'gone', entry: null, abs: 1 } },
+    }),
+  );
+  bad.set({ car: one.id });
+  assert.equal(bad.handling, 'arcade');
+  assert.deepEqual(bad.setup, setting(one));
+});
+
+test('the handling panel offers what the way of driving understands, and says what each value does', () => {
+  for (const [mode, name, text] of MODES) {
+    assert.ok(name.length > 3 && text.length > 20);
+    const l = shown(mode).map((c) => c.id);
+    assert.equal(l.includes('entry'), mode === 'arcade');
+    assert.equal(l.includes('abs'), mode === 'real');
   }
+  for (const c of CONTROLS) {
+    assert.ok(c.id in STOCK);
+    for (const v of c.options ? c.options.map((o) => o[0]) : [-RANGE, 0, RANGE]) assert.ok(wordOf(c, v).length > 5);
+    if (c.ends) for (const t of c.ends) assert.match(t, /[\u0900-\u097f]/);
+  }
+});
+
+test('the figures in the garage come from the physics and are believable', () => {
+  for (const c of CARS)
+    for (const [mode] of MODES)
+      for (const own of [{}, { downforce: RANGE, traction: 'off', abs: 'off' }]) {
+        const f = figures(c, mode, setting(c, own));
+        assert.ok(f.sprint > 2.5 && f.sprint < 10, `${c.id} ${mode} 0 to 100 in ${f.sprint}`);
+        assert.ok(f.top > 180 && f.top < 330, `${c.id} ${f.top} km/h`);
+        assert.ok(f.stop > 25 && f.stop < 75, `${c.id} ${mode} stops in ${f.stop} m`);
+        assert.ok(f.mass > 800 && f.mass < 2000);
+      }
 });
 
 test('every screen has its hints, for keys and for both kinds of controller', () => {

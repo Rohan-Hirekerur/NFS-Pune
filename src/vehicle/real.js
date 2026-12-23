@@ -1,0 +1,335 @@
+// Realistic driving: four wheels, each with its own load, speed and slip, on wet asphalt. The body leans and dives on its springs, and the load on the wheels
+// follows it a little later: that delay is what makes the weight felt. The helpers (ABS, traction and stability control) work out what a tyre can take, so they
+// hold it there instead of hunting around it. The hands are filtered, so that a thumb or a key can drive.
+// Wheels in the order front left, front right, rear left, rear right.
+import { G, RPM, clamp, lerp, torque, revs, gearbox, settle } from './engine.js';
+// What the cars are like in this mode, over what stands in cars.js for the arcade one. Masses in kg, lengths in metres, forces in N.
+const SHEET = {
+  any: {
+    peakTorque: 330,
+    gears: [3.35, 2.18, 1.6, 1.24, 1.0, 0.82],
+    final: 4.1,
+    shiftHigh: 6900,
+    drag: 0.575,
+    roll: 170,
+    nitroForce: 3000,
+    track: 1.58,
+    height: 0.47 /* of the centre of gravity */,
+    grip: 0.98,
+    lift: 0.55 /* downforce at 1 m/s; it grows with the square of the speed */,
+    rear: 0.65 /* share of the engine that goes to the rear wheels */,
+    stiffF: 0.52 /* share of the load moving sideways that the front wheels take: more makes the front give way first */,
+    gripR: 1.03 /* rear tyres against the front ones */,
+    lean: 2.3 /* degrees for each g */,
+    dive: 1.3,
+    hz: 2.1 /* how fast the body swings */,
+    damp: 0.62,
+    brakes: 1.12 /* what they can hold, as a share of the weight */,
+    brakeF: 0.73,
+    lazy: 48 /* Nm with which the engine holds the car back at 5000 revs */,
+    lock: 0.3 /* how much of the pull the differential can move from one wheel to the other */,
+    wide: 0.12 /* slip angle at which a tyre is at its best, radians */,
+  },
+  retro: {
+    peakTorque: 218,
+    gears: [3.72, 2.4, 1.77, 1.3, 1.0],
+    final: 3.25,
+    shiftHigh: 6900,
+    drag: 0.46,
+    roll: 160,
+    nitroForce: 2300,
+    track: 1.4,
+    height: 0.52,
+    grip: 0.89,
+    lift: 0.25,
+    rear: 1,
+    stiffF: 0.53,
+    gripR: 1.04,
+    lean: 4,
+    dive: 2,
+    hz: 1.6,
+    damp: 0.5,
+    brakes: 1.02,
+    brakeF: 0.725,
+    lazy: 85,
+    lock: 0.4,
+    wide: 0.14,
+  },
+};
+const LONG = 0.1 /* slip along the wheel at which a tyre is at its best */,
+  // The tyre: best at a slip of 1, nine tenths of that at half the slip, and falling gently to four fifths when the wheel stands still
+  C = 1.47,
+  B = 1.81,
+  CB = C * B,
+  WHEEL = 1.1 /* inertia of one wheel */,
+  ENGINE = 0.13 /* and of the engine, before the gears make it heavier */,
+  FLOOR = 2 /* m/s: slower than this, slip is measured as if it were this fast, which keeps a standing car calm */,
+  MAXLOCK = 0.62;
+const pull = (s) => (s < 1e-3 ? CB : Math.sin(C * Math.atan(B * s)) / s);
+const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
+export function prepare(k, tune) {
+  Object.assign(k, SHEET.any, SHEET[k.id]);
+  const b = tune.balance / 5,
+    s = tune.steering / 5,
+    d = tune.downforce / 5,
+    L = k.a + k.b,
+    W = k.mass * G;
+  return {
+    L,
+    W,
+    loadF: (W * k.b) / L,
+    loadR: (W * k.a) / L,
+    x: [k.a, k.a, -k.b, -k.b],
+    y: [-k.track / 2, k.track / 2, -k.track / 2, k.track / 2],
+    lean: k.lean / 57.3 / G,
+    dive: k.dive / 57.3 / G,
+    springs: (2 * k.damp) / (k.hz * 2 * Math.PI),
+    stiffF: k.stiffF - 0.11 * b,
+    muF: k.grip,
+    muR: k.grip * (k.gripR - 0.055 * b),
+    brakeF: k.brakeF - 0.04 * b,
+    lock: clamp(k.lock + 0.25 * b, 0.05, 0.8),
+    lift: k.lift + (d > 0 ? 1.1 : k.lift) * d,
+    drag: k.drag * (1 + 0.14 * d),
+    hands: 2.7 * 1.5 ** s /* full locks each second */,
+    reach: k.wide * (0.75 + 0.2 * s),
+    traction: tune.traction,
+    abs: tune.abs === 'on',
+    // How far the car may stand across the road before the stability control steps in. Who asks for wheelspin gets a little more room.
+    esc: tune.stability === 'on' ? { on: 0.125, sport: 0.18, off: 0.25 }[tune.traction] * (1 + 0.15 * b) : 0,
+  };
+}
+export function start(car) {
+  const k = car.k,
+    w = car.vf / k.wheelR;
+  car.real = {
+    w: [w, w, w, w] /* turning speed, rad/s */,
+    ax: 0,
+    ay: 0,
+    grab: 1 /* how far the clutch has closed after a change of gear */,
+    back: false,
+    rest: 0,
+    esc: 0,
+    tc: 0,
+    abs: 0,
+    load: [0, 0, 0, 0],
+    slip: [0, 0, 0, 0],
+  };
+  car.gear = 1;
+  while (car.gear < k.gears.length && revs(car, Math.abs(car.vf)) > k.shiftHigh * 0.75) car.gear++;
+}
+export function step(car, dt, input) {
+  const k = car.k,
+    m = car.m,
+    q = car.real,
+    vf = car.vf,
+    vr = car.vr,
+    r = car.r,
+    R = k.wheelR,
+    sp = Math.abs(vf),
+    v = Math.hypot(vf, vr),
+    hb = input.handbrake ? 1 : 0;
+  // The automatic goes into reverse after the car has stood on the brake for a moment, and back when the throttle is pressed.
+  q.rest = v < 0.5 && input.brake > 0.1 ? q.rest + dt : 0;
+  if (q.rest > 0.15 && input.throttle < 0.1) q.back = true;
+  if (input.throttle > 0.1 || vf > 1) q.back = false;
+  const reversing = q.back && input.brake > 0.1,
+    standing = v < 0.4 && input.throttle < 0.02 && !reversing,
+    // the throttle stops a car that rolls backwards before it drives off
+    halt = vf < -0.5 && vf > -13 && Math.abs(vr) < -vf * 0.6 && input.throttle > 0.1,
+    foot = halt ? input.throttle : input.brake;
+
+  // The hands. Full steer asks for the slip at which the front tyres are at their best plus a little, and for the angle of the bend itself.
+  const mu = m.muF * (1 - 0.36 * car.offroad),
+    beta = v > 3 && vf > 0 ? Math.atan2(vr, vf) * Math.min(1, (v - 3) / 4) : 0,
+    lock = Math.min(0.45, m.reach + Math.atan((m.L * mu * G) / Math.max(v * v, 1))),
+    // In a slide the wheel turns by itself to where the car is going: part of the way while it is held, nearly all of it when it is let go. The small
+    // angles of a fast bend are left alone.
+    loose = (1 - Math.abs(input.steer)) ** 2,
+    own = (beta * beta * beta * (0.72 + 0.35 * q.esc)) / (beta * beta + 0.03),
+    // small movements count a little more than their share, or a tap on a key would do nothing
+    ask = input.steer * (1 + 0.3 * (1 - input.steer * input.steer)),
+    aim = clamp(ask * lock + lerp(own, beta * 0.85, loose), -MAXLOCK, MAXLOCK),
+    counter = (aim - car.steer) * beta > 0 && Math.abs(beta) > 0.08,
+    hand = m.hands * (counter ? 0.45 + Math.abs(beta) : Math.abs(aim) < Math.abs(car.steer) ? lock * 1.4 : lock) * dt;
+  car.steer += clamp(aim - car.steer, -hand, hand);
+  const cs = Math.cos(car.steer),
+    sn = Math.sin(car.steer);
+
+  // The load on each wheel: what the springs and dampers pass on, so it follows the body and not the pedal. A quarter goes straight through the suspension arms.
+  const side = clamp(-(car.sway.roll + m.springs * car.sway.rollV) / m.lean, -11, 11) * 0.75 + q.ay * 0.25,
+    along = clamp((car.sway.pitch + m.springs * car.sway.pitchV) / m.dive, -11, 11) * 0.75 + q.ax * 0.25,
+    air = m.lift * v * v,
+    moved = (k.mass * k.height * along) / m.L,
+    front = clamp(m.loadF + air * 0.45 - moved, 0, m.W + air),
+    rear = m.W + air - front,
+    over = (k.mass * k.height * side) / k.track,
+    overF = clamp(over * m.stiffF, -front / 2, front / 2),
+    overR = clamp(over * (1 - m.stiffF), -rear / 2, rear / 2),
+    N = q.load;
+  N[0] = front / 2 + overF;
+  N[1] = front / 2 - overF;
+  N[2] = rear / 2 + overR;
+  N[3] = rear / 2 - overR;
+
+  // Stability control: looks at how far the car stands across its way and how fast that grows, takes the throttle back and brakes the outer front wheel.
+  const grows = v > 2.5 ? (car.ay / v - r) * Math.sign(beta) : 0,
+    want = m.esc && v > 2.5 && !hb ? clamp((Math.abs(beta) + 0.22 * Math.max(-1, grows) - m.esc) * 9, 0, 1) : 0;
+  q.esc += (want - q.esc) * ease(dt, 30);
+  const outer = beta < 0 ? 0 : 1;
+
+  // Engine and gearbox
+  const w = q.w,
+    wheels = (((w[0] + w[1]) * (1 - k.rear) + (w[2] + w[3]) * k.rear) / 2) * R,
+    ratio = k.gears[car.gear - 1] * k.final,
+    turning = Math.max(0, wheels / R) * RPM * ratio,
+    // the clutch slips until the wheels have caught up with the engine
+    launch = lerp(k.idle, 4200, input.throttle),
+    slipping = turning < launch;
+  q.grab = car.shift > 0 ? 0 : Math.min(1, q.grab + dt * 9);
+  const heard = Math.max(car.shift > 0 ? car.rpm : 0, turning, slipping ? launch : 0);
+  car.rpm += (Math.min(heard, k.redline + 150) - car.rpm) * ease(dt, 18);
+  // Nobody changes down in the middle of a slide, or up because the wheels are spinning: then the engine runs into its limiter.
+  if (Math.abs(beta) > 0.2) car.held = Math.max(car.held, 0.35);
+  gearbox(
+    car,
+    dt,
+    input,
+    Math.max(v, Math.min(wheels, v * 1.3 + 2)),
+    input.brake > 0.1 || hb || Math.abs(beta) > 0.14 || car.wheelspin > 0.15,
+  );
+  const cut = clamp((k.redline * 1.01 - turning) / (k.redline * 0.03), 0, 1),
+    throttle = input.throttle * (1 - q.esc);
+  let engine = k.peakTorque * torque(Math.max(turning, launch)) * throttle * cut * ratio * 0.88;
+  // Off the throttle the engine holds the car back, less so on the brakes, when the clutch opens.
+  if (turning > k.idle)
+    engine -=
+      (1 - input.throttle) *
+      (1 - 0.6 * input.brake) *
+      k.lazy *
+      (0.3 + (0.7 * turning) / 5000) *
+      ratio *
+      Math.min(1, turning / k.idle - 1);
+  engine *= halt ? 0 : q.grab * (1 - hb);
+  if (car.boosting) engine += k.nitroForce * R * cut * (1 - q.esc) * (1 - hb);
+  if (reversing) engine = -3600 * input.brake * R * clamp((11.4 + vf) * 1.5, 0, 1);
+  const spun = WHEEL + (slipping || hb ? 0 : (ENGINE * ratio * ratio * q.grab) / 4);
+
+  // The wheels, one after the other
+  const stop = reversing ? 0 : Math.max(foot, standing ? 0.5 : 0) * k.brakes * m.W * R,
+    gripless = 1 - 0.36 * car.offroad,
+    apartF = w[0] - w[1],
+    apartR = w[2] - w[3];
+  let Fx = 0,
+    Fy = 0,
+    Mz = 0,
+    held = 0,
+    asked = 0,
+    released = 0,
+    pressed = 0;
+  for (let i = 0; i < 4; i++) {
+    const f = i < 2,
+      bx = vf - r * m.y[i],
+      by = vr + r * m.x[i],
+      vx = f ? bx * cs + by * sn : bx,
+      vy = f ? by * cs - bx * sn : by,
+      ref = Math.max(Math.abs(vx), Math.abs(w[i]) * R, FLOOR),
+      ny = -vy / (ref * k.wide),
+      // a tyre that carries more grips more, but not in proportion
+      grip = Math.max(0, N[i] * (f ? m.muF : m.muR) * gripless * (1.13 - (0.52 * N[i]) / m.W));
+    let T = (engine * (f ? 1 - k.rear : k.rear)) / 2,
+      stopping = (stop * (f ? m.brakeF : 1 - m.brakeF)) / 2;
+    if (T !== 0) {
+      // the differential passes some of the pull from the faster wheel to the slower one
+      const other = (f ? apartF : apartR) * (i & 1 ? 45 : -45),
+        most = 40 + Math.abs(T) * m.lock;
+      T += clamp(other, -most, most);
+    }
+    if (T > 0 && m.traction !== 'off' && !reversing) {
+      // Traction control: no more than the tyre can pass on with this much slip. Sport lets it spin until the car stands across.
+      const some = m.traction === 'on' ? 0.9 : clamp(2.6 - Math.abs(beta) * 16, 0.12, 2),
+        n = m.traction === 'on' ? some * Math.sqrt(Math.max(0.08, 1 - ny * ny)) : some,
+        most = grip * pull(Math.hypot(n, ny)) * n * R;
+      asked += T;
+      if (T > most) {
+        held += T - most;
+        T = most;
+      }
+    }
+    // ABS holds each wheel just short of its best, and leaves more of the tyre to the bend when there is one. The engine must not lock the wheel either.
+    if (m.abs && sp > 1.5 && (stopping > 0 || T < 0)) {
+      const n = (f ? 0.9 : 0.8) - (f ? 0.4 : 0.55) * Math.min(1, Math.abs(ny)),
+        most = grip * pull(Math.hypot(n, ny)) * n * R;
+      T = Math.max(T, -most);
+      const left = most + Math.min(0, T);
+      pressed += stopping;
+      if (stopping > left) {
+        released += stopping - left;
+        stopping = left;
+      }
+    }
+    if (q.esc > 0.01 && i === outer) stopping = Math.max(stopping, q.esc * grip * pull(Math.hypot(2.2, ny)) * 2.2 * R);
+    if (hb && !f) stopping += grip * R * 1.6;
+    // The turning speed is solved for the end of the step, because at walking pace the tyre pulls on it far harder than a step is short.
+    const s0 = Math.hypot((w[i] * R - vx) / (ref * LONG), ny),
+      hold = (grip * pull(s0)) / (LONG * ref),
+      inert = (!f || k.rear < 1 ? spun : WHEEL) / dt,
+      heavy = inert + R * R * hold;
+    let turn = (w[i] * inert + T + R * hold * vx) / heavy;
+    const most = stopping / heavy;
+    turn = Math.abs(turn) <= most ? 0 : turn - Math.sign(turn) * most;
+    w[i] = turn;
+    // What the tyre gives now
+    const ref1 = Math.max(Math.abs(vx), Math.abs(turn) * R, FLOOR),
+      nx = (turn * R - vx) / (ref1 * LONG),
+      n1 = -vy / (ref1 * k.wide),
+      s = Math.hypot(nx, n1),
+      F = grip * pull(s),
+      fx = F * nx,
+      fy = F * n1,
+      gx = f ? fx * cs - fy * sn : fx,
+      gy = f ? fx * sn + fy * cs : fy;
+    q.slip[i] = s;
+    Fx += gx;
+    Fy += gy;
+    Mz += m.x[i] * gy - m.y[i] * gx;
+  }
+
+  // The car
+  const drag = m.drag * v + (k.roll * (1 + 5 * car.offroad)) / (v + 0.3);
+  Fx -= drag * vf;
+  Fy -= drag * vr;
+  // Rubber in the suspension and the give of the tyres calm the tail a little; four stiff discs would swing on after every turn of the wheel.
+  if (v > 3) Mz -= k.inertia * 1.6 * Math.min(1, (v - 3) / 5) * (r - q.ay / v);
+  q.ax = Fx / k.mass;
+  q.ay = Fy / k.mass;
+  car.vf = vf + q.ax * dt;
+  car.vr = vr + q.ay * dt;
+  car.r = r + (Mz / k.inertia) * dt;
+  const soon = ease(dt, 12);
+  car.ax += (q.ax - car.ax) * soon;
+  car.ay += (q.ay - car.ay) * soon;
+  settle(car, dt, -q.ay * m.lean, q.ax * m.dive, k.hz, k.damp);
+
+  // What is seen, heard and shown
+  const late = ease(dt, 14),
+    moving = clamp(v - 0.7, 0, 1),
+    s = q.slip;
+  for (let a = 0; a < 2; a++) {
+    // the wheel that carries more tells more
+    const i = a * 2,
+      all = N[i] + N[i + 1],
+      slip = all > 1 ? (s[i] * N[i] + s[i + 1] * N[i + 1]) / all : 0,
+      sliding = Math.max(moving, clamp((Math.max(Math.abs(w[i]), Math.abs(w[i + 1])) * R - v - 1) / 2, 0, 1));
+    car.skid[a] += (clamp((slip - 0.75) * 0.4, 0, 1) * sliding - car.skid[a]) * late;
+  }
+  car.slipR = v > 1 ? Math.atan2(vr - k.b * r, Math.max(sp, 1)) : 0;
+  const fast = Math.max(k.rear < 1 ? (w[0] + w[1]) / 2 : 0, (w[2] + w[3]) / 2) * R;
+  car.wheelspin += (clamp(((fast - v) / Math.max(v, 3) - 0.1) / 0.9, 0, 2) - car.wheelspin) * late;
+  const tell = ease(dt, 10);
+  q.tc += ((asked > 0 ? clamp(held / (0.08 * m.W * R) - 0.05, 0, 1) : 0) - q.tc) * tell;
+  q.abs += ((pressed > 0 ? clamp((released / pressed) * 5 - 0.1, 0, 1) : 0) - q.abs) * tell;
+  car.aid.tc = q.tc > 0.02 ? q.tc : 0;
+  car.aid.abs = q.abs > 0.02 ? q.abs : 0;
+  car.aid.esc = q.esc > 0.02 ? q.esc : 0;
+}

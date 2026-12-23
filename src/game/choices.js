@@ -1,5 +1,6 @@
 // Everything the player can choose: where to start, the car and its paint, and the settings. Kept on the device, and checked when read back, because the lists change from version to version.
-import { CARS, COLOURS } from '../vehicle/cars.js';
+import { CARS, COLOURS, carById } from '../vehicle/cars.js';
+import { MODES, setting } from '../vehicle/handling.js';
 import { garage as store } from '../keep.js';
 // How busy the streets are: share of a full rush hour
 export const TRAFFIC = [
@@ -26,6 +27,8 @@ export class Choices {
     this.paints = Object.fromEntries(
       CARS.map((c) => [c.id, COLOURS[o.paints?.[c.id]] ? o.paints[c.id] : (c.colours?.[0] ?? 0)]),
     ); // every car remembers its own paint
+    this.handling = one(MODES, o.handling, 'arcade');
+    this.setups = Object.fromEntries(CARS.map((c) => [c.id, o.setups?.[c.id] ?? {}])); // and its own handling: only what the player moved
     this.traffic = one(TRAFFIC, o.traffic, 'evening');
     this.camera = one(CAMERAS, o.camera, 'close');
     this.sound = yes(o.sound);
@@ -50,6 +53,19 @@ export class Choices {
   }
   get colour() {
     return this.paints[this.car];
+  }
+  // How the chosen car is set up now, and whether the player has changed anything about it
+  get setup() {
+    return setting(carById(this.car), this.setups[this.car]);
+  }
+  get own() {
+    const now = this.setup,
+      built = setting(carById(this.car));
+    return Object.keys(built).some((k) => built[k] !== now[k]);
+  }
+  // id null: everything back to how the car was built
+  tune(id, v) {
+    this.set({ setups: { ...this.setups, [this.car]: id ? { ...this.setups[this.car], [id]: v } : {} } });
   }
   get paint() {
     return COLOURS[this.colour][1];

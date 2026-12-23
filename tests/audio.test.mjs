@@ -55,7 +55,7 @@ const { Audio } = await import('../src/game/audio.js'),
 a.start();
 // loudness of all noise that reaches above 2 kHz
 const hiss = (o) => {
-  a.update({ rpm: 6000, speed: 40, ax: 9, shift: 0, slipR: 0, wheelspin: 0, boosting: false, ...o }, true);
+  a.update({ rpm: 6000, speed: 40, ax: 9, shift: 0, skid: [0, 0], wheelspin: 0, boosting: false, ...o }, true);
   return noises.reduce((t, s) => {
     const f = s.to[0];
     return t + (f.type === 'highpass' || f.frequency.value > 2000 ? f.to[0].gain.value : 0);

@@ -67,3 +67,20 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - An agent with its own short definition starts with 4,800 tokens, the general one with 33,000. That is why there are definitions, and not only a table.
   - `researcher` on Sonnet at medium collected the key places of Kothrud: 15 places with sources, distances right to within 15 m, jokes and dates as on the pages. It marked by itself what it had only seen in search results.
   - New definitions show up at once in a new session. A session that was already open when the folder was made found them only some minutes later.
+- **Two ways to drive, and handling per car** (23 Dec 2026, user's request; #2). Arcade or realistic, chosen under Settings, Game, for free roam. Every car has a setting of its own: grip or drift, steering, downforce, traction and stability control, what starts a drift (arcade), ABS (realistic). Three agents worked side by side: one on each model, one on a made-up player that drives the streets.
+  - What the old model did, measured before anything was changed: full brakes in a bend at 100 km/h turned the car 77° sideways, full throttle out of a corner only 4°, a drift was over 0.05 s after letting go, and both cars were nearly the same.
+  - Arcade no longer simulates tyres. The hands ask for a bend or, in a drift, for an angle, and the car is brought there quickly and smoothly. Realistic has four wheels with their own load, slip and speed; the load follows the body on its springs, which is what makes the weight felt.
+
+    | | Sahyadri arcade | realistic | Dakkhan arcade | realistic |
+    | --- | --- | --- | --- | --- |
+    | 0 to 100 | 3.6 s | 4.7 s | 4.5 s | 7.4 s |
+    | 100 to 0 | 33 m | 43 m | 34 m | 47 m |
+    | Cornering at 80 km/h | 1.42 g | 0.90 g | 1.33 g | 0.81 g |
+    | Full brakes in a bend | 3° | 3° | 4° | 5° |
+
+  - `tools/handling.mjs` measures all of this in a second. `tests/streets.test.mjs` drives 2.1 km through Deccan with a thumb, keys and a controller, through the game's own input. It found what the figures did not: steering that is strictly in proportion does nothing for a short tap on a key. With a slight curve the car was off the road 0.9 % of the time instead of 5.1 %. A stronger curve made the thumb weave.
+  - Physics steps now fit each picture exactly. Before, a remainder was carried over, and the city moved some centimetres more or less from one picture to the next.
+  - Every wheel climbs a kerb by itself: the car noses up, leans when two wheels are on the footpath, and thumps. A first version threw the body to a random side, which in the realistic mode swung the whole car.
+  - Arcade leads the nose along a brushed wall. Pressing Drift on the touch screen brings the throttle along, so no handbrake turn was possible there: now holding it below 45 km/h turns the car round.
+  - The bonnet camera sat inside the dashboard of the Sahyadri. Every car has its own place for it now (`eye` in `cars.js`).
+  - Known: a drift of 30° in the realistic mode hardly loses speed, and the scores of the old drift event in `src/game/race.js` were made for the old model.
