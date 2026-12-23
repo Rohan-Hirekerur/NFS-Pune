@@ -1,11 +1,14 @@
 // The controller, without a controller: made-up button states go in, and pedals, menu steps and shakes are checked
 import test from 'node:test';
 import assert from 'node:assert/strict';
-globalThis.addEventListener ??= () => {};
+// what the page hears, so that keys can be pressed here
+const heard = {};
+globalThis.addEventListener = (n, f) => (heard[n] ??= []).push(f);
 globalThis.innerWidth ??= 1000;
 globalThis.innerHeight ??= 500;
 const { Pad, B, choose, curve, nearest } = await import('../src/game/pad.js'),
-  { Input } = await import('../src/game/input.js');
+  { Input } = await import('../src/game/input.js'),
+  { Touch } = await import('../src/game/touch.js');
 const make = (o = {}) => ({
   connected: true,
   mapping: 'standard',
@@ -185,4 +188,113 @@ test('sideways stays in the row, even when a button of another row is closer', (
   assert.equal(nearest(plus, l, -1, 0), 1);
   assert.equal(nearest(minus, l, 1, 0), 2);
   assert.equal(nearest(plus, l, 0, -1), 0);
+});
+
+// One picture after another, with the gears asked for in each
+const gears = (r, manual, n = 1) =>
+  Array.from({ length: n }, () => {
+    r.p.poll();
+    return r.input.update(1 / 60, manual).shift;
+  });
+test('L1 and R1 change gear with the manual gearbox, once for each press, and do nothing else', () => {
+  const r = rig();
+  for (const [b, way] of [
+    [B.r1, 1],
+    [B.l1, -1],
+  ]) {
+    press(r.g, b);
+    assert.deepEqual(gears(r, true, 4), [way, 0, 0, 0]);
+    assert.equal(r.input.state.handbrake, 0);
+    assert.equal(r.input.lookBack(), false);
+    press(r.g, b, 0);
+    assert.deepEqual(gears(r, true, 2), [0, 0]);
+  }
+  // drifting and looking back have their other buttons
+  for (const b of [B.circle, B.square]) {
+    press(r.g, b);
+    gears(r, true);
+    assert.equal(r.input.state.handbrake, 1);
+    press(r.g, b, 0);
+  }
+  press(r.g, B.r3);
+  gears(r, true);
+  assert.equal(r.input.lookBack(), true);
+});
+test('with an automatic they stay what they were, and no gear is asked for', () => {
+  const r = rig();
+  press(r.g, B.r1);
+  press(r.g, B.l1);
+  r.input.change(1);
+  assert.deepEqual(gears(r, false, 3), [0, 0, 0]);
+  assert.equal(r.input.state.handbrake, 1);
+  assert.equal(r.input.lookBack(), true);
+  // nothing is left over for later
+  assert.deepEqual(gears(r, true, 2), [0, 0]);
+});
+test('E is a gear up and Q a gear down, however long they are held', () => {
+  heard.keydown = [];
+  const p = new Pad(() => []),
+    input = new Input((a) => (a === 'up' || a === 'down') && input.change(a === 'up' ? 1 : -1), null, p),
+    r = { p, input },
+    key = (code, repeat = false) => heard.keydown.forEach((f) => f({ code, repeat, preventDefault() {} }));
+  gears(r, true);
+  for (const [code, way] of [
+    ['KeyE', 1],
+    ['KeyQ', -1],
+  ]) {
+    key(code);
+    key(code, true);
+    key(code, true);
+    assert.deepEqual(gears(r, true, 2), [way, 0]);
+  }
+  key('KeyE');
+  key('KeyE');
+  assert.deepEqual(gears(r, true, 2), [2, 0]);
+});
+test('the gear buttons on the screen work as the finger lands, and leave the steering thumb alone', () => {
+  const list = () => ({ all: new Set(), add(c) { this.all.add(c); }, remove(c) { this.all.delete(c); }, toggle() {} }), // prettier-ignore
+    on = {},
+    part = (o = {}) => ({ style: {}, classList: list(), hidden: false, firstElementChild: { style: {} }, ...o }),
+    lever = (g) => {
+      const l = part({ dataset: { g } });
+      l.closest = (s) => (s === '.lever' ? l : null);
+      return l;
+    },
+    up = lever('up'),
+    down = lever('down'),
+    parts = { '.stick': part(), '.hint': part(), '.levers': part({ hidden: true, children: [up, down] }) },
+    el = part({ querySelector: (s) => parts[s], querySelectorAll: () => [], addEventListener: (n, f) => (on[n] = f) });
+  let html = '';
+  globalThis.document = {
+    createElement: () => ({
+      content: { firstElementChild: el },
+      set innerHTML(v) {
+        html = v;
+      },
+    }),
+  };
+  const got = [],
+    touch = new Touch({ append() {} }, (a) => got.push(a)),
+    street = { closest: () => null },
+    at = (n, id, target, x) => on[n]({ pointerId: id, target, clientX: x, clientY: 300, preventDefault() {} });
+  delete globalThis.document;
+  assert.ok(html.includes('data-g="up"') && html.includes('data-g="down"'));
+  // hidden until the gearbox is manual
+  const input = new Input(() => {}, touch, new Pad(() => []));
+  input.update(1 / 60, false);
+  assert.equal(parts['.levers'].hidden, true);
+  input.update(1 / 60, true);
+  assert.equal(parts['.levers'].hidden, false);
+  at('pointerdown', 1, street, 100);
+  at('pointermove', 1, street, 150);
+  const steer = touch.state.steer;
+  assert.ok(steer > 0.5);
+  at('pointerdown', 2, up, 240);
+  assert.deepEqual(got, ['up']);
+  at('pointermove', 2, up, 200);
+  assert.ok(touch.state.steer === steer && touch.fingers.size === 1 && up.classList.all.has('on'));
+  at('pointerup', 2, up, 200);
+  assert.ok(touch.state.steer === steer && !up.classList.all.has('on'));
+  at('pointerdown', 3, down, 240);
+  assert.deepEqual(got, ['up', 'down']);
 });

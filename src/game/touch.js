@@ -18,7 +18,7 @@ export class Touch {
     this.look = { yaw: 0, pitch: 0, held: false };
     this.fingers = new Map();
     const t = document.createElement('template');
-    t.innerHTML = `<section class="touch" hidden><div class="stick" hidden><i></i></div><div class="hint">Slide to steer</div><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}">${n}</div>`).join('')}</div><nav>${[
+    t.innerHTML = `<section class="touch" hidden><div class="stick" hidden><i></i></div><div class="hint">Slide to steer</div><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}">${n}</div>`).join('')}</div><div class="levers" hidden><div class="lever" data-g="up" role="button" aria-label="Gear up">+</div><div class="lever" data-g="down" role="button" aria-label="Gear down">−</div></div><nav>${[
       ['camera', 'Camera'],
       ['reset', 'Reset'],
       ['pause', 'Pause'],
@@ -31,6 +31,7 @@ export class Touch {
     this.knob = this.stick.firstElementChild;
     this.hint = el.querySelector('.hint');
     this.pads = [...el.querySelectorAll('.pad')];
+    this.levers = el.querySelector('.levers');
     el.addEventListener('click', (e) => {
       const a = e.target.dataset?.a;
       if (a) onAction(a);
@@ -39,6 +40,12 @@ export class Touch {
     el.addEventListener('pointerdown', (e) => {
       if (e.target.closest('nav')) return;
       e.preventDefault();
+      // a gear goes in as the finger lands, and that finger does not steer
+      const lever = e.target.closest('.lever');
+      if (lever) {
+        lever.classList.add('on');
+        return onAction(lever.dataset.g);
+      }
       if (e.pointerType === 'mouse') el.setPointerCapture(e.pointerId);
       /* fingers already stay with what they first touched */ const left = e.clientX < innerWidth * 0.48;
       const pad = left ? null : this.at(e.clientX, e.clientY);
@@ -76,6 +83,7 @@ export class Touch {
     });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'])
       el.addEventListener(n, (e) => {
+        e.target.closest('.lever')?.classList.remove('on');
         if (this.fingers.delete(e.pointerId)) this.read();
       });
   }
@@ -117,9 +125,14 @@ export class Touch {
       this.knob.style.transform = `translate(${stick.x - stick.x0}px,0)`;
     }
   }
+  // The two buttons for the gears, only for who changes them by hand
+  gears(on) {
+    if (this.levers.hidden === on) this.levers.hidden = !on;
+  }
   show(on) {
     this.el.hidden = !on;
     if (!on) {
+      for (const l of this.levers.children) l.classList.remove('on');
       this.fingers.clear();
       this.read();
     }

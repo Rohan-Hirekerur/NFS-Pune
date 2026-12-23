@@ -111,6 +111,8 @@ export class Hud {
     a.h = s.h;
     this.set('sp', Math.round(s.kmh), (v) => (e.speed.textContent = v));
     this.set('g', s.gear, (v) => (e.gear.textContent = v));
+    this.set('up', !!s.changeUp, (v) => e.gear.classList.toggle('up', v));
+    this.set('no', s.refused > 0, (v) => e.gear.classList.toggle('no', v));
     this.set('n', Math.round(s.nitro * 100), (v) => (e.nos.style.strokeDasharray = `${v} 100`));
     this.set('b', !!s.boosting, (v) => e.nos.classList.toggle('on', v));
     this.set(

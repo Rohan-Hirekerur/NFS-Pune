@@ -142,6 +142,33 @@ test('the figures in the garage come from the physics and are believable', () =>
       }
 });
 
+test('the gearbox is a choice of each car, and the figures in the garage stay those of the automatic', () => {
+  for (const [mode] of MODES) assert.ok(shown(mode).some((c) => c.id === 'gearbox'));
+  const c = new Choices(PLACES, store());
+  assert.equal(c.setup.gearbox, 'auto');
+  c.tune('gearbox', 'manual');
+  assert.ok(c.own && c.setup.gearbox === 'manual');
+  c.set({ car: CARS[1].id });
+  assert.equal(c.setup.gearbox, 'auto');
+  for (const car of CARS)
+    for (const [mode] of MODES)
+      assert.deepEqual(figures(car, mode, setting(car, { gearbox: 'manual' })), figures(car, mode, setting(car)));
+});
+
+test('the controls page tells what changes gear, and what those buttons do with an automatic', () => {
+  for (const [kind, up, down] of [
+    ['sony', 'R1', 'L1'],
+    ['other', 'RB', 'LB'],
+  ])
+    for (const [key, does] of [
+      [up, 'Automatic: handbrake. Manual: gear up'],
+      [down, 'Automatic: look back. Manual: gear down'],
+    ])
+      assert.ok(table(kind).includes(`<kbd>${key}</kbd><span>${does}</span>`), key);
+  for (const k of ['E', 'Q']) assert.match(table('keys'), new RegExp(`<kbd>${k}</kbd><span>Gear`));
+  assert.match(table('touch'), /Gear up and down/);
+});
+
 test('every screen has its hints, for keys and for both kinds of controller', () => {
   for (const k of ['keys', 'sony', 'other']) {
     for (const n of ['choose', 'back', 'areas', 'zoom', 'tabs', 'turn', ...(k === 'keys' ? [] : ['map', 'me'])])

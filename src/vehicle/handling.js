@@ -20,6 +20,14 @@ export const CONTROLS = [
     text: ['Faster on the straight', 'As it was built', 'Sticks in fast bends'],
   },
   {
+    id: 'gearbox',
+    name: 'Gearbox',
+    options: [
+      ['auto', 'Automatic', 'Changes by itself'],
+      ['manual', 'Manual', 'Waits for you, even at the red line'],
+    ],
+  },
+  {
     id: 'traction',
     name: 'Traction control',
     options: [
@@ -63,6 +71,7 @@ export const STOCK = Object.freeze({
   balance: 0,
   steering: 0,
   downforce: 0,
+  gearbox: 'auto',
   traction: 'on',
   stability: 'on',
   entry: 'handbrake',

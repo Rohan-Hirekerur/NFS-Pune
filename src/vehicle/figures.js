@@ -3,7 +3,8 @@ import { CarPhysics } from './physics.js';
 import { setting } from './handling.js';
 const I = (o) => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, ...o }),
   done = new Map();
-export function figures(car, mode = 'arcade', tune = setting(car)) {
+export function figures(car, mode = 'arcade', own = setting(car)) {
+  const tune = { ...own, gearbox: 'auto' }; // nobody is there to change gear
   const key = JSON.stringify([car.id, mode, tune]);
   if (done.has(key)) return done.get(key);
   const p = new CarPhysics(car.spec, { mode, tune }),

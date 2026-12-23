@@ -31,6 +31,7 @@ import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
 import { loadCar, buildCar, streakUniforms } from './vehicle/car.js';
 import { CARS, carById } from './vehicle/cars.js';
+import { changeUp } from './vehicle/engine.js';
 import { City, CityMap } from './game/city.js';
 import { Input } from './game/input.js';
 import { Pad, B } from './game/pad.js';
@@ -411,7 +412,8 @@ async function boot() {
     S.fade = 1;
     if (inside) audio.show(player.info.id);
   }
-  // How the car drives: the player's choice, which counts in free roam. A race brings its own way of driving.
+  // How the car drives: the player's choice, which counts in free roam. A race brings its own way of driving,
+  // and of this setting only the gearbox comes along: both kinds may race.
   function handle() {
     P.setup(player.info.spec, { mode: choices.handling, tune: choices.setup });
   }
@@ -505,6 +507,7 @@ async function boot() {
       }
       if (S.view !== 'drive') return;
       if (a === 'pause' || (a === 'blur' && !Q.has('hold') && !Q.has('report'))) menus.start('pause');
+      if (a === 'up' || a === 'down') input.change(a === 'up' ? 1 : -1);
       if (a === 'camera') set('camera', CAMERAS[(choices.view + 1) % CAMERAS.length][0]);
       if (a === 'reset') {
         sim.respawn();
@@ -647,7 +650,7 @@ async function boot() {
     const live = S.view !== 'pause' && !S.room,
       step = live ? dt : 0;
     if (live) {
-      const inp = S.view === 'drive' ? input.update(dt) : HOLD;
+      const inp = S.view === 'drive' ? input.update(dt, P.manual) : HOLD;
       if (G.autopilot && S.view === 'drive') Object.assign(inp, G.autopilot(P));
       sim.update(dt, inp);
       signalTime.value = sim.time;
@@ -707,6 +710,8 @@ async function boot() {
         kmh: P.speed * 3.6,
         rpm: P.rpm,
         gear: S.rev ? 'R' : P.gear,
+        changeUp: changeUp(P),
+        refused: P.refused,
         nitro: P.nitro,
         boosting: P.boosting,
         driftAngle: P.speed > 5 ? wrap(Math.atan2(P.vz, P.vx) - P.h) : 0,

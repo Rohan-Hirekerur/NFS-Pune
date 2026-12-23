@@ -45,6 +45,7 @@ export class CarPhysics {
     this.tune = { ...STOCK, ...tune };
     this.model = MODELS[mode];
     this.m = this.model.prepare(this.k, this.tune);
+    this.wish = this.refused = 0;
     if (this.skid) this.model.start(this);
   }
   reset(x, z, h) {
@@ -65,6 +66,8 @@ export class CarPhysics {
       press: 0,
       rest: 0,
       eager: 0 /* what the gearbox knows about the driver, see engine.js */,
+      wish: 0 /* gears that the player asked for and has not got yet */,
+      refused: 0 /* seconds for which a gear that did not go in is still shown */,
       nitro: 1,
       boosting: false,
       vf: 0,
@@ -81,6 +84,9 @@ export class CarPhysics {
     });
     this.model.start(this);
   }
+  get manual() {
+    return this.tune.gearbox === 'manual';
+  }
   get speed() {
     return Math.hypot(this.vx, this.vz);
   }
@@ -92,6 +98,8 @@ export class CarPhysics {
   }
   update(dt, input, world) {
     this.impact = 0;
+    // once for the whole picture, not in every step
+    if (this.manual) this.wish += input.shift ?? 0;
     // As many steps as fit the picture exactly. A remainder kept for the next one would move the city by a hand's breadth more or less each time.
     const t = Math.min(dt, 0.1),
       n = Math.ceil(t / STEP - 1e-6);

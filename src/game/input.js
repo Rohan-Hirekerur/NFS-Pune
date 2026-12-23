@@ -14,9 +14,19 @@ export class Input {
     this.touch = touch;
     this.pad = pad;
     this.down = new Set();
-    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0 };
+    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, shift: 0 };
+    this.manual = false;
+    this.wish = 0; // gears asked for since the last picture, up is positive
     this.eye = { yaw: 0, pitch: 0 };
-    const act = { Escape: 'pause', KeyP: 'pause', KeyR: 'reset', KeyC: 'camera', KeyM: 'mute' };
+    const act = {
+      Escape: 'pause',
+      KeyP: 'pause',
+      KeyR: 'reset',
+      KeyC: 'camera',
+      KeyM: 'mute',
+      KeyE: 'up',
+      KeyQ: 'down',
+    };
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey) return;
       if (act[e.code] && !e.repeat) onAction(act[e.code]);
@@ -28,6 +38,7 @@ export class Input {
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => {
       this.down.clear();
+      this.wish = 0;
       onAction('blur');
     });
     this.onAction = onAction;
@@ -61,10 +72,18 @@ export class Input {
     }
     return l;
   }
+  // L1 and R1 change gear when the player does that by hand
   lookBack() {
-    return this.down.has('KeyB') || this.pad.held(B.l1) || this.pad.held(B.r3);
+    return this.down.has('KeyB') || (!this.manual && this.pad.held(B.l1)) || this.pad.held(B.r3);
   }
-  update(dt) {
+  // One press of a key or of a button on the screen: 1 is a gear up, -1 a gear down
+  change(way) {
+    if (this.manual) this.wish += way;
+  }
+  // manual: the player changes gear, so some buttons mean something else
+  update(dt, manual = false) {
+    this.manual = manual;
+    this.touch?.gears(manual);
     const on = (k) => (KEYS[k].some((c) => this.down.has(c)) ? 1 : 0),
       s = this.state,
       ease = (k, v, up, dn) => {
@@ -85,7 +104,9 @@ export class Input {
       } else steer = steer || (p.held(B.right) ? 1 : 0) - (p.held(B.left) ? 1 : 0);
       thr = Math.max(thr, p.value(B.r2));
       br = Math.max(br, p.value(B.l2));
-      if (p.held(B.circle) || p.held(B.r1) || p.held(B.square)) hb = 1;
+      if (p.held(B.circle) || (!manual && p.held(B.r1)) || p.held(B.square)) hb = 1;
+      if (p.hit(B.r1)) this.change(1);
+      if (p.hit(B.l1)) this.change(-1);
       if (p.held(B.cross)) no = 1;
     }
     const t = this.touch?.state;
@@ -112,6 +133,8 @@ export class Input {
     ease('brake', br, 7, 12);
     s.handbrake = hb;
     s.nitro = no;
+    s.shift = manual ? this.wish : 0;
+    this.wish = 0;
     return s;
   }
 }

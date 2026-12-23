@@ -1,4 +1,4 @@
-// Engine and automatic gearbox, shared by both ways of driving, and the small sums that both need.
+// Engine and gearbox, automatic or manual, shared by both ways of driving, and the small sums that both need.
 export const G = 9.81,
   clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   lerp = (a, b, t) => a + (b - a) * t,
@@ -29,6 +29,7 @@ export const revs = (car, v, gear = car.gear) => (v / car.k.wheelR) * RPM * car.
 const GAP = 0.28, // seconds between two changes down
   STAB = 0.36;
 export function gearbox(car, dt, input, v, busy) {
+  if (car.manual) return lever(car, dt, v);
   const k = car.k,
     foot = input.throttle,
     rpm = revs(car, v),
@@ -82,3 +83,45 @@ export function gearbox(car, dt, input, v, busy) {
     car.held = 0.55;
   }
 }
+
+// The manual gearbox: one gear for every press (`car.wish`, up is positive), whatever the car is doing. A press during a change waits for its turn.
+// A lower gear that would turn the engine past the red line stays out, and `car.refused` tells for a moment that it did.
+const UP = 0.12,
+  DOWN = 0.07, // seconds without drive; the automatic takes 0.16 and 0.08
+  NO = 0.5,
+  TIRED = 0.18, // share of its pull that the engine loses past `shiftHigh`
+  LAMP = 0.92; // share of the red line at which it is time to change up: a thumb needs a moment
+function lever(car, dt, v) {
+  car.shift = Math.max(0, car.shift - dt);
+  car.refused = Math.max(0, car.refused - dt);
+  if (car.shift > 0 || !car.wish) return;
+  const way = Math.sign(car.wish),
+    to = car.gear + way;
+  car.wish -= way;
+  if (to < 1 || to > car.k.gears.length) car.wish = 0;
+  else if (way < 0 && revs(car, v, to) > car.k.redline) {
+    car.wish = 0;
+    car.refused = NO;
+  } else {
+    car.gear = to;
+    car.shift = way > 0 ? UP : DOWN;
+    car.refused = 0;
+  }
+}
+// What only the hand can do to an engine. Beyond the red line it gives nothing: 1 pulls, 0 is held. It begins where the limiter is heard (LIMIT in roar.js)
+export const limiter = (car, rpm) => clamp((1.02 - rpm / car.k.redline) / 0.015, 0, 1);
+// Far below its best revs, in too high a gear, it is lazy. And past the revs at which the automatic changes up it runs a little out of breath, or whoever
+// holds every gear to the red line would be seconds ahead of the automatic. Not in the highest gear, so that both reach the same top speed
+export function breath(car, rpm) {
+  const { idle, shiftHigh, gears } = car.k,
+    tired = car.gear < gears.length ? clamp((rpm - shiftHigh) / 400, 0, 1) : 0;
+  return clamp(0.4 + (0.6 * (rpm - idle)) / 1700, 0.4, 1) * (1 - TIRED * tired);
+}
+// Another car or another way to drive has other gears: the one that is in stays, unless it is not there or would turn the engine too fast
+export function keep(car) {
+  const n = car.k.gears.length;
+  car.gear = Math.min(car.gear, n);
+  while (car.gear < n && revs(car, Math.abs(car.vf)) > car.k.redline) car.gear++;
+}
+export const changeUp = (car) =>
+  car.manual && car.gear < car.k.gears.length && car.vf > 2 && car.rpm > car.k.redline * LAMP;

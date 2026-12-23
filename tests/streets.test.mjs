@@ -9,6 +9,7 @@ import { Colliders } from '../src/world/colliders.js';
 import { Input } from '../src/game/input.js';
 import { B } from '../src/game/pad.js';
 import { CARS } from '../src/vehicle/cars.js';
+import { changeUp, revs } from '../src/vehicle/engine.js';
 import { MODES, RANGE, setting } from '../src/vehicle/handling.js';
 
 const json = JSON.parse(fs.readFileSync(new URL('../public/map/pune.json', import.meta.url))),
@@ -170,18 +171,30 @@ globalThis.addEventListener ??= () => {}; // the game's own Input listens for ke
 // What a person wants to do (steer -1..1, pedals 0..1) goes through the real Input, so keys and thumbs are eased exactly as in the game
 function hands(kind) {
   const hand = { steer: 0, gas: 0, stop: 0 },
-    since = { gas: 1, stop: 1 },
-    touch = { state: { steer: 0, throttle: 0, brake: 0, handbrake: 0, nitro: 0, active: true } },
+    since = { gas: 1, stop: 1, gear: 1 },
+    hits = new Set(),
+    touch = { state: { steer: 0, throttle: 0, brake: 0, handbrake: 0, nitro: 0, active: true }, gears() {} },
     pad = {
       on: kind === 'pad',
       axis: () => hand.steer,
       value: (i) => (i === B.r2 ? hand.gas : i === B.l2 ? hand.stop : 0),
       held: () => false,
+      hit: (i) => hits.has(i),
     },
     input = new Input(() => {}, kind === 'thumb' ? touch : null, pad);
   let clock = 0;
-  return (want, v, slide) => {
+  return (want, v, slide, car) => {
     clock += DT;
+    // by hand: up when the light comes on, down when the lower gear would still be well below the red line
+    hits.clear();
+    since.gear += DT;
+    if (car.manual && since.gear > 0.3) {
+      const low = car.gear > 1 ? revs(car, car.vf, car.gear - 1) : 1e9,
+        way = changeUp(car) ? 1 : low < car.k.redline * (hand.stop ? 0.62 : 0.45) ? -1 : 0;
+      if (way) since.gear = 0;
+      if (way && kind === 'pad') hits.add(way > 0 ? B.r1 : B.l1);
+      else if (way) input.change(way);
+    }
     let gas, stop;
     // a foot comes off when the tail steps out
     const calm = Math.abs(slide) > 0.25 ? 0 : 1;
@@ -221,7 +234,7 @@ function hands(kind) {
         touch.state.brake = stop;
       }
     }
-    return input.update(DT);
+    return input.update(DT, car.manual);
   };
 }
 
@@ -297,7 +310,7 @@ function drive(car, mode, kind, tune = {}) {
       r.backed++;
       trace('stuck');
     }
-    let input = use(want, v, slide);
+    let input = use(want, v, slide, p);
     if (back > 0) {
       back -= DT;
       input = { throttle: 0, brake: 1, steer: alpha > 0 ? -1 : 1, handbrake: 0, nitro: 0 };
@@ -410,6 +423,7 @@ test('at the ends of every setting the car still gets there', () => {
     ...['balance', 'steering', 'downforce'].flatMap((id) => [{ [id]: -RANGE }, { [id]: RANGE }]),
     { traction: 'off' },
     { stability: 'off' },
+    { gearbox: 'manual' },
   ];
   const only = { arcade: ['brake', 'gas', 'both', 'handbrake'].map((entry) => ({ entry })), real: [{ abs: 'off' }] };
   const bad = [];

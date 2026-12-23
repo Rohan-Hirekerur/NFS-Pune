@@ -71,7 +71,8 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Steer | A D or arrows | Left stick or D-pad | The same |
 | Nitrous | Shift or N | ✕ | A |
 | Drift (handbrake) | Space | ○, □ or R1 | B, X or RB |
-| Look around / look back | Drag the mouse / B | Right stick / L1 or R3 | Right stick / LB |
+| Look around / look back | Drag the mouse / B | Right stick / L1 or R3 | Right stick / LB or RS |
+| Gear up / down, with the manual gearbox | E / Q | R1 / L1 | RB / LB |
 | Camera | C | △ | Y |
 | City map | Tab | Create | Back |
 | Handling of the car | H | D-pad down | D-pad down |
@@ -81,7 +82,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. If it disconnects while you drive, the game pauses.
 
-On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. Tap the small map to open the city map. Slides refill nitrous.
+On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. Slides refill nitrous.
 
 ## Two ways to drive
 
@@ -90,9 +91,11 @@ Settings, Game, **Driving** chooses between them, for free roam.
 - **Arcade** grips hard and forgives. A drift begins with the handbrake or, if you like, with a tap on the brake or the accelerator while turning. The wheel then sets the angle, the accelerator holds it, and most of the speed stays.
 - **Realistic** has four wheels, each with its own load and slip, on wet asphalt. Braking makes the tail light, power has to be metered, and a slide costs speed. The lamps TC, ABS and ESC on the dial light up while a helper is at work.
 
-The gearbox is an automatic in both, and it watches how you drive: under hard brakes it changes down early, one gear after the other, it keeps the gear when you lift off for a moment, and a floored accelerator takes it straight to the right one.
+The gearbox is an automatic in both unless you choose the manual one, and it watches how you drive: under hard brakes it changes down early, one gear after the other, it keeps the gear when you lift off for a moment, and a floored accelerator takes it straight to the right one.
 
-**Handling**, in the garage and in the pause menu, sets up each car by itself: grip or drift, steering, downforce, traction control and stability control, what starts a drift (arcade), and ABS (realistic). Every car remembers its own.
+With the **manual** gearbox every press is one gear, and the gear stays until you change it. The number on the dial lights up red when it is time to change up, and flashes when a lower gear would turn the engine too fast and stays out. At the red line the engine holds and stutters, in too high a gear it is lazy, and in a low one it slows the car down. There is no clutch, and it never stalls. Driven well, it is a little quicker than the automatic.
+
+**Handling**, in the garage and in the pause menu, sets up each car by itself: grip or drift, steering, downforce, automatic or manual gearbox, traction control and stability control, what starts a drift (arcade), and ABS (realistic). Every car remembers its own.
 
 ## Screens
 

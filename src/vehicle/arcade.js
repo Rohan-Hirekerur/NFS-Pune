@@ -3,7 +3,7 @@
 //   grip   the hands set the bend, and the car follows its nose
 //   drift  the hands set the angle (into the bend more, against it less), the throttle holds it, and the path keeps bending along
 // `mix` slides from one half to the other. A handbrake turn is a third thing: the car comes round once, half a turn, and stands.
-import { G, clamp, lerp, torque, revs, gearbox, settle } from './engine.js';
+import { G, clamp, lerp, torque, revs, gearbox, limiter, breath, keep, settle } from './engine.js';
 const DEG = Math.PI / 180;
 // What a car is like in this way of driving. Angles in degrees, times in seconds, grip in g.
 const STYLE = {
@@ -44,7 +44,8 @@ const STYLE = {
 STYLE.default = STYLE.concept;
 const LOCK = 0.27 /* tightest bend of the front wheels, 1/m */,
   SLOW = 6.5 /* m/s, below this no drift lives */,
-  WHIRL = 3; /* radians per second in a handbrake turn */
+  WHIRL = 3 /* radians per second in a handbrake turn */,
+  DRAG = 60; /* Nm with which the engine holds the car back at 5000 revs, when the player chooses the gear */
 export function prepare(k, tune) {
   const s = STYLE[k.id] ?? STYLE.default,
     b = tune.balance / 5,
@@ -78,6 +79,7 @@ export function prepare(k, tune) {
   };
 }
 export function start(car) {
+  if (car.manual) keep(car);
   car.aid.abs = 0; // no such thing here, and the other model may have left it lit
   car.arcade = {
     hand: 0 /* where the front wheels are, -1 to 1 */,
@@ -152,13 +154,16 @@ export function step(car, dt, input) {
   q.hand += (clamp(input.steer, -1, 1) - q.hand) * Math.min(1, dt / m.hands);
   // engine and gearbox
   const wheel = q.mix > 0.5 ? v : sp,
-    wheelRpm = revs(car, wheel),
-    ratio = k.gears[car.gear - 1] * k.final,
+    // reversing is done in the lowest gear, whichever one the hand has left in for driving on
+    back = car.manual && vf < -0.5 && vf > -11.5 && q.mix === 0,
+    gear = back ? 1 : car.gear,
+    wheelRpm = revs(car, wheel, gear),
+    ratio = k.gears[gear - 1] * k.final,
     reversing = input.brake > 0.1 && gas < 0.1 && vf < 1.2 && !q.on && !hb,
     free = lerp(k.idle, k.redline * 0.8, gas),
     want = Math.max(
       k.idle,
-      car.gear === 1 && wheel < 9
+      gear === 1 && wheel < 9
         ? Math.min(free, k.idle + 4200) * (1 - wheel / 9) + wheelRpm * (wheel / 9)
         : wheelRpm * (1 + 0.1 * q.mix * gas),
     );
@@ -171,6 +176,11 @@ export function step(car, dt, input) {
   let drive = 0;
   if (car.shift === 0 && gas > 0 && wheelRpm < k.redline * 1.02)
     drive = (k.peakTorque * m.power * torque(car.rpm) * ratio * 0.88 * gas) / k.wheelR;
+  // The hand may leave the engine at the limiter, or in a gear that is too high for it. Off the throttle a low gear holds the car back more than a high one.
+  const cut = car.manual ? limiter(car, wheelRpm) : 1;
+  if (car.manual) drive *= cut * breath(car, car.rpm);
+  const holds =
+    car.manual && !back ? (DRAG * (0.3 + 0.7 * (Math.min(wheelRpm, k.redline) / 5000)) * ratio) / k.wheelR : 500;
   // what the rear tyres can take; a bend leaves them less
   const share = clamp((car.r * vf) / grip, -1, 1),
     load = k.mass * G * (k.a / (k.a + k.b)) + car.ax * k.mass * 0.19,
@@ -269,11 +279,13 @@ export function step(car, dt, input) {
 
   // --- speed ---
   q.kick = car.boosting ? Math.max(0, q.kick - dt / 0.5) : 1;
-  const push = car.boosting ? (k.nitroForce * (1 + 0.9 * q.kick)) / k.mass : 0,
+  // the limiter holds the nitrous too, but in the highest gear, where nobody can change up, it pushes on as with the automatic
+  const push =
+      (car.boosting ? (k.nitroForce * (1 + 0.9 * q.kick)) / k.mass : 0) * (car.gear < k.gears.length ? cut : 1),
     stop =
       input.brake * k.brake * surf * (reversing ? 0 : 1) +
       k.roll * (1 + 5 * car.offroad) +
-      (gas < 0.05 ? 500 : 0) /* the engine holds back */,
+      (gas < 0.05 ? holds : 0) /* the engine holds back */,
     air = (m.drag * v) / k.mass;
   let ax = push - Math.sign(vf) * Math.min(1, sp / 0.6) * ((stop + (1 - q.mix) * hb * 3600) / k.mass) - air * vf,
     ay = lerp(aGrip, 0, q.mix);

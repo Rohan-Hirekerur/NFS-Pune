@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CarPhysics } from '../src/vehicle/physics.js';
 import { CARS } from '../src/vehicle/cars.js';
-import { revs } from '../src/vehicle/engine.js';
+import { revs, changeUp } from '../src/vehicle/engine.js';
 import { Colliders } from '../src/world/colliders.js';
 import { Spine, HALF } from '../src/world/spine.js';
 const I = (o) => ({ throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, ...o });
@@ -235,4 +235,150 @@ test('no building stands on the carriageway', () => {
       w.query(p.x, p.z, 1, (a, b, c, o) => bad.add(o.tag));
     }
   assert.deepEqual([...bad], []);
+});
+// The manual gearbox: the same in both ways of driving. `press` is a gear up (1) or down (-1), once, in the picture in which it is pressed
+const BOTH = ['arcade', 'real'].flatMap((mode) => CARS.map((info) => [mode, info])),
+  manual = (mode, info, kmh = 0, gear = 1, more = {}) => {
+    const c = new CarPhysics(info.spec, { mode, tune: { ...info.tune, ...more, gearbox: 'manual' } });
+    c.gear = gear;
+    c.vx = c.vf = kmh / 3.6;
+    c.model.start(c);
+    return c;
+  },
+  press = (c, shift, o = {}, w) => c.update(1 / 60, I({ ...o, shift }), w);
+test('manual: one gear for each press, a press during a change waits, and nothing changes by itself', () => {
+  for (const [mode, info] of BOTH) {
+    const name = `${info.id} ${mode}`,
+      c = manual(mode, info, 100, 3),
+      top = c.k.gears.length;
+    run(c, 0.5, I({ throttle: 0.5 }));
+    assert.equal(c.gear, 3, name);
+    press(c, 1, { throttle: 0.5 });
+    assert.equal(c.gear, 4, name);
+    run(c, 1, I({ throttle: 0.5 }));
+    assert.equal(c.gear, 4, name + ' one press, one gear');
+    // two quick ones: the second goes in when the first is through
+    press(c, -1);
+    press(c, 1);
+    assert.equal(c.gear, 3, name);
+    run(c, 0.3, I());
+    assert.equal(c.gear, 4, name + ' forgets a press');
+    // the lever ends at the ends
+    for (let i = 0; i < 9; i++) press(c, 1);
+    run(c, 2, I());
+    assert.equal(c.gear, top, name);
+    press(c, -1);
+    assert.equal(c.gear, top - 1, name + ' must not first undo presses that did nothing');
+    // it stays through brakes, standing, reverse and driving off, until the car is put back on the road
+    run(c, 12, I({ brake: 1 }));
+    assert.ok(c.vf < -1, name + ' reverses');
+    assert.equal(c.gear, top - 1, name);
+    run(c, 5, I({ throttle: 1 }));
+    assert.ok(c.vf > 1, `${name} drives off again: ${c.vf}`);
+    assert.equal(c.gear, top - 1, name);
+    press(c, 0);
+    c.reset(0, 0, 0);
+    assert.equal(c.gear, 1, name);
+  }
+});
+test('manual: the pictures in a second do not matter to a press', () => {
+  for (const hz of [30, 60, 120]) {
+    const c = manual('arcade', CARS[0], 80, 3);
+    c.update(1 / hz, I({ shift: 1 }));
+    for (let i = 0; i < hz; i++) c.update(1 / hz, I({ shift: 0 }));
+    assert.equal(c.gear, 4, `${hz} pictures`);
+  }
+});
+test('manual: a gear that would turn the engine too fast stays out, and says so for a moment', () => {
+  for (const [mode, info] of BOTH) {
+    const c = manual(mode, info, 120, 4);
+    c.gear = 3;
+    press(c, -1, { throttle: 0.5 });
+    assert.ok(c.gear === 3 && c.refused > 0.4 && c.refused <= 0.5, `${info.id} ${mode}: ${c.gear} ${c.refused}`);
+    run(c, 0.6, I({ throttle: 0.5 }));
+    assert.ok(c.refused === 0 && c.gear === 3);
+    run(c, 8, (t, q) => I({ brake: q.kmh > 70 ? 1 : 0 }));
+    press(c, -1);
+    assert.ok(c.gear === 2 && c.refused === 0, `${info.id} ${mode}: slower, it goes in`);
+  }
+});
+test('manual: at the red line the engine holds, with nitrous too, and the light says when to change up', () => {
+  for (const [mode, info] of BOTH)
+    for (const g of [1, 2, 3]) {
+      const name = `${info.id} ${mode} in gear ${g}`,
+        c = manual(mode, info, 20 * g, g);
+      let lit = 0;
+      run(c, 25, (t, q) => {
+        if (!lit && changeUp(q)) lit = revs(q, q.vf);
+        return I({ throttle: 1 });
+      });
+      const v = c.kmh;
+      assert.ok(c.gear === g && lit > 6500 && lit < 7600, `${name}: the light came at ${lit}`);
+      // held, and heard: the sound cuts in at 1.005 of the red line
+      assert.ok(revs(c, c.vf) < c.k.redline * 1.02 && c.rpm > c.k.redline * 1.005, `${name}: ${c.rpm}`);
+      run(c, 3, I({ throttle: 1, nitro: 1 }));
+      assert.ok(c.nitro < 0.5 && c.kmh < v + 1.5, `${name}: nitrous pushed it from ${v} to ${c.kmh}`);
+      press(c, 1, { throttle: 1 });
+      run(c, 2, I({ throttle: 1 }));
+      assert.ok(c.kmh > v + 3 && !(g === 1 && c.gear === 1), `${name}: pulls on in the next`);
+    }
+});
+test('manual: too high a gear is lazy, a low one brakes', () => {
+  for (const [mode, info] of BOTH) {
+    const name = `${info.id} ${mode}`,
+      go = [1, 2, 3, 4, 5].map((g) => run(manual(mode, info, 0, g), 3, I({ throttle: 1 })).kmh),
+      lift = [2, 3, 4, 5].map((g) => 60 - run(manual(mode, info, 60, g), 1, I()).kmh);
+    for (let i = 1; i < go.length; i++) assert.ok(go[i] < go[i - 1], `${name} drives off: ${go}`);
+    assert.ok(go[4] > 3 && go[4] < go[0] / 3, `${name} drives off: ${go}`);
+    for (let i = 1; i < lift.length; i++) assert.ok(lift[i] < lift[i - 1], `${name} lifts off: ${lift}`);
+    assert.ok(lift[0] > lift[3] * 1.8, `${name} lifts off: ${lift}`);
+  }
+});
+test('manual: changes up in the middle of a drift', () => {
+  for (const [mode, info] of BOTH) {
+    const c = manual(mode, info, 70, 2, { traction: 'off', stability: 'off' });
+    run(c, 0.9, (t) => I({ steer: 0.8, throttle: 1, handbrake: t < 0.4 ? 1 : 0 }));
+    assert.ok(Math.abs(c.driftAngle) > 0.2, `${info.id} ${mode}: ${c.driftAngle}`);
+    press(c, 1, { steer: 0.5, throttle: 1 });
+    assert.equal(c.gear, 3);
+    run(c, 0.2, I({ steer: 0.5, throttle: 1 }));
+    assert.ok(Math.abs(c.driftAngle) > 0.15, `${info.id} ${mode} loses the drift: ${c.driftAngle}`);
+  }
+});
+test('manual: another way to drive keeps the gear, if it is there and the engine can take it', () => {
+  const [gt, dak] = CARS,
+    c = manual('arcade', dak, 90, 6),
+    tune = { gearbox: 'manual' };
+  c.setup(dak.spec, { mode: 'real', tune });
+  assert.equal(c.gear, 5);
+  c.gear = 3;
+  c.setup(gt.spec, { mode: 'real', tune: { ...tune, balance: 2 } });
+  assert.equal(c.gear, 3);
+  c.gear = 1;
+  c.setup(gt.spec, { mode: 'arcade', tune });
+  assert.ok(c.gear === 2 && revs(c, c.vf) <= c.k.redline, `${c.gear}`);
+});
+// Seconds to 100 and 200. By hand: `wait` seconds after the light comes on
+const sprint = (mode, info, gearbox, wait) => {
+  const c = new CarPhysics(info.spec, { mode, tune: { ...info.tune, gearbox } }),
+    out = [];
+  let on = 0;
+  for (let t = 1 / 60; t < 60 && out.length < 2; t += 1 / 60) {
+    on = changeUp(c) && c.shift === 0 ? on + 1 / 60 : 0;
+    press(c, gearbox === 'manual' && on > wait ? 1 : 0, { throttle: 1 });
+    if (c.kmh >= [100, 200][out.length]) out.push(t);
+  }
+  return out;
+};
+test('manual: whoever changes well is a little faster than the automatic, and whoever sleeps is not', () => {
+  for (const [mode, info] of BOTH) {
+    const a = sprint(mode, info, 'auto'),
+      good = sprint(mode, info, 'manual', 0.2),
+      late = sprint(mode, info, 'manual', 1.5),
+      say = (l) => l.map((v) => v.toFixed(2)).join(' and ');
+    console.log(`  ${info.id} ${mode}: automatic ${say(a)} s, by hand ${say(good)} s, late ${say(late)} s`);
+    assert.ok(a[0] - good[0] > 0.03 && a[0] - good[0] < 0.5, `${info.id} ${mode} to 100`);
+    assert.ok(a[1] - good[1] > 0.2 && a[1] - good[1] < 1.3, `${info.id} ${mode} to 200`);
+    assert.ok(late[0] > good[0], `${info.id} ${mode} sleeping`);
+  }
 });

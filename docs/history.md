@@ -114,3 +114,17 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - A stab at the brake of up to 0.36 s must not change down, as it starts a drift in arcade. And whoever gets back on the accelerator in a bend now still has the low gear, so the Dakkhan swings its tail a little sooner.
   - The test that drives round FC and JM Road for five minutes failed with it, but not because of it: in 5 of 24 different traffics with the old gearbox and 10 of 24 with the new one, two vehicles wedge into each other in a queue or at a junction. The one traffic the test used had been a lucky one. It has its own card, #34.
 - **The wheels of the Sahyadri point straight ahead** (23 Dec 2026, user's report: "front wheels are oblique/rotate around wrong axis"; #35). The free model was posed with its front wheels steered by 30° and rolled a little, and that is baked into its wheels. The game steered and rolled them on top of it, so they wobbled. `straighten` in `src/vehicle/car.js` now takes that out when the car is built: a front wheel took up 0.60 m to the side before and 0.29 m now, like a rear one. The brake calipers stood wherever the wheels had rolled to; they are behind the front axle and ahead of the rear one now. The Dakkhan, which is our own model, was right already and has not changed.
+- **Changing gear by hand** (23 Dec 2026, user's request: "manual transmission support"; #31). A choice for each car under Handling, in both ways of driving; the automatic stays the default and drives exactly as before (144,000 pictures with random pedals, old code against new, identical).
+  - R1 and L1 on the controller, E and Q on the keyboard, two small buttons beside the left thumb on a touch screen. With the automatic, L1 still looks back and R1 is still a handbrake. No clutch and no stalling, and reverse is still the brake held down. The gear number turns red when it is time to change up, and flashes amber when a lower gear would over-rev the engine and stays out.
+  - Seconds to 100 and 200 km/h, automatic against by hand with the change 0.2 s after the light:
+
+    | | automatic | by hand |
+    | --- | --- | --- |
+    | Sahyadri, arcade | 3.58, 13.57 | 3.53, 13.08 |
+    | Sahyadri, realistic | 4.70, 16.98 | 4.52, 16.53 |
+    | Dakkhan, arcade | 4.50, 24.42 | 4.33, 23.32 |
+    | Dakkhan, realistic | 7.45, 28.22 | 7.13, 27.28 |
+
+  - The automatic changes up long before the red line, so whoever held each gear up to it was up to 6 s faster to 200. By hand the engine therefore loses up to 18 % of its pull past the point where the automatic would change, but not in top gear, or the top speeds would differ.
+  - In arcade, nitrous used to push through the limiter. By hand the limiter holds it, except in top gear.
+  - Not looked at on the phone yet: whether the two buttons are in reach, and the light on the small dial.

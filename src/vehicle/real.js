@@ -2,7 +2,7 @@
 // follows it a little later: that delay is what makes the weight felt. The helpers (ABS, traction and stability control) work out what a tyre can take, so they
 // hold it there instead of hunting around it. The hands are filtered, so that a thumb or a key can drive.
 // Wheels in the order front left, front right, rear left, rear right.
-import { G, RPM, clamp, lerp, torque, revs, gearbox, settle } from './engine.js';
+import { G, RPM, clamp, lerp, torque, revs, gearbox, limiter, breath, keep, settle } from './engine.js';
 // What the cars are like in this mode, over what stands in cars.js for the arcade one. Masses in kg, lengths in metres, forces in N.
 const SHEET = {
   any: {
@@ -115,6 +115,7 @@ export function start(car) {
     load: [0, 0, 0, 0],
     slip: [0, 0, 0, 0],
   };
+  if (car.manual) return keep(car);
   car.gear = 1;
   while (car.gear < k.gears.length && revs(car, Math.abs(car.vf)) > k.shiftHigh * 0.75) car.gear++;
 }
@@ -183,8 +184,9 @@ export function step(car, dt, input) {
     wheels = (((w[0] + w[1]) * (1 - k.rear) + (w[2] + w[3]) * k.rear) / 2) * R,
     ratio = k.gears[car.gear - 1] * k.final,
     turning = Math.max(0, wheels / R) * RPM * ratio,
-    // the clutch slips until the wheels have caught up with the engine
-    launch = lerp(k.idle, 4200, input.throttle),
+    // the clutch slips until the wheels have caught up with the engine. Who drives off in a high gear by hand gets few revs, and a lazy engine
+    slips = car.manual ? lerp(k.idle, 4200, (k.gears[car.gear - 1] / k.gears[0]) ** 2) : 4200,
+    launch = lerp(k.idle, slips, input.throttle),
     slipping = turning < launch;
   q.grab = car.shift > 0 ? 0 : Math.min(1, q.grab + dt * 9);
   const heard = Math.max(car.shift > 0 ? car.rpm : 0, turning, slipping ? launch : 0);
@@ -202,9 +204,10 @@ export function step(car, dt, input) {
     Math.max(v, Math.min(wheels, v * 1.3 + 2)),
     input.brake > 0.1 || hb || Math.abs(beta) > 0.14 || car.wheelspin > 0.15,
   );
-  const cut = clamp((k.redline * 1.01 - turning) / (k.redline * 0.03), 0, 1),
+  const cut = car.manual ? limiter(car, turning) : clamp((k.redline * 1.01 - turning) / (k.redline * 0.03), 0, 1),
     throttle = input.throttle * (1 - q.esc);
   let engine = k.peakTorque * torque(Math.max(turning, launch)) * throttle * cut * ratio * 0.88;
+  if (car.manual) engine *= breath(car, Math.max(turning, launch));
   // Off the throttle the engine holds the car back, less so on the brakes, when the clutch opens.
   if (turning > k.idle)
     engine -=
