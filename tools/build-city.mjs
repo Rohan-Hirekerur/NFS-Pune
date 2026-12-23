@@ -127,6 +127,10 @@ const HM = fs.existsSync(raw(`${A.raw.heights}.bin`))
   HG = HM && f32(`${A.raw.heights}.bin`),
   HN = HM && HM.w * HM.h,
   toUtm = proj4('EPSG:4326', `+proj=utm +zone=${(HM?.epsg ?? 32643) % 100} +datum=WGS84 +units=m`);
+if (!HM)
+  console.warn(
+    `No building heights at ${A.raw.heights}.bin: the floors of nearly every house are guessed, and the map will differ.`,
+  );
 function sampleHeight(x, z) {
   if (!HM) return null;
   const [e, n] = toUtm.forward(toLL(x, z)),
@@ -294,6 +298,7 @@ const SITES = [
   LAND = A.special.kinds.map(([re, k]) => [new RegExp(re, 'i'), k]); // hand-made places are kept in world positions, whichever area they are in
 // Landmarks are modelled by hand, so the plain buildings standing in their place are left out, and nothing grows or parks inside them
 const ROOM = { temple: 9, cave: 9, tukaram: 7, postoffice: 10, shrine: 6 },
+  roomFor = (s) => s.r ?? ROOM[s.k], // a site in area.json brings its own radius
   two = (p) => Array.from({ length: p.length / 2 }, (_, i) => [p[i * 2], p[i * 2 + 1]]),
   toLine = (x, z, p) => {
     let d = 1e9;
@@ -312,7 +317,7 @@ const CLEAR = A.clear,
 const inSite = (x, z, pad = 0) =>
   SITES.some(
     (s) =>
-      (ROOM[s.k] && Math.hypot(x - s.x, z - s.z) < ROOM[s.k] + pad) ||
+      (roomFor(s) && Math.hypot(x - s.x, z - s.z) < roomFor(s) + pad) ||
       (s.k === 'busstand' && inside(two(s.p), x, z)) ||
       (s.k === 'station' &&
         (() => {
@@ -1117,7 +1122,7 @@ for (const { keep = [], ...l } of A.landmarks) {
   landmarks.push(l);
   for (const q of keep) take(...q);
 }
-// pillars of a metro line found in the map stand beside the tarmac, never on it
+// pillars of a metro line found in the map stand beside the tarmac, never on it. Where the two halves of the road are drawn too close for a divider, they stand on the footpath, up to 10 m beside the track, and the model gives them an arm.
 for (const q of LINE.sites)
   if (q.pier)
     q.pier = q.pier
@@ -1128,7 +1133,7 @@ for (const q of LINE.sites)
               (k) => ![2, 3].includes(at(u + Math.cos(k * 1.047) * r, v + Math.sin(k * 1.047) * r)),
             ),
           );
-        for (let d = 0; d <= 4; d += 0.5)
+        for (let d = 0; d <= 10; d += 0.5)
           for (const [l, a] of [
             [d, 0],
             [-d, 0],
@@ -1173,7 +1178,7 @@ for (const q of SITES) {
     { ...o } = q;
   if (i < 0) landmarks.push(o);
   else landmarks[i] = { ...landmarks[i], ...o };
-  if (ROOM[q.k]) take(q.x, q.z, ROOM[q.k]);
+  if (roomFor(q)) take(q.x, q.z, roomFor(q));
   if (['chowk', 'deccansign', 'jmgate', 'statue'].includes(q.k)) take(q.x, q.z, 3.4);
   for (const [x, z] of q.pier ?? []) take(x, z, q.k === 'metro' ? 2.2 : 0.8);
   if (q.k === 'busstand') {
@@ -1403,6 +1408,7 @@ const tree = (x, z, kind, r = 2.6) => {
   tileOf(x, z).tree.push([x, z, kind, rnd()]);
   return true;
 };
+for (const [x, z] of A.trees) tree(x, z, 0, 1.5);
 for (const e of nodesT)
   if (e.tags.natural === 'tree') {
     let [x, z] = nodes.get(e.id);

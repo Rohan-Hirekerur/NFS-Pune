@@ -432,8 +432,8 @@ export class Fr {
     }
     return this;
   }
-  // letters baked from real type; size = em in metres; R bends the line round a circle whose centre is (u, v)
-  txt(key, u, v, w, size, t, { al = 0, R = 0, fit } = {}) {
+  // letters baked from real type; size = em in metres; R bends the line round a circle whose centre is (u, v), tilt turns it (radians)
+  txt(key, u, v, w, size, t, { al = 0, R = 0, fit, tilt = 0 } = {}) {
     const L = letters(key);
     if (!L) return 0;
     let k = size / 200;
@@ -442,6 +442,7 @@ export class Fr {
       m = ([x, y]) => {
         const X = (x + x0) * k,
           Y = y * k;
+        if (tilt) return [u + X * Math.cos(tilt) - Y * Math.sin(tilt), v + X * Math.sin(tilt) + Y * Math.cos(tilt)];
         if (!R) return [u + X, v + Y];
         const a = X / R;
         return [u + Math.sin(a) * (R + Y), v + Math.cos(a) * (R + Y)];

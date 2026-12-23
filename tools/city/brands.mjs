@@ -3,13 +3,13 @@ import { STREET } from './street.mjs';
 // [pattern on the real name, category, Marathi line, English line, background, ink, logo, style]
 export const HEROES = [
   [/^Starbucks/i, 'cafe', 'स्टारपैसा कॉफी', 'STARPAISA COFFEE', '#0b5d3b', '#ffffff', 'star', 'sans'],
-  [/^Champion$/i, 'sports', 'चेक स्पोर्ट्स', 'CHECK SPORTS', '#0c0c0e', '#ffffff', 'check', 'italic'],
+  [/^Champion$|^Nike\b/i, 'sports', 'चेक स्पोर्ट्स', 'CHECK SPORTS', '#0c0c0e', '#ffffff', 'check', 'italic'],
   [/^Adidas/i, 'sports', 'आधीदास', 'aadhidas', '#f4f4f2', '#101010', 'bars', 'lower'],
   [/^McDonald/i, 'fastfood', 'मॅकधोंडूज', "McDhondu's", '#c8102e', '#ffc72c', 'ma', 'round'],
   [/^KFC/i, 'fastfood', 'पुणेकर फ्राईड चिकन', 'PFC', '#b3001b', '#ffffff', 'pagdi', 'heavy'],
   [/^Pizza Hut/i, 'fastfood', 'पिझ्झा वाडा', 'PIZZA WADA', '#b5121b', '#ffffff', 'wada', 'round'],
   [/^Subway/i, 'fastfood', 'भुयारी मार्ग', 'BHUYARI MARG', '#0b7a3e', '#ffd21a', 'arrows', 'italic'],
-  [/^Cafe Coffee Day/i, 'cafe', 'कॅफे कॉफी दिवस', 'Café Coffee Divas', '#6d1f2b', '#ffffff', 'cup', 'round'],
+  [/^Caf[eé] Coffee Day/i, 'cafe', 'कॅफे कॉफी दिवस', 'Café Coffee Divas', '#6d1f2b', '#ffffff', 'cup', 'round'],
   [/^Haldiram/i, 'sweets', 'हळदीकुंकूज', "HALDIKUNKU'S", '#d2122e', '#ffe14d', 'kunku', 'serif'],
   [/^Blue Tokai/i, 'cafe', 'निळी टोपी कॉफी', 'BLUE TOPI COFFEE', '#eef3f6', '#12507b', 'topi', 'sans'],
   [/^Mad Over/i, 'bakery', 'वडा वेडे', 'MAD OVER VADA', '#ff5a9d', '#ffffff', 'ring', 'round'],
@@ -289,6 +289,20 @@ export const KIND = {
   bar: 'restaurant',
   place_of_worship: 'temple',
   sports: 'clothes',
+  watches: 'jewel',
+  gift: 'books',
+  dairy: 'sweets',
+  general: 'grocery',
+  doityourself: 'hardware',
+  laundry: 'laundry',
+  veterinary: 'clinic',
+  car: 'bikes',
+  car_repair: 'bikes',
+  car_wash: 'bikes',
+  motorcycle: 'bikes',
+  bicycle: 'bikes',
+  bicycle_rental: 'bikes',
+  bicycle_repair_station: 'bikes',
 };
 export const isHero = (name) => HEROES.some(([re]) => re.test(name ?? ''));
 export function signFor(name, kind, r, list = SIGNS) {
@@ -296,7 +310,10 @@ export function signFor(name, kind, r, list = SIGNS) {
   if (h >= 0 && list[h] === SIGNS[h]) return h; // unless the area has put another board in its place
   const cat = KIND[kind] ?? 'office',
     pool = list.map((s, i) => [s, i]).filter(([s]) => s.generic && s.cat === cat);
-  return pool[Math.floor(r * pool.length)][1];
+  // banks and garages have no general boards: one whose name says nothing gets the last twin of its kind, which stands for all the small ones
+  return pool.length
+    ? pool[Math.floor(r * pool.length)][1]
+    : list.findLastIndex((s, i) => i < HEROES.length && s.cat === cat && s === SIGNS[i]);
 }
 // what fills a shopfront that has no entry in the map, by kind of street
 const MIX = {

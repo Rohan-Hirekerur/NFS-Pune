@@ -329,8 +329,8 @@ export function review(o) {
       lost.length > 4 ? 5 : 2,
       'metro',
       `The metro line was built from the map: ${plural(LINE.sites.filter((s) => s.k === 'metro').length, 'piece')} and ${plural(LINE.sites.filter((s) => s.k === 'station').length, 'station')}`,
-      `${lost.length ? `${plural(lost.length, 'pillar')} had no room beside the tarmac and ${lost.length === 1 ? 'is' : 'are'} missing. ` : ''}${found.some((f) => f.k === 'legs') ? 'One station has legs standing on the road. ' : ''}All stations look like Deccan Gymkhana, with the pagdi roof. The entrances and lifts are missing.`,
-      'Compare with photos. A plain station roof would be a new kind next to `station` in tools/landmarks/parts/d.js.',
+      `${lost.length ? `${plural(lost.length, 'pillar')} had no room beside the tarmac and ${lost.length === 1 ? 'is' : 'are'} missing. ` : ''}${found.some((f) => f.k === 'legs') ? 'One station has legs standing on the road. ' : ''}The stations have the usual blue-green shell, without what is special about each. ${A.landmarks.some((l) => l.k === 'metrogate') ? '' : 'The street entrances are missing. '}The lifts are missing.`,
+      'Compare with photos. Entrances are placed with `metrogate` under `landmarks` in area.json: n is the Marathi name of the station, h the way out to the street, side where the road runs (1 right, -1 left).',
       lost[0] ? [lost[0].x, lost[0].z] : [LINE.sites[0].x, LINE.sites[0].z],
     );
   }

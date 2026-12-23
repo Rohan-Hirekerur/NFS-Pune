@@ -5,6 +5,7 @@ import { writeTodo, readTodo } from '../tools/area/todo.mjs';
 import { bridges, naming, roadNames, publicPlaces } from '../tools/area/auto.mjs';
 import { keyPlaces } from '../tools/area/known.mjs';
 import { s2token } from '../tools/area/sources.mjs';
+import { KIND, SIGNS, signFor } from '../tools/city/brands.mjs';
 import { readArea, toLL, toXZ } from '../tools/area/world.mjs';
 const area = { km: 1, buildings: 2, shops: 1, signals: 0, streets: 2, marathi: 1, boards: 1, public: 0 },
   F = (id, what, fix = 'Do this.') => ({ id, part: 'roads', weight: 1, what, now: 'As it is.', fix, at: [10, 20] }),
@@ -134,4 +135,13 @@ test('the tools know no area by name: what is special about one belongs in its a
       .toLowerCase();
     for (const n of names) assert.ok(!t.includes(n), `${f} mentions ${n}`);
   }
+});
+
+test('every kind of shop on a map gets a board, also under a name that nobody knows', () => {
+  for (const [kind, cat] of Object.entries({ ...KIND, unheardof: 'office' }))
+    for (const r of [0, 0.5, 0.999]) {
+      const s = SIGNS[signFor('Dharampeth Mahila Multistate', kind, r)];
+      assert.equal(s?.cat, cat, `${kind} hangs up ${s?.en}`);
+    }
+  assert.equal(SIGNS[signFor('Coop Society', 'bank', 0.3)].en, 'MUTHA CO-OP BANK LTD.');
 });

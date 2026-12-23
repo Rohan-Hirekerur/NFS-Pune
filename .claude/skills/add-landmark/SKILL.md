@@ -10,6 +10,7 @@ argument-hint: "[place]"
 2. **Where it stands:** the footprint in the map data gives position, size and direction. Keep the way number as a comment beside the position, as in `tools/landmarks/parts/sites_hand.js`.
 3. **Model it** in `tools/landmarks/parts/`. `npm run code -- landmarks/parts` lists what is there; start from the most similar one and use the helpers in `a.js`. Everything is written as seen from the front: u to the right, v up, w towards you. Glowing colours come from `lit`. Add the function to `KINDS` in `d.js`.
    - Lettering: a line in `tools/landmarks/texts.json`, then `node tools/landmarks/letters.mjs`. Marathi first, with the real name.
+   - A figure is sculpted as a distance field, as in `tools/landmarks/karve.mjs`, and packed by `sculpt.mjs` there. Glasses, sticks and buttons are added in the part file. The pose decides whether people recognise it: elbows, hands, head.
    - Spend detail on what is seen from a car at night: silhouette, lit windows, lettering, entrance.
 4. **Place it:** `sites_hand.js` for today's map, `sites` in `area.json` for another area. `h` is the way the front faces.
 5. **Build:** `node tools/landmarks/build.mjs`, then `npm run map`, which keeps houses and trees off the spot.

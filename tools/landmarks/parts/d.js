@@ -95,7 +95,9 @@ function metro(g, l, ctx) {
     const y0 = ctx.y(x, z),
       y1 = deckY(ctx, x, z) - 2.1,
       f = new Fr(g, x, y0, z, Math.atan2(q.tz, q.tx), ctx.rnd),
-      h = y1 - y0;
+      h = y1 - y0,
+      // where the map leaves no room for a divider, the pillar stands on the footpath and an arm reaches under the track
+      off = l.auto && q.e > 2.2 ? (q.x - x) * f.U[0] + (q.z - z) * f.U[1] : 0;
     f.lathe(
       0,
       0,
@@ -108,9 +110,24 @@ function metro(g, l, ctx) {
       12,
       [BLACK, C, C],
     );
-    f.q([-1, h - 2.2, 0.95], [1, h - 2.2, 0.95], [2.1, h, 0.95], [-2.1, h, 0.95], C);
-    f.q([1, h - 2.2, -0.95], [-1, h - 2.2, -0.95], [-2.1, h, -0.95], [2.1, h, -0.95], C);
-    for (const s of [-1, 1]) {
+    if (off) {
+      const s = Math.sign(off),
+        ends = [
+          [-s * 1.1, 2.3],
+          [off + s * 1.9, 1],
+        ].sort((a, b) => a[0] - b[0]),
+        [[u0, d0], [u1, d1]] = ends;
+      f.q([u0, h - d0, 0.95], [u1, h - d1, 0.95], [u1, h, 0.95], [u0, h, 0.95], C);
+      f.q([u1, h - d1, -0.95], [u0, h - d0, -0.95], [u0, h, -0.95], [u1, h, -0.95], C);
+      f.q([u0, h - d0, -0.95], [u0, h - d0, 0.95], [u0, h, 0.95], [u0, h, -0.95], C);
+      f.q([u1, h - d1, 0.95], [u1, h - d1, -0.95], [u1, h, -0.95], [u1, h, 0.95], C);
+      f.q([u0, h - d0, -0.95], [u1, h - d1, -0.95], [u1, h - d1, 0.95], [u0, h - d0, 0.95], mul(C, 0.7));
+      f.q([u0, h, 0.95], [u1, h, 0.95], [u1, h, -0.95], [u0, h, -0.95], C);
+    } else {
+      f.q([-1, h - 2.2, 0.95], [1, h - 2.2, 0.95], [2.1, h, 0.95], [-2.1, h, 0.95], C);
+      f.q([1, h - 2.2, -0.95], [-1, h - 2.2, -0.95], [-2.1, h, -0.95], [2.1, h, -0.95], C);
+    }
+    for (const s of off ? [] : [-1, 1]) {
       const a = [
         [s * 1, h - 2.2, 0.95],
         [s * 1, h - 2.2, -0.95],
@@ -121,20 +138,20 @@ function metro(g, l, ctx) {
     }
     f.tube(
       [
-        [-4.2, h + 2.4, 0, 0.09],
-        [-4.2, h + 8.2, 0, 0.08],
-        [-3.6, h + 8.9, 0, 0.06],
-        [-1.9, h + 9, 0, 0.05],
+        [off - 4.2, h + 2.4, 0, 0.09],
+        [off - 4.2, h + 8.2, 0, 0.08],
+        [off - 3.6, h + 8.9, 0, 0.06],
+        [off - 1.9, h + 9, 0, 0.05],
       ],
       5,
       STEEL,
     );
     f.tube(
       [
-        [4.2, h + 2.4, 0, 0.09],
-        [4.2, h + 8.2, 0, 0.08],
-        [3.6, h + 8.9, 0, 0.06],
-        [1.9, h + 9, 0, 0.05],
+        [off + 4.2, h + 2.4, 0, 0.09],
+        [off + 4.2, h + 8.2, 0, 0.08],
+        [off + 3.6, h + 8.9, 0, 0.06],
+        [off + 1.9, h + 9, 0, 0.05],
       ],
       5,
       STEEL,
@@ -152,6 +169,7 @@ function metro(g, l, ctx) {
     );
 }
 function station(g, l, ctx) {
+  if (l.auto) return stationPlain(g, l, ctx); // built from map data: the usual roof, in h.js
   // silver tube with the scarlet Mavala pagdi wrapped round its middle; l.h along the track, l.n = letters
   const d = deckY(ctx, l.x, l.z),
     F = new Fr(g, l.x, d, l.z, l.h - PI / 2, ctx.rnd),
@@ -1081,6 +1099,11 @@ const KINDS = {
   hklane,
   garware,
   naav,
+  natyagruha,
+  kstand,
+  karve,
+  metrogate,
+  mrutyunjay,
 };
 // the list below is the last word on where a landmark stands, so a correction here works before the map is built again
 export const LANDMARKS = Object.fromEntries(

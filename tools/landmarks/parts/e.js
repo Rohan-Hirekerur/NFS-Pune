@@ -1,15 +1,12 @@
-// ===== statue mesh: sculpted as a distance field offline, 1.65k vertices, front = +w =====
-let statueCache = null;
-function statueMesh() {
-  if (statueCache) return statueCache;
-  const B = Uint8Array.from(atob(STATUE), (c) => c.charCodeAt(0)),
+// ===== figures sculpted as distance fields offline (statue.mjs, karve.mjs), about 1.7k vertices each, front = +w =====
+// packed by sculpt.mjs -> points and normals in metres, triangles
+function unpackFigure(data, S) {
+  const B = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
     D = new DataView(B.buffer),
     nv = D.getUint16(0, true),
     nt = D.getUint16(2, true),
-    S = 1.72,
     p = [],
     n = [],
-    r = [],
     ix = [];
   let o = 4;
   for (let i = 0; i < nv * 3; i++, o += 2) p.push(((D.getUint16(o, true) / 65535) * 2.8 - 0.7) * S);
@@ -28,7 +25,15 @@ function statueMesh() {
     if (d === 0) hw++;
     ix.push(v);
   }
-  for (let i = 0; i < nv; i++) r.push(p[i * 3 + 1] < 0.26 * S && p[i * 3] > 0.05 * S ? 1 : 0);
+  return { p, n, i: ix };
+}
+let statueCache = null;
+function statueMesh() {
+  if (statueCache) return statueCache;
+  const S = 1.72,
+    { p, n, i: ix } = unpackFigure(STATUE, S),
+    r = [];
+  for (let i = 0; i < p.length / 3; i++) r.push(p[i * 3 + 1] < 0.26 * S && p[i * 3] > 0.05 * S ? 1 : 0);
   const q = (l) => l.map((v) => v.map((k) => k * S));
   return (statueCache = {
     p,

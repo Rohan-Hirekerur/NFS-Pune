@@ -32,7 +32,7 @@ export async function paintArea(id, cfg, map) {
   const T = [];
   for (const p of cfg.public) if (p.mr) T.push([p.mr, p.mr, 'mukta', 1.7], [`${p.mr}E`, p.en, 'mukta', 1.9]);
   for (const l of map.landmarks)
-    if (l.k === 'station' && l.auto) T.push([l.n, l.n, 'mukta', 1.3], [`${l.n}E`, l.en.toUpperCase(), 'mukta', 1.4]);
+    if (l.k === 'station' && l.auto) T.push([l.n, l.n, 'mukta', 2.6], [`${l.n}E`, l.en.toUpperCase(), 'mukta', 2.6]);
   const L = path.join(D, 'letters.json'),
     K = path.join(D, 'letters.texts.json'),
     old = fs.existsSync(L) ? JSON.parse(fs.readFileSync(L)) : {},

@@ -18,6 +18,8 @@ let js = [
   R('d.js').trimEnd(),
   R('e.js').trimEnd(),
   R('f.js').trimEnd(),
+  R('g.js').trimEnd(),
+  R('h.js').trimEnd(),
   R('sites_head.js').trimEnd(),
   'export const SITES = [',
   hand.trimEnd(),
@@ -25,11 +27,12 @@ let js = [
   '];',
   R('tail.js').trimEnd(),
   '',
-  '// ===== baked data: lettering outlines (Mukta, Yatra One, Rozha One; units 1/200 em) and the statue =====',
+  '// ===== baked data: lettering outlines (Mukta, Yatra One, Rozha One; units 1/200 em) and the statues =====',
   'const LETTERS = {',
   ...Object.entries(J('letters.json')).map(([k, v]) => `  ${k}: '${v}',`),
   '};',
   `const STATUE = '${J('statue.json')}';`,
+  `const KARVE = '${J('karve.json')}';`,
   '',
 ].join('\n');
 const out = process.argv[2] ?? new URL('../../src/world/city/landmarks.js', import.meta.url);

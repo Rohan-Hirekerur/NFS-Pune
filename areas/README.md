@@ -79,11 +79,12 @@ Positions are in metres: x is east, z is south. Every link in `todo.md` shows th
 | `clear` | Spots to keep free: `["house", x, z, radius]`. Also `tree`, `lamp`, `wall`, `prop` |
 | `widths` | Width of a street: `{"Name": [half width, footpath, importance]}`. Importance runs from 0 (main road) to 3 (drive) |
 | `rises` | Raise or lower the ground, for flyovers. See Garware Bridge in `deccan` |
-| `landmarks`, `sites` | Places an existing model: `{"k": "shrine", "x": 0, "z": 0, "h": 0}`. `sites` also keeps houses and trees off the spot |
+| `landmarks`, `sites` | Places an existing model: `{"k": "shrine", "x": 0, "z": 0, "h": 0}`. `sites` also keeps houses and trees off the spot, as far as its `"r"` in metres; without it only the older small models do. For a large or long one, use `special.skip` for the building of the map and `clear` for the rest |
 | `special` | `skip`: map ids of buildings to leave out. `kinds`: buildings replaced by a model |
 | `find` | A model at a place found by its name on the map: `["name", "model", radius]` |
 | `shops` | Which mix of shops a street has: `{"Name": "fc"}`. Mixes: `fc`, `jm`, `mid`, `lane` |
 | `stalls`, `paved` | Clothes stalls along a street, paved forecourts |
 | `lanes` | Lanes for walking only: `{"p": [[x, z], [x, z]], "gate": "hklane", "stalls": true}`. `p` is the line on the map; the gates and stalls begin where the footpath of the street at each end stops |
 | `busStops`, `lamps`, `parking`, `props`, `crowds` | Single things placed by hand. Without `busStops` they come from the map |
+| `trees` | Trees planted by hand: `[[x, z], [x, z]]` |
 | `auto` | `false` only for `deccan`, which was worked out by hand |

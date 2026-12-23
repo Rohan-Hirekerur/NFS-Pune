@@ -33,6 +33,7 @@ const EMPTY = {
   busStops: null,
   parking: [],
   props: [],
+  trees: [],
   crowds: [],
 };
 export const areaFile = (id) => new URL(`areas/${id}/area.json`, ROOT),
