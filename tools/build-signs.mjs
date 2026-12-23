@@ -1634,9 +1634,9 @@ const B = [
           ) + tag(t, 621 + (i % 2) * 86, 47 + (i >> 1) * 78, 58, 22, '#fff', 'mukta8'),
       )
       .join(''),
-  // red with white raised letters, as over the real corner
+  // red with white raised letters, as over the real corner; without the pale wash, which turns it pink at night
   (s, w, h) =>
-    S.acp(w, h, s.bg, { seams: 3, wo: 0.35 }) +
+    S.acp(w, h, s.bg, { seams: 3, wash: 0 }) +
     L('est', 28, 26, 142, '#ffffff') +
     T(s.mr, [196, 20, 430, 100], { f: 'anek8', fx: channel('#ffffff', '#8a0d16', 7), a: 'l' }) +
     T(s.en, [198, 134, 250, 30], { f: 'raj', c: '#ffffff', a: 'l', ls: 0.08 }) +

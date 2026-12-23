@@ -15,7 +15,7 @@ export const HEROES = [
   [/^Mad Over/i, 'bakery', 'वडा वेडे', 'MAD OVER VADA', '#ff5a9d', '#ffffff', 'ring', 'round'],
   [/^Barbeque/i, 'restaurant', 'चुलीवर नेशन', 'CHULIVAR NATION', '#1a1512', '#ff7a1a', 'fire', 'heavy'],
   [/^Naturals/i, 'icecream', 'नैसर्गिक आईस्क्रीम', 'NAISARGIK', '#f7f3e6', '#2f7d32', 'leaf', 'serif'],
-  [/^Cafe Good Luck/i, 'irani', 'कॅफे फूडलक', 'CAFE FOODLUCK', '#e0212d', '#ffffff', 'est', 'serif'],
+  [/^Cafe Good Luck/i, 'irani', 'कॅफे फूडलक', 'CAFE FOODLUCK', '#cc0f1c', '#ffffff', 'est', 'serif'],
   [/^Vaishali/i, 'udupi', 'वैशाखी', 'VAISHAKHI', '#f4f4f0', '#1f6b45', 'lotus', 'serif'],
   [/^Roopali/i, 'udupi', 'रूपेरी', 'ROOPERI', '#f6f2ec', '#6e1f33', 'diya', 'serif'],
   [/^Wadeshwar/i, 'udupi', 'इडलीश्वर', 'IDLISHWAR', '#fbf8f2', '#f0801c', 'idli', 'heavy'],
