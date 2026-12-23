@@ -2,12 +2,14 @@
 import { Ground, buildTile, cityLights } from './tile.js';
 import { emitters } from './emitters.js';
 import { NEIGHBOUR, squareOf, bakeSquare, kerbs } from './grid.js';
+import { survey, within } from '../../game/survey.js';
 let parts = [], // those that give way to others first: { id, rank, map, bin, G, lights: square of the city -> the lamps that stand in it }
   queue = [],
   busy = false;
 const key = (i, j) => `${i},${j}`;
-function open({ id, rank, map, bin }) {
-  const G = new Ground(map, bin),
+function open({ id, rank, json, bin }) {
+  const map = JSON.parse(new TextDecoder().decode(json)),
+    G = new Ground(map, bin),
     lights = new Map();
   for (const l of cityLights(map, G)) {
     const k = key(...squareOf(l.x, l.z));
@@ -15,6 +17,13 @@ function open({ id, rank, map, bin }) {
     lights.get(k).push(l);
   }
   parts = [...parts.filter((p) => p.id !== id), { id, rank, map, bin, G, lights }].sort((a, b) => b.rank - a.rank);
+  // the page gets it without what stands on the squares and without the streets of the traffic, which are most of it
+  const { graph, tiles, ...rest } = map,
+    land = survey({ ...rest, graph }, bin);
+  return [
+    { map: { ...rest, tiles: tiles.map(({ i, j, x, z }) => ({ i, j, x, z })) }, land },
+    Object.values(land).flatMap((v) => (v.buffer ? [v.buffer] : [])),
+  ];
 }
 // what lies at a point, whichever part it belongs to
 const kind = (x, z) => {
@@ -30,7 +39,8 @@ const make = {
   // the houses, streets and everything else of one square of one part
   tile(id, k) {
     const { map, bin, G } = parts.find((p) => p.id === id),
-      t = buildTile(map, bin, map.tiles[k], G),
+      // where another part goes on, there is no barricade
+      t = buildTile(map, bin, map.tiles[k], G, (x, z) => parts.some((p) => p.id !== id && within(p.map.play, x, z))),
       buffers = t.meshes.flatMap((m) =>
         Object.values(m)
           .filter((v) => v?.buffer)
@@ -72,10 +82,10 @@ onmessage = ({ data }) => {
   if (data.open) {
     const from = performance.now();
     try {
-      open(data.open);
-      postMessage({ open: data.open.id, ms: performance.now() - from });
+      const [m, buffers] = open(data.open);
+      postMessage({ open: data.open.id, ...m, ms: performance.now() - from }, buffers);
     } catch (e) {
-      postMessage({ error: `${data.open.id} does not open: ${e.stack}` });
+      postMessage({ open: data.open.id, error: `${data.open.id} does not open: ${e.stack}` });
     }
   }
   if (data.close) {

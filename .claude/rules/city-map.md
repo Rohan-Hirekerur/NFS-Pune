@@ -16,6 +16,8 @@ paths:
 - **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `tools/landmarks/sites.json`, then run `node tools/landmarks/build.mjs`. A test fails when it is out of date.
 - **`public/areas/index.json` is generated** from `areas/*/area.json` and the built maps, by `npm run area` and `npm run map`. Start places and the names of areas are in `area.json`, not in the code.
 - **`public/areas/net.json` and `net.bin` are generated** by the same commands (`tools/area/join.mjs`): the streets of the whole city for the traffic. A change of `Net` in `src/game/city.js` needs them made again; a test fails otherwise.
+- **The older part of the city never gives way** (`joins` in `area.json`, "Areas that touch" in `areas/README.md`). Its strip of 85 m beyond the barricades is finished and becomes drivable; the newer map says `NEIGHBOUR` there. Build the older one first: the newer one reads its `seam.json`.
+- **The edge of the ground is cut exactly on the line 85 m outside `play`,** so that a later map can begin there without a gap. Deccan's and Kothrud's maps changed for this once, on purpose (23 Dec 2026).
 - **Every part of the city counts its own streets and names.** Compare names by their text and roads by area and number, never by number alone (`src/game/town.js`).
 - **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
 - **Shop boards chosen by hand** are in `areas/<id>/shops.json`, laid over what the script dealt out. They change names, never where shops are. Dealing shops out differently in `tools/build-city.mjs` moves trees, people and parked scooters too, because everything draws on one row of random numbers.

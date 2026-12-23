@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { writeTodo, readTodo } from '../tools/area/todo.mjs';
-import { bridges, naming, roadNames, publicPlaces, profile, RAIL } from '../tools/area/auto.mjs';
+import { bridges, naming, roadNames, publicPlaces, metro, profile, RAIL } from '../tools/area/auto.mjs';
 import { Ground } from '../src/world/city/tile.js';
 import { keyPlaces } from '../tools/area/known.mjs';
 import { s2token } from '../tools/area/sources.mjs';
@@ -158,6 +158,25 @@ test('a metro track keeps its height over hills, lies level in a station and nev
   assert.ok(Math.min(...over) > RAIL.track - 0.6, `as low as ${Math.min(...over)}`);
   for (const i of hall) assert.ok(over[i] > RAIL.station - 0.01 && Math.abs(top[i] - top[hall[0]]) < 0.02);
   for (let i = 1; i < top.length; i++) assert.ok(Math.abs(top[i] - top[i - 1]) / step < RAIL.slope + 0.005);
+});
+test('a track goes on where the one of an older part ends, at its height', () => {
+  const line = Array.from({ length: 60 }, (_, i) => [i * 13.5, 0]),
+    top = profile(line, [400], () => 0, [[0, 10.8]]);
+  assert.ok(Math.abs(top[0] - 10.8) < 1e-9 && top[25] === profile(line, [400], () => 0)[25]);
+  for (let i = 1; i < top.length; i++) assert.ok(Math.abs(top[i] - top[i - 1]) / 13.5 < RAIL.slope + 0.005);
+  // two tracks on the map, 5 m apart. The older part has built up to x = 200
+  const nodes = new Map(),
+    ways = [-2.5, 2.5].map((z, k) => ({
+      tags: { railway: 'subway', bridge: 'yes' },
+      nodes: Array.from({ length: 41 }, (_, i) => {
+        nodes.set(k * 100 + i, [i * 20, z]);
+        return k * 100 + i;
+      }),
+    })),
+    old = { lines: [[[0, 0], [200, 0]]], ends: [[0, 0, 11], [200, 0, 11]], stations: [] }, // prettier-ignore
+    { sites } = metro(ways, [], nodes, [], (x) => x > 190, () => 0, old); // prettier-ignore
+  assert.deepEqual([sites[0].p.slice(0, 2), sites[0].top[0]], [[200, 0], 11]);
+  assert.ok(sites[0].p[2] > 204 && sites.every((s) => s.p.every((v, i) => i % 2 || v >= 200)));
 });
 test('a bus fits under every metro station that was built from the map', () => {
   for (const { id, map } of JSON.parse(fs.readFileSync(new URL('../public/areas/index.json', import.meta.url)))) {

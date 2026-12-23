@@ -1,4 +1,4 @@
-// The parts of the city: finished ones, and first drafts that are still being worked on. Only one of them is loaded at a time.
+// The parts of the city: finished ones, and first drafts that are still being worked on. The ones around the car are open at the same time (src/game/around.js).
 import { garage } from './keep.js';
 // ?area= in the address wins, then the one the player was in last. The first in the list is finished, and the game starts there.
 export const choose = (areas, ...wanted) => {

@@ -119,7 +119,6 @@ export class Atlas {
   // The car has come to another part of the city
   settle(here) {
     this.here = here;
-    this.V.words = null;
   }
   // mode: 'home' or 'pause'. chosen: the place the car already waits at
   enter({ mode, chosen }) {
@@ -190,7 +189,7 @@ export class Atlas {
             x: p.x,
             z: p.z,
             h: p.h,
-            area: this.here,
+            area: this.ground.part(p.x, p.z).area,
           },
           false,
         );
@@ -451,7 +450,7 @@ export class Atlas {
     g.fillStyle = '#070a10';
     g.fillRect(0, 0, V.W, V.H);
     g.setTransform(d * s, 0, 0, d * s, d * X(0), d * Y(0));
-    C.roads(g, 1 / s, C.all);
+    C.roads(g, 1 / s);
     this.drawSky();
     g = V.ink;
     g.setTransform(d, 0, 0, d, 0, 0);
@@ -467,9 +466,10 @@ export class Atlas {
         g.arc(X(m.x), Y(m.z), 3.2, 0, 7);
         g.fill();
       }
-    if (!V.words || Math.abs(Math.log(V.wordsAt / s)) > 0.1) {
+    if (!V.words || V.turn !== C.turn || Math.abs(Math.log(V.wordsAt / s)) > 0.1) {
       V.words = wide ? [] : this.letter(s);
       V.wordsAt = s;
+      V.turn = C.turn;
     }
     g.textAlign = 'center';
     g.textBaseline = 'middle';

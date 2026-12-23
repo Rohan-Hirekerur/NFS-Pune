@@ -3,6 +3,7 @@
 const jobs = new Map(); // texture -> 'colour' | 'alpha' (its transparency counts too) | 'normal' (the directions of a surface, of which only two parts are read)
 export const packed = (texture, kind = 'colour') => {
   jobs.set(texture, kind);
+  texture.addEventListener('dispose', () => jobs.delete(texture));
   return texture;
 };
 
@@ -70,6 +71,16 @@ fn encode() {
 }`,
 };
 
+// The next smaller version of a picture: each pixel is the middle of four
+const HALVE = /* wgsl */ `
+@group(0) @binding(0) var src: texture_2d<f32>;
+@vertex fn v(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0); }
+@fragment fn f(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  let last = textureDimensions(src) - 1u; let a = vec2u(p.xy) * 2u; let b = min(a + 1u, last);
+  return 0.25 * (textureLoad(src, min(a, last), 0) + textureLoad(src, vec2u(b.x, min(a.y, last.y)), 0) + textureLoad(src, vec2u(min(a.x, last.x), b.y), 0) + textureLoad(src, b, 0)); }`;
+const STRIP = 256, // pixels: the height of the pieces in which strips() brings a picture
+  DEEP = Math.log2(STRIP) - 2; // the size at which such a piece is one square of 4 x 4 high
+
 export class Packer {
   constructor(renderer) {
     this.r = renderer;
@@ -101,6 +112,70 @@ export class Packer {
     }
     return false;
   }
+  _line(how) {
+    const dev = this.B.device;
+    return (this.lines[how] ??= dev.createComputePipeline({
+      layout: 'auto',
+      compute: { module: dev.createShaderModule({ code: HEAD + CODE[how] + TAIL }), entryPoint: 'main' },
+    }));
+  }
+  _format(how, srgb) {
+    return (
+      { bc7: 'bc7-rgba-unorm', bc5: 'bc5-rg-unorm', astc: 'astc-4x4-unorm' }[how] +
+      (srgb && how !== 'bc5' ? '-srgb' : '')
+    );
+  }
+  // Where the packed squares wait on their way into a picture. parts: pieces of pictures that are packed in one go, each { w, h }
+  _bench(parts, srgb) {
+    const dev = this.B.device;
+    let size = 0;
+    for (const p of parts) {
+      p.bw = Math.ceil(p.w / 4);
+      p.bh = Math.ceil(p.h / 4);
+      p.row = Math.ceil((p.bw * 16) / 256) * 256;
+      p.at = size;
+      p.size = p.row * p.bh;
+      size += p.size;
+    }
+    const dst = dev.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
+      info = dev.createBuffer({ size: 256 * parts.length, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    parts.forEach((p, i) => dev.queue.writeBuffer(info, 256 * i, new Uint32Array([p.row / 4, srgb ? 1 : 0])));
+    return { parts, dst, info };
+  }
+  // from(part): a view of the piece. to(part): where it goes in the packed picture
+  _squeeze(e, line, { parts, dst, info }, from, to) {
+    const c = e.beginComputePass();
+    c.setPipeline(line);
+    parts.forEach((p, i) => {
+      c.setBindGroup(
+        0,
+        this.B.device.createBindGroup({
+          layout: line.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: from(p) },
+            { binding: 1, resource: { buffer: dst, offset: p.at, size: p.size } },
+            { binding: 2, resource: { buffer: info, offset: 256 * i, size: 16 } },
+          ],
+        }),
+      );
+      c.dispatchWorkgroups(Math.ceil(p.bw / 8), Math.ceil(p.bh / 8));
+    });
+    c.end();
+    for (const p of parts)
+      e.copyBufferToTexture({ buffer: dst, offset: p.at, bytesPerRow: p.row }, to(p), [p.bw * 4, p.bh * 4, 1]);
+  }
+  // Puts the packed picture in the place of the one that three.js knows; the new version number makes it bind it afresh
+  _swap(t, small) {
+    const d = this.B.get(t),
+      own = this.r._textures.get(t),
+      old = d.texture;
+    for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k];
+    d.texture = small;
+    d.format = small.format;
+    t.version++;
+    own.version = own.generation = t.version;
+    old.destroy();
+  }
   async pack(t, how, own) {
     const dev = this.B.device,
       d = this.B.get(t),
@@ -110,72 +185,40 @@ export class Packer {
     if (!old.format.startsWith('rgba8unorm') || w % 4 || h % 4) return;
     dev.pushErrorScope('out-of-memory');
     dev.pushErrorScope('validation');
-    const line = (this.lines[how] ??= dev.createComputePipeline({
-      layout: 'auto',
-      compute: { module: dev.createShaderModule({ code: HEAD + CODE[how] + TAIL }), entryPoint: 'main' },
-    }));
-    const format =
-        { bc7: 'bc7-rgba-unorm', bc5: 'bc5-rg-unorm', astc: 'astc-4x4-unorm' }[how] +
-        (srgb && how !== 'bc5' ? '-srgb' : ''),
+    const line = this._line(how),
       small = dev.createTexture({
         label: t.name,
         size: [w, h, layers],
         mipLevelCount: levels,
-        format,
+        format: this._format(how, srgb),
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-      });
-    const parts = [];
-    let size = 0;
-    for (let l = 0; l < levels; l++) {
-      const bw = Math.ceil(Math.max(1, w >> l) / 4),
-        bh = Math.ceil(Math.max(1, h >> l) / 4),
-        row = Math.ceil((bw * 16) / 256) * 256;
-      parts.push({ l, bw, bh, row, at: size, size: row * bh });
-      size += row * bh;
-    }
-    const dst = dev.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
-      info = dev.createBuffer({ size: 256 * levels, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    for (const p of parts) dev.queue.writeBuffer(info, 256 * p.l, new Uint32Array([p.row / 4, srgb ? 1 : 0]));
+      }),
+      bench = this._bench(
+        Array.from({ length: levels }, (_, l) => ({ l, w: Math.max(1, w >> l), h: Math.max(1, h >> l) })),
+        srgb,
+      );
     for (let z = 0; z < layers; z++) {
-      const e = dev.createCommandEncoder(),
-        c = e.beginComputePass();
-      c.setPipeline(line);
-      for (const p of parts) {
-        c.setBindGroup(
-          0,
-          dev.createBindGroup({
-            layout: line.getBindGroupLayout(0),
-            entries: [
-              {
-                binding: 0,
-                resource: old.createView({
-                  dimension: '2d',
-                  baseArrayLayer: z,
-                  arrayLayerCount: 1,
-                  baseMipLevel: p.l,
-                  mipLevelCount: 1,
-                }),
-              },
-              { binding: 1, resource: { buffer: dst, offset: p.at, size: p.size } },
-              { binding: 2, resource: { buffer: info, offset: 256 * p.l, size: 16 } },
-            ],
+      const e = dev.createCommandEncoder();
+      this._squeeze(
+        e,
+        line,
+        bench,
+        (p) =>
+          old.createView({
+            dimension: '2d',
+            baseArrayLayer: z,
+            arrayLayerCount: 1,
+            baseMipLevel: p.l,
+            mipLevelCount: 1,
           }),
-        );
-        c.dispatchWorkgroups(Math.ceil(p.bw / 8), Math.ceil(p.bh / 8));
-      }
-      c.end();
-      for (const p of parts)
-        e.copyBufferToTexture(
-          { buffer: dst, offset: p.at, bytesPerRow: p.row },
-          { texture: small, mipLevel: p.l, origin: [0, 0, z] },
-          [p.bw * 4, p.bh * 4, 1],
-        );
+        (p) => ({ texture: small, mipLevel: p.l, origin: [0, 0, z] }),
+      );
       dev.queue.submit([e.finish()]);
     }
     const [a, b] = await Promise.all([dev.popErrorScope(), dev.popErrorScope()]),
       wrong = a ?? b;
-    dst.destroy();
-    info.destroy();
+    bench.dst.destroy();
+    bench.info.destroy();
     if (wrong || d.texture !== old) {
       small.destroy();
       if (wrong) {
@@ -184,13 +227,137 @@ export class Packer {
       }
       return;
     } // this chip will not have it, so its pictures stay as they are
-    // put it in the old one's place; the new version number makes three.js bind it afresh
-    for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k];
-    d.texture = small;
-    d.format = format;
-    t.version++;
-    own.version = own.generation = t.version;
-    old.destroy();
+    this._swap(t, small);
     this.saved += w * h * layers * 4;
+  }
+  // Loads a large picture while the player drives. It is decoded beside the game and goes to the graphics chip in strips, one for each picture of the game, which are packed at once.
+  // So it is never there unpacked, which would take five times the memory. t: a texture of one pixel with all the settings of the real one, which the picture then takes the place of.
+  // pause(): resolves when the next strip may come. Says whether it worked: not every chip can do it.
+  async strips(url, t, pause) {
+    const how = this.by?.colour;
+    if (!how) return false;
+    const got = await fetch(url);
+    if (!got.ok) throw new Error(`${url} is missing`);
+    const cutter = new Worker(new URL('./cutter.js', import.meta.url), { type: 'module' }),
+      ask = (m) =>
+        new Promise((yes, no) => {
+          cutter.onmessage = ({ data }) => (data.error ? no(new Error(data.error)) : yes(data));
+          cutter.onerror = (e) => no(new Error(e.message));
+          cutter.postMessage(m);
+        });
+    try {
+      return await this._strips(url, t, how, pause, await ask({ blob: await got.blob() }), ask);
+    } finally {
+      cutter.terminate();
+    }
+  }
+  // w, h: size of the picture. ask({ y, h }): a strip of it
+  async _strips(url, t, how, pause, { w, h }, ask) {
+    const dev = this.B.device,
+      levels = Math.floor(Math.log2(Math.max(w, h))) + 1,
+      own = [];
+    let ok = w % STRIP === 0 && h % STRIP === 0,
+      small;
+    if (ok) {
+      const U = GPUTextureUsage,
+        make = (o) => own[own.push(dev.createTexture(o)) - 1],
+        plain = (width, height, mipLevelCount) =>
+          make({
+            size: [width, height],
+            mipLevelCount,
+            format: 'rgba8unorm-srgb',
+            usage: U.TEXTURE_BINDING | U.COPY_DST | U.COPY_SRC | U.RENDER_ATTACHMENT,
+          }),
+        view = (q, l) => q.createView({ baseMipLevel: l, mipLevelCount: 1 });
+      dev.pushErrorScope('out-of-memory');
+      dev.pushErrorScope('validation');
+      small = dev.createTexture({
+        label: url,
+        size: [w, h],
+        mipLevelCount: levels,
+        format: this._format(how, true),
+        usage: U.TEXTURE_BINDING | U.COPY_DST,
+      });
+      const code = (this.half ??= dev.createShaderModule({ code: HALVE })),
+        halver = (this.halver ??= await dev.createRenderPipelineAsync({
+          layout: 'auto',
+          vertex: { module: code },
+          fragment: { module: code, targets: [{ format: 'rgba8unorm-srgb' }] },
+        })),
+        halve = (e, q, to) => {
+          for (let l = 1; l < to; l++) {
+            const p = e.beginRenderPass({
+              colorAttachments: [{ view: view(q, l), loadOp: 'clear', storeOp: 'store' }],
+            });
+            p.setPipeline(halver);
+            p.setBindGroup(
+              0,
+              dev.createBindGroup({
+                layout: halver.getBindGroupLayout(0),
+                entries: [{ binding: 0, resource: view(q, l - 1) }],
+              }),
+            );
+            p.draw(3);
+            p.end();
+          }
+        },
+        line = this._line(how),
+        strip = plain(w, STRIP, DEEP + 1),
+        rest = plain(w >> DEEP, h >> DEEP, levels - DEEP), // the smallest versions, which are made from the whole picture
+        sizes = (n, from, width, height) =>
+          Array.from({ length: n }, (_, k) => ({
+            k,
+            l: from + k,
+            w: Math.max(1, width >> k),
+            h: Math.max(1, height >> k),
+          })),
+        bench = own[own.push(this._bench(sizes(DEEP, 0, w, STRIP), true)) - 1],
+        last = own[own.push(this._bench(sizes(levels - DEEP, DEEP, w >> DEEP, h >> DEEP), true)) - 1];
+      await pause();
+      for (let y = 0; y < h; y += STRIP) {
+        const { strip: piece } = await ask({ y, h: STRIP });
+        await pause();
+        dev.queue.copyExternalImageToTexture({ source: piece }, { texture: strip }, [w, STRIP]);
+        piece.close();
+        const e = dev.createCommandEncoder();
+        halve(e, strip, DEEP + 1);
+        this._squeeze(
+          e,
+          line,
+          bench,
+          (p) => view(strip, p.k),
+          (p) => ({ texture: small, mipLevel: p.l, origin: [0, y >> p.l] }),
+        );
+        e.copyTextureToTexture({ texture: strip, mipLevel: DEEP }, { texture: rest, origin: [0, y >> DEEP] }, [
+          w >> DEEP,
+          4,
+        ]);
+        dev.queue.submit([e.finish()]);
+      }
+      await pause();
+      const e = dev.createCommandEncoder();
+      halve(e, rest, levels - DEEP);
+      this._squeeze(
+        e,
+        line,
+        last,
+        (p) => view(rest, p.k),
+        (p) => ({ texture: small, mipLevel: p.l }),
+      );
+      dev.queue.submit([e.finish()]);
+      const wrong = (await Promise.all([dev.popErrorScope(), dev.popErrorScope()])).find(Boolean);
+      if (wrong) console.warn(`${url} did not come in strips: ${wrong.message}`);
+      ok = !wrong;
+    }
+    for (const q of own) {
+      if (q.destroy) q.destroy();
+      else for (const b of [q.dst, q.info]) b.destroy();
+    }
+    if (ok) {
+      this.r.initTexture(t);
+      this._swap(t, small);
+      this.saved += w * h * 4;
+    } else small?.destroy();
+    return ok;
   }
 }

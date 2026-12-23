@@ -386,6 +386,16 @@ export function review(o) {
       )}.`,
       'Correct them under `"public"` in area.json. Remove any that turns out to be a private business.',
     );
+  for (const f of found.filter((q) => q.k === 'seam'))
+    add(
+      'roads',
+      4,
+      `seam-${R(f.x)}-${R(f.z)}`,
+      `${f.t || 'A lane'} ends where the older part begins`,
+      'That part has not built this street, so it stops at a wall or a garden.',
+      'Leave it if the place looks right. Otherwise move the `play` outline of this area.',
+      [f.x, f.z],
+    );
   for (const f of found.filter((q) => q.k === 'noroom'))
     add(
       'names',

@@ -1,7 +1,9 @@
 // The list of areas, public/areas/index.json. The game reads it first: where every part of the city is, whether it is finished or a first draft,
 // its streets in outline for the city map, and its start places. Written by npm run area and npm run map: node tools/area/index.mjs
 import fs from 'node:fs';
+import ClipperLib from 'clipper-lib';
 import { ROOT, readArea } from './world.mjs';
+import { outside } from '../../src/game/survey.js';
 const FILE = new URL('public/areas/index.json', ROOT),
   at = (f) => new URL(f, ROOT),
   served = (f) => f.replace(/^public\//, '');
@@ -29,6 +31,26 @@ const rank = (id, seen = []) => {
   if (seen.includes(id)) throw new Error(`These areas join each other in a circle: ${[...seen, id].join(' > ')}`);
   return readArea(id).joins.reduce((n, j) => Math.max(n, 1 + rank(j, [...seen, id])), 0);
 };
+// Parts that touch overlap a little. shape: the outline without what belongs to an older part, so that no two overlap. rim: the edge without the pieces where another part goes on.
+const C = ClipperLib,
+  toC = (p) => p.map(([x, z]) => ({ X: Math.round(x * 1000), Y: Math.round(z * 1000) })),
+  fromC = (p) => p.map((q) => [Math.round(q.X / 100) / 10, Math.round(q.Y / 100) / 10]);
+function borders(a, l) {
+  const others = l.filter((o) => o !== a && (a.joins.includes(o.id) || o.joins.includes(a.id)));
+  if (!others.length) return {};
+  const older = others.filter((o) => a.joins.includes(o.id)),
+    c = new C.Clipper(),
+    shape = [],
+    line = new C.Clipper(),
+    rim = new C.PolyTree();
+  c.AddPath(toC(a.play), C.PolyType.ptSubject, true);
+  for (const o of older) c.AddPath(toC(o.play), C.PolyType.ptClip, true);
+  c.Execute(C.ClipType.ctDifference, shape, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+  line.AddPath(toC([...a.play, a.play[0]]), C.PolyType.ptSubject, false);
+  for (const o of others) line.AddPath(toC(o.play), C.PolyType.ptClip, true);
+  line.Execute(C.ClipType.ctDifference, rim, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
+  return { shape: shape.map(fromC), rim: C.Clipper.OpenPathsFromPolyTree(rim).map(fromC) };
+}
 export function makeIndex() {
   const l = [];
   for (const d of fs.readdirSync(at('areas/'), { withFileTypes: true })) {
@@ -51,14 +73,22 @@ export function makeIndex() {
       places: a.places ?? map.places,
       roads: map.roads.map((r) => [
         Math.min(r.c, 3),
-        ...thin(
-          Array.from({ length: r.p.length / 2 }, (_, i) => [r.p[i * 2], r.p[i * 2 + 1]]),
-          3,
-        )
-          .flat()
-          .map(Math.round),
+        ...Array.from({ length: r.p.length / 2 }, (_, i) => [r.p[i * 2], r.p[i * 2 + 1]]),
       ]),
     });
+  }
+  for (const a of l) Object.assign(a, borders(a, l));
+  for (const a of l) {
+    const others = l.filter((o) => o !== a && o.shape && (a.joins.includes(o.id) || o.joins.includes(a.id)));
+    a.roads = a.roads.flatMap(([c, ...p]) =>
+      (others.length
+        ? outside(
+            p,
+            others.flatMap((o) => o.shape),
+          )
+        : [p]
+      ).map((q) => [c, ...thin(q, 3).flat().map(Math.round)]),
+    );
   }
   const mid = ({ box: b }) => Math.hypot((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
   return l.sort((a, b) => b.ready - a.ready || mid(a) - mid(b)); // the game starts in the first one: finished, and nearest to the origin on JM Road

@@ -1,5 +1,6 @@
 // The open city: map lookups, the player and Pune's evening traffic. No graphics here, so whole drives run in tests.
 import { CarPhysics } from '../vehicle/physics.js';
+import { survey, CELL, REACH } from './survey.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
   wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
   len = (x, z) => Math.sqrt(x * x + z * z);
@@ -9,56 +10,21 @@ export const GREEN = 9,
   SLOT = GREEN + AMBER;
 
 // ---------------------------------------------------------------- map lookups
-const CELL = 32,
-  REACH = 30;
 export class CityMap {
+  // buf: the file with the ground, or what survey made of it
   constructor(json, buf) {
-    if (ArrayBuffer.isView(buf)) buf = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength); // Node hands over a Buffer
     const { box } = json;
     this.json = json;
     this.box = box;
     this.names = json.names;
     this.signals = json.signals;
     this.play = json.play;
-    this.heights = new Float32Array(buf, json.heights[0], json.heights[1]);
     this.cols = json.hw;
     this.rows = json.hh;
     this.step = json.step;
     this.W = Math.round(box.x1 - box.x0);
     this.H = Math.round(box.z1 - box.z0);
-    this.cells = new Uint8Array(this.W * this.H);
-    const rle = new Uint16Array(buf, json.surface[0], json.surface[1]);
-    for (let i = 0, o = 0; i < rle.length; i += 2) {
-      if (rle[i]) this.cells.fill(rle[i], o, o + rle[i + 1]);
-      o += rle[i + 1];
-    }
-    // every road piece sits in all the grid cells it can be nearest in, so a lookup reads one cell
-    const fine = new Map(json.graph.edges.map((e) => [e.id, e])),
-      segs = [],
-      cells = new Map();
-    this.gw = Math.ceil(this.W / CELL) + 1;
-    json.roads.forEach((r, id) => {
-      const e = fine.get(id),
-        p = e?.p ?? r.p;
-      for (let i = 2; i < p.length; i += 2) {
-        const k = segs.length / 7;
-        segs.push(p[i - 2], p[i - 1], p[i], p[i + 1], r.w, id, r.c);
-        const g = (v, o, d) => Math.floor((v + d - o) / CELL);
-        for (let a = g(Math.min(p[i - 2], p[i]), box.x0, -REACH); a <= g(Math.max(p[i - 2], p[i]), box.x0, REACH); a++)
-          for (
-            let b = g(Math.min(p[i - 1], p[i + 1]), box.z0, -REACH);
-            b <= g(Math.max(p[i - 1], p[i + 1]), box.z0, REACH);
-            b++
-          ) {
-            if (a < 0 || b < 0 || a >= this.gw) continue;
-            const q = b * this.gw + a;
-            if (!cells.has(q)) cells.set(q, []);
-            cells.get(q).push(k);
-          }
-      }
-    });
-    this.segs = Float32Array.from(segs);
-    this.grid = new Map([...cells].map(([k, l]) => [k, Int32Array.from(l)]));
+    Object.assign(this, buf.cells ? buf : survey(json, buf));
   }
   height(x, z) {
     const n = this.cols,
@@ -123,14 +89,15 @@ export class CityMap {
   // The road at this point, or null. Inside two roads at once (a junction) the one you are deeper in wins. d: how far its middle line is, deep: how far its edge is
   // (negative on the road itself), ax and az: where this straight piece of it begins, tx and tz: the way it runs, hw: half its width
   road(x, z, out = {}) {
-    const l = this.grid.get(Math.floor((z - this.box.z0) / CELL) * this.gw + Math.floor((x - this.box.x0) / CELL)),
+    const a = Math.floor((x - this.box.x0) / CELL),
+      cell = Math.floor((z - this.box.z0) / CELL) * this.gw + a,
       S = this.segs;
-    if (!l) return null;
+    if (a < 0 || a >= this.gw || cell < 0 || cell >= this.from.length - 1) return null;
     let best = 1e9,
       near = 0,
       k = -1;
-    for (let q = 0; q < l.length; q++) {
-      const o = l[q] * 7,
+    for (let q = this.from[cell]; q < this.from[cell + 1]; q++) {
+      const o = this.list[q] * 7,
         ax = S[o],
         az = S[o + 1],
         ex = S[o + 2] - ax,

@@ -83,7 +83,7 @@ const chip = (features, fault = null) => {
 async function pack(features, kind, fault) {
   globalThis.GPUTextureUsage ??= {};
   globalThis.GPUBufferUsage ??= {};
-  const t = { version: 3, name: 'x' },
+  const t = Object.assign(new THREE.Texture(), { version: 3, name: 'x' }),
     old = {
       width: 64,
       height: 32,
@@ -113,6 +113,68 @@ test('a packed picture takes the place of the old one, and is bound afresh', asy
   assert.equal(own.version, 4);
   assert.equal(own.generation, 4);
   assert.equal((await pack(['texture-compression-bc'], 'alpha')).data.texture.format, 'bc7-rgba-unorm-srgb');
+});
+test('a picture that comes in strips is whole in the end, at every size, one strip at a time', async () => {
+  globalThis.GPUTextureUsage ??= {};
+  globalThis.GPUBufferUsage ??= {};
+  const [W, H] = [1024, 2048],
+    was = [globalThis.fetch, globalThis.Worker],
+    there = Array.from(
+      { length: 12 },
+      (_, l) => new Uint8Array(Math.ceil((W >> l) / 4 || 1) * Math.ceil((H >> l) / 4 || 1)),
+    ),
+    rows = [];
+  let small,
+    waits = 0;
+  const dev = chip(['texture-compression-bc']),
+    pass = () => ({ setPipeline() {}, setBindGroup() {}, draw() {}, end() {}, dispatchWorkgroups() {} }),
+    from = new Map();
+  Object.assign(dev, {
+    createRenderPipelineAsync: async () => ({ getBindGroupLayout: () => ({}) }),
+    createTexture: (o) => {
+      const t = { ...o, createView: () => ({}), destroy: () => (t.gone = true) };
+      if (o.format.startsWith('bc7')) small = t;
+      return t;
+    },
+    createCommandEncoder: () => ({
+      beginRenderPass: pass,
+      beginComputePass: pass,
+      copyTextureToTexture: (a, b, [w, h]) => from.set(b.origin[1], [w, h]),
+      copyBufferToTexture: (_, { texture, mipLevel: l, origin: [x, y] = [0, 0] }, [w, h]) => {
+        assert.equal(texture, small);
+        assert.ok(x === 0 && y % 4 === 0 && w % 4 === 0 && h % 4 === 0);
+        const n = Math.ceil((W >> l) / 4 || 1);
+        for (let j = y / 4; j < (y + h) / 4; j++) for (let i = 0; i < w / 4; i++) there[l][j * n + i]++;
+      },
+      finish: () => ({}),
+    }),
+  });
+  dev.queue.copyExternalImageToTexture = ({ source }, _, size) => rows.push([source.y, ...size]);
+  globalThis.fetch = async () => ({ ok: true, blob: async () => ({}) });
+  // cutter.js, without a picture
+  globalThis.Worker = class {
+    postMessage({ blob, y }) {
+      setTimeout(() => this.onmessage({ data: blob ? { w: W, h: H } : { strip: { y, close() {} } } }));
+    }
+    terminate() {}
+  };
+  try {
+    const t = new THREE.Texture(),
+      data = { texture: { destroy() {} } },
+      p = new Packer({ backend: { device: dev, get: () => data }, _textures: { get: () => ({}) }, initTexture() {} });
+    assert.equal(await p.strips('/a.webp', t, async () => waits++), true);
+    assert.equal(data.texture, small);
+    assert.ok(!small.gone);
+    assert.deepEqual(rows, Array.from({ length: 8 }, (_, i) => [i * 256, W, 256])); // prettier-ignore
+    assert.equal(waits, 10);
+    there.forEach((l, k) => assert.ok(l.every((n) => n === 1), `size ${k} has gaps, or pieces that came twice`)); // prettier-ignore
+    assert.deepEqual([...from], Array.from({ length: 8 }, (_, i) => [i * 4, [16, 4]])); // prettier-ignore
+    // chips that cannot pack leave it to the usual way
+    const q = new Packer({ backend: { device: chip([]) } });
+    assert.equal(await q.strips('/a.webp', t, async () => {}), false);
+  } finally {
+    [globalThis.fetch, globalThis.Worker] = was;
+  }
 });
 test('pictures stay as they are where the chip cannot pack them', async () => {
   for (const [f, k, fault] of [

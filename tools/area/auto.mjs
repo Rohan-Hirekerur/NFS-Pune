@@ -158,8 +158,9 @@ export function dividers({ edges, tangent, segNear, dist, metro }) {
 
 // How high the track lies, for each point of a line: over the highest ground nearby, level through the stations, and never steeper than a train can climb.
 // halts: [[metres along the line], ...]. Real stations hang their hall under the track, so they need the most room.
+// pins: [number of a point, height]: where the track of an older part of the city goes on, which stays as it is
 export const RAIL = { track: 12.5, station: 14.5, half: 66, slope: 0.035 };
-export function profile(line, halts, ground) {
+export function profile(line, halts, ground, pins = []) {
   const { track, station, half, slope } = RAIL,
     s = [0];
   for (let i = 1; i < line.length; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]));
@@ -178,6 +179,7 @@ export function profile(line, halts, ground) {
     // every point the building stands over
     level = halts.map((h) => s.flatMap((d, i) => (Math.abs(d - h) < half + 7 ? [i] : [])));
   for (const l of level) for (const i of l) need[i] = Math.max(need[i], top[i] + station);
+  for (const [i, v] of pins) need[i] = v;
   let h = need;
   for (let n = 0; n < 20; n++) {
     h = need.map((_, i) => need.reduce((m, v, j) => Math.max(m, v - slope * Math.abs(s[i] - s[j])), -Infinity));
@@ -193,12 +195,21 @@ export function profile(line, halts, ground) {
   }
   // no sharp edges where a slope begins, but a station stays level
   const flat = new Set(level.flat());
-  return h.map((v, i) =>
+  const out = h.map((v, i) =>
     flat.has(i) ? v : [0.12, 0.23, 0.3, 0.23, 0.12].reduce((t, w, k) => t + w * (h[i + k - 2] ?? v), 0),
   );
+  // the last bit goes over to the height that is there already
+  for (const [i, v] of pins) {
+    const by = v - out[i];
+    out.forEach(
+      (q, j) => (out[j] = q + by * Math.max(0, 1 - Math.abs(s[j] - s[i]) / Math.max(60, Math.abs(by) / slope))),
+    );
+  }
+  return out;
 }
-// The metro: the line in the middle of its two tracks, cut into pieces as the model wants them, and its stations
-export function metro(ways, nodesT, nodes, pts, inScene, ground) {
+// The metro: the line in the middle of its two tracks, cut into pieces as the model wants them, and its stations.
+// old: the tracks of older parts of the city, { lines, ends: [[x, z, height]], stations }. The new ones begin where they end
+export function metro(ways, nodesT, nodes, pts, inScene, ground, old = { lines: [], ends: [], stations: [] }) {
   const T = ways
     .filter(
       (w) =>
@@ -254,13 +265,27 @@ export function metro(ways, nodesT, nodes, pts, inScene, ground) {
           .filter((m) => m[0] < 16)
           .sort((a, b) => a[0] - b[0])[0],
         c = pair ? [(q[0] + pair[1][0]) / 2, (q[1] + pair[1][1]) / 2] : q;
-      if (mid.some((m) => near(m, ...c)[0] < 9) || !inScene(...c)) {
+      if ([...mid, ...old.lines].some((m) => near(m, ...c)[0] < 9) || !inScene(...c)) {
         if (run.length > 2) out.push(run);
         run = [];
       } else run.push(c);
     }
     if (run.length > 2) out.push(run);
     mid.push(...out);
+  }
+  const pins = new Map(mid.map((m) => [m, []]));
+  for (const [x, z, top] of old.ends) {
+    let best = null;
+    for (const m of mid)
+      for (const last of [false, true]) {
+        const d = dist(last ? m.at(-1) : m[0], [x, z]);
+        if (d < (best?.d ?? 60)) best = { d, m, last };
+      }
+    if (!best) continue;
+    const { m, last } = best;
+    if (best.d < 5) last ? m.pop() : m.shift();
+    last ? m.push([x, z]) : m.unshift([x, z]);
+    pins.get(m).push([last, top]);
   }
   const all = nodesT
       .filter(
@@ -290,14 +315,19 @@ export function metro(ways, nodesT, nodes, pts, inScene, ground) {
           auto: 1,
         };
       })
-      .filter((s) => s && inScene(s.x, s.z)),
+      .filter((s) => s && inScene(s.x, s.z) && !old.stations.some((q) => dist(q, [s.x, s.z]) < 90)),
     // the two platforms of one station are two points on the map
     stations = all.filter((s, i) => all.findIndex((q) => dist([q.x, q.z], [s.x, s.z]) < 90) === i);
   for (const m of mid) {
     const run = m.reduce((s, q, i) => [...s, i ? s[i - 1] + dist(q, m[i - 1]) : 0], []),
       own = stations.filter((s) => s.line === m),
       halts = own.map((s) => run[m.reduce((b, q, i) => (dist(q, [s.x, s.z]) < dist(m[b], [s.x, s.z]) ? i : b), 0)]),
-      top = profile(m, halts, ground);
+      top = profile(
+        m,
+        halts,
+        ground,
+        pins.get(m).map(([last, v]) => [last ? m.length - 1 : 0, v]),
+      );
     own.forEach((s, i) => (s.top = R(top[run.indexOf(halts[i])])));
     for (let i = 0; i + 1 < m.length; i += 8) {
       const p = m.slice(i, i + 9);

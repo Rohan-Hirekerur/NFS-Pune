@@ -10,7 +10,7 @@ export class Town {
     this.net = net;
     this.parts = []; // those that give way first
   }
-  // area: its line in public/areas/index.json. json, bin: its map
+  // area: its line in public/areas/index.json. json, bin: its map, or what the builder made of them
   add(area, json, bin) {
     const m = new CityMap(json, bin);
     m.area = area;

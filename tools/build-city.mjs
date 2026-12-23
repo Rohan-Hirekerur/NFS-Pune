@@ -10,7 +10,9 @@ import { SITES as ALL_SITES } from '../src/world/city/landmarks.js';
 import * as Auto from './area/auto.mjs';
 import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, gameDir, ROOT } from './area/world.mjs';
 import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
+import { neighbours, leaveSeam } from './area/seam.mjs';
 import { UPSTAIRS } from '../src/world/city/tile.js';
+import { NEIGHBOUR } from '../src/world/city/grid.js';
 import {
   signFor,
   isHero,
@@ -30,6 +32,7 @@ const T0 = Date.now(),
   ID = process.argv.find((a) => a.startsWith('--area='))?.slice(7) ?? 'deccan',
   A = readArea(ID),
   SIGNS = await signsOf(ID), // the general boards, some replaced if the area has boards.mjs
+  OLD = neighbours(A.joins), // parts of the city that this one touches and gives way to
   KERB = 0.15;
 const raw = (f) => new URL(f, ROOT),
   f32 = (f) => {
@@ -107,6 +110,7 @@ const RISES = A.rises,
     }, 0);
 for (let j = 0; j < HH; j++)
   for (let i = 0; i < HW; i++) heights[j * HW + i] += rise(BOX.x0 + i * STEP, BOX.z0 + j * STEP);
+OLD.level(heights, BOX, HW, HH);
 const ground = (x, z) => {
   const fx = clamp((x - BOX.x0) / STEP, 0, HW - 1.001),
     fz = clamp((z - BOX.z0) / STEP, 0, HH - 1.001),
@@ -173,8 +177,10 @@ const polyDist = (p, x, z) => {
   for (let i = 0; i < p.length; i++) m = Math.min(m, segNear(x, z, p[i], p[(i + 1) % p.length]).d);
   return m;
 };
-const inPlay = (x, z) => inside(PLAY, x, z),
-  inScene = (x, z) => inPlay(x, z) || polyDist(PLAY, x, z) < SCENE_PAD;
+const { theirs } = OLD,
+  inPlay = (x, z) => inside(PLAY, x, z),
+  near = (x, z) => inPlay(x, z) || polyDist(PLAY, x, z) < SCENE_PAD, // what this part has to know about
+  inScene = (x, z) => near(x, z) && !theirs(x, z); // what it builds itself
 const resample = (p, step) => {
   const L = p.slice(1).reduce((s, q, i) => s + dist(q, p[i]), 0),
     n = Math.max(1, Math.round(L / step)),
@@ -210,7 +216,7 @@ const tangent = (p, i) => {
 const AUTO = A.auto,
   NAMED = AUTO ? Auto.roadNames(ways) : new Map(),
   SPAN = AUTO ? Auto.bridges(ways, pts) : { flat: new Set(), high: [] },
-  LINE = AUTO ? Auto.metro(ways, nodesT, nodes, pts, inScene, ground) : { sites: [], stations: [] },
+  LINE = AUTO ? Auto.metro(ways, nodesT, nodes, pts, inScene, ground, OLD.rail) : { sites: [], stations: [] },
   nameFor = (n) => A.names[n] ?? ROADS[n] ?? NAMED.get(n) ?? [n, n];
 
 // --- clipper, in millimetres
@@ -265,13 +271,13 @@ function fill(rings, v, grid = cls, only) {
 for (const w of ways) {
   const g = w.tags,
     p = pts(w);
-  if (p.length < 4 || !p.some(([x, z]) => inScene(x, z))) continue;
+  if (p.length < 4 || !p.some(([x, z]) => near(x, z))) continue;
   if (g.amenity === 'college' || g.amenity === 'university' || g.amenity === 'school') fill([p], 5);
 }
 for (const w of ways) {
   const g = w.tags,
     p = pts(w);
-  if (p.length < 4 || !p.some(([x, z]) => inScene(x, z))) continue;
+  if (p.length < 4 || !p.some(([x, z]) => near(x, z))) continue;
   if (
     ['park', 'garden', 'pitch', 'playground'].includes(g.leisure) ||
     ['grass', 'recreation_ground', 'forest'].includes(g.landuse)
@@ -290,7 +296,10 @@ const FUEL = osm
 const SITES = [
     ...ALL_SITES.filter((s) => {
       const q = [...(s.x === undefined ? [] : [s.x, s.z]), ...(s.p ?? [])];
-      return q.some((x, i) => i % 2 === 0 && x > BOX.x0 && x < BOX.x1 && q[i + 1] > BOX.z0 && q[i + 1] < BOX.z1);
+      return (
+        !OLD.has(s) &&
+        q.some((x, i) => i % 2 === 0 && x > BOX.x0 && x < BOX.x1 && q[i + 1] > BOX.z0 && q[i + 1] < BOX.z1)
+      );
     }),
     ...A.sites,
     ...LINE.sites,
@@ -381,6 +390,7 @@ for (const w of ways) {
   });
   fill([p], 3);
 }
+for (const p of OLD.houses) fill([p], 3);
 
 // --- roads: split the map's lines at junctions, then join pieces that simply continue
 const CLASS = {
@@ -398,7 +408,7 @@ const CLASS = {
   service: [2.4, 0.8, 3],
 }; // half width, footpath, importance (0 is most)
 const CAMPUS = [3.1, 1, 2],
-  SPECIAL = A.widths;
+  SPECIAL = { ...OLD.widths, ...A.widths };
 const rways = ways.filter((w) => {
   const g = w.tags,
     k = g.highway;
@@ -410,7 +420,7 @@ const rways = ways.filter((w) => {
   )
     return false;
   if (k === 'service' && (g.access === 'private' || g.service || !pts(w).some(([x, z]) => inPlay(x, z)))) return false;
-  return pts(w).some(([x, z]) => inScene(x, z));
+  return pts(w).some(([x, z]) => near(x, z));
 });
 const uses = new Map();
 for (const w of rways)
@@ -465,7 +475,7 @@ for (const e of edges) {
   e.a = e.n[0];
   e.b = e.n.at(-1);
 }
-edges = edges.filter((e) => e.p.length > 1 && e.p.some(([x, z]) => inScene(x, z)));
+edges = edges.filter((e) => e.p.length > 1 && e.p.some(([x, z]) => near(x, z)));
 // leave room for the buildings that are really there
 const free = (x, z, nx, nz, max) => {
   for (let d = 1; d < max; d += 0.5) if (at(x + nx * d, z + nz * d) === 3) return d;
@@ -501,6 +511,8 @@ const dividers = AUTO
       metro: LINE.sites.filter((s) => s.k === 'metro').map((s) => two(s.p)),
     })
   : [];
+const crossing = OLD.streets(edges); // where a street runs on from an older part, its line and width come from there
+edges = crossing.edges;
 const strip = (e, extra) => {
   const out = [],
     disc = (q, r) =>
@@ -531,22 +543,33 @@ const strip = (e, extra) => {
   }
   return out;
 };
-const solid = buildings.map((b) => toC(b.p)),
+const solid = [...buildings.map((b) => b.p), ...OLD.houses].map((p) => toC(p)),
   R0 = op(
     U,
     edges.flatMap((e) => strip(e, 0)),
   ),
-  Rf = grow(grow(R0, 4.2), -4.2),
+  Rf = grow(grow(R0, 4.2), -4.2), // closing rounds every inside corner like a real kerb
   inset = grow(solid, 0.7),
-  split = dividers.length
+  // a divider ends a little before an older part that has none
+  plain = OLD.old.filter((o) => !o.dividers).flatMap((o) => o.scene.map((r) => toC(ccw(r)))),
+  whole = dividers.length
     ? op(
         U,
         dividers.flatMap((d) => strip(d, 0)),
       )
-    : []; // closing rounds every inside corner like a real kerb
-const R = C.Clipper.CleanPolygons(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split]), SCENE), 0.04 * S).filter(
-  (p) => p.length > 2,
-);
+    : [],
+  split = whole.length && plain.length ? op(D, whole, grow(plain, 6)) : whole;
+// GROUND: what this part builds. It reaches a little under the older ones, so that no gap shows
+const cut = OLD.scenes.length
+    ? grow(
+        OLD.scenes.map((r) => toC(ccw(r))),
+        -0.04,
+      )
+    : null,
+  GROUND = cut ? op(D, SCENE, cut) : SCENE,
+  tidyUp = (l) => C.Clipper.CleanPolygons(l, 0.04 * S).filter((p) => p.length > 2);
+const Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split]), SCENE)),
+  R = cut ? tidyUp(op(D, Rall, cut)) : Rall;
 // paved ground that is not a footpath, and lanes for walking only
 const inFore = (x, z) => A.paved.some((q) => inside(q.p, x, z)),
   laneBox = (lane, hw) => {
@@ -566,12 +589,11 @@ const W0 = op(U, [
     ...A.lanes.map((l) => toC(laneBox(l, 4))),
     ...split,
   ]),
-  W = C.Clipper.CleanPolygons(op(D, op(I, op(U, [...W0, ...grow(grow(W0, 3), -3)]), SCENE), R), 0.04 * S).filter(
-    (p) => p.length > 2,
-  );
+  Wall = tidyUp(op(D, op(I, op(U, [...W0, ...grow(grow(W0, 3), -3)]), SCENE), Rall)),
+  W = cut ? tidyUp(op(D, Wall, cut)) : Wall;
 const only = [0, 4, 5];
-fill(W.map(fromC), 1, cls, only);
-fill(R.map(fromC), 2, cls, [0, 1, 4, 5]);
+fill(Wall.map(fromC), 1, cls, only);
+fill(Rall.map(fromC), 2, cls, [0, 1, 4, 5]);
 const islands = new Uint8Array(split.length ? RW * RH : 1),
   onIsland = (x, z) => split.length > 0 && islands[Math.max(0, cellAt(x, z))] === 1;
 if (split.length) fill(split.map(fromC), 1, islands);
@@ -639,7 +661,7 @@ const landType = (x, z) => {
 {
   // Of an outline that runs through the whole city, one row only needs what passes through it. What lies beyond goes straight from the point where it leaves the row to
   // the one where it comes back: inside the row nothing changes, and large areas are cut in seconds instead of minutes.
-  const near = (paths, z) => {
+  const only = (paths, z) => {
     const lo = z * S - 2,
       hi = (z + STEP) * S + 2,
       side = (q) => (q.Y < lo ? -1 : q.Y > hi ? 1 : 0),
@@ -653,7 +675,7 @@ const landType = (x, z) => {
     return out;
   };
   const rowClip = (paths, z) =>
-    op(I, near(paths, z), [
+    op(I, only(paths, z), [
       toC([
         [BOX.x0, z],
         [BOX.x1, z],
@@ -665,7 +687,7 @@ const landType = (x, z) => {
     const z = BOX.z0 + j * STEP,
       rr = rowClip(R, z),
       wr = rowClip(W, z),
-      sr = rowClip(SCENE, z);
+      sr = rowClip(GROUND, z);
     if (!sr.length) continue;
     for (let i = 0; i < HW - 1; i++) {
       const x = BOX.x0 + i * STEP,
@@ -692,10 +714,14 @@ const landType = (x, z) => {
         };
       const sc = hit(sr);
       if (!sc.length) continue;
+      const mine = op(I, cell, sc), // at the edge of the city only a part of the cell
+        full = mine.length === 1 && Math.abs(C.Clipper.Area(mine[0])) > 0.9999 * (STEP * S) ** 2,
+        base = full ? cell : mine;
+      if (!base.length) continue;
       const ra = hit(rr),
         wa = hit(wr),
         layers = [ra.length ? op(I, cell, ra) : [], wa.length ? op(I, cell, wa) : []];
-      layers[2] = layers[0].length || layers[1].length ? op(D, cell, [...layers[0], ...layers[1]]) : cell;
+      layers[2] = layers[0].length || layers[1].length ? op(D, base, [...layers[0], ...layers[1]]) : base;
       const t = tileOf(x + 4, z + 4);
       layers.forEach((paths, L) => {
         if (!paths.length) return;
@@ -712,14 +738,14 @@ const landType = (x, z) => {
             for (const q of ring) flat.push(q.X / S, q.Y / S);
           }
           const g = t.g[L],
-            base = g.v.length / 2,
+            first = g.v.length / 2,
             tri = earcut(flat, holes);
           for (let k = 0; k < flat.length; k += 2) {
             g.v.push(flat[k], flat[k + 1]);
             if (L === 2)
               g.t.push(landType(clamp(flat[k], x + 0.6, x + STEP - 0.6), clamp(flat[k + 1], z + 0.6, z + STEP - 0.6)));
           }
-          for (const q of tri) g.i.push(base + q);
+          for (const q of tri) g.i.push(first + q);
         }
       });
     }
@@ -727,7 +753,9 @@ const landType = (x, z) => {
 }
 
 // --- kerbs, following the road's outline
-const offScene = (x, z) => !inside(fromC(SCENE[0]), x, z) || polyDist(fromC(SCENE[0]), x, z) < 0.6;
+const BORDER = GROUND.map(fromC),
+  offScene = (x, z) =>
+    BORDER.reduce((n, p) => n ^ inside(p, x, z), 0) === 0 || BORDER.some((p) => polyDist(p, x, z) < 0.6);
 let kerbLen = 0;
 for (const ring of R) {
   const p = fromC(ring),
@@ -755,7 +783,7 @@ const SIG = [];
 for (const e of nodesT)
   if (e.tags.highway === 'traffic_signals') {
     const q = nodes.get(e.id);
-    if (!inPlay(...q) || !nearest(...q, 12)) continue;
+    if (!inPlay(...q) || OLD.theirPlay(...q) || !nearest(...q, 12)) continue;
     const g = SIG.find((s) => dist(s.c, q) < 38);
     if (g) {
       g.p.push(q);
@@ -813,30 +841,31 @@ const signals = SIG.filter((s) => s.app.length > 1).map((s, id) => {
 });
 
 // --- paint on the road
-const mark = (x, z, tx, tz, len, w, c) => tileOf(x, z).mark.push([x, z, tx, tz, len / 2, w / 2, c]); // colours: 0 white, 1 yellow, 2 speed breaker, 3 tar patch, 4 manhole, 5 arrow
+const mark = (x, z, tx, tz, len, w, c, any) =>
+  (any || !theirs(x, z)) && tileOf(x, z).mark.push([x, z, tx, tz, len / 2, w / 2, c]); // colours: 0 white, 1 yellow, 2 speed breaker, 3 tar patch, 4 manhole, 5 arrow
 const clearOf = (e, x, z, m = 0.6) =>
   nearEdges(x, z, 15).every((q) => q.e === e || q.d > q.hw + m || (q.e.name === e.name && q.e.c === e.c));
 const zebras = [];
 const zebra = (x, z, tx, tz, hw) => {
   if (zebras.some((q) => dist(q, [x, z]) < 14)) return;
   zebras.push([x, z]);
-  for (let l = -hw + 0.6; l < hw - 0.3; l += 1) mark(x - tz * l, z + tx * l, tx, tz, 3, 0.5, 0);
-};
+  for (let l = -hw + 0.6; l < hw - 0.3; l += 1) mark(x - tz * l, z + tx * l, tx, tz, 3, 0.5, 0, true);
+}; // beyond the barricades of an older part there are no crossings and no signals yet, so they are added there too
 for (const s of signals)
   for (const a of s.app) {
     zebra(a.x + a.tx * 2.8, a.z + a.tz * 2.8, a.tx, a.tz, a.hw);
-    mark(a.x, a.z, -a.tz, a.tx, a.hw * 2 - 0.6, 0.32, 0);
+    mark(a.x, a.z, -a.tz, a.tx, a.hw * 2 - 0.6, 0.32, 0, true);
     if (a.hw > 4)
       for (const l of [-a.hw / 2, a.hw / 2]) {
         const x = a.x - a.tx * 9 - a.tz * l,
           z = a.z - a.tz * 9 + a.tx * l;
-        mark(x, z, a.tx, a.tz, 3.2, 1.2, 5);
+        mark(x, z, a.tx, a.tz, 3.2, 1.2, 5, true);
       }
   }
 for (const e of nodesT)
   if (e.tags.highway === 'crossing') {
     const q = nodes.get(e.id);
-    if (!inPlay(...q)) continue;
+    if (!inPlay(...q) || OLD.theirPlay(...q)) continue;
     const n = nearest(...q, 4);
     if (!n || n.e.c[2] > 1) continue;
     const a = n.e.p[n.i - 1],
@@ -1043,7 +1072,8 @@ const ring = (x, z, r, ok) => {
     tileOf(x, z).prop.push([kind, x, z, h, o.s ?? 1, o.hue ?? rnd()]);
   },
   tryProp = (kind, x, z, h, r, ok, o) => {
-    if (keepFree('prop', x, z) || onIsland(x, z) || hitAny(x, z, r) || !ring(x, z, r * 0.8, ok)) return false;
+    if (theirs(x, z) || keepFree('prop', x, z) || onIsland(x, z) || hitAny(x, z, r) || !ring(x, z, r * 0.8, ok))
+      return false;
     take(x, z, r);
     prop(kind, x, z, h, o);
     return true;
@@ -1059,7 +1089,7 @@ const along = (e, step, fn, from = 6) => {
   }
 };
 // petrol pumps
-const found = [],
+const found = crossing.loose.map((q) => ({ k: 'seam', x: q.x, z: q.z, t: q.name })),
   landmarks = []; // found: what could not be done well, for the list of things to do
 for (const f of FUEL) {
   if (!inScene(...f)) continue;
@@ -1258,7 +1288,7 @@ for (const entry of PUBLIC) {
           x = q[0] - tz * l * sd,
           z = q[1] + tx * l * sd,
           score = dist([x, z], [px, pz]) + e.c[2] * 14 + o * 4;
-        if (score > (best?.score ?? 1e9) || !inPlay(...q) || !clearOf(e, x, z, 3)) continue;
+        if (score > (best?.score ?? 1e9) || !inPlay(...q) || theirs(x, z) || !clearOf(e, x, z, 3)) continue;
         if (
           [-1, -0.5, 0, 0.5, 1].some(
             (k) => [2, 3].includes(at(x + tx * k * w, z + tz * k * w)) || hitAny(x + tx * k * w, z + tz * k * w, 0.35),
@@ -1310,7 +1340,7 @@ for (const [n, l] of deg)
         hw = e.hw[e.a === n ? i : e.hw.length - 1 - i],
         x = p[i][0] + t[1] * (hw + 0.9),
         z = p[i][1] - t[0] * (hw + 0.9);
-      if (inPlay(...p[i]) && [0, 1, 5].includes(at(x, z)) && !hitAny(x, z, 0.8)) {
+      if (inPlay(...p[i]) && !theirs(x, z) && [0, 1, 5].includes(at(x, z)) && !hitAny(x, z, 0.8)) {
         take(x, z, 0.8);
         boards.push({ k, c: nodes.get(n) });
         tileOf(x, z).misc.push(['road', x, z, Math.atan2(-t[1], -t[0]), k]);
@@ -1321,7 +1351,7 @@ for (const [n, l] of deg)
 // lamps
 let lampCount = 0;
 const lamp = (x, z, tx, tz, reach, kind) => {
-  if (keepFree('lamp', x, z) || hitAny(x, z, 0.9) || at(x, z) === 2 || at(x, z) === 3) return;
+  if (theirs(x, z) || keepFree('lamp', x, z) || hitAny(x, z, 0.9) || at(x, z) === 2 || at(x, z) === 3) return;
   if (tileOf(x, z).lamp.some((l) => Math.hypot(l[0] - x, l[1] - z) < 9)) return;
   take(x, z, 0.5);
   lampCount++;
@@ -1379,6 +1409,7 @@ const onWall = (x, z) => {
   return foot && land;
 }; // walls run where footpath meets land
 const tree = (x, z, kind, r = 2.6) => {
+  if (theirs(x, z)) return false;
   if (onWall(x, z)) {
     let ok = 0;
     for (let d = 0.5; d < 2.3 && !ok; d += 0.45)
@@ -1780,7 +1811,7 @@ for (const e of edges)
   for (let i = 1; i < e.p.length; i++) {
     const a = e.p[i - 1],
       b = e.p[i];
-    if (inPlay(...a) === inPlay(...b)) continue;
+    if (inPlay(...a) === inPlay(...b) || OLD.theirPlay(...a) || OLD.theirPlay(...b)) continue; // no barricade where an older part goes on
     const out = inPlay(...a) ? 1 : -1,
       L = dist(a, b),
       t = [((b[0] - a[0]) / L) * out, ((b[1] - a[1]) / L) * out];
@@ -1808,7 +1839,7 @@ const jn = new Map(),
   },
   gEdges = edges
     .map((e, id) => ({ e, id }))
-    .filter(({ e }) => e.c[2] < 3 && e.p.every(([x, z]) => inPlay(x, z)) && e.len > 0.5)
+    .filter(({ e }) => e.c[2] < 3 && e.p.every(([x, z]) => inPlay(x, z) || OLD.theirPlay(x, z)) && e.len > 0.5)
     .map(({ e, id }) => ({
       id,
       a: nid(e.a),
@@ -1876,6 +1907,8 @@ for (const t of [...tiles.values()].sort((a, b) => a.j - b.j || a.i - b.i)) {
     misc: rel(t.misc, 4),
   });
 }
+const surface = cls.slice(); // the car asks the older part wherever that has built
+if (OLD.scenes.length) for (const r of OLD.scenes) fill([r], NEIGHBOUR, surface);
 // where the road climbs past a shopfront, the floor of the building goes with its front, not with the lowest corner behind it
 for (const b of buildings) {
   if (!b.f.length || rise(...b.c) < 0.05) continue;
@@ -1900,10 +1933,10 @@ for (const b of buildings) {
   });
 }
 const rle = [];
-for (let i = 0; i < cls.length;) {
+for (let i = 0; i < surface.length;) {
   let n = 1;
-  while (i + n < cls.length && cls[i + n] === cls[i] && n < 65535) n++;
-  rle.push(cls[i], n);
+  while (i + n < surface.length && surface[i + n] === surface[i] && n < 65535) n++;
+  rle.push(surface[i], n);
   i += n;
 }
 const names = [...new Set(edges.map((e) => e.name).filter(Boolean))],
@@ -1946,6 +1979,7 @@ const places =
         named: chowks,
         title: A.middle ?? { x: 0, z: 0 },
         ok: (e, x, z, tx, tz) =>
+          !theirs(x, z) &&
           [0, 6, 14, 24].every((s) => inPlay(x + tx * s, z + tz * s) && at(x + tx * s, z + tz * s) === 2) &&
           inPlay(x - tx * 9, z - tz * 9) &&
           clearOf(e, x, z, 5) &&
@@ -1998,6 +2032,7 @@ fs.writeFileSync(raw(`${A.out}.json`), JSON.stringify(map));
 fs.writeFileSync(raw(`${A.out}.bin`), Buffer.concat(chunks));
 
 fs.mkdirSync(raw(dataDir(ID)), { recursive: true });
+leaveSeam(ID, { scene: SCENE.map(fromC), edges, dividers });
 fs.writeFileSync(raw(`${dataDir(ID)}shopfronts.json`), JSON.stringify(shopList).replaceAll('],[', '],\n['));
 
 // --- top-down preview for checking by eye

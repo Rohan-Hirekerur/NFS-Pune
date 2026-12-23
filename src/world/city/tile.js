@@ -175,7 +175,7 @@ const strings = (map) =>
     }
     return out;
   })());
-export function buildTile(map, bin, t, G = new Ground(map, bin)) {
+export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => false) {
   const out = [],
     props = [],
     trees = [],
@@ -1146,6 +1146,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin)) {
   for (const b of map.bars) {
     if (Math.floor((b.x - map.box.x0) / map.tile) !== t.i || Math.floor((b.z - map.box.z0) / map.tile) !== t.j)
       continue;
+    if (goesOn(b.x, b.z)) continue;
     const nx = -b.tz,
       nz = b.tx,
       n = Math.max(2, Math.ceil((b.hw * 2) / 1.95));

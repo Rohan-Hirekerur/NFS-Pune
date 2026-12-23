@@ -12,6 +12,7 @@ import {
 } from './materials.js';
 import { CityTrees } from './trees.js';
 import { still } from '../../render/still.js';
+import { within } from '../../game/survey.js';
 import { TILE, GRID, SPAN, WINDOW, placeOf, squareOf } from './grid.js';
 const ATTR = {
   p: ['position', 3],
@@ -38,12 +39,12 @@ const FEED = 6e5, // bytes that go to the graphics chip in one picture, so that 
   A_FEW = 3, // meshes that come or go in one picture. With several chores in one picture, twice as many were late on a warm phone
   STEP = 24; // metres between two looks at what is missing
 export class CityWorld {
-  // lamps: StreetLighting
-  constructor({ scene, refl, streaks, lamps, colliders, props }) {
-    Object.assign(this, { scene, streaks, lamps, colliders, props });
+  // builder: Builder. lamps: StreetLighting
+  constructor({ scene, builder, refl, streaks, lamps, colliders, props }) {
+    Object.assign(this, { scene, builder, streaks, lamps, colliders, props });
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.parts = new Map(); // the parts of the city that are open: id -> { id, map, sheet, up }
+    this.parts = new Map(); // the parts of the city that are open: id -> { id, map, sheet }
     this.tiles = new Map(); // what stands. The key of a square is `part/number in its map`
     this.grounds = new Map(); // the lamps and kerbs of the squares around the car, over all parts: `i,j` -> what bakeSquare gives, and the kerbs
     this.waiting = [];
@@ -57,7 +58,8 @@ export class CityWorld {
     this.inside = null;
     this.trips = 0;
     this.bad = new Set();
-    this.took = { open: 0, n: 0, ms: 0, worst: 0 }; // how long the worker needs, for tools/phonerun.mjs
+    this.stale = new Set(); // squares to be built again, because a barricade in them went or came
+    this.took = { n: 0, ms: 0, worst: 0 }; // how long the worker needs, for tools/phonerun.mjs
     this.edge = new THREE.DataTexture(new Uint8Array(WINDOW * WINDOW), WINDOW, WINDOW, THREE.RedFormat);
     Object.assign(this.edge, {
       magFilter: THREE.LinearFilter,
@@ -81,30 +83,30 @@ export class CityWorld {
     for (const m of Object.values(this.mats)) still(m);
     for (const { mats } of this.sheets) [mats.sign, mats.board].forEach(still); // the signals count down, so they are the exception
     this.trees = new CityTrees(scene);
-    this.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-    this.worker.onmessage = ({ data }) => this._hear(data);
-    this.worker.onerror = (e) => {
-      this.failed = `The city builder stopped: ${e.message}`;
-      for (const p of this.parts.values()) p.no(new Error(this.failed));
-    };
+    builder.hear = (d) => this._hear(d);
   }
-  // Opens a part of the city, so that its squares can be built. area: its line in public/areas/index.json. Resolves when its squares can be asked for. Its boards
-  // may take longer: parts.get(id).painted
-  open(area, map, bin) {
+  get failed() {
+    return this.builder.failed;
+  }
+  // A part of the city that the builder has opened: from now on its squares are built. area: its line in public/areas/index.json. Its boards may take longer:
+  // the answer's `painted` says when they hang. strips: see Sheet
+  add(area, map, strips) {
     const sheet = this.sheets.find((s) => !s.part);
     if (!sheet) throw new Error(`No more than ${TOGETHER} parts of the city can be open`);
-    const p = { id: area.id, map, sheet, up: false },
-      told = new Promise((ok, no) => Object.assign(p, { ok, no }));
+    const p = { id: area.id, map, sheet };
     this.parts.set(p.id, p);
-    this.worker.postMessage({ open: { id: p.id, rank: area.rank, map, bin } });
-    p.painted = sheet.show(p.id, map);
-    return told;
+    p.painted = sheet.show(p.id, map, strips);
+    this._forget(map.box);
+    this._again(map.play);
+    if (this.mid[0] < 1e9 && !this.trips) this.request(...this.mid);
+    return p;
   }
   close(id) {
     const p = this.parts.get(id);
+    this.builder.close(id);
     if (!p) return;
     this.parts.delete(id);
-    this.worker.postMessage({ close: id });
+    this._again(p.map.play);
     this.waiting = this.waiting.filter((t) => t.part !== id || ((this.bytes -= t.bytes), false));
     for (const [k, t] of this.tiles) if (t.part === id) this.drop(k);
     // the boards in the garage are the same on every sheet
@@ -123,17 +125,20 @@ export class CityWorld {
     for (const [k, g] of this.grounds)
       if (g.i >= i0 - 1 && g.i <= i1 + 1 && g.j >= j0 - 1 && g.j <= j1 + 1) this.grounds.delete(k);
   }
+  // Squares with a barricade inside this outline are built again. The old ones stand until the new ones are there.
+  _again(play) {
+    for (const { id, map } of this.parts.values())
+      for (const b of map.bars)
+        if (within(play, b.x, b.z)) {
+          const k = map.tiles.findIndex((t) => b.x >= t.x && b.x < t.x + TILE && b.z >= t.z && b.z < t.z + TILE),
+            key = `${id}/${k}`;
+          this.waiting = this.waiting.filter((t) => t.key !== key || ((this.bytes -= t.bytes), false));
+          if (this.tiles.has(key)) this.stale.add(key);
+        }
+  }
   // what the worker says
   _hear(d) {
-    if (d.open) {
-      const p = this.parts.get(d.open);
-      if (!p) return;
-      this.took.open = d.ms;
-      p.up = true;
-      this._forget(p.map.box);
-      if (this.mid[0] < 1e9) this.request(...this.mid);
-      p.ok();
-    } else if (d.closed) {
+    if (d.closed) {
       this._forget(d.closed);
       if (!this.trips) this.request(...this.mid);
     } else if (d.tile) {
@@ -142,7 +147,8 @@ export class CityWorld {
       this.took.ms += t.ms;
       this.took.worst = Math.max(this.took.worst, t.ms);
       t.key = `${t.part}/${t.index}`;
-      if (!this.parts.has(t.part) || this.tiles.has(t.key) || this.waiting.some((w) => w.key === t.key)) return; // closed by now, or asked for twice
+      if (!this.parts.has(t.part) || this._has(t.key) || this.waiting.some((w) => w.key === t.key)) return; // closed by now, or asked for twice
+      this.stale.delete(t.key);
       this.bytes += t.bytes;
       this.waiting.push(t);
     } else if (d.ground) {
@@ -155,7 +161,6 @@ export class CityWorld {
       if (!this.inside && CityWorld.near(g, ...this.mid, TILE) <= BUILD) this._lay([g]);
     } else if (d.error) {
       console.error(d.error);
-      this.failed = d.error;
       if (d.job) this.bad.add(d.job.slice(1).join(d.job[0] === 'tile' ? '/' : ',')); // not again
     } else if (d.done) this.request(...this.mid);
   }
@@ -165,12 +170,11 @@ export class CityWorld {
   // Everything within r metres of a point: [distance, key, what to ask the worker for], the ground of a square just before what stands on it
   _around(x, z, r) {
     const l = [];
-    for (const { id, map, up } of this.parts.values())
-      if (up)
-        map.tiles.forEach((t, k) => {
-          const d = CityWorld.near(t, x, z, TILE);
-          if (d <= r) l.push([d, `${id}/${k}`, ['tile', id, k]]);
-        });
+    for (const { id, map } of this.parts.values())
+      map.tiles.forEach((t, k) => {
+        const d = CityWorld.near(t, x, z, TILE);
+        if (d <= r) l.push([d, `${id}/${k}`, ['tile', id, k]]);
+      });
     const [i0, j0] = squareOf(x - BUILD, z - BUILD),
       [i1, j1] = squareOf(x + BUILD, z + BUILD);
     for (let j = j0; j <= j1; j++)
@@ -181,7 +185,7 @@ export class CityWorld {
     return l.filter(([, k]) => !this.bad.has(k)).sort((a, b) => a[0] - b[0]);
   }
   _has(k) {
-    return this.tiles.has(k) || this.grounds.has(k);
+    return (this.tiles.has(k) && !this.stale.has(k)) || this.grounds.has(k);
   }
   // Asks for the squares around this point that are not there yet, nearest first, and for farther ones while there is room
   request(x, z) {
@@ -193,7 +197,7 @@ export class CityWorld {
     const order = this._around(x, z, 1e9)
       .filter(([d, k, [what]]) => !this._has(k) && !wait.has(k) && (what === 'ground' || spare-- > 0 || d <= BUILD))
       .map((q) => q[2]);
-    if (order.length) this.worker.postMessage({ order });
+    if (order.length) this.builder.order(order);
   }
   // Resolves when everything within r metres is standing
   async ready(x, z, r, onProgress) {
@@ -220,6 +224,12 @@ export class CityWorld {
   _add(t, gently) {
     const { map, sheet } = this.parts.get(t.part),
       src = map.tiles[t.index];
+    const old = this.tiles.get(t.key);
+    if (old) {
+      // built again: in sight the new one takes its place in the same picture
+      if (CityWorld.near(old, ...this.mid, TILE) < VIEW + 20) gently = false;
+      this.drop(t.key);
+    }
     this.colliders.own = t.key;
     for (const c of t.collide) c.length === 5 ? this.colliders.segment(...c) : this.colliders.post(...c);
     this.colliders.own = null;
@@ -263,6 +273,7 @@ export class CityWorld {
     this.trees.drop(key);
     this.colliders.drop(key);
     this.tiles.delete(key);
+    this.stale.delete(key);
     this.bytes -= t.bytes;
   }
   // The lamps and kerbs of these squares take their places in the window around the car
@@ -362,6 +373,7 @@ export class CityWorld {
     }
     // One chore for each picture: show new meshes to the graphics chip, put up a square, or throw one away
     const [feed, put, tidy] = this.fresh.length ? [seen] : this.waiting.length ? [false, true] : [false, false, true];
+    this.busy = feed || put; // other work had better wait for the next picture
     if (put) this._add(this.waiting.shift(), seen);
     if (tidy) this.free(A_FEW);
     // each new mesh is drawn once wherever the camera looks, because only then does the graphics chip get it

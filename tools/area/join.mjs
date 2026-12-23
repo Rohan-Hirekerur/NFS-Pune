@@ -51,6 +51,30 @@ export function joinNet(maps) {
       sig[`${+id + r0}|${end}`] = [own[i < 0 ? s : i].id, ...rest];
     }
   }
+  // a street that comes in from a newer part stops at the signals of the older one
+  edges.forEach((e) => {
+    for (const end of [0, 1]) {
+      if (sig[`${e.id}|${end}`]) continue;
+      const p = end ? e.p : e.p.map((_, i) => e.p[e.p.length - 2 - (i & ~1) + (i & 1)]), // towards that end
+        n = p.length;
+      let best = null;
+      for (const s of signals)
+        s.app.forEach((a, k) => {
+          let back = 0;
+          for (let i = n - 2; i >= 2 && back < 45; i -= 2) {
+            const dx = p[i] - p[i - 2],
+              dz = p[i + 1] - p[i - 1],
+              L = Math.hypot(dx, dz) || 1,
+              t = Math.max(0, Math.min(1, ((a.x - p[i - 2]) * dx + (a.z - p[i - 1]) * dz) / (L * L))),
+              d = Math.hypot(p[i - 2] + dx * t - a.x, p[i - 1] + dz * t - a.z);
+            if (d < (best?.d ?? 1.5) && (dx * a.tx + dz * a.tz) / L > 0.85)
+              best = { d, at: [s.id, k, back + L * (1 - t)] };
+            back += L;
+          }
+        });
+      if (best) sig[`${e.id}|${end}`] = best.at;
+    }
+  });
   const net = new Net({ json: { graph: { edges, sig }, roads }, signals, surface: town.surface.bind(town) });
   for (const d of net.dirs) {
     const k = from.findLastIndex((f) => f <= d.id);

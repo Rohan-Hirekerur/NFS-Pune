@@ -32,6 +32,7 @@ globalThis.Worker = class {
 };
 const THREE = await import('three/webgpu'),
   { CityWorld, BUILD, KEEP, ROOM } = await import('../src/world/city/world.js'),
+  { Builder } = await import('../src/world/city/builder.js'),
   { StreetLighting } = await import('../src/render/streetlights.js'),
   { TILE, GRID, SPAN, WINDOW, placeOf, squareOf } = await import('../src/world/city/grid.js'),
   { Colliders } = await import('../src/world/colliders.js'),
@@ -44,15 +45,14 @@ const read = (f) => {
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
   },
   list = JSON.parse(fs.readFileSync('public/areas/index.json')),
-  // a part of the city: its line in the list, its map and its ground
-  part = (id) => {
+  builder = new Builder(),
+  // opens a part of the city, as the page does
+  open = async (id) => {
     const area = list.find((a) => a.id === id),
-      map = JSON.parse(fs.readFileSync(`public/${area.map}.json`));
+      { map } = await builder.open(area, read(`public/${area.map}.json`), read(`public/${area.map}.bin`));
     map.boards = JSON.parse(fs.readFileSync(`public/${area.boards}`));
-    return [area, map, read(`public/${area.map}.bin`)];
-  },
-  kothrud = part('kothrud'),
-  map = kothrud[1];
+    return city.add(area, map);
+  };
 const scene = new THREE.Scene(),
   colliders = new Colliders(),
   lamps = new StreetLighting(),
@@ -62,7 +62,7 @@ const scene = new THREE.Scene(),
     read('public/props/props.bin'),
     new THREE.DataArrayTexture(),
   ).pool({ scene }),
-  city = new CityWorld({ scene, refl: reflector(), streaks, lamps, colliders, props }),
+  city = new CityWorld({ scene, builder, refl: reflector(), streaks, lamps, colliders, props }),
   camera = new THREE.PerspectiveCamera(60, 2, 0.25, 520);
 let freed = 0;
 const near = (t, x, z) => CityWorld.near(t, x, z, TILE),
@@ -138,7 +138,7 @@ test('squares come and go with the car, and nothing of those that left stays beh
       return count();
     };
   const pump = setInterval(hear, 1);
-  await city.open(...kothrud);
+  const { map } = await open('kothrud');
   clearInterval(pump);
   const start = await stand(a);
   assert.ok(start.squares.split(',').length < map.tiles.length, 'not the whole area stands');
@@ -220,14 +220,13 @@ test('in the garage its own lamps are in the window, and the street gets its pla
   assert.ok(KEEP + BUILD <= WINDOW - TILE, 'no two squares that stand near the car share a place');
 });
 test('another part of the city opens beside the first one, and leaves nothing behind when it closes', async () => {
-  const deccan = part('deccan'),
-    pump = setInterval(hear, 1),
+  const pump = setInterval(hear, 1),
     here = [-5000, 1450],
     there = [-481, 404];
   await settle(...here);
   const garage = { meshes: [], props: [], glow: new Float32Array(0) };
   city.stand('garage', { ...garage, meshes: [{ ...tri(), mat: 'board' }] }, 0, 5000, 20);
-  await city.open(...deccan);
+  await open('deccan');
   assert.deepEqual([...city.parts.keys()], ['kothrud', 'deccan']);
   await city.ready(...there, 210);
   await settle(...there);
@@ -245,7 +244,7 @@ test('another part of the city opens beside the first one, and leaves nothing be
   assert.equal(city.tiles.get('garage').meshes[0].material, boards('deccan'), 'the garage keeps its boards');
   assert.equal(city.sheets.filter((q) => !q.part).length, 2);
   // the other way round: back to where it began, with only Kothrud open
-  await city.open(...kothrud);
+  await open('kothrud');
   await city.ready(...here, 210);
   city.close('deccan');
   await settle(...here);

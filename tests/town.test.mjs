@@ -16,6 +16,8 @@ const at = (f) => new URL(`../public/${f}`, import.meta.url),
     for (const m of maps) if (!ids.length || ids.includes(m.area.id)) t.add(m.area, m.json, m.bin);
     return t;
   };
+// the parts that this one is joined to
+const touches = (a) => list.filter((o) => o.joins.includes(a.id) || a.joins.includes(o.id)).map((o) => o.id);
 // the same numbers every time
 const dice = (s) => () => (s = (s * 48271) % 2147483647) / 2147483647;
 
@@ -27,6 +29,7 @@ test('the network of the whole city is up to date with the maps', () => {
 });
 test('with one part loaded, its traffic is what that part has by itself', () => {
   for (const m of maps) {
+    if (touches(m.area).length) continue; // the seam changes the streets there, see tests/join.test.mjs
     const one = new CityMap(m.json, m.bin).net,
       net = fresh(m.area.id).net,
       mine = net.dirs.filter((d) => d.area === m.area.id),
@@ -71,7 +74,7 @@ test('all parts together answer like the part one is in', () => {
     for (let i = 0; i < 4000; i++) {
       const x = b.x0 + rnd() * (b.x1 - b.x0),
         z = b.z0 + rnd() * (b.z1 - b.z0);
-      if (own.surface(x, z) === NEIGHBOUR) continue;
+      if (own.surface(x, z) === NEIGHBOUR || (!own.surface(x, z) && touches(m.area).length)) continue;
       assert.equal(town.surface(x, z), own.surface(x, z));
       assert.equal(town.height(x, z), own.height(x, z));
       const w = town.wall(x, z),
@@ -169,7 +172,7 @@ test('traffic fills every part that is loaded, wherever the car is put', () => {
     }
     const T = c.traffic.filter((t) => t.d);
     assert.ok(T.length > 25, `${a.id}: ${T.length} vehicles`);
-    assert.ok(T.every((t) => t.d.area === a.id && Math.hypot(t.x - p.x, t.z - p.z) < 600));
+    assert.ok(T.every((t) => [a.id, ...touches(a)].includes(t.d.area) && Math.hypot(t.x - p.x, t.z - p.z) < 600));
     assert.ok(T.every((t) => Math.abs(t.y - town.height(t.x, t.z)) < 0.3));
     assert.ok(names.size, `${a.id}: no name plate`);
   }

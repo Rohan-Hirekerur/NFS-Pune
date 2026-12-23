@@ -40,9 +40,10 @@ import { FL } from './tile.js';
 import { GRID, WINDOW } from './grid.js';
 const tl = new THREE.TextureLoader(),
   REP = THREE.RepeatWrapping;
+const address = (f) => (f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`);
 // done: called when the picture is there, or missing
 export const tex = (f, srgb, aniso = 8, done) => {
-  const t = tl.load(f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`, done, undefined, done);
+  const t = tl.load(address(f), done, undefined, done);
   t.wrapS = t.wrapT = REP;
   t.anisotropy = aniso;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -419,19 +420,61 @@ function atlasMaterial(picture, gain) {
 // The boards of one part of the city: over its shops, on its roads and houses, and its traffic lights, whose numbers are painted on the same sheet as the road boards.
 // Every part that is loaded has its own pictures. There are as many sheets as parts can be loaded at once, all made at the start, because hanging up a picture is
 // quick and compiling a shader is not.
+// Filtered like a real picture, or three.js would compile the shaders again for one
+const dot = () => {
+  const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  return Object.assign(t, {
+    wrapS: REP,
+    wrapT: REP,
+    magFilter: THREE.LinearFilter,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    colorSpace: THREE.SRGBColorSpace,
+    generateMipmaps: true,
+    anisotropy: 8,
+    needsUpdate: true,
+  });
+};
+// The pictures of all sheets. Several parts of the city can have the same one, which is then loaded once: file -> { users, there: promise of the texture }
+const pictures = new Map();
+let last = Promise.resolve(); // one at a time, because each takes 130 MB until it is packed
+// strips: how to bring a picture while the player drives (src/render/pack.js), given its address and a texture to put it in. Without it: in one go, while nobody looks
+const picture = (file, strips) => {
+  let p = pictures.get(file);
+  if (!p) {
+    const load = () => new Promise((ok) => { const t = tex(file, 1, 8, () => ok(t)); }), // prettier-ignore
+      gently = async () => {
+        const t = dot(),
+          turn = last;
+        let done;
+        last = new Promise((r) => (done = r));
+        await turn;
+        try {
+          if (await strips(address(file), t)) return t;
+        } finally {
+          done();
+        }
+        t.dispose();
+        return load();
+      };
+    p = { users: 0, there: strips ? gently().catch(load) : load() };
+    pictures.set(file, p);
+  }
+  p.users++;
+  return p;
+};
+const leave = async (file) => {
+  const p = pictures.get(file);
+  if (--p.users) return;
+  const t = await p.there;
+  if (p.users || pictures.get(file) !== p) return; // somebody has asked for it in the meantime
+  pictures.delete(file);
+  t.dispose();
+};
 export class Sheet {
   constructor() {
-    this.blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
-    Object.assign(this.blank, {
-      wrapS: REP,
-      wrapT: REP,
-      magFilter: THREE.LinearFilter,
-      minFilter: THREE.LinearMipmapLinearFilter,
-      colorSpace: THREE.SRGBColorSpace,
-      generateMipmaps: true,
-      needsUpdate: true,
-    }); // filtered like a real picture, or three.js would compile the shaders again for one
+    this.blank = dot();
     this.part = null; // whose it is
+    this.files = [];
     this.signs = texture(this.blank);
     this.boards = texture(this.blank);
     this.timer = uniform(new THREE.Vector4()); // where the numbers are, as shares of the sheet
@@ -441,26 +484,25 @@ export class Sheet {
       sig: signalMaterial(this.boards, this.timer),
     };
   }
-  // map: a part of the city with its boards. Resolves when the pictures have arrived
-  show(part, map) {
+  // map: a part of the city with its boards. Resolves when the pictures hang
+  show(part, map, strips) {
     this.part = part;
     const { file, items, size } = map.boards,
       r = items.timer;
     if (r) this.timer.value.set(r[0] / size[0], 1 - r[1] / size[1], r[2] / size[0], r[3] / size[1]);
     else this.timer.value.set(0, 0, 0, 0);
+    this.files = [map.signs ?? 'signs.webp', file ?? 'boards.webp'];
     return Promise.all(
-      [
-        [this.signs, map.signs ?? 'signs.webp'],
-        [this.boards, file ?? 'boards.webp'],
-      ].map(([node, f]) => new Promise((ok) => (node.value = tex(f, 1, 8, ok)))),
+      [this.signs, this.boards].map(async (node, i) => {
+        const t = await picture(this.files[i], strips).there;
+        if (this.part === part) node.value = t;
+      }),
     );
   }
   clear() {
     this.part = null;
-    for (const node of [this.signs, this.boards]) {
-      if (node.value !== this.blank) node.value.dispose();
-      node.value = this.blank;
-    }
+    this.signs.value = this.boards.value = this.blank;
+    for (const f of this.files.splice(0)) leave(f);
   }
 }
 

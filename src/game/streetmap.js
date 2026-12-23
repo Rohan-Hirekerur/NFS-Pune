@@ -1,4 +1,5 @@
 // The city as line art: shared by the round map while driving and the full city map.
+import { outside, within } from './survey.js';
 import { FONT, clamp } from './dom.js';
 import { marathi } from './names.js';
 const HERITAGE = '#ffc861';
@@ -56,22 +57,29 @@ export const bounds = (P) => {
   return { ...b, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
 };
 // the streets of one part of the city by importance, and the edge of its drivable part. roads: [importance, x, z, x, z, …]
-const trace = (play, roads) => {
+const trace = ({ play, shape, rim: outline }, roads) => {
   const lines = [0, 1, 2, 3].map(() => new Path2D()),
-    edge = new Path2D();
+    edge = new Path2D(),
+    rim = new Path2D();
   for (const [c, ...p] of roads) {
     const l = lines[clamp(c, 0, 3)];
     l.moveTo(p[0], p[1]);
     for (let i = 2; i < p.length; i += 2) l.lineTo(p[i], p[i + 1]);
   }
-  play.forEach((p, i) => edge[i ? 'lineTo' : 'moveTo'](...p));
-  edge.closePath();
-  return { lines, edge };
+  for (const p of shape ?? [play]) {
+    p.forEach((q, i) => edge[i ? 'lineTo' : 'moveTo'](...q));
+    edge.closePath();
+  }
+  if (!outline) return { lines, edge, rim: edge };
+  for (const p of outline) p.forEach((q, i) => rim[i ? 'lineTo' : 'moveTo'](...q));
+  return { lines, edge, rim };
 };
 export class StreetMap {
   // areas: all parts of the city, in outline
   constructor(areas) {
-    this.outlines = new Map(areas.map((a) => [a, trace(a.play, a.roads)]));
+    this.areas = areas;
+    this.outlines = new Map(areas.map((a) => [a, trace(a, a.roads)]));
+    this.parts = new Map(); // those that are open: area -> what is drawn from its map
     this.glyphs = {};
     for (const [k, v] of Object.entries(KINDS)) this.glyphs[k] = new Path2D(v[2]);
     {
@@ -80,17 +88,52 @@ export class StreetMap {
       this.area = { x0: b.x0 - m, x1: b.x1 + m, z0: b.z0 - m * 2.4 /* room for the signs */, z1: b.z1 + m };
     } // the whole map: every part of the city, and some clouds around them
   }
-  // The part of the city the car is in is drawn from its map, with every lane, the signals and the names
-  show(here, map) {
-    this.map = map;
-    this.box = map.box;
-    this.near = [
-      trace(
-        map.play,
-        map.roads.map((r) => [r.c, ...r.p]),
+  // A part of the city that is open is drawn from its map, with every lane, the signals and the names. area: its line in the list
+  open(area, map) {
+    const others = this.areas.filter(
+        (a) => a !== area && a.shape && (a.joins.includes(area.id) || area.joins.includes(a.id)),
       ),
-    ];
-    this.all = [...this.near, ...[...this.outlines].filter(([a]) => a !== here).map(([, t]) => t)];
+      theirs = others.flatMap((a) => a.shape), // streets run on into the next part, which draws them itself
+      line = (r) => Array.from({ length: r.p.length / 2 }, (_, i) => [r.p[i * 2], r.p[i * 2 + 1]]),
+      p = { map, box: map.box };
+    p.near = trace(
+      area,
+      theirs.length
+        ? map.roads.flatMap((r) => outside(line(r), theirs).map((l) => [r.c, ...l.flat()]))
+        : map.roads.map((r) => [r.c, ...r.p]),
+    );
+    p.marks = (map.landmarks ?? []).filter((l) => KINDS[l.k]);
+    p.signals = map.signals ?? [];
+    p.runs = this.chain(map);
+    p.shields = p.runs
+      .filter((r) => r.shield && r.len > 60)
+      .flatMap((r) => {
+        const n = Math.max(1, Math.round(r.len / 190));
+        return Array.from({ length: n }, (_, i) => {
+          const m = (i + 0.5) / n,
+            near = (q) => Math.min(...[...p.signals, ...p.marks].map((o) => Math.hypot(o.x - q.x, o.z - q.z))),
+            [a, b, c] = [0, 60, -60].map((o) => this.along(r, m * r.len + o));
+          return { t: r.shield, ...(near(a) > 55 ? a : near(b) > near(c) ? b : c) };
+        });
+      }); // clear of the signal dots and icons
+    this.parts.set(area, p);
+    this._all();
+  }
+  close(area) {
+    if (this.parts.delete(area)) this._all();
+  }
+  _all() {
+    const l = [...this.parts.values()];
+    for (const k of ['marks', 'signals', 'runs', 'shields']) this[k] = l.flatMap((p) => p[k]);
+    this.runs.sort((a, b) => a.c - b.c || b.len - a.len);
+    this.all = this.areas.map((a) => this.parts.get(a)?.near ?? this.outlines.get(a));
+    this.bars = new Path2D(); // the barricades that stand: none where another part is open
+    for (const [area, { map }] of this.parts)
+      for (const b of map.bars ?? []) {
+        if ([...this.parts.keys()].some((a) => a !== area && within(a.play, b.x, b.z))) continue;
+        this.bars.moveTo(b.x - b.tz * b.hw, b.z + b.tx * b.hw);
+        this.bars.lineTo(b.x + b.tz * b.hw, b.z - b.tx * b.hw);
+      }
     this.away = new Path2D();
     this.away.rect(
       this.area.x0 - 9e3,
@@ -98,32 +141,14 @@ export class StreetMap {
       this.area.x1 - this.area.x0 + 18e3,
       this.area.z1 - this.area.z0 + 18e3,
     );
-    for (const l of this.all) this.away.addPath(l.edge);
-    this.bars = new Path2D();
-    for (const b of map.bars ?? []) {
-      this.bars.moveTo(b.x - b.tz * b.hw, b.z + b.tx * b.hw);
-      this.bars.lineTo(b.x + b.tz * b.hw, b.z - b.tx * b.hw);
-    }
-    this.marks = (map.landmarks ?? []).filter((l) => KINDS[l.k]);
-    this.signals = map.signals ?? [];
-    this.runs = this.chain();
-    this.shields = this.runs
-      .filter((r) => r.shield && r.len > 60)
-      .flatMap((r) => {
-        const n = Math.max(1, Math.round(r.len / 190));
-        return Array.from({ length: n }, (_, i) => {
-          const m = (i + 0.5) / n,
-            near = (p) => Math.min(...[...this.signals, ...this.marks].map((q) => Math.hypot(q.x - p.x, q.z - p.z))),
-            [a, b, c] = [0, 60, -60].map((o) => this.along(r, m * r.len + o));
-          return { t: r.shield, ...(near(a) > 55 ? a : near(b) > near(c) ? b : c) };
-        });
-      }); // clear of the signal dots and icons
+    for (const t of this.all) this.away.addPath(t.edge);
+    this.turn = (this.turn ?? 0) + 1; // counts the changes
   }
   // joins the short pieces between junctions into whole roads, so that names can be written along them
-  chain() {
+  chain(map) {
     const out = [],
       by = new Map();
-    for (const r of this.map.roads)
+    for (const r of map.roads)
       if (r.n >= 0) {
         if (!by.has(r.n)) by.set(r.n, []);
         by.get(r.n).push({ c: r.c, p: Array.from({ length: r.p.length / 2 }, (_, i) => [r.p[i * 2], r.p[i * 2 + 1]]) });
@@ -133,7 +158,7 @@ export class StreetMap {
       return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     };
     for (const [n, segs] of by) {
-      const name = this.map.names[n],
+      const name = map.names[n],
         mr = marathi(name),
         shield = { 'FC Road': 'FC', 'JM Road': 'JM' }[name[1]];
       while (segs.length) {
@@ -176,8 +201,9 @@ export class StreetMap {
     const t = (s - r.at[i - 1]) / (r.at[i] - r.at[i - 1] || 1);
     return { x: r.p[i - 1][0] + (r.p[i][0] - r.p[i - 1][0]) * t, z: r.p[i - 1][1] + (r.p[i][1] - r.p[i - 1][1]) * t };
   }
-  // draws in metres; `px` is the size of one screen pixel in metres. `parts`: this part of the city, or all of them
-  roads(g, px, parts = this.near) {
+  // draws in metres; `px` is the size of one screen pixel in metres. one: only this part of the city, on nothing
+  roads(g, px, one) {
+    const parts = one ? [one.near] : this.all;
     g.lineCap = g.lineJoin = 'round';
     const st = (l, c, w, min) => {
       g.strokeStyle = c;
@@ -197,10 +223,10 @@ export class StreetMap {
     g.fillStyle = 'rgba(5,7,11,.72)';
     g.fill(this.away, 'evenodd');
     g.setLineDash([9 * px, 7 * px]);
-    for (const p of parts) st(p.edge, 'rgba(255,255,255,.26)', 0, 1);
+    for (const p of parts) st(p.rim, 'rgba(255,255,255,.26)', 0, 1);
     g.setLineDash([]);
     g.lineCap = 'butt';
-    st(this.bars, '#ff5139', 3, 2);
+    if (!one) st(this.bars, '#ff5139', 3, 2);
   }
   badge(g, k, x, y, r) {
     g.fillStyle = 'rgba(6,8,13,.86)';

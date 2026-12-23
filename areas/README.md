@@ -19,9 +19,10 @@ npm run check -- --area=kothrud            # speed and pictures on the phone
 - `public/areas/<id>/`: the built map, about 6 MB, as the game loads it. In git, because the published game is built from there.
 - `public/areas/index.json`: the list of all areas for the menu and the city map. A test fails when it is out of date.
 - `public/areas/net.json` and `net.bin`: the streets of all areas as one network for the traffic, by `tools/area/join.mjs`. Roads of two areas that end at the same point are joined. A test fails when it is out of date.
+- `data/areas/<id>/seam.json`: what a finished map leaves behind for areas that join it later. Written by every build.
 - `data/areas/<id>/`: downloads, pictures and working files. Not in git; the script makes them again.
 
-All areas share one origin (JM Road at Sambhaji Park), one height above the sea and one grid of squares, so they fit together. The city map goes from one to another without loading the page again. Driving across comes next (issue #9).
+All areas share one origin (JM Road at Sambhaji Park), one height above the sea and one grid of squares, so they fit together. The city map goes from one to another without loading the page again, and one drives across where two of them touch (below).
 
 **Unfinished areas are part of the game.** The city map shows them under thin clouds, with thick clouds over everything that is not built. While driving in one, the picture is a little darker and a road-works board says that it is still being built. When its to-do list is done, set `"ready": true` and run `npm run area`: the clouds open the next time the player looks at the map.
 
@@ -63,6 +64,18 @@ export const BOARDS = [
 - The sheet goes to `public/areas/<id>/signs.webp`, with `signs.json` beside it. A test fails when `boards.mjs` or the general list has changed since. It does not see a change in the drawing code, so paint again after one.
 - To stop using it, delete `boards.mjs`, `signs.webp` and `signs.json`, and build the map again.
 
+## Areas that touch
+
+Every map is built 85 m beyond its barricades. When a newer area names an older one under `joins`, the older one stays as it is, to the byte. The newer one begins exactly where the older one's 85 m end, and takes over what it finds on that line: the height of the ground, the lines and widths of the streets, and the track of the metro. In the game the barricades between them disappear when both are open.
+
+1. **`play` of the newer area must reach into that of the older one,** by 20 m or more on every street that should go through. The barricades of the older area inside it are the ones that open.
+2. **`box` must hold the whole strip** where the two meet.
+3. **Build the older area first,** then the newer one. After a change of the older one, build the newer one again.
+4. **Look at the fit:** `node tools/area/seamcheck.mjs <newer> <older>` lists edges of streets, heights, houses and barricades that do not match. `tests/join.test.mjs` checks every pair, lets a car drive across and sends five minutes of traffic over the seam.
+5. **Do not let the line run through a junction.** The rounded corners are cut differently on both sides there, up to 2 m apart. Move `play` instead.
+
+Streets that the older area has not built end at the line and stand on the to-do list.
+
 ## Fields of area.json
 
 Positions are in metres: x is east, z is south. Every link in `todo.md` shows them. All fields except `title`, `middle`, `bbox`, `box` and `play` are optional.
@@ -71,7 +84,7 @@ Positions are in metres: x is east, z is south. Every link in `todo.md` shows th
 | --- | --- |
 | `title`, `mr`, `middle` | The name in English and in Marathi, and the middle of the area |
 | `ready` | `true` when the area is finished: no clouds, no road-works board |
-| `joins` | The areas this one touches and gives way to, by their ids: `["deccan"]`. Those stay as they are |
+| `joins` | The areas this one touches and gives way to, by their ids: `["deccan"]`. Those stay as they are (below) |
 | `bbox` | What to download: west, south, east, north in degrees |
 | `box` | The squares the map is built on. Leave it as it is, or drafts will not fit together |
 | `play` | The edge of the drivable part, as a list of corners `[x, z]` |

@@ -60,7 +60,6 @@ export class Hud {
     w.hidden = here.ready;
     w.querySelector('b').textContent = `${here.title} is still being built`;
     this.hud.classList.toggle('draft', !here.ready);
-    this.M = null; // the small map is drawn again from its streets
   }
   show(on) {
     this.hud.hidden = this.mini.hidden = !on;
@@ -137,31 +136,48 @@ export class Hud {
     });
     if ((this.tick ^= 1)) this.drawMini(s);
   }
+  // a part of the city has come: it is painted now, not in the picture in which the car needs it
+  paint() {
+    if (this.M) this.sizeMini();
+  }
   sizeMini() {
     const c = this.mini.firstElementChild,
       dpr = Math.min(3, devicePixelRatio || 1),
       css = this.mini.clientWidth || 116,
-      k = Math.min(1.15, 0.58 * dpr),
-      B = this.streets.box;
+      k = Math.min(1.15, 0.58 * dpr);
     c.width = c.height = Math.round(css * dpr);
-    let base = this.M?.base;
-    if (base?.k !== k) {
-      base = Object.assign(document.createElement('canvas'), {
-        width: Math.ceil((B.x1 - B.x0) * k),
-        height: Math.ceil((B.z1 - B.z0) * k),
-        k,
-      });
-      const g = base.getContext('2d');
-      g.fillStyle = '#090c12';
-      g.fillRect(0, 0, base.width, base.height);
-      g.scale(k, k);
-      g.translate(-B.x0, -B.z0);
-      this.streets.roads(g, 2.2);
-    } // the whole city once; each frame only copies a turned piece of it
-    this.M = { g: c.getContext('2d'), n: c.width, dpr, css, range: this.M?.range ?? 140, base };
+    // every open part of the city is painted once; each frame only copies turned pieces of them
+    const had = this.M?.k === k ? this.M.bases : new Map(),
+      bases = new Map();
+    for (const p of this.streets.parts.values()) {
+      const B = p.box;
+      let base = had.get(p);
+      if (!base) {
+        base = Object.assign(document.createElement('canvas'), {
+          width: Math.ceil((B.x1 - B.x0) * k),
+          height: Math.ceil((B.z1 - B.z0) * k),
+        });
+        const g = base.getContext('2d');
+        g.scale(k, k);
+        g.translate(-B.x0, -B.z0);
+        this.streets.roads(g, 2.2, p);
+      }
+      bases.set(p, base);
+    }
+    this.M = {
+      g: c.getContext('2d'),
+      n: c.width,
+      dpr,
+      css,
+      k,
+      turn: this.streets.turn,
+      range: this.M?.range ?? 140,
+      bases,
+    };
     this.last.mx = undefined;
   }
   drawMini(s) {
+    if (this.M && this.M.turn !== this.streets.turn) this.sizeMini();
     const M = this.M,
       L = this.last;
     if (!M) return;
@@ -181,11 +197,10 @@ export class Hud {
     L.mz = s.z;
     L.mh = s.h;
     L.beat = beat;
-    const { g, n, dpr, base } = M,
+    const { g, n, dpr } = M,
       cx = n / 2,
       cy = n * 0.6,
       k = n / 2 / M.range,
-      B = this.streets.box,
       th = -Math.PI / 2 - s.h,
       co = Math.cos(th),
       si = Math.sin(th),
@@ -204,7 +219,11 @@ export class Hud {
     g.translate(cx, cy);
     g.rotate(th);
     g.scale(k, k);
-    g.drawImage(base, B.x0 - s.x, B.z0 - s.z, B.x1 - B.x0, B.z1 - B.z0);
+    for (const [{ box: B }, base] of M.bases) g.drawImage(base, B.x0 - s.x, B.z0 - s.z, B.x1 - B.x0, B.z1 - B.z0);
+    g.translate(-s.x, -s.z);
+    g.strokeStyle = '#ff5139';
+    g.lineWidth = 4.4;
+    g.stroke(C.bars);
     g.setTransform(1, 0, 0, 1, 0, 0);
     const u = dpr * clamp(M.css / 130, 0.9, 1.3);
     for (const m of C.shields)
