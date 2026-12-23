@@ -4,30 +4,34 @@ Two tracks to begin with: one for the menus, one for driving. What each should b
 
 Rules for both: a licence that allows a public game (CC0, CC BY, or made by us), a line in `src/game/credits.js` and `CREDITS.md`, under 3 MB, and good after the twentieth time.
 
-## 1. Menus: "पावसानंतर" (After the rain)
+**First try, 23 December 2026, not liked.** Menus: "polar opposite", lo-fi where the game is upbeat and street. Driving: the upbeat was good, "but it feels too western and nothing curated to Pune/India is heard there". Both briefs below are new. The user's references, for the mood only and never to be copied: Taambdi Chaamdi and Kratex' Marathi house raps, Ajay-Atul's upbeat film songs, dhol-tasha "but may need accompaniment".
+
+What made the first one sound western, so that it does not come back: dhol mostly in the chorus, a plain kick and clap under the verses, notes of the minor pentatonic scale, and drums that were all computed.
+
+## 1. Menus: "कट्टा" (the corner where friends sit; working title)
 
 | | |
 | --- | --- |
 | Where | Title, main menu, city map, garage, settings, pause |
-| Feeling | One in the morning on FC Road. The rain has just stopped, the last tea stall is closing. Calm, a little wistful, never sleepy |
-| Tempo | About 72 beats a minute |
-| Notes | Raag Megh, the raag of the monsoon, sung at night: Sa Re Ma Pa ni |
-| Sounds | Tanpura drone, santoor in slow broken chords, a bansuri that says little, soft dusty drums, warm bass. Water dripping from a tin roof, far away |
-| Not | Vocals, big melodies, "exotic India" film music, sitar clichés |
-| Form | 1.5 to 3 minutes, loops without a seam. Nothing loud enough to cover the clicks of the menu |
+| Feeling | The driving song heard from down the road. The engine is running, everybody is waiting for you. The foot moves |
+| Tempo and notes | As the driving song, so that "Drive" feels like the full song coming in |
+| Sounds | Kick and rolling bass, claps, the dhol-tasha group in the distance, short answers from a sanai or a tutari |
+| Not | Lo-fi, calm, vocals. Nothing loud enough to cover the clicks of the menu |
+| Form | About 1.5 minutes, loops without a seam |
 
 ## 2. Driving: "एक ते चार बंद" (Closed from one to four)
 
 | | |
 | --- | --- |
 | Where | While driving, quieter than the engine by default |
-| Feeling | Street rap with a grin. Confident, quick, dry. Puneri sarcasm instead of boasting |
+| Feeling | Marathi house with a street rap. Confident, quick, dry. Puneri sarcasm instead of boasting |
 | Idea | Every shop is closed from one to four in the afternoon. From one to four at night, the city belongs to whoever is driving |
-| Tempo | About 98 beats a minute, head-nodding, not frantic |
-| Sounds | Dhol and tasha from a Ganpati procession over a deep 808 bass, zanj on the off-beat, a tutari as the riff, a crowd that answers back |
+| Tempo | 124 beats a minute, a kick on every beat |
+| Notes | F minor with a flat second, as in Bhairavi: Sa re ga Ma Pa dha ni. The flat second is what no western dance track has |
+| Sounds | A real dhol-tasha group from the first bar to the last, also under the verses. With it: rolling bass, wide synth chords, a sanai or a tutari for the tune, claps, zanj, a crowd that answers back. A shutter comes down at the start, a scooter honks |
 | Voice | A young man from the peths, close to the microphone. An old shopkeeper speaks the first and the last line |
 | Not | Swearing, brand names, politics, any real singer's voice |
-| Form | About 2:45. Starts within two bars |
+| Form | About 2:20. Starts within two bars |
 
 ### Words
 
@@ -119,7 +123,13 @@ Rules for both: a licence that allows a public game (CC0, CC BY, or made by us),
 
 **Menu music with an open licence:** all by Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0. *Hidden Wonders* (santoor, tanpura, strings, 75 beats a minute) is closest to the brief, then *Jalandhar* and *Vadodora Chill Mix*. *Naraina* could stand in for the driving song.
 
-**In the game now:** two tracks of our own, computed note by note in `tools/music/`. "पावसानंतर" is complete. "एक ते चार बंद" is the beat without its words, with the parts in the same order and of the same length as the lyrics.
+**Real dhol-tasha:** [a street performance in Thane](https://freesound.org/s/712286/), almost seven minutes, by prospekt42, CC0. The only good one found: a wedding recording was distorted, one from Holi too faint. Two passages of 20 seconds are kept in `tools/music/`, cut from the listening copy of the site; the full WAV needs a free account.
+
+**In the game now:** still the first two tracks, "पावसानंतर" and a beat for "एक ते चार बंद" at 98 beats a minute, until the user has chosen.
+
+**Drafts, 23 December 2026,** from `tools/music/street.mjs`, to be judged by the user on [a private page](https://claude.ai/artifact/WY7FYviJzC4SMDopH11vJ7): A and B for driving, C and D for the menus. No words yet, but the parts are in the order of the lyrics. In the first mix the synths were 14 dB above the recorded drums; now the drums are level with them.
+
+**The voice,** agreed with the user: first a take from acemusic.ai (below). If that does not work, the user tries a paid service. Its terms must allow use in a public game.
 
 **Generators**, for the song with its words:
 
@@ -129,18 +139,16 @@ Rules for both: a licence that allows a public game (CC0, CC BY, or made by us),
 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) on a computer of our own | Yes, MIT licence | Not listed. Hindi is |
 | [Suno](https://help.suno.com/en/articles/9601601), [ElevenLabs](https://elevenlabs.io/archived-eleven-music-v1-terms), free plans | No | |
 
-Settings: language Hindi, 98 beats a minute, F minor, 4/4, 2:45. Words as above, with their headings. Style:
+The first row was read again on 23 December 2026: section 4.2 of the terms covers v1.5 and v1.5 XL only. The list of languages in the model's code has Hindi and no Marathi, so listen for ळ (हळू, वेळेत), which Hindi does not have.
 
-> Marathi hip hop, gully rap, upbeat and playful street style, confident young male rapper with a crisp fast flow, Nashik dhol and tasha drum rolls from a festival procession, zanj cymbals, brass tutari horn riff, deep 808 bass, boom bap groove, crowd shouting answers in call and response, night drive energy, punchy modern mix
+Settings: language Hindi, 124 beats a minute, F minor, 4/4, 2:20. Words as above, with their headings. Style:
 
-For another take of the menu track, 72 beats a minute, C minor, 2:00, without words:
-
-> Instrumental, no vocals. Calm Indian lo-fi for a quiet street at night just after monsoon rain. Raag Megh on santoor in slow broken chords, sparse breathy bansuri flute, soft tanpura drone, warm round bass, dusty soft lo-fi drums, distant drips of water, intimate, wistful, minimal, seamless loop
+> Marathi house music, energetic Indian club rap, 124 bpm four-on-the-floor kick, live dhol tasha festival procession drums, nasal sanai shehnai riff in Phrygian mode, rolling offbeat bass, wide synth stabs, tutari brass horn, claps, crowd shouting the hook back, confident playful young male rapper with a fast crisp street flow, night drive, punchy modern mix
 
 ## Putting a track into the game
 
 - `src/game/music.js` lists the tracks: file, seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3 MB each.
-- `node tools/music/build.mjs` renders our own two again. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.
+- `node tools/music/build.mjs` renders the two that are in the game again, `node tools/music/street.mjs drive-a out.wav` a draft. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.
 - Any other recording: `node tools/music/fit.mjs <recording> <name> --loop=56x98` cuts that many bars at that tempo, brings them to the loudness of the other tracks (-15 LUFS), packs them, and prints the line for `src/game/music.js`. Without `--loop`, the whole song repeats.
 - Measured on the phone at the volumes the game starts with: engine about -21 dB, driving music -28 in the verses, menu track -33. Before that the driving music was 14 dB under the engine, and nobody would have heard it.
 - A track by someone else needs its line in `src/game/credits.js` and `CREDITS.md`.

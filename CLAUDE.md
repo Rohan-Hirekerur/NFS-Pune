@@ -19,6 +19,7 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - **Quality is never traded away.** Not for the laptop, not for speed of delivery. Find savings that leave the picture the same.
 - **The more curated for Pune, the better.** What they praised most: Marathi name plates, Bal Gandharva Ranga Mandir, and "other touches like that". Marathi comes first on signs, English second. Dry Puneri humour is welcome (rude house notices, "bun maska at Cafe Best Luck").
 - **Parody shops, placed from map data.** A real shop becomes an invented one of the same kind in the same spot: a Nike store becomes "Check Sports" with a check mark, Starbucks becomes "Starpaisa".
+- **Music: upbeat, street and Indian** (user, 23 Dec 2026). Marathi house with rap, dhol-tasha with something to accompany it, in the menus too. Not lo-fi, and nothing that "feels too western". `docs/music.md`.
 - **Use good free 3D models** wherever they fit, instead of generating everything.
 - **Retro cars.** They asked for the feel of an E30 M3 or a 560 SEC.
 - **What they loved in the checkpoint (22 Dec 2026):** the Marathi road boards and the name plate that appears when you change streets, the Fergusson College building ("way over what I was expecting"), the map and the quick jump to places. "This is the perfect direction."
