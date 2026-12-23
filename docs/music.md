@@ -253,6 +253,10 @@ Horn? (Not OK!) ...Please.
 
 > Street rap from Maharashtra, India, for a night street racing game. 108 BPM, 4/4, D minor with a flat second (Bhairavi). A bouncing, swaggering folk groove, not a straight house kick: raw halgi (dry, sharp frame drum played with sticks) and dholki under the verses, a full real dhol-tasha procession group joins in the chorus. Deep round bass that follows the dhol, claps, zanj cymbals, short dark brass hits. The lead riff is played by the musical air horn of an Indian truck: a few cheeky notes, easy to hum, in tune and on the beat. Lead: a young man from Pune, close to the microphone, crisp and quick, dry humour, grinning, never angry. Verse 1 in Hindi, verse 2 in Marathi with a clear ळ, bridge in deadpan Indian English. Crowd: a group of friends on the footpath shouting the words in brackets, the same way every time. The chorus is a chant that sticks after one listen. Sing only the given words. No autotune, no long sung notes, no EDM build-up, no trap hi-hats, no sitar, no tabla, no flute, no siren, no traffic noise. Punchy, clean mix, vocals in front of the drums. Starts at once, no fade out.
 
+For Gemini, which the user tries first (23 December 2026) and which has one field for everything: this, then the prompt above, then "LYRICS" and the words.
+
+> Create a full song with vocals, about 2 minutes 20 seconds long, using exactly the lyrics below. Text in square brackets is direction for you: never sing or speak it. Words in round brackets are shouted by the crowd. Sing every line as written, in this order. Do not translate, do not turn the Marathi into Hindi, do not add or repeat lines.
+
 If the field is small:
 
 > Marathi and Hindi street rap, 108 BPM, D minor with a flat second. Bouncing folk groove: raw halgi and dholki, full dhol-tasha group in the chorus, deep round bass, claps, short brass hits. Lead riff on a truck's musical air horn. Dry, grinning young male rapper, close to the microphone. Friends shout the words in brackets. Chant chorus. No autotune, no EDM, no trap hi-hats, no sitar, no siren, no fade out.
