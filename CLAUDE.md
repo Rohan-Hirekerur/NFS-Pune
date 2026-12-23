@@ -49,35 +49,23 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - **Start of a session:** `npm run board` lists the columns. Read the issue that is worked on: `.tools/gh/bin/gh issue view 5`. `gh` is GitHub's own tool, in `.tools/` (not in git); the login is described in `tools/board.mjs`.
 - **A new wish, idea or fault** becomes an issue: `npm run board -- new Later city "Title" "Text"`. Labels: driving, graphics, city, menus, races, release, bug. The user's own words matter: quote them. Issues are public, so nothing private, and never the name of the racing series.
 - **When something is built,** say `(#5)` in the commit, move the card (`npm run board -- 5 "To try"`), and write what was learned into `docs/history.md`. The user closes it, or says that it is good.
-- What the user prefers, and what is easy to get wrong, stays in this file.
+- What the user prefers stays in this file. What is easy to get wrong in one part of the code goes into `.claude/rules/`.
 
-## Things that are easy to get wrong
+## Where the rest is written down
+
+- **`npm run code`** lists every code file with what it is for; `npm run code -- <word>` shows what is inside the files with that word in their path, with line numbers. Look there before searching. Search with `rg`: it skips generated files (`.ignore`), whose lines are up to a million characters long.
+- **`.claude/rules/`** holds what is easy to get wrong in one part of the code: drawing, the map and its models, menus and sound. Each file loads by itself when a file it belongs to is read.
+- **`.claude/skills/`** holds the work that comes back again and again and needs both scripts and judgement: `phone-test`, `finish-change`, `new-area`, `add-landmark`, `add-model`, `add-signs`, `add-music`. Follow the skill instead of working the steps out again, and correct it when a step turns out wrong.
+- **`docs/history.md`** says what was built and measured, `docs/music.md` everything about the music.
+- **What a script can do alone is a script; what needs a script and judgement is a skill** (user, 23 Dec 2026). A new one only when the same thing was done by hand for the third time.
+- **One card, one session.** The board, the notes and the history carry everything over, so a new task starts best in a new session.
+- `tests/notes.test.mjs` fails when these notes name a file or a command that does not exist.
+
+## Easy to get wrong everywhere
 
 - **Axes:** x is east, z is south, y is up, in metres. A heading `h` points along (cos h, sin h) in x and z, so `rotation.y = -h`. Traffic keeps left.
-- **Mirror layers:** layer 0 appears in the wet-road reflection, layer 1 only in the main view. Wet ground must stay on layer 1.
-- **Street lamps are baked** into a lookup table once, before the first picture (`src/render/streetlights.js`). Every light must be known by then; `cityLights` in `tile.js` collects them.
-- **The sky photo must not light the wet ground.** It contains street lamps of its own, which appear as white pools on the road. That is why the ground materials set their own `envNode`.
-- **Few materials.** Each new lit material adds to the first visit's wait. Reuse the ones in `src/world/city/materials.js`.
-- **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `sites.json`, then run `node tools/landmarks/build.mjs`.
-- **`public/areas/index.json` is generated** from `areas/*/area.json` and the built maps, by `npm run area` and `npm run map`. Start places and the names of areas are in `area.json`, not in the code.
-- **The game opens in the area played last.** Tests on the phone must name one: `area=deccan` in the query.
-- **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
-- **A change to `tools/build-city.mjs` for drafts must leave today's map the same:** run `npm run map` and see that git shows no change in `public/map/`.
-- **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `areas/deccan/area.json`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
-- **Sources for rebuilding props and signs** are in `data/models/` (about 210 MB, not in git, only on the user's laptop). Rebuild shop interiors one band at a time on a hot laptop: `node tools/build-signs.mjs rooms --bands=0-1`, then `--pack`.
-- **Shapes can be checked without a phone:** `node tools/preview.mjs out.png "x,z,heading,height"` draws flat colours in two seconds, with no browser or graphics chip. It finds things that float, are buried or face the wrong way. It says nothing about light or speed.
-- **See it before calling it done:** `tools/phonelook.mjs` takes pictures on the phone, `tools/phonerun.mjs` measures speed there. Ask first if the user may be playing.
-- **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
-- **Controller buttons must be read on every frame, in every screen.** If the page stops asking, Android takes circle as "back" and leaves the game. New buttons and choices in the menus need nothing extra: `src/game/menus.js` finds them by where they are on the screen, for keys and for the controller.
-- **Controllers can be tested without one:** `tools/phonelook.mjs` accepts `name:pad:cross 1500 r2=1 lx=0.4` and plugs a made-up PS5 controller into the phone. The first press only wakes it. Another graphics level reloads the page, and so does another part of the city: `baton` in `src/keep.js` carries over what the player was doing.
-- **To see on the phone what a computer draws,** add `touch=0&gfx=full` or `gfx=ultra` to the address. Too slow to drive there, but right for pictures.
-- **Words that shaders reserve cannot name an attribute,** and the two languages reserve different ones: `from` breaks WebGPU, `half` breaks WebGL and turns the road green. Look at `gl` in the query too after adding one.
-- **Never shift the mirror image by the full normal map, and never scatter samples with noise.** Both flicker as soon as the car moves. Compare consecutive frames, not single pictures.
-- **Nobody but the user can judge music.** Claude measures loudness, tempo and spectrum, but does not hear. Put takes on a page where the user can play them at equal loudness, and let them choose. Lyrics, briefs and licences are in `docs/music.md`; generated songs only from a service whose free songs may be used in a public game.
-- **Full screen and sound start only inside a tap, a click or a button press,** and asking for full screen uses that tap up. Buttons that need the tap for something else, such as installing, carry `data-raw`.
-- **Changing how many lights shine compiles every material again.** Only the chosen car's headlamps are lit, also in the garage (`dress` in `src/main.js`).
-- **Tests on the phone start behind the title,** where nothing is drawn: call `G.menus.start('home')` or `G.drive()` first.
-- **Compare speed at the same temperature.** A warm phone alone costs 10 fps, and it also changes its clock speed with the load, so milliseconds from two page loads say little. Use `node tools/phonebench.mjs variants.json`: it switches between variants within one page.
-- **Two built versions at one address get mixed up:** the phone keeps the first one offline and shows it again. Give the test copies a `sw.js` that removes itself.
-- **`src/render/still.js` materials must not hold values that change over time**, unless they are in `renderGroup`. The traffic signals are the exception and are left out.
+- **See it before calling it done,** on the phone (skill `phone-test`). Ask first if the user may be playing.
+- **Several files are generated** and say so in their first lines or in `.claude/rules/city-map.md`. Edit what they are made from.
+- **Nobody but the user can judge music.** Claude measures loudness, tempo and spectrum, but does not hear.
+- **Code is committed only after `npm run check` has passed on it.** The hook in `.githooks/` refuses it otherwise. Notes alone need no check.
 - **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.

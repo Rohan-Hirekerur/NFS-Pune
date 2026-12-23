@@ -1,0 +1,23 @@
+---
+paths:
+  - "areas/**"
+  - "public/areas/**"
+  - "tools/area.mjs"
+  - "tools/area/**"
+  - "tools/city/**"
+  - "tools/landmarks/**"
+  - "tools/build-*.mjs"
+  - "src/areas.js"
+  - "src/world/city/{landmarks,tile}.js"
+---
+
+# The map, areas, landmarks, signs and models: easy to get wrong
+
+- **`src/world/city/landmarks.js` is generated.** Edit `tools/landmarks/parts/` or `tools/landmarks/sites.json`, then run `node tools/landmarks/build.mjs`. A test fails when it is out of date.
+- **`public/areas/index.json` is generated** from `areas/*/area.json` and the built maps, by `npm run area` and `npm run map`. Start places and the names of areas are in `area.json`, not in the code.
+- **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
+- **The tools know no area by name.** What is special goes into `area.json`; what the script cannot do goes on the to-do list. A test checks it.
+- **A change to `tools/build-city.mjs` for drafts must leave today's map the same:** run `npm run map` and see that git shows no change in `public/map/`.
+- **Rebuild the map** (`npm run map`) after changing `SITES`, `tools/city/brands.mjs` or `areas/deccan/area.json`. It takes about half a minute on a cool laptop and up to nine minutes on a hot one.
+- **Sources for rebuilding props and signs** are in `data/models/` (about 210 MB, not in git, only on the user's laptop). Rebuild shop interiors one band at a time on a hot laptop: `node tools/build-signs.mjs rooms --bands=0-1`, then `--pack`.
+- **Shapes can be checked without a phone:** `node tools/preview.mjs out.png "x,z,heading,height"` draws flat colours in two seconds, with no browser or graphics chip. It finds things that float, are buried or face the wrong way. It says nothing about light or speed.

@@ -1,0 +1,8 @@
+# Generated or packed: searches skip these. Read what they are made from instead (tools/landmarks/parts, areas/, tools/build-city.mjs).
+src/world/city/landmarks.js
+public/map/
+public/areas/*/map.json
+public/tex/*.json
+public/props/*.json
+data/raw/
+package-lock.json

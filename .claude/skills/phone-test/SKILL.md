@@ -1,0 +1,38 @@
+---
+name: phone-test
+description: Look at the running game, or measure its speed, on the Android phone over USB. Use it before calling any change done that a player can see, hear or feel, and for questions about frame rate, flicker, heat, touch or controllers. Never judge look or speed on the laptop.
+allowed-tools: Bash(npm run -s phone:state)
+---
+
+# Look and measure on the phone
+
+The phone now: !`npm run -s phone:state`
+
+If it is asleep, locked or not connected, say so and go on with work that does not need it. If it was touched less than a minute ago, the user may be playing: ask first. Only look at tabs of the game, and never mention others.
+
+## Choose the smallest test that answers the question
+
+| Question | Command |
+| --- | --- |
+| Does everything still work at 60 fps? | `npm run check` (tests, build, three places, a sheet of pictures in `data/check/phone.jpg`) |
+| How does it look, does a button work? | `node tools/phonelook.mjs <out> "area=deccan" "<views>"` |
+| Is A cheaper than B? | `node tools/phonebench.mjs variants.json` |
+| Does heat slow it down? | `MINUTES=3 node tools/phonerun.mjs "area=deccan"` |
+| The user wants to try it | `npm run phone:install` |
+
+The tools start and stop the dev server themselves. Views, and everything else they accept, are described at the top of each file. Put code longer than a line into a file and pass `@file`. Write pictures into the scratchpad, join several with `tools/sheet.mjs`, then open the sheet with Read.
+
+## Traps
+
+- **Name the area** in the query (`area=deccan`). Without it, the game opens in the area played last.
+- **The game starts behind the title,** where nothing is drawn. In `js:` views call `G.menus.start('home')` or `G.drive()` first, unless the title is what you test.
+- **While pictures are taken the game stands still.** Move it on with `await G.step(1, 1 / 30)`.
+- **Compare speed only within one page load and at the same temperature.** A warm phone alone costs 10 fps, and it changes its clock with the load. That is what `phonebench` is for. At 40 °C and above, speed says nothing: wait.
+- **Flicker shows between frames, not in one picture.** Step the game by small amounts and compare consecutive pictures.
+- **To see what a computer draws,** add `touch=0&gfx=full` or `gfx=ultra`. Too slow to drive on the phone, but right for pictures.
+- **Two built versions at one address get mixed up:** the phone keeps the first one offline. Give test copies a `sw.js` that removes itself.
+- **A controller can be plugged in by the tool:** `go:pad:cross 1500 r2=1 lx=0.4`. The first press only wakes it.
+
+## Afterwards
+
+Say what was seen, with the temperature next to any speed. Show the user the picture if it is about the city's character: they enjoy watching it come to life.

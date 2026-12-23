@@ -1,0 +1,18 @@
+---
+name: add-landmark
+description: Model a real building, gate, statue or other place of Pune in code from reference photos, and put it into the map. Use it when a specific place should be recognisable, such as a theatre, temple, college, station or chowk. Not for shop boards (add-signs) or things that come as a free 3D model (add-model).
+argument-hint: "[place]"
+---
+
+# A real place, modelled in code
+
+1. **Look first.** Photos from Wikimedia Commons only, never Google Street View. Find the front, a side, and what stands before it. Write down what makes a local recognise it: number of floors and bays, roof, colours, lettering, the gate, the tree. Note each photo with its licence under "Photos used only for reference" in `CREDITS.md`. The photos themselves stay out of the repository.
+2. **Where it stands:** the footprint in the map data gives position, size and direction. Keep the way number as a comment beside the position, as in `tools/landmarks/parts/sites_hand.js`.
+3. **Model it** in `tools/landmarks/parts/`. `npm run code -- landmarks/parts` lists what is there; start from the most similar one and use the helpers in `a.js`. Everything is written as seen from the front: u to the right, v up, w towards you. Glowing colours come from `lit`. Add the function to `KINDS` in `d.js`.
+   - Lettering: a line in `tools/landmarks/texts.json`, then `node tools/landmarks/letters.mjs`. Marathi first, with the real name.
+   - Spend detail on what is seen from a car at night: silhouette, lit windows, lettering, entrance.
+4. **Place it:** `sites_hand.js` for today's map, `sites` in `area.json` for another area. `h` is the way the front faces.
+5. **Build:** `node tools/landmarks/build.mjs`, then `npm run map`, which keeps houses and trees off the spot.
+6. **Check the shape** from four sides, without the phone: `node tools/preview.mjs <out>.png "x,z,heading,height" "..."`. Look for parts that float, are buried or face the wrong way, and compare with the photos.
+7. **Check it at night** from the driver's height on the phone (skill `phone-test`), driving past as well as standing.
+8. **Show the user** the picture and ask what a local would miss. Then skill `finish-change`.

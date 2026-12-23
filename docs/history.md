@@ -48,3 +48,10 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Two tracks take turns with a short fade, and each goes on where it stopped (`src/game/music.js`). They do not pass through the compressor of the engine, which would make them pump. A page that nobody sees is silent.
   - Both are our own so far, computed by `tools/music/`. The driving song is still without its words.
   - Starts 0.4 s after the first tap on the phone.
+- **Tools for a growing code base** (23 Dec 2026, asked for by the user). Counted over about a thousand commands of the work so far: half of them had to cut off overlong lines, a hundred edits went through improvised scripts, and the state of the phone was asked for 74 times in the phone's own long answers.
+  - All code is laid out by Prettier, one statement per line, and `npm run check` keeps it so. The built game was byte for byte the same before and after, apart from spaces in the stylesheet. `.git-blame-ignore-revs` lets `git blame` skip that commit.
+  - `tools/phone-usb.mjs`: what the phone tools have in common. They start the dev server themselves, and `npm run phone:state` answers in one line.
+  - `npm run code`: what every file is for, printed fresh each time. `tools/music/fit.mjs`: any recording, fitted for the game.
+  - `.githooks/pre-commit` refuses code that `npm run check` has not passed.
+  - The traps of one part of the code moved from `CLAUDE.md` to `.claude/rules/`, recurring work into `.claude/skills/`. `tests/notes.test.mjs` finds notes that name something that is gone.
+  - Left out: a script for modelling landmarks and one for writing signs. Both are judgement for the most part, so they are skills.

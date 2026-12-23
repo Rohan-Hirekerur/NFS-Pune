@@ -115,7 +115,7 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 | `src/game/choices.js`, `src/screen.js` | What the player chose, kept on the device, and full screen |
 | `src/world/garage.js` | The garage itself, built like a square of the city, 600 m beyond the edge of the map |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
-| `tools/music/build.mjs` | Renders the game's own music into `public/music/` (needs ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |
+| `tools/music/build.mjs`, `fit.mjs` | Renders the game's own music into `public/music/`, or fits any other recording for it (both need ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |
 | `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
 | `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
 | `tools/fetch-assets.mjs` | Downloads the raw textures. `npm run area -- deccan` downloads the building heights, which are not in git |
@@ -146,12 +146,16 @@ The draft has streets with dividers, houses, shops, signals, traffic, bus stops,
 
 ```sh
 npm run check                                           # everything below in one go, with a short answer: tests, build, then speed and pictures on the phone
+npm run code                                            # what every code file is for; add a word to see inside the files with it in their path
+npm run phone:state                                     # is the phone connected, awake, unlocked and cool
 npm test                                                # driving model, traffic, signals, and every kind of city square
-node tools/phonerun.mjs "" "" goodluck,fcroad,deccan    # frame rate at several places on an Android phone over USB (needs adb and npm run dev)
+node tools/phonerun.mjs "" "" goodluck,fcroad,deccan    # frame rate at several places on an Android phone over USB (needs adb)
 node tools/phonelook.mjs shot "" "gate:-562,-225,3.6,2;d:drive,6"   # pictures from the phone: shot-gate.jpg and shot-d.jpg
 MINUTES=3 node tools/phonerun.mjs                       # a longer drive, to see how heat changes it
 node tools/phonebench.mjs                               # what each part of the picture costs, or your own variants (see the top of the file)
 ```
+
+`git commit` refuses code that `npm run check` has not passed (`.githooks/pre-commit`, switched on by `npm install`). [Claude Code](https://claude.com/claude-code) finds its working instructions in `CLAUDE.md`, `.claude/rules/` and `.claude/skills/`.
 
 ## What is planned
 
