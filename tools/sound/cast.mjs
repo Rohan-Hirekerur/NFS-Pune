@@ -12,7 +12,7 @@ export const VOICES = {
       { from: 11.8, to: 25.6, way: [[11.8, 160], [18, 180], [22, 252], [25.6, 424]] }, // prettier-ignore
     ],
     revs: [2080, 3280, 3650, 4300, 5000, 5800, 6700, 7600, 8200],
-    play: { k: 1.08, gain: 1, coast: 0.62, turbo: 1, pops: 1 },
+    play: { k: 1.08, gain: 1.45, coast: 0.62, turbo: 1, pops: 1 },
   },
   // BMW M3 on the road, through the gears, then rolling out in gear
   retro: {
@@ -26,7 +26,7 @@ export const VOICES = {
     revs: [1720, 2100, 2700, 3400, 4100, 4900, 5700, 6500, 7000],
     off: [{ from: 16, to: 26.5, way: [[16, 273], [19, 211], [21, 164], [24, 144], [26.5, 113]] }], // prettier-ignore
     back: [2350, 2900, 3500, 4300, 5200],
-    play: { k: 0.925, gain: 1, coast: 0.7, turbo: 0, pops: 0.7 },
+    play: { k: 0.925, gain: 1.45, coast: 0.7, turbo: 0, pops: 0.7 },
   },
 };
 // high, low: what is left out below and above, in hertz

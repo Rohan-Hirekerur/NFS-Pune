@@ -4,7 +4,7 @@ export const VOICES = {
   concept: {
     file: '/sound/concept.mp3',
     k: 1.08,
-    gain: 1,
+    gain: 1.45,
     coast: 0.62,
     turbo: 1,
     pops: 1,
@@ -30,7 +30,7 @@ export const VOICES = {
   retro: {
     file: '/sound/retro.mp3',
     k: 0.925,
-    gain: 1,
+    gain: 1.45,
     coast: 0.7,
     turbo: 0,
     pops: 0.7,
