@@ -1,0 +1,46 @@
+# What has been built, and what was learned
+
+Finished work, oldest first, with the measurements behind it. What is still to do is on the board: see `CLAUDE.md`. Add to this file when something lands that a later change should know about.
+
+## Milestones
+
+1. JM Road slice: 600 m, sprint and drift events (22 Dec 2026).
+2. Phone version: touch controls, Full graphics at 60 fps on the S26 (22 Dec 2026).
+3. Open world (checkpoint on the phone 22 Dec 2026, waiting for the user's review): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, about 850 shops with lit interiors, about 700 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
+
+## After the checkpoint of 22 December 2026
+
+- Less traffic: half by default, and Quiet / Evening / Rush hour in the menu.
+- Gearbox: follows the accelerator, changes up early when driven gently, kicks down when floored.
+- Deccan flyover: Abasaheb Garware Bridge, about 2.5 m of extra rise (`rises` in `areas/deccan/area.json`), with a parapet and the real plaque text. The rest of the terrain is real but gentle, so the area reads as flat.
+- Women's shopping stalls: Hongkong Lane (real, in the map data) and clusters on FC Road (placed by rule). Model `theka` in `tools/landmarks/parts/f.js`.
+- Real names on 14 public places (`public` in `areas/deccan/area.json`).
+- Look around: drag above the pedals, drag with the mouse, or the right stick.
+- Seen on the phone, installed there, and in the one-file version (22 Dec 2026). Waiting for the user's review.
+- PS5 controller, and any other standard one (22 Dec 2026): driving, menus, map, credits, vibration, and a pause when it disconnects. `src/game/pad.js`. Tested on the phone with a made-up controller; waiting for the user to try the real one over Bluetooth.
+- No hiss while accelerating (user's request); only nitrous hisses.
+- Rain drops on the paint and glass of the player's car: `rained` in `src/vehicle/car.js`. No measurable cost.
+- **No flicker on the car** (22 Dec 2026, user's report). Same cause as on the road: detail finer than a pixel (a drop, the crease of a panel) threw a bright lamp from pixel to pixel, and the glow made a large blot of every spark. Now each reflection is as wide and as dim as it is on average within its pixel (`spread`, `duller`), and a drop is a lens only from close by; from farther away it has a fixed bright and dark side. Flicker of the body at 75 km/h, against a finely sampled picture of the same moment: 434 before, 55 now at Goodluck Chowk, 210 and 48 on JM Road, per thousand pixels.
+  - Small lamps, windows and signs in the distance flicker for another reason: their edges are finer than the four samples in a pixel. Capping their brightness did not help. Left as it is, as the user asked.
+- **Clouds over the rest of Pune** (22 Dec 2026, asked for by the user): the city map shows every area in its true place, thick clouds where nothing is built, thin clouds over a first draft, and the clouds open when an area is built or finished. Driving in a draft is a little darker, with a road-works board at the top (काम चालू आहे, गैरसोयीबद्दल क्षमस्व). Drafts are now part of the published game. Going to another area reloads the page, because streets are never unloaded.
+- Road reflections a little weaker (22 Dec 2026, user's request): `shine` in `src/world/city/materials.js`, picked on the phone from four strengths. Weaker than this and the neon goes.
+- **Heat and compressed textures** (22 Dec 2026). The picture is the same; per frame the phone does less. Measured on fixed pictures with `tools/phonebench.mjs`:
+  - Processor time to prepare a picture: 5.3 to 4.0 ms. three.js prepared everything afresh on every frame; `src/render/still.js` stops that for what never changes.
+  - Graphics time for the main picture: about 8.5 to 7 ms. The sky is painted last (`src/render/sky.js`), the four-sample picture is no longer written to memory (`pipeline.js`), and leaves are lit only where they are seen (`trees.js`).
+  - Pictures are packed on the device while loading (`src/render/pack.js`, ASTC on the phone, BC7 on computers): 168 MB less graphics memory, a quarter of a second more loading, no larger download. It does not make the game faster, but it leaves room for a larger map.
+  - Above about 41 °C the phone cuts its graphics clock so far that this alone is not enough. Then `src/render/steady.js` draws fewer pixels, now in small steps (100, 92, 85, 78, 70, 62 % along each side; before 85, 70, 58), and gives them back when the car stands or a menu is open and the phone has kept up for a while. Before, they stayed lost until the game was reloaded.
+  - Tried without gain: sorting by material, nearest squares first, plainer shaders for walls, shops and signs. The trees are still the dearest part (about 1.3 ms), then the road.
+- **After trying it on a gaming laptop** (22 Dec 2026, user's report):
+  - Blurry at the highest setting: computers drew 75 % of the window and ignored the screen's scaling. Now Full draws every pixel of the screen, and **Ultra** (computers only) up to twice as many along each side.
+  - Dots under the lamps when accelerating: computers blended earlier frames, which fell apart at speed. That path is gone. Phones and computers now draw in the same way, so a look at the phone counts for both. The speed blur has more samples and no longer shows dots around bright lamps.
+  - Reflections flickered: the fine grain of the asphalt shifted the mirror image pixel by pixel. Now long soft streaks (`mirrored` in `src/world/city/materials.js`), and smoothed edges in the mirror for 0.2 ms. Sudden changes of brightness while creeping along JM Road: 22.8 before, 0.8 now, per thousand pixels. A finer mirror alone made it worse. Screen-space reflections were not tried: they lose what leaves the screen.
+  - The gate of Hongkong Lane stood on JM Road. Gates and stalls of a lane now begin where the footpath of the street stops, worked out by the map builder, and a test checks it.
+- **Calculated reflections** (22 Dec 2026). The user asked for a way that removes the flicker. It was tried on its own branch with a switch between old and new; they compared them, chose the new one ("much better") and it is the base from here on (23 Dec 2026).
+  - Lamps, neon, signals and the lamps of vehicles draw long streaks worked out from where each light is (`src/render/streaks.js`), instead of from a picture of it. The mirror still shows walls, shops and puddles, with lights only up to `CAP`. The lights are found in the triangles of the city (`src/world/city/emitters.js`), so nothing is listed by hand.
+  - What bends and blurs the mirror no longer follows the grain of the asphalt, only slopes as broad as a hand.
+  - Sudden changes of the reflections alone while creeping, per thousand pixels: at Goodluck Chowk 6.1 before, 0.5 now, as a computer draws it; on the phone 3.4 and 0.5. Brightness and colour of the road are the same. Costs 0.2 ms of graphics and about 0.3 ms of processor time per picture.
+- **New menus** (23 Dec 2026, user's request: a simple main screen, a flow like the street racers of the early 2000s, settings on a page of their own with tabs, a garage, a less crowded map, full screen from the start). One rule holds everywhere: the main menu, the car and pause are the three starting points, the city map, the garage and the settings open on top of any of them, and Back goes one step up.
+  - Title: a picture and a rude notice. The first tap fills the screen and turns the sound on, because browsers allow neither without one.
+  - City map: parts of the city as tabs, one card for the chosen place instead of a list, and a tap on any street starts there.
+  - Garage: a real room, 600 m beyond the map, with both cars, their measured figures and the paint.
+  - Sliding refills nitrous again. That was lost when the open world replaced the first version.
