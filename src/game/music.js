@@ -18,6 +18,7 @@ export class Music {
   constructor(tracks = TRACKS) {
     this.want = 'menu';
     this.trial = '';
+    this.dim = 1;
     this.level = null;
     this.tracks = Object.fromEntries(Object.entries(tracks).map(([k, t]) => [k, { ...t, at: LAP }]));
   }
@@ -32,13 +33,15 @@ export class Music {
     this.level = level;
     this.turn();
   }
-  play(name) {
+  // dim: held back behind something else, 0 to 1. The pause menu does that.
+  play(name, dim = this.dim) {
     clearTimeout(this.timer);
     this.trial = '';
     this.want = name;
+    this.dim = dim;
     this.turn();
   }
-  // A few seconds of the other track, while its volume is being set
+  // A few seconds of a track as loud as it can be heard, while its volume is being set
   sample(name, ms = 7000) {
     clearTimeout(this.timer);
     this.trial = name;
@@ -52,7 +55,7 @@ export class Music {
     const c = this.c;
     if (!c || !this.level) return;
     for (const [name, t] of Object.entries(this.tracks)) {
-      const goal = name === this.now ? this.level[name] * t.gain : 0;
+      const goal = name === this.now ? this.level[name] * t.gain * (this.trial ? 1 : this.dim) : 0;
       if (goal > 0 && !t.source) this.begin(name, t);
       if (!t.source) continue;
       t.out.gain.cancelScheduledValues(c.currentTime);

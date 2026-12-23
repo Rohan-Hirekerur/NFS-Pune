@@ -141,6 +141,29 @@ test('volume zero stops a track, and setting the driving music lets it be heard 
   t.mock.timers.tick(1200);
   assert.equal(c.playing.size, 0);
 });
+test('the pause menu holds the music back, except while its volume is being set', async (t) => {
+  fake(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tick = async () => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    },
+    c = sound(),
+    m = new Music({ menu: { file: 'a', loop: 10, gain: 1 }, drive: { file: 'b', loop: 20, gain: 1 } }),
+    loud = () => [...c.playing].find((s) => s.buffer.from === 'a').g.gain.goal;
+  m.tune({ menu: 0.5, drive: 0.5 });
+  m.start(c);
+  await tick();
+  assert.equal(loud(), 0.5);
+  m.play('menu', 0.3);
+  assert.ok(Math.abs(loud() - 0.15) < 1e-9);
+  m.sample('menu');
+  assert.equal(loud(), 0.5);
+  t.mock.timers.tick(8000);
+  await tick();
+  assert.ok(Math.abs(loud() - 0.15) < 1e-9, 'and it goes back');
+  m.play('menu', 1);
+  assert.equal(loud(), 0.5);
+});
 test('a missing file leaves the game silent instead of broken', async (t) => {
   fake(t);
   const c = sound(),

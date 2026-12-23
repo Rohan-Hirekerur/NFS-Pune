@@ -128,13 +128,14 @@ async function boot() {
       else if (k === 'handling') handle();
       else tune();
       if (k === 'driveMusic' && v) audio.music.sample('drive');
-      else if (k === 'menuMusic') audio.music.play('menu');
+      else if (k === 'menuMusic') audio.music.sample('menu');
+      else if (k === 'carVolume' && v) audio.sample(choices.car);
     },
     heard = (v) => (choices.sound ? audio.loud * v * v : 0),
     tune = () => {
       S.cam = choices.view;
       audio.muted = !choices.sound;
-      audio.volume(choices.volume);
+      audio.volume(choices.volume, choices.carVolume);
       audio.music.tune({ menu: heard(choices.menuMusic), drive: heard(choices.driveMusic) });
       pad.quiet = !choices.shake;
     };
@@ -568,7 +569,7 @@ async function boot() {
     }
     if (was === view) return;
     S.view = view;
-    audio.music.play(view === 'drive' ? 'drive' : 'menu');
+    audio.music.play(view === 'drive' ? 'drive' : 'menu', view === 'pause' ? 0.32 : 1);
     touch?.show(view === 'drive');
     if (view === 'drive') {
       if (was === 'menu') {
@@ -642,6 +643,7 @@ async function boot() {
     shapes = [];
   function frame(dt) {
     readPad(dt);
+    if (S.view !== 'drive') audio.parade();
     const live = S.view !== 'pause' && !S.room,
       step = live ? dt : 0;
     if (live) {
@@ -722,7 +724,6 @@ async function boot() {
     S.shake = Math.max(0, S.shake - dt * 2.6);
     if (!G.freeCam) {
       if (S.room) {
-        audio.parade();
         // round the car, never through a wall. Left alone, it turns by itself
         const E = S.eye,
           k = Math.min(1, dt * 9);

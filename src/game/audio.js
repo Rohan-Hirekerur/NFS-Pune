@@ -11,11 +11,16 @@ export class Audio {
     this.ctx = null;
     this.muted = false;
     this.loud = 0.55;
+    this.own = 1;
   }
   // 0 to 1, as chosen in the settings. Ears hear steps of volume as equal when the signal grows with the square.
-  volume(v) {
+  // car: the player's own car next to everything else; 0.8 is the balance it was mixed for
+  volume(v, car = 0.8) {
     this.loud = 0.86 * v * v;
-    if (this.out) this.out.gain.setTargetAtTime(this.loud, this.ctx.currentTime, 0.03);
+    this.own = (car / 0.8) ** 2;
+    if (!this.out) return;
+    this.out.gain.setTargetAtTime(this.loud, this.ctx.currentTime, 0.03);
+    this.mine.gain.setTargetAtTime(this.own, this.ctx.currentTime, 0.03);
   }
   // c: another place to play into, for measuring
   start(c = this.ctx ?? new AudioContext()) {
@@ -34,6 +39,10 @@ export class Audio {
     comp.release.value = 0.16;
     out.connect(comp);
     comp.connect(c.destination);
+    // everything that the player's own car does
+    const mine = (this.mine = c.createGain());
+    mine.gain.value = this.own;
+    mine.connect(out);
     const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate),
       d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -50,13 +59,13 @@ export class Audio {
       g.gain.value = 0;
       s.connect(b);
       b.connect(g);
-      g.connect(out);
+      g.connect(mine);
       s.start();
       return { b, g };
     };
     this.music.start(c);
-    this.squeal = new Squeal(c, out, TYRES);
-    this.roar = new Roar(c, out, VOICES, buf, () => this.squeal.pops);
+    this.squeal = new Squeal(c, mine, TYRES);
+    this.roar = new Roar(c, mine, VOICES, buf, () => this.squeal.pops);
     this.roar.car(this.car);
     this.scrub = noise('bandpass', 950, 1.2);
     this.wind = noise('lowpass', 500, 0.5);
@@ -105,7 +114,11 @@ export class Audio {
       if (this.car === id) this.demo = { from: this.ctx.currentTime + 0.05, rpm: 950, was: this.ctx.currentTime };
     });
   }
-  // Every frame while the garage is open
+  // While its volume is being set. Pressing again does not start it over.
+  sample(id) {
+    if (!this.demo || this.ctx.currentTime - this.demo.from > 2) this.show(id);
+  }
+  // Every frame while nobody drives
   parade() {
     const d = this.demo;
     if (!d) return;
@@ -140,7 +153,7 @@ export class Audio {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
     s.connect(b);
     b.connect(g);
-    g.connect(this.out);
+    g.connect(this.mine);
     s.start(t, Math.random(), 0.4);
   }
   // Two wheels over a kerb
@@ -155,7 +168,7 @@ export class Audio {
     g.gain.setValueAtTime(0.5 * v, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
     o.connect(g);
-    g.connect(this.out);
+    g.connect(this.mine);
     o.start(t);
     o.stop(t + 0.17);
   }

@@ -99,7 +99,7 @@ The first tap, click or key on the title fills the screen and turns the sound on
 - **Drive** starts where the car stands.
 - **City map** has the parts of the city as tabs, and one card for the chosen place. Go through the places with the arrows, or tap any street to start right there.
 - **Garage** is a room of its own: both cars, their figures, and the paint. Drag to walk around the car. **Rev** lets its engine be heard.
-- **Settings** has tabs for display, game, sound, controls and about, where the credits are. The music of the menus and the music while driving have a volume of their own.
+- **Settings** has tabs for display, game, sound, controls and about, where the credits are. Your car, the music of the menus and the music while driving have a volume of their own.
 
 Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
 

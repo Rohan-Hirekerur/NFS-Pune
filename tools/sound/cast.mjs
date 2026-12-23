@@ -33,7 +33,8 @@ export const VOICES = {
 export const TYRES = {
   howl: { file: 'circles.mp3', from: 3, to: 13.9, high: 420, low: 6500, gain: 1.35 },
   lock: { file: 'skids.mp3', from: 6.9, to: 10.3, high: 300, low: 5000, gain: 1.2 },
-  burn: { file: 'burnout.mp3', from: 3.3, to: 5.8, high: 350, low: 5000, gain: 1.15 },
+  // a recording that whistles on one note sounds like a scream: its strongest tone should hold about a third of the energy at most (here 27 %)
+  burn: { file: 'burnout.mp3', from: 1.5, to: 7.4, high: 330, low: 2600, gain: 0.8 },
 };
 export const BANGS = [1.225, 1.58, 1.775, 1.98, 2.185, 2.59, 5.285, 6.74, 7.11, 7.515].map((at) => ({
   file: 'anti-lag.mp3',

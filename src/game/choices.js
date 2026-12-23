@@ -33,6 +33,7 @@ export class Choices {
     this.camera = one(CAMERAS, o.camera, 'close');
     this.sound = yes(o.sound);
     this.volume = part(o.volume, 0.8);
+    this.carVolume = part(o.carVolume, 0.8);
     this.menuMusic = part(o.menuMusic, 0.7);
     this.driveMusic = part(o.driveMusic, 0.8);
     this.shake = yes(o.shake);

@@ -144,6 +144,34 @@ test('every car has a voice, and the files are small', () => {
   }
   assert.ok(TYRES.pops.length > 5);
 });
+test('the car has a volume of its own, which leaves horns and menus alone', () => {
+  const master = a.out.gain.value;
+  a.volume(0.8, 0.8);
+  assert.equal(a.mine.gain.value, 1);
+  a.volume(0.8, 0.4);
+  assert.ok(Math.abs(a.mine.gain.value - 0.25) < 1e-9);
+  a.volume(0.8, 0);
+  assert.equal(a.mine.gain.value, 0);
+  assert.ok(a.out.gain.value > 0.5);
+  for (const n of [a.roar.level, a.squeal.level, a.wind.g, a.nos.g, a.scrub.g]) assert.ok(n.to.includes(a.mine));
+  a.volume(0.8, 0.8);
+  assert.ok(master > 0);
+});
+test('setting the volume of the car lets it be heard, once and not again with every press', async () => {
+  a.sample('concept');
+  await new Promise((r) => setTimeout(r, 5));
+  const d = a.demo;
+  assert.ok(d);
+  for (let i = 0; i < 40; i++) {
+    c.currentTime += 1 / 60;
+    a.parade();
+  }
+  assert.ok(a.roar.level.gain.value > 0.1);
+  a.sample('concept');
+  assert.equal(a.demo, d);
+  a.hush();
+  assert.equal(a.roar.level.gain.value, 0);
+});
 test('the silence that a decoder puts in front is found', async () => {
   assert.ok(Math.abs(late(await c.decodeAudioData()) - LATE) < 0.0002);
 });

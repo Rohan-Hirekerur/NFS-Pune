@@ -1,6 +1,6 @@
 // Records the car as the game plays it: the real driving model and the real sound code, driven through a few scenes in a browser without a window. Nothing of it is audible.
 // node tools/sound/listen.mjs <folder> [car=retro] [mode=real] [scene ...]      writes <folder>/<car>-<scene>.wav and prints how loud each part is
-// Scenes: pull (through the gears, then off the throttle), drift, burnout, brakes, bend (an ordinary one: the tyres must be silent), rev (standing on the brake), garage
+// Scenes: pull (through the gears, then off the throttle), drift, burnout, spin (on the spot, held on the brake), brakes, bend (an ordinary one: the tyres must be silent), rev (standing on the brake), garage
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -21,6 +21,7 @@ const SCENES = {
   burnout: [[0.4, {}], [2.5, { throttle: 1 }]], // prettier-ignore
   brakes: [[4.5, { throttle: 1 }], [2.6, { brake: 1 }], [0.6, {}]], // prettier-ignore
   bend: [[3.4, { throttle: 0.8 }], [2, { throttle: 0.4, steer: 0.4 }], [1, { throttle: 0.4 }]], // prettier-ignore
+  spin: [[0.2, {}], [2.6, { brake: 1, throttle: 1 }], [0.5, {}]], // prettier-ignore
   rev: [[0.5, { brake: 1 }], [0.5, { brake: 1, throttle: 1 }], [0.6, { brake: 1 }], [1.6, { brake: 1, throttle: 1 }], [1.4, { brake: 1 }]], // prettier-ignore
   garage: [[4.8, {}]],
 };

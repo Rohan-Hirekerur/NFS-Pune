@@ -29,7 +29,7 @@ From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/
 | [Import car revs on Chassis Dyno with Turbo.wav](https://freesound.org/s/496171/) (`turbo-six.mp3`) | editboy23 | CC0 | engine of the Sahyadri GT: loops at fixed revs, fans removed |
 | [BMWM3_01.wav](https://freesound.org/s/415276/) (`m3-road.mp3`) | ikbenraar | CC BY 4.0 | engine of the Dakkhan 88: loops at fixed revs, wind and road removed |
 | [Chrysler LHS tire squeal 04 (04-25-2009).wav](https://freesound.org/s/71739/) (`circles.mp3`) | audible-edge | CC0 | tyres in a drift: a loop, engine removed |
-| [Nissan Maxima burnout (04-25-2009).wav](https://freesound.org/s/71740/) (`burnout.mp3`) | audible-edge | CC0 | spinning wheels: a loop |
+| [Tire Burnout / peel out](https://freesound.org/s/781779/) (`burnout.mp3`) | tiedyehomie | CC BY 4.0 | spinning wheels: a loop, engine removed |
 | [G39-21-Tire Squeals.wav](https://freesound.org/s/438638/) (`skids.mp3`) | craigsmith | CC0 | tyres under braking and pushing wide: a loop |
 | [Car Antilag (No cleanup, 32float)](https://freesound.org/s/797835/) (`anti-lag.mp3`) | modusmogulus | CC0 | bangs in the exhaust |
 

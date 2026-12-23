@@ -29,7 +29,7 @@ const pick = (name, list, now, off = () => false) =>
 const row = (name, title, text, control) =>
   `<div class="row" data-row="${name}"><div><h3>${title}</h3><p>${text}</p></div>${control}</div>`;
 // A row of ten bars with a button on either side. MIN: the volume of the game ends at 10%, because there is a switch for silence
-const MIN = { volume: 0.1, menuMusic: 0, driveMusic: 0 },
+const MIN = { volume: 0.1, carVolume: 0, menuMusic: 0, driveMusic: 0 },
   steps = (name, title, text, v) =>
     row(
       name,
@@ -85,6 +85,7 @@ export class Settings {
       sound: () =>
         row('sound', 'Sound', 'Engine, horns, the city and the music', pick('sound', ONOFF, c.sound)) +
         steps('volume', 'Volume', 'Of the whole game', c.volume) +
+        steps('carVolume', 'Your car', 'Engine, tyres, nitrous and bumps', c.carVolume) +
         steps('menuMusic', 'Menu music', tune('menu'), c.menuMusic) +
         steps('driveMusic', 'Driving music', tune('drive'), c.driveMusic),
       controls: () =>
