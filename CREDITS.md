@@ -261,5 +261,6 @@ These were looked at while modelling the landmarks. None are included in the gam
 - [Side view of St. Crispin's Church, Pune.jpg](https://commons.wikimedia.org/wiki/File:Side_view_of_St._Crispin%27s_Church,_Pune.jpg), DesiBoy101 (CC BY-SA 4.0)
 - [St. Crispin's Church, Pune.jpg](https://commons.wikimedia.org/wiki/File:St._Crispin%27s_Church,_Pune.jpg), DesiBoy101 (CC BY-SA 4.0)
 - [Gate of St. Crispin's Home.jpg](https://commons.wikimedia.org/wiki/File:Gate_of_St._Crispin%27s_Home.jpg), DesiBoy101 (CC BY-SA 4.0)
+- [Bhadait Misal, Karve Road, Pune.jpg](https://commons.wikimedia.org/wiki/File:Bhadait_Misal,_Karve_Road,_Pune.jpg), DesiBoy101 (CC BY 4.0)
 
 This project is not affiliated with Electronic Arts, BMW or any other company, and contains none of Electronic Arts' code or assets.

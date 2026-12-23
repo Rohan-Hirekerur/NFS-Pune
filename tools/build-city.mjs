@@ -1074,7 +1074,10 @@ for (const f of fronts) {
   }
 }
 
-if (chosen.size) throw Error(`areas/${ID}/shops.json: ${chosen.size} boards for shopfronts that are empty`);
+if (chosen.size)
+  throw Error(
+    `areas/${ID}/shops.json: boards for shopfronts that are empty now: ${[...chosen].map(([u, s]) => `"${SIGNS[s].id ?? SIGNS[s].en}" at ${u.x.toFixed(2)}, ${u.z.toFixed(2)}`).join('; ')}`,
+  );
 
 // --- where things stand. `block` keeps them from overlapping.
 const taken = new Map(),
@@ -2221,7 +2224,7 @@ if (AUTO) {
         tangent,
         nearest,
         CLASS,
-        isHero,
+        isHero: (n) => isHero(n) || twinOf(n, SIGNS) >= 0, // invented for the whole city, or for this area
         KNOWN: KIND,
         km: r2(gEdges.reduce((s, e) => s + edges[e.id].len, 0) / 1000),
       }),
