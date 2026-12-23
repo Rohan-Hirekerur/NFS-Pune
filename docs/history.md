@@ -59,4 +59,5 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - `scout` on Haiku, asked for everything that takes part in drawing fewer pixels on a hot phone: thresholds, times, callers and settings all right, at low and at medium thinking. Both added about two wrong side remarks ("only one rules file exists"). More thinking did not help, so it runs on low, and "not found" is checked. The same tokens on Opus cost about 35 times as much at list price.
   - `builder` on Sonnet at medium wrote the test for these definitions, right the first time. Half the price of Opus.
   - An agent with its own short definition starts with 4,800 tokens, the general one with 33,000. That is why there are definitions, and not only a table.
-  - New definitions are found by a new session, not by one that was already open when the folder was made.
+  - `researcher` on Sonnet at medium collected the key places of Kothrud: 15 places with sources, distances right to within 15 m, jokes and dates as on the pages. It marked by itself what it had only seen in search results.
+  - New definitions show up at once in a new session. A session that was already open when the folder was made found them only some minutes later.
