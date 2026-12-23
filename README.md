@@ -90,6 +90,8 @@ Settings, Game, **Driving** chooses between them, for free roam.
 - **Arcade** grips hard and forgives. A drift begins with the handbrake or, if you like, with a tap on the brake or the accelerator while turning. The wheel then sets the angle, the accelerator holds it, and most of the speed stays.
 - **Realistic** has four wheels, each with its own load and slip, on wet asphalt. Braking makes the tail light, power has to be metered, and a slide costs speed. The lamps TC, ABS and ESC on the dial light up while a helper is at work.
 
+The gearbox is an automatic in both, and it watches how you drive: under hard brakes it changes down early, one gear after the other, it keeps the gear when you lift off for a moment, and a floored accelerator takes it straight to the right one.
+
 **Handling**, in the garage and in the pause menu, sets up each car by itself: grip or drift, steering, downforce, traction control and stability control, what starts a drift (arcade), and ABS (realistic). Every car remembers its own.
 
 ## Screens
