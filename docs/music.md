@@ -141,6 +141,6 @@ For another take of the menu track, 72 beats a minute, C minor, 2:00, without wo
 
 - `src/game/music.js` lists the tracks: file, seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3 MB each.
 - `node tools/music/build.mjs` renders our own two again. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.
-- A recorded song has no such seam: let it fade out, and give the length of the whole file, less half a second, as its loop.
+- Any other recording: `node tools/music/fit.mjs <recording> <name> --loop=56x98` cuts that many bars at that tempo, brings them to the loudness of the other tracks (-15 LUFS), packs them, and prints the line for `src/game/music.js`. Without `--loop`, the whole song repeats.
 - Measured on the phone at the volumes the game starts with: engine about -21 dB, driving music -28 in the verses, menu track -33. Before that the driving music was 14 dB under the engine, and nobody would have heard it.
 - A track by someone else needs its line in `src/game/credits.js` and `CREDITS.md`.
