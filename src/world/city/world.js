@@ -50,7 +50,7 @@ export class CityWorld {
       fine: plain,
       wall: wallMaterial(),
       shop: shopMaterial(),
-      sign: atlasMaterial('signs.webp', 1.7),
+      sign: atlasMaterial(map.signs ?? 'signs.webp', 1.7),
       board: boards,
       sig: signalMaterial(boards.userData.map, B.items.timer && { r: B.items.timer, size: B.size }),
       haze: hazeMaterial(),

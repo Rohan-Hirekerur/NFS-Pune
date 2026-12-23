@@ -7,6 +7,7 @@ export const KERB = 0.15,
   FL = 3.2,
   SIGN_COLS = 5,
   SIGN_ROWS = 42;
+export const UPSTAIRS = Array.from({ length: 28 }, (_, i) => 73 + i); // the boards that may hang over the shops where none were chosen
 const TONES = [
   [0.58, 0.52, 0.42],
   [0.66, 0.6, 0.5],
@@ -644,9 +645,9 @@ export function buildTile(map, bin, t, G = new Ground(map, bin)) {
         if (b.lv > 2 && f[6] < 2 && q() < 0.3) {
           const h = 4.5 + (q() < 0.5 ? FL : 0);
           if (h + 1 < b.lv * FL) {
-            const up = map.upstairs, // boards chosen by hand for this area (areas/<id>/shops.json)
+            const up = map.upstairs, // chosen for this area: areas/<id>/shops.json, or what boards.mjs left
               n2 = q(),
-              g2 = up ? up[Math.floor(n2 * up.length)] : 73 + Math.floor(n2 * 28),
+              g2 = (up ?? UPSTAIRS)[Math.floor(n2 * (up ?? UPSTAIRS).length)],
               c2 = g2 % SIGN_COLS,
               r2 = Math.floor(g2 / SIGN_COLS);
             box(s0, s1, 1.16, 1.27, h, h + (s1 - s0) / 4.2, DARK);

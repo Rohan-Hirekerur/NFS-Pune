@@ -3,7 +3,7 @@
 // Twins keep the colours of the original and nearly its name, so that people from Pune know the place at once. The emblem is always our own.
 // Fields: id, cat (the room behind the window), mr, en, on (material), lay (layout), bg, fg (letters), hi (second colour),
 // edge (rim of the letters), logo, fm and fe (typefaces), j (the small line), l (lines on a panel at the right), of (real name on the map).
-const shop = (id, cat, mr, en, on, lay, bg, fg, hi, logo, fm, fe, j, o = {}) => ({
+export const shop = (id, cat, mr, en, on, lay, bg, fg, hi, logo, fm, fe, j, o = {}) => ({
   id,
   cat,
   mr,

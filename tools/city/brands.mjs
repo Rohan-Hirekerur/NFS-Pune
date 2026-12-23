@@ -157,10 +157,53 @@ export const SIGNS = [
   ...GENERIC.map(([cat, mr, en, bg, fg, logo, style]) => ({ cat, mr, en, bg, fg, logo, style, generic: 1 })),
   ...STREET, // hand-picked for a street, never dealt out by the script
 ];
+// `list` below is SIGNS, or the boards of one area from signsOf()
+const nameOf = (s) => s.id ?? s.en;
 // the board with this name in areas/<id>/shops.json: its id, or for the older ones the English line
-export const boardOf = (id) => SIGNS.findIndex((s) => (s.id ?? s.en) === id);
+export const boardOf = (id, list = SIGNS) => list.findIndex((s) => nameOf(s) === id);
 // the closer twin of a famous shop, if it has one
-export const twinOf = (name) => SIGNS.findIndex((s) => s.of?.test(name ?? ''));
+export const twinOf = (name, list = SIGNS) => list.findIndex((s) => s.of?.test(name ?? ''));
+// SIGNS with the boards of one area in the places of those named by `over`, so that every other board keeps its number
+export function replaceBoards(own, file) {
+  const list = [...SIGNS],
+    names = new Set(SIGNS.map(nameOf)),
+    stop = (why) => {
+      throw Error(`${file}: ${why}`);
+    };
+  for (const { over, ...board } of own) {
+    const i = boardOf(over);
+    if (!board.id) stop(`the board in place of "${over}" has no id`);
+    if (names.has(board.id)) stop(`there is a board "${board.id}" already`);
+    if (i < 0) stop(`"${board.id}": there is no board "${over}" to take the place of`);
+    if (list[i] !== SIGNS[i]) stop(`"${over}" is replaced twice`);
+    names.add(board.id);
+    list[i] = board;
+  }
+  for (const s of SIGNS)
+    if (s.generic && !list.some((q) => q.generic && q.cat === s.cat))
+      stop(`no board is left to deal out for "${s.cat}"`);
+  return list;
+}
+// The boards of an area: SIGNS itself, unless it has areas/<id>/boards.mjs. In Node; the painting page asks only for areas that have one.
+export async function signsOf(id) {
+  const file = `areas/${id}/boards.mjs`,
+    url = new URL(`../../${file}`, import.meta.url);
+  if (globalThis.process && !process.getBuiltinModule('node:fs').existsSync(url)) return SIGNS;
+  return replaceBoards((await import(url.href)).BOARDS, file);
+}
+// Kept beside an area's sheet: it changes with boards.mjs and with the general list, and then the sheet must be painted again. Node only.
+export async function sheetKey(id) {
+  const text = JSON.stringify(await signsOf(id), (_, v) =>
+    typeof v === 'function' || v instanceof RegExp ? String(v) : v,
+  );
+  return process
+    .getBuiltinModule('node:crypto')
+    .createHash('sha256')
+    .update(process.getBuiltinModule('node:fs').readFileSync(new URL(`../../areas/${id}/boards.mjs`, import.meta.url)))
+    .update(text)
+    .digest('hex')
+    .slice(0, 16);
+}
 // rooms seen through the shop windows; several trades share one
 export const ROOMS = [
   'clothes',
@@ -248,11 +291,11 @@ export const KIND = {
   sports: 'clothes',
 };
 export const isHero = (name) => HEROES.some(([re]) => re.test(name ?? ''));
-export function signFor(name, kind, r) {
+export function signFor(name, kind, r, list = SIGNS) {
   const h = HEROES.findIndex(([re]) => re.test(name ?? ''));
-  if (h >= 0) return h;
+  if (h >= 0 && list[h] === SIGNS[h]) return h; // unless the area has put another board in its place
   const cat = KIND[kind] ?? 'office',
-    pool = SIGNS.map((s, i) => [s, i]).filter(([s]) => s.generic && s.cat === cat);
+    pool = list.map((s, i) => [s, i]).filter(([s]) => s.generic && s.cat === cat);
   return pool[Math.floor(r * pool.length)][1];
 }
 // what fills a shopfront that has no entry in the map, by kind of street
@@ -289,10 +332,10 @@ const MIX = {
   ],
   lane: ['grocery', 'laundry', 'clinic', 'tea', 'salon', 'flowers', 'office', 'copy', 'temple'],
 };
-export function fillerSign(street, r1, r2) {
+export function fillerSign(street, r1, r2, list = SIGNS) {
   const m = MIX[street],
     cat = m[Math.floor(r1 * m.length)],
-    pool = SIGNS.map((s, i) => [s, i]).filter(([s]) => s.generic && s.cat === cat);
+    pool = list.map((s, i) => [s, i]).filter(([s]) => s.generic && s.cat === cat);
   return pool[Math.floor(r2 * pool.length)][1];
 }
 export const HOUSES = [

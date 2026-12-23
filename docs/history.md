@@ -134,4 +134,7 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Over Bluetooth, the first message makes the controller report its buttons in another form. Chrome on Windows does not understand that form, so there it works by cable only.
   - Expected, not proven: buttons and vibration go on working on Android. A message to the triggers may end a running shake, so the rest of it is played again.
   - With traction control on, the accelerator never gives way, because the wheels never spin. To feel it: Dakkhan, realistic, traction control off.
+- **Room for a larger Kothrud** (23 Dec 2026; #6).
+  - An area can have shop boards of its own: `areas/<id>/boards.mjs`, painted on a sheet of its own on which some general boards give up their place. The general sheet is full, and most of its twins stand for shops that only JM Road and FC Road have.
+  - The map builder is faster, with the same result to the byte. At its new size Kothrud took more than three minutes. Most of that went into cutting the outline of all streets again for each row of ground, 8 metres deep, although only a small part of it passes through a row; and into two sorted lists of the Clipper library that are searched from the start for each entry (`tools/city/cut.mjs`). Large cuts are also kept on disk now. Deccan: 30 s before, 14 s now, 6 s when the streets have not changed.
 

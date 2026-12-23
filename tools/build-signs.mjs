@@ -1,9 +1,10 @@
 // Shop boards, notices, hoardings and shop interiors, painted offline into atlases.
-//   node tools/build-signs.mjs [signs|boards|rooms|logos] [--only=3,14] [--png=dir]
+//   node tools/build-signs.mjs [signs|boards|rooms|logos] [--only=3,14] [--png=dir]     (--only for signs also takes ids)
+//   node tools/build-signs.mjs signs --area=<id>   the sheet of an area that has areas/<id>/boards.mjs, into public/areas/<id>/
 //   node tools/build-signs.mjs roads --area=<folder> --names=<file>   road boards of another area, over a copy of today's sheet (called by tools/area.mjs)
 // The same file runs twice: in Node (downloads, server, encoding) and as a module in one headless Chrome page (drawing).
 // Every name and emblem is invented. Fonts (SIL OFL) and models are fetched once into $PUNE_DL.
-import { SIGNS, ROOMS, HOUSES, PATYA, ROADS } from './city/brands.mjs';
+import { SIGNS, ROOMS, HOUSES, PATYA, ROADS, boardOf, signsOf, sheetKey } from './city/brands.mjs';
 import { STREET, painters, emblems } from './city/street.mjs';
 const inNode = typeof window === 'undefined';
 const FONTS = {
@@ -2753,15 +2754,25 @@ const CLEAN = [18, 24, 30, 31]; // boards that stay spotless; the rest collect a
 const SHEET = (n, k, cell) =>
   `<div style="position:relative;width:${CW * k * 2}px;height:${CH * k * Math.ceil(n.length / 2)}px;background:#222">${n.map((i, j) => cell(i, (j % 2) * CW * k, (j >> 1) * CH * k, k)).join('')}</div>`;
 // The atlas is drawn in bands of a few rows, so that one Chrome screenshot stays small.
-function signs(o = {}) {
+async function signs(o = {}) {
+  const list = o.area ? await signsOf(o.area) : SIGNS;
   if (B.length < SIGNS.length) B.push(...painters(KIT, STREET));
   if (B.length !== SIGNS.length) throw Error(`${B.length} boards for ${SIGNS.length} signs`);
   const cell = (i, x, y, k = 1) => {
     seed = 1000 + i * 7919;
-    return `<svg viewBox="0 0 ${CW} ${CH}" style="position:absolute;left:${x}px;top:${y}px;width:${CW * k}px;height:${CH * k}px">${B[i](SIGNS[i], CW, CH)}${CLEAN.includes(i) ? '' : grime(CW, CH, 'streak', 0.1)}${DARK.includes(i) ? '' : calm(SIGNS[i].bg)}</svg>`;
+    const s = list[i],
+      own = s !== SIGNS[i], // a board of the area: what was set for the general one in this place does not count
+      paint = own ? painters(KIT, [s])[0] : B[i];
+    return `<svg viewBox="0 0 ${CW} ${CH}" style="position:absolute;left:${x}px;top:${y}px;width:${CW * k}px;height:${CH * k}px">${paint(s, CW, CH)}${!own && CLEAN.includes(i) ? '' : grime(CW, CH, 'streak', 0.1)}${!own && DARK.includes(i) ? '' : calm(s.bg)}</svg>`;
   };
   if (o.only) {
-    const n = o.only.split(',').map(Number),
+    const n = String(o.only)
+        .split(',')
+        .map((q) => {
+          const i = /^\d+$/.test(q) ? +q : boardOf(q, list);
+          if (!list[i]) throw Error(`there is no board "${q}"`);
+          return i;
+        }),
       k = +(o.k ?? 1);
     return {
       w: Math.ceil(CW * k * 2),
@@ -2779,12 +2790,12 @@ function signs(o = {}) {
     out: 'public/tex/signs.webp',
     html:
       DEFS() +
-      `<div style="position:relative;overflow:hidden;width:4096px;height:${y1 - y0}px;background:#1a1a1a">${SIGNS.map(
-        (_, i) => {
+      `<div style="position:relative;overflow:hidden;width:4096px;height:${y1 - y0}px;background:#1a1a1a">${list
+        .map((_, i) => {
           const y = Math.floor(i / 5) * CH;
           return y + CH < y0 - 1 || y > y1 + 1 ? '' : cell(i, (i % 5) * CW, y - y0);
-        },
-      ).join('')}</div>`,
+        })
+        .join('')}</div>`,
   };
 }
 
@@ -6559,7 +6570,7 @@ async function main() {
         ? path.join(dl, u.slice(4))
         : u.startsWith('/three/')
           ? path.join(root, 'node_modules', u)
-          : u.startsWith('/tools/') || u.startsWith('/public/')
+          : ['/tools/', '/public/', '/areas/'].some((d) => u.startsWith(d))
             ? path.join(root, u)
             : '';
       if (!f || !fs.existsSync(f)) return s.writeHead(404).end();
@@ -6608,7 +6619,12 @@ async function main() {
   try {
     await p.goto(`http://localhost:${srv.address().port}/`);
     await p.waitForFunction('window.ready');
-    if (opt.area) {
+    const own = what.includes('signs') ? opt.area : undefined; // here --area is the id of an area, for roads a folder
+    if (own) {
+      if (!fs.existsSync(path.join(root, 'areas', own, 'boards.mjs')))
+        throw Error(`areas/${own}/boards.mjs does not exist: ${own} uses the general sheet`);
+      jobs.splice(0, jobs.length, 'signs');
+    } else if (opt.area) {
       const names = JSON.parse(fs.readFileSync(opt.names)),
         items = Object.fromEntries(
           Object.entries(await p.evaluate(() => draw.boardsJson().items)).filter(([k]) => !k.startsWith('road_')),
@@ -6677,7 +6693,8 @@ async function main() {
       }
       const [W, H, n] = big,
         [a, z = a] = (opt.bands ?? (opt.pack !== undefined ? '1-0' : `0-${n - 1}`)).split('-').map(Number),
-        file = (k) => path.join(dl, 'bands', `${j}-${k}.png`);
+        stem = own ? `${j}-${own}` : j,
+        file = (k) => path.join(dl, 'bands', `${stem}-${k}.png`);
       for (let k = a; k <= z; k++) {
         const [, png] = await shoot(j, { ...opt, k: undefined, part: k, band: [(k * H) / n, ((k + 1) * H) / n] });
         fs.writeFileSync(file(k), png);
@@ -6686,7 +6703,7 @@ async function main() {
       if (opt.pack !== undefined || !opt.bands) {
         const cols = j === 'rooms' ? 4 : 1,
           d = await p.evaluate(
-            async ([W, H, n, j, cols]) => {
+            async ([W, H, n, stem, cols]) => {
               const c = document.createElement('canvas');
               c.width = W;
               c.height = H;
@@ -6695,7 +6712,7 @@ async function main() {
                 bh = (H / n) * cols;
               for (let k = 0; k < n; k++)
                 g.drawImage(
-                  await createImageBitmap(await (await fetch(`/dl/bands/${j}-${k}.png?${Date.now()}`)).blob()),
+                  await createImageBitmap(await (await fetch(`/dl/bands/${stem}-${k}.png?${Date.now()}`)).blob()),
                   (k % cols) * bw,
                   Math.floor(k / cols) * bh,
                 );
@@ -6706,12 +6723,13 @@ async function main() {
                 r.readAsDataURL(blob);
               });
             },
-            [W, H, n, j, cols],
+            [W, H, n, stem, cols],
           );
-        const out = path.join(root, 'public/tex', j + '.webp');
+        const out = path.join(root, own ? `public/areas/${own}` : 'public/tex', j + '.webp');
+        fs.mkdirSync(path.dirname(out), { recursive: true });
         fs.writeFileSync(out, Buffer.from(d, 'base64'));
         console.log(out, W, H, (fs.statSync(out).size / 1e6).toFixed(2) + ' MB');
-        const json = await p.evaluate((j) => draw[j + 'Json']?.(), j);
+        const json = own ? { key: await sheetKey(own) } : await p.evaluate((j) => draw[j + 'Json']?.(), j);
         if (json) fs.writeFileSync(out.replace('.webp', '.json'), JSON.stringify(json));
       }
     }

@@ -8,13 +8,16 @@ import ClipperLib from 'clipper-lib';
 import earcut from 'earcut';
 import { SITES as ALL_SITES } from '../src/world/city/landmarks.js';
 import * as Auto from './area/auto.mjs';
-import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, ROOT } from './area/world.mjs';
+import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, gameDir, ROOT } from './area/world.mjs';
+import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
+import { UPSTAIRS } from '../src/world/city/tile.js';
 import {
   signFor,
   isHero,
   KIND,
   fillerSign,
-  SIGNS,
+  SIGNS as GENERAL,
+  signsOf,
   roomOf,
   twinOf,
   boardOf,
@@ -26,6 +29,7 @@ const T0 = Date.now(),
   ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--')),
   ID = process.argv.find((a) => a.startsWith('--area='))?.slice(7) ?? 'deccan',
   A = readArea(ID),
+  SIGNS = await signsOf(ID), // the general boards, some replaced if the area has boards.mjs
   KERB = 0.15;
 const raw = (f) => new URL(f, ROOT),
   f32 = (f) => {
@@ -210,24 +214,7 @@ const C = ClipperLib,
   S = 1000,
   toC = (p) => p.map(([x, z]) => ({ X: Math.round(x * S), Y: Math.round(z * S) })),
   fromC = (p) => p.map((q) => [q.X / S, q.Y / S]);
-const op = (type, a, b = []) => {
-    const c = new C.Clipper(),
-      out = new C.Paths();
-    c.AddPaths(a, C.PolyType.ptSubject, true);
-    if (b.length) c.AddPaths(b, C.PolyType.ptClip, true);
-    c.Execute(type, out, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
-    return out;
-  },
-  U = C.ClipType.ctUnion,
-  I = C.ClipType.ctIntersection,
-  D = C.ClipType.ctDifference;
-const grow = (p, d) => {
-  const o = new C.ClipperOffset(2, 40),
-    out = new C.Paths();
-  o.AddPaths(p, C.JoinType.jtRound, C.EndType.etClosedPolygon);
-  o.Execute(out, d * S);
-  return out;
-};
+keepIn(decodeURIComponent(raw(`${dataDir(ID)}cuts`).pathname));
 const ccw = (p) => (area(p) < 0 ? [...p].reverse() : p),
   SCENE = grow([toC(ccw(PLAY))], SCENE_PAD);
 
@@ -645,8 +632,23 @@ const landType = (x, z) => {
   return c === 4 ? 1 : c === 5 ? 2 : 0;
 };
 {
+  // Of an outline that runs through the whole city, one row only needs what passes through it. What lies beyond goes straight from the point where it leaves the row to
+  // the one where it comes back: inside the row nothing changes, and large areas are cut in seconds instead of minutes.
+  const near = (paths, z) => {
+    const lo = z * S - 2,
+      hi = (z + STEP) * S + 2,
+      side = (q) => (q.Y < lo ? -1 : q.Y > hi ? 1 : 0),
+      out = [];
+    for (const p of paths) {
+      const s = p.map(side),
+        n = p.length,
+        kept = p.filter((_, i) => s[i] === 0 || s[i] !== s[(i + n - 1) % n] || s[i] !== s[(i + 1) % n]);
+      if (kept.length > 2) out.push(kept);
+    }
+    return out;
+  };
   const rowClip = (paths, z) =>
-    op(I, paths, [
+    op(I, near(paths, z), [
       toC([
         [BOX.x0, z],
         [BOX.x1, z],
@@ -957,7 +959,7 @@ for (const [, q, u] of wanted)
     placed.add(q);
     const seen = (u.f.b.seen ??= new Set());
     for (let k = 0; k < 12; k++) {
-      u.s = signFor(q.name, q.kind, rnd());
+      u.s = signFor(q.name, q.kind, rnd(), SIGNS);
       if (!seen.has(u.s)) break;
     }
     seen.add(u.s);
@@ -968,13 +970,13 @@ for (const [, q, u] of wanted)
 const chosen = new Map();
 for (const [x, z, id] of A.chosen.shops) {
   const u = units.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)),
-    s = boardOf(id);
+    s = boardOf(id, SIGNS);
   if (s < 0) throw Error(`areas/${ID}/shops.json: there is no board "${id}"`);
   if (Math.hypot(u.x - x, u.z - z) > 1 || chosen.has(u))
     throw Error(`areas/${ID}/shops.json: no shopfront for "${id}" at ${x}, ${z}`);
   chosen.set(u, s);
 }
-const boardFor = (u) => chosen.get(u) ?? (twinOf(u.poi) >= 0 ? twinOf(u.poi) : u.s);
+const boardFor = (u) => chosen.get(u) ?? (twinOf(u.poi, SIGNS) >= 0 ? twinOf(u.poi, SIGNS) : u.s);
 const street = (f) => (A.shops[f.name] ? A.shops[f.name] : f.imp === 0 ? 'jm' : f.imp === 1 ? 'mid' : 'lane');
 let shopCount = 0;
 const shopList = []; // every shopfront, for choosing boards by hand
@@ -987,7 +989,7 @@ for (const f of fronts) {
   for (const u of f.u) {
     if (u.s < 0 && go && P > 0 && rnd() < P) {
       for (let k = 0; k < 24; k++) {
-        u.s = fillerSign(street(f), rnd(), rnd());
+        u.s = fillerSign(street(f), rnd(), rnd(), SIGNS);
         if (!seen.has(u.s)) break;
       }
       if (seen.size > 40) seen.clear();
@@ -1979,7 +1981,10 @@ const map = {
   landmarks: landmarks.map((l) => ({ ...l, x: r2(l.x), z: r2(l.z), h: r2(l.h), y: r2(ground(l.x, l.z)) })),
   houses: HOUSES.length,
   patya: PATYA.length,
-  upstairs: A.chosen.upstairs?.map(boardOf),
+  upstairs:
+    A.chosen.upstairs?.map((b) => boardOf(b, SIGNS)) ??
+    (UPSTAIRS.some((i) => SIGNS[i] !== GENERAL[i]) ? UPSTAIRS.filter((i) => SIGNS[i] === GENERAL[i]) : undefined),
+  signs: SIGNS === GENERAL ? undefined : `/${gameDir(ID).replace('public/', '')}signs.webp`, // a sheet of the area's own
   tiles: outTiles,
 };
 fs.mkdirSync(new URL('.', raw(A.out)), { recursive: true });
@@ -2123,3 +2128,4 @@ if (AUTO) {
     ),
   );
 }
+tidy();

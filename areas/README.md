@@ -14,6 +14,7 @@ npm run check -- --area=kothrud            # speed and pictures on the phone
 
 - `area.json`: the settings, edited by hand. The script writes it once and does not change it afterwards.
 - `shops.json`: boards chosen by hand, shop by shop (below). Optional.
+- `boards.mjs`: shop boards that only this area has (below). Optional.
 - `todo.md`: what the script could not build or had to guess. Tick items and write notes: both stay when it is written again.
 - `public/areas/<id>/`: the built map, about 6 MB, as the game loads it. In git, because the published game is built from there.
 - `public/areas/index.json`: the list of all areas for the menu and the city map. A test fails when it is out of date.
@@ -44,6 +45,22 @@ The script gives every shop a board: the twin of a famous one if the map knows i
 - `upstairs`: the boards that may hang over the shops, such as classes and clinics.
 
 `data/areas/<id>/shopfronts.json` lists all shopfronts after `npm run map` or `npm run area`: x, z, street, board, real name. A place without a shop, or a board that does not exist, stops the build and says which.
+
+**Boards of an area's own.** The general sheet `public/tex/signs.webp` is full. The game loads one area at a time, so an area may have a sheet of its own. `boards.mjs` exports `BOARDS`, written like `STREET` in `tools/city/street.mjs`, each with `over`: the board whose place it takes, by its `id` or English line.
+
+```js
+import { shop } from '../../tools/city/street.mjs';
+export const BOARDS = [
+  shop('newid', 'cafe', 'मराठी नाव', 'ENGLISH NAME', 'tin', 'C', '#0d3f9a', '#ffffff', '#ffe14d', '', 'baloo8', 'mont8', 'the small line', { over: 'the id' }),
+];
+```
+
+- Give up a board that the area does not need, such as the twin of a shop that is somewhere else. It is then neither painted nor hung there, and `shops.json` cannot name it.
+- Every other board keeps its number on the sheet.
+- Paint and look: `node tools/build-signs.mjs signs --area=<id> --only=newid --png=<folder>`.
+- Then paint the sheet with `node tools/build-signs.mjs signs --area=<id>` and build the map again. `npm run area` does not paint it.
+- The sheet goes to `public/areas/<id>/signs.webp`, with `signs.json` beside it. A test fails when `boards.mjs` or the general list has changed since. It does not see a change in the drawing code, so paint again after one.
+- To stop using it, delete `boards.mjs`, `signs.webp` and `signs.json`, and build the map again.
 
 ## Fields of area.json
 

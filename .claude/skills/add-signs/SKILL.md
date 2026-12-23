@@ -13,7 +13,7 @@ What is written on the city is what the user enjoys most, so they take part in t
    - Check every Marathi line twice: spelling, vowel signs, and numerals in Devanagari.
 2. **Let the user choose** from a short list, each line with its meaning in English, and leave room for lines of their own. Small fillers do not need asking.
 3. **Paint and look:** `node tools/build-signs.mjs signs --only=3,14 --png=<folder>` paints single ones to look at; `signs`, `boards`, `roads` or `rooms` without `--only` packs the sheets. Look for broken conjuncts, wrong digits and text that runs over the edge. Show the user the sheet.
-   The sheet has 210 places and all are taken. A new board replaces one, or `SIGN_ROWS` grows, but 8192 pixels is as high as graphics chips are sure to take.
+   The general sheet has 210 places and all are taken, and 8192 pixels is as high as graphics chips are sure to take, so `SIGN_ROWS` cannot grow. A board for one area goes into `areas/<id>/boards.mjs` and takes a place on that area's own sheet (`areas/README.md`, "Shops chosen by hand"). A board for the whole city must replace one on the general sheet; areas with their own sheet are then painted again.
 4. **Into the city:** `npm run map`, which gives each shop its board and lists every shopfront in `data/areas/<id>/shopfronts.json` (x, z, street, board, real name). For a main street choose them by hand from that list, into `areas/<id>/shops.json`: classes and copy shops near a college, showrooms and sarees on JM Road, and the same board never twice within sight. `tests/shops.test.mjs` checks it in a second.
 5. **On the phone** (skill `phone-test`): readable from a moving car, and in its colours on the wet road.
 6. Skill `finish-change`.
