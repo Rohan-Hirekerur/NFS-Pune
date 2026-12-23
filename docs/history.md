@@ -128,3 +128,10 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - The automatic changes up long before the red line, so whoever held each gear up to it was up to 6 s faster to 200. By hand the engine therefore loses up to 18 % of its pull past the point where the automatic would change, but not in top gear, or the top speeds would differ.
   - In arcade, nitrous used to push through the limiter. By hand the limiter holds it, except in top gear.
   - Not looked at on the phone yet: whether the two buttons are in reach, and the light on the small dial.
+- **The triggers push back** (23 Dec 2026, user's request: "adaptive trigger support for controller"; #32). Built and tested against a made-up controller; **nobody has felt it yet**.
+  - The brake is firm and short in the Sahyadri and soft and long in the Dakkhan. It pulses with ABS and goes slack when a wheel locks. The accelerator gives way when the wheels spin, every change of gear clicks, and a gear that is refused knocks. Off, Light or Strong under Settings, Game. The line under it says how the connection stands, so that a fault can be told from a photo of it.
+  - The browser's usual way to read controllers cannot do this. `src/game/trigger.js` writes to the controller itself, over WebHID; buttons and vibration stay where they were. The messages were looked up in [the Linux driver](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c), [SDL](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps5.c) and [a list of the effects](https://gist.github.com/Nielk1/6d54cc2c00d2201ccb8c2720ad7538db); no code was copied.
+  - Over Bluetooth, the first message makes the controller report its buttons in another form. Chrome on Windows does not understand that form, so there it works by cable only.
+  - Expected, not proven: buttons and vibration go on working on Android. A message to the triggers may end a running shake, so the rest of it is played again.
+  - With traction control on, the accelerator never gives way, because the wheels never spin. To feel it: Dakkhan, realistic, traction control off.
+

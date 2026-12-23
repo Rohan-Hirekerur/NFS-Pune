@@ -162,6 +162,15 @@ export class Pad {
     if (!this.used || this.quiet || (now < this.until && v < this.power)) return;
     this.until = now + ms * 0.8;
     this.power = v;
+    this.last = { strong, weak, end: now + ms };
+    this.play(strong, weak, ms);
+  }
+  // A message to the triggers may end a shake that is running (trigger.js), so the rest of it is played again
+  again(now = performance.now()) {
+    const { strong, weak, end } = this.last ?? {};
+    if (this.used && !this.quiet && end - now > 30) this.play(strong, weak, end - now);
+  }
+  play(strong, weak, ms) {
     try {
       this.raw?.vibrationActuator
         ?.playEffect?.('dual-rumble', {

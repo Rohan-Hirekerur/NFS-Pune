@@ -2,6 +2,7 @@
 import { $ } from './dom.js';
 import { TRAFFIC, CAMERAS } from './choices.js';
 import { MODES } from '../vehicle/handling.js';
+import { STRENGTHS } from './trigger.js';
 import { table } from './keys.js';
 import { LEVEL, WEBGL, TOUCH, GPU } from '../quality.js';
 import { screenful } from '../screen.js';
@@ -39,8 +40,8 @@ const MIN = { volume: 0.1, carVolume: 0, menuMusic: 0, driveMusic: 0 },
     );
 const tune = (k) => `<span lang="mr">${TRACKS[k].mr}</span> (${TRACKS[k].en})`;
 export class Settings {
-  // set(name, value): a choice was made. restart(level): draw at another level, which opens the game again.
-  constructor({ choices, set, restart }) {
+  // set(name, value): a choice was made. restart(level): draw at another level, which opens the game again. triggers: the connection from trigger.js
+  constructor({ choices, set, restart, triggers }) {
     this.c = choices;
     this.set = set;
     this.restart = restart;
@@ -81,7 +82,14 @@ export class Settings {
             ? 'The phone and the controller shake when you hit something'
             : 'The controller shakes when you hit something, slide or use nitrous',
           pick('shake', ONOFF, c.shake),
-        ),
+        ) +
+        row(
+          'triggers',
+          'Adaptive triggers',
+          about(STRENGTHS, c.triggers),
+          pick('triggers', STRENGTHS, c.triggers, () => triggers.state === 'none'),
+        ) +
+        `<div class="restart" ${c.triggers === 'off' && triggers.state !== 'none' ? 'hidden' : ''}><p role="status">${triggers.words}</p>${triggers.state === 'none' ? '' : '<button class="tuning" data-do="triggers" data-raw>Connect</button>'}</div>`,
       sound: () =>
         row('sound', 'Sound', 'Engine, horns, the city and the music', pick('sound', ONOFF, c.sound)) +
         steps('volume', 'Volume', 'Of the whole game', c.volume) +
@@ -103,6 +111,7 @@ export class Settings {
       `<section class="screen settings" aria-label="Settings" hidden><header class="top"><button class="back" data-back><i></i>Back</button><div class="tabs" role="group" aria-label="Kinds of settings">${TABS.map(([k, mr, en]) => `<button data-tab="${k}" aria-pressed="false"><span lang="mr">${mr}</span><b>${en}</b></button>`).join('')}</div></header><div class="page"></div></section>`,
     );
     this.page = this.el.querySelector('.page');
+    triggers.changed = () => !this.el.hidden && this.at === 'game' && this.refresh();
     this.el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -111,7 +120,8 @@ export class Settings {
         b.disabled = true;
         b.textContent = 'Restarting…';
         this.restart(this.level);
-      } else if (b.dataset.set) this.choose(b.dataset.set, b.dataset.v);
+      } else if (b.dataset.do === 'triggers') triggers.ask();
+      else if (b.dataset.set) this.choose(b.dataset.set, b.dataset.v);
     });
   }
   choose(name, v) {
@@ -159,7 +169,7 @@ export class Settings {
   // something changed from elsewhere, such as M for the sound
   refresh() {
     const d = document.activeElement?.dataset ?? {};
-    this.fill(d.set && `[data-set="${d.set}"][data-v="${d.v}"]`);
+    this.fill(d.set ? `[data-set="${d.set}"][data-v="${d.v}"]` : d.do && `[data-do="${d.do}"]`);
   }
   enter() {
     this.level = LEVEL;

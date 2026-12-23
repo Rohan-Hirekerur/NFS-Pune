@@ -35,6 +35,7 @@ import { changeUp } from './vehicle/engine.js';
 import { City, CityMap } from './game/city.js';
 import { Input } from './game/input.js';
 import { Pad, B } from './game/pad.js';
+import { Triggers } from './game/trigger.js';
 import { Touch } from './game/touch.js';
 import { Audio } from './game/audio.js';
 import { Hud } from './game/hud.js';
@@ -68,7 +69,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   };
 
 async function boot() {
-  const pad = new Pad();
+  const pad = new Pad(),
+    triggers = new Triggers();
+  triggers.after = () => pad.again();
   addEventListener('gamepadconnected', () => {});
   pad.poll(); // from the first moment, so that the phone gives the buttons to the game
   if (WEBGL && !document.createElement('canvas').getContext('webgl2'))
@@ -139,11 +142,13 @@ async function boot() {
       audio.volume(choices.volume, choices.carVolume);
       audio.music.tune({ menu: heard(choices.menuMusic), drive: heard(choices.driveMusic) });
       pad.quiet = !choices.shake;
+      triggers.use(choices.triggers);
     };
   tune();
   const settings = new Settings({
     choices,
     set,
+    triggers,
     restart: async (level) => {
       baton.pass({ go: 'settings', from: menus.base, at: [hud.at.x, hud.at.z, hud.at.h] });
       await menus.unguard();
@@ -726,6 +731,8 @@ async function boot() {
       else if (choices.handling === 'real' && P.aid.abs > 0.05) pad.shake(0.28, 0.12, 70);
       else if (most > 0.12) pad.shake(rear * 0.1, 0.06 + most * 0.34, 140); // sliding tyres are felt before they are heard
     }
+    if (S.view === 'drive' && pad.used && pad.sony) triggers.drive(P, input.state);
+    else triggers.free();
     S.shake = Math.max(0, S.shake - dt * 2.6);
     if (!G.freeCam) {
       if (S.room) {

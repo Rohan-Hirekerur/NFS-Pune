@@ -1,6 +1,7 @@
 // Everything the player can choose: where to start, the car and its paint, and the settings. Kept on the device, and checked when read back, because the lists change from version to version.
 import { CARS, COLOURS, carById } from '../vehicle/cars.js';
 import { MODES, setting } from '../vehicle/handling.js';
+import { STRENGTHS } from './trigger.js';
 import { garage as store } from '../keep.js';
 // How busy the streets are: share of a full rush hour
 export const TRAFFIC = [
@@ -37,6 +38,7 @@ export class Choices {
     this.menuMusic = part(o.menuMusic, 0.7);
     this.driveMusic = part(o.driveMusic, 0.8);
     this.shake = yes(o.shake);
+    this.triggers = one(STRENGTHS, o.triggers, 'light');
     this.full = yes(o.full);
   }
   set(o) {

@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/game/{menus,settings,atlas,bay,title,hud,pad,input,keys,touch,dom,choices,audio,music,roar,squeal,voices}.js"
+  - "src/game/{menus,settings,atlas,bay,title,hud,pad,trigger,input,keys,touch,dom,choices,audio,music,roar,squeal,voices}.js"
   - "tools/sound/*.mjs"
   - "src/style.css"
   - "src/{keep,offline,screen,main}.js"
@@ -22,3 +22,6 @@ paths:
 - **Nothing on the spot may hold one high note,** or it sounds like a scream to the user: neither a tyre recording with one strong tone above 1 kHz, nor the engine at the limiter. That is why it bounces. To let the user compare sounds on a page, give every changed file a new name, or the browser mixes old and new.
 - **Measure a sound with `node tools/sound/listen.mjs <folder>`:** the real game code, no phone needed, a few seconds. How it sounds is for the user to judge.
 - **Music does not pass through the compressor of the engine,** which would make it pump. A page that nobody sees is silent.
+- **The triggers of a PS5 controller must never stay stiff.** `src/game/trigger.js` lets go in menus, on pause, in the garage, and when the page is hidden, closed or loses the controller. Whoever adds a screen or another way to stop driving keeps that true.
+- **A message to the triggers may cut a running shake short,** so `again` in `pad.js` plays the rest of it. Send only the two trigger bits, and only when something changed.
+- **L1 and R1 mean something else with the manual gearbox** (`manual` in `input.js`). A new button for the car needs a look at both.

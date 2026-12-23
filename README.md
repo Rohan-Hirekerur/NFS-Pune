@@ -80,7 +80,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Drive or pause | Esc | Options | Start |
 | Sound | M | In the settings | In the settings |
 
-Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. If it disconnects while you drive, the game pauses.
+Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge, on a computer or on Android 17. If it disconnects while you drive, the game pauses.
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. Slides refill nitrous.
 
