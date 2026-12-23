@@ -1,11 +1,15 @@
 // One song in two forms, from the brief in docs/music.md: "एक ते चार बंद" for driving, and "कट्टा" for the menus, which is the same song heard from the corner where friends sit.
-//   node tools/music/street.mjs <drive|beat|menu> out.wav
+//   node tools/music/street.mjs <drive|beat|menu|menu-long> out.wav
+// menu: opens as the group in the street did. A bell counts to four, the tasha rolls alone, a breath, and the dhol drops. menu-long: the tasha alone from the start, from slow single strokes to the roll
+// The opening plays once. What repeats comes after it: prints where, for src/game/music.js
 // beat: the driving song without the shouting crowd, for a generator or a singer who brings a real one
 import { Mix, RATE, rnd, hz, low, high, deep, kick, clap, dhol, zanj, tutari, shout } from './synth.mjs';
 import { sanai, stab, strings, growl, hat, rise, shutter, scooter } from './club.mjs';
-import { passage, feel, played, strokes } from './real.mjs';
+import { load, glide, passage, feel, played, strokes } from './real.mjs';
 const [take = 'drive', out = 'out.wav'] = process.argv.slice(2),
-  menu = take === 'menu',
+  menu = take.startsWith('menu'),
+  // beats that belong to the tasha before the dhol drops
+  ALONE = !menu ? 0 : take === 'menu' ? 20 : 32,
   TEMPO = 124,
   BEAT = 60 / TEMPO,
   BAR = 4 * BEAT,
@@ -13,13 +17,16 @@ const [take = 'drive', out = 'out.wav'] = process.argv.slice(2),
   SA = 174.61,
   PARTS = menu
     ? [
+        ['open', ALONE / 4],
+        ['drop', 8],
+        ['sit', 8],
+        ['talk', 8],
+        ['sit', 8],
         ['far', 8],
-        ['sit', 8],
-        ['talk', 8],
-        ['sit', 8],
         ['quiet', 4],
-        ['talk', 8],
-        ['far', 4],
+        // the first bars after the opening once more, so that the repeat can begin where the opening has died away
+        ['drop', 3],
+        ['end', 2],
       ]
     : [
         ['intro', 4],
@@ -103,7 +110,17 @@ const LEAD = 0.06,
   BEATS = [4, 5, 6, 7, 8, 9, 10, 3],
   AGAIN = [14, 15, 16, 17, 18, 19, 20, 13],
   BARS_OF = menu
-    ? [[16, 17, 18, 19, 20, 21, 22, 13], BEATS, AGAIN, BEATS, [10, 11, 12, 13], AGAIN, [14, 15, 16, 17]]
+    ? [
+        Array(ALONE / 4).fill(null),
+        AGAIN,
+        BEATS,
+        AGAIN,
+        BEATS,
+        [16, 17, 18, 19, 20, 21, 22, 13],
+        [10, 11, 12, 13],
+        [14, 15, 16],
+        [null, null],
+      ]
     : [
         [12, 13, 14, 15],
         [16, 17, 18, 19, 20, 21, 22, 13],
@@ -125,7 +142,7 @@ const LEAD = 0.06,
   live = (t) => {
     const b = ((t / BEAT) % (BARS * 4)) + (t < 0 ? BARS * 4 : 0),
       k = Math.floor(b),
-      at = (q) => LATE[FROM[Math.floor(q / 4) % BARS] * 4 + (q % 4)];
+      at = (q) => LATE[FROM[Math.floor(q / 4) % BARS] * 4 + (q % 4)] ?? 0;
     return t + at(k) * (1 - b + k) + at((k + 1) % (BARS * 4)) * (b - k);
   };
 class Band extends Mix {
@@ -149,12 +166,20 @@ const thud = (t, v = 1) => {
   },
   // the strokes that the group really plays in this bar, doubled for weight
   double = (bar, v) => {
+    if (FROM[bar] === null) return;
     const from = FROM[bar] * BAR;
     for (const [at, k] of STROKES)
       if (at >= from - 0.04 && at < from + BAR - 0.04) {
         const t = bar * BAR + at - from;
         // not through live(): the time of a real stroke is already a real time
-        Mix.prototype.add.call(drums, BOOM[Math.floor(rnd(BOOM.length))], t, 0.5 * k * v, 0, 0.1);
+        Mix.prototype.add.call(
+          drums,
+          BOOM[menu ? Math.round(at * 1000) % BOOM.length : Math.floor(rnd(BOOM.length))],
+          t,
+          0.5 * k * v,
+          0,
+          0.1,
+        );
         Mix.prototype.add.call(drums, dhol(), t, 0.13 * k * v, 0, 0.1);
       }
   },
@@ -173,10 +198,13 @@ const thud = (t, v = 1) => {
       n = drums.n;
     for (let a = 0, z; a < BARS; a = z) {
       z = a + 1;
+      if (FROM[a] === null) continue;
       while (z < BARS && FROM[z] === FROM[z - 1] + 1) z++;
-      const s = Math.round((a * BAR - 0.034) * RATE),
+      // after silence the group begins on the beat, not before it
+      const fresh = FROM[a - 1] === null,
+        s = Math.round((a * BAR - (fresh ? 0.004 : 0.034)) * RATE),
         e = Math.round((z * BAR - 0.006) * RATE),
-        edge = 0.028 * RATE,
+        edge = (fresh ? 0.004 : 0.028) * RATE,
         from = Math.round((FROM[a] * BAR + LEAD - a * BAR) * RATE);
       for (let i = s; i < e; i++) {
         const at = i / RATE / BAR,
@@ -250,34 +278,31 @@ const thud = (t, v = 1) => {
 const OFF = '..X...X...X...X.',
   four = (bar) => halves(bar, 'X...X...X...X...');
 // one long breath, louder towards what comes next
-if (menu)
+if (menu) {
+  const o = ALONE / 4;
   group(
     [
-      [0.4, 0],
-      [0.4, 7],
-      [0.42, 8],
-      [0.42, 31],
-      [0.5, 32],
-      [0.6, 36],
-      [0.42, 36.1],
-      [0.42, 44],
-      [0.4, 44.1],
-      [0.4, 48],
+      [0.74, 0],
+      [0.74, o + 8],
+      [0.44, o + 8.1],
+      [0.44, o + 32],
+      [0.4, o + 32.1],
+      [0.4, o + 40],
+      [0.5, o + 40.1],
+      [0.8, o + 44],
+      [0.74, o + 44.1],
+      [0.74, BARS],
     ],
     [
-      [0.5, 0],
-      [0.5, 7.9],
-      [0.2, 8],
-      [0.2, 32],
-      [0.45, 32.1],
-      [0.45, 35.9],
-      [0.2, 36],
-      [0.2, 44],
-      [0.5, 44.1],
-      [0.5, 48],
+      [0.18, 0],
+      [0.18, o + 32],
+      [0.4, o + 32.1],
+      [0.4, o + 43],
+      [0.18, o + 44],
+      [0.18, BARS],
     ],
   );
-else
+} else
   group(
     [
       [0.35, 0],
@@ -322,6 +347,59 @@ else
       [0.5, 72],
     ],
   );
+// The opening of the recording: four strokes of a bell, a roll of the tasha, a breath, two soft strokes of the dhol, and then all of them at once
+if (menu) {
+  const x = load('thane-open.mp3'),
+    top = high(x.slice(), 3000),
+    real = high(high(x.slice(), 85), 85).map((v, i) => (v + top[i]) * 1.5),
+    cut = (a, z, up = 0.004, down = 0.03) => {
+      const b = real.slice(Math.round(a * RATE), Math.round(z * RATE));
+      return b.map((v, i) => v * Math.min(1, i / (up * RATE), (b.length - i) / (down * RATE)));
+    },
+    say = (b, beat, v, pan = 0, wet = 0.3) => {
+      drums.add(b, beat * BEAT, v, pan, wet);
+      drums.add(b, beat * BEAT + 0.017, v * 0.3, -1, 0);
+      drums.add(b, beat * BEAT + 0.017, v * -0.3, 1, 0);
+    },
+    BELL = [0.156, 1.186, 2.186, 3.136],
+    // the strokes of the roll with the most silence behind them, and how long that lasts
+    CANES = [
+      [5.795, 0.29],
+      [4.047, 0.29],
+      [9.917, 0.32],
+      [7.497, 0.28],
+      [8.317, 0.25],
+    ],
+    roll = ALONE - 12,
+    long = 11 * BEAT;
+  if (ALONE === 20) BELL.forEach((t, i) => say(cut(t, t + 0.9, 0.002, 0.3), i * 2, 0.72 + i * 0.07, 0, 0.4));
+  else {
+    // a line of players, never quite together. Half a bar between the first strokes, then faster and faster, until there are four in a beat
+    const line = (b, i, v, players) => {
+      for (let k = 0; k < players; k++) {
+        const [t, d] = CANES[(i * 2 + k) % 5];
+        say(cut(t, t + d, 0.002, 0.12), b + (k * 0.011) / BEAT, v * (k ? 0.6 : 1), [0, -0.6, 0.6][k], 0.45);
+      }
+    };
+    for (let i = 0; i < 4; i++) line(i * 2, i, 0.62 + i * 0.06, 3);
+    for (let b = 8, i = 4; b < roll - 0.1; i++) {
+      const k = (b - 8) / (roll - 8);
+      line(b, i, (0.7 - 0.12 * k) * (i % 2 && k > 0.5 ? 0.8 : 1), k < 0.5 ? 3 : 2);
+      b += 1.5 * (0.25 / 1.5) ** k;
+    }
+  }
+  // the roll as it was played, a little slower at first and a little faster at the end, and louder all the way
+  const at = (s) => Math.round((4.352 + s * (0.97 + (0.16 * s) / long / 2)) * RATE),
+    rolling = glide(real, at, Math.round(long * RATE)).map((v, i, b) => {
+      const k = i / b.length;
+      return v * (ALONE > 20 ? 0.85 + 0.65 * k * k : 0.55 + 0.95 * k * k) * Math.min(1, i / 200, (b.length - i) / 700);
+    });
+  say(rolling, roll, 1, 0, 0.22);
+  music.add(rise(7 * BEAT), (ALONE - 8) * BEAT, 0.5, 0, 0.15);
+  // 10.7 s: the first stroke of all the dhols together
+  const drop = 10.702;
+  drums.add(cut(10.27, 11.06, 0.02, 0.12), ALONE * BEAT - (drop - 10.27), 0.62, 0, 0.3);
+}
 let bar = 0;
 PARTS.forEach(([part, bars]) => {
   for (let i = 0; i < bars; i++, bar++) {
@@ -356,10 +434,10 @@ PARTS.forEach(([part, bars]) => {
       wide((ear) => strings(CHORDS[[0, 2, 3, 3][i]], SA, BAR, ear), t, 0.45 + i * 0.1, 0.3);
       if (i === 2) music.add(rise(2 * BAR), t, 0.7, 0, 0.2);
     }
-    if (part === 'chorus' || part === 'riff') {
+    if (part === 'chorus' || part === 'riff' || part === 'drop') {
       const words = part === 'chorus',
         // the second half of the riff belongs to the drums: tasha in front, no tune, no chords
-        solo = !words && i > 3;
+        solo = part === 'riff' && i > 3;
       hit(four(bar), bar, thud);
       double(bar, solo ? 1 : 0.85);
       for (const b of [1, 3]) drums.add(clap(), t + b * BEAT, solo ? 0.7 : 0.95, 0, 0.18);
@@ -371,7 +449,7 @@ PARTS.forEach(([part, bars]) => {
         reed(bar, i, words ? 0.42 : 0.7);
       }
       if (words && !odd) closed(bar, 0.95);
-      if (i === 0) drums.add(zanj(0.9), t, 0.45, 0, 0.4);
+      if (i === 0) drums.add(zanj(0.9), t, part === 'drop' ? 0.6 : 0.45, 0, 0.4);
     }
     if (part === 'bridge') {
       // half the speed: the procession alone, then the film strings, then everything rises again
@@ -395,7 +473,7 @@ PARTS.forEach(([part, bars]) => {
       if (last) drums.add(scooter(0.1), t + 2 * BEAT, 0.3, -0.6, 0.5);
     }
     // the menus: nothing here may cover a click or ask for attention, but the foot should move
-    if (menu) {
+    if (['sit', 'talk', 'far', 'quiet'].includes(part)) {
       const far = part === 'far';
       if (part !== 'quiet') {
         hit(four(bar), bar, (a, v) => thud(a, v * (far ? 0.5 : 0.74)));
@@ -426,9 +504,15 @@ for (const k of ['l', 'r'])
     const b = drums[k],
       lead = b.slice(-RATE),
       all = new Float32Array(RATE + b.length);
-    all.set(lead);
+    if (!menu) all.set(lead);
     all.set(b, RATE);
     b.set(high(all, 45).subarray(RATE));
   }
 // moderate drive: pressed hard, every kick would push the tasha down for a moment
 drums.finish({ size: 0.8, decay: 0.72, dark: 6000, level: 0.7, peak: 0.89, drive: 1.8 }).save(out);
+if (menu) {
+  const skip = 2 * BAR;
+  console.log(
+    `opening ${(ALONE * BEAT).toFixed(4)} s, repeats from ${(ALONE * BEAT + skip).toFixed(4)} s for ${(44 * BAR).toFixed(4)} s`,
+  );
+}

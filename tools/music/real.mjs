@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { RATE, low, high } from './synth.mjs';
 const HOP = 220.5; // 200 steps a second
-const load = (name) => {
+export const load = (name) => {
   const b = execFileSync(
     'ffmpeg',
     ['-v', 'fatal', '-i', path.join(import.meta.dirname, name), '-ac', '1', '-ar', String(RATE), '-f', 'f32le', '-'],
@@ -79,50 +79,13 @@ export const feel = (x, to, count, lead = 0.06) =>
     x,
     Array.from({ length: count + 1 }, (_, k) => lead + (k * 60) / to),
   );
-// A passage played on without a cut, stretched so gently that its beats fall on the tempo `to`. A tasha is one long roll: cut into beats and glued together, it sounds chopped.
-// It copies the recording as it is and only now and then, where two places sound alike, steps a few milliseconds ahead or back.
-// Starts at the first full bar from beat `first` of the recording and holds `count` beats, with `lead` seconds more on both sides to fade in
-export const passage = (name, bpm, to, first, count, lead = 0.06) => {
-  const x = load(name),
-    raw = beats(x, bpm),
-    // the pulse of the group, not the hand of one player: a straight line through nine beats
-    at = raw.map((_, i) => {
-      const l = Math.max(0, i - 4),
-        r = Math.min(raw.length - 1, i + 4),
-        n = r - l + 1,
-        mid = (l + r) / 2;
-      let sum = 0,
-        up = 0,
-        sq = 0;
-      for (let k = l; k <= r; k++) {
-        sum += raw[k];
-        up += (k - mid) * raw[k];
-        sq += (k - mid) ** 2;
-      }
-      return sum / n + ((i - mid) * up) / sq;
-    }),
-    T = 60 / to,
+// Plays a recording along a path, without changing its pitch. where: from a second of the result to a sample of the recording; length: samples of the result.
+// It copies the recording as it is and only now and then, where two places sound alike, steps a few milliseconds ahead or back
+export const glide = (x, where, length) => {
+  const out = new Float32Array(length),
     WIN = 2048,
     HOP2 = WIN / 2,
-    REACH = 620, // 14 ms, and the rest of the song follows that too, see feel()
-    out = new Float32Array(Math.ceil((count * T + 2 * lead) * RATE));
-  for (let again = 0; again < 3; again++) late(x, at).forEach((v, k) => (at[k] += v));
-  if (first + count >= at.length) throw Error(`${name}: only ${at.length} beats`);
-  // the bar begins where the big drums are strongest
-  const skin = low(low(x.slice(), 170), 170),
-    weight = (f) => {
-      let e = 0;
-      for (let b = f; b < at.length; b += 4)
-        for (let i = 0; i < 0.12 * RATE; i++) e += (skin[Math.round(at[b] * RATE) + i] ?? 0) ** 2;
-      return e / Math.ceil((at.length - f) / 4);
-    };
-  for (let f = first + 1, end = first + 4; f < end && f + count < at.length; f++)
-    if (weight(f) > weight(first)) first = f;
-  const where = (sec) => {
-    const b = first + (sec - lead) / T,
-      k = Math.min(at.length - 2, Math.max(0, Math.floor(b)));
-    return Math.round((at[k] + (b - k) * (at[k + 1] - at[k])) * RATE);
-  };
+    REACH = 620; // 14 ms, and the rest of the song follows that too, see feel()
   let from = where(0),
     steps = 0;
   for (let o = 0; o < out.length; o += HOP2) {
@@ -153,6 +116,48 @@ export const passage = (name, bpm, to, first, count, lead = 0.06) => {
       out[o + i] += (x[from + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / WIN));
   }
   return Object.assign(out, { steps });
+};
+// A passage played on without a cut, stretched so gently that its beats fall on the tempo `to`. A tasha is one long roll: cut into beats and glued together, it sounds chopped.
+// Starts at the first full bar from beat `first` of the recording and holds `count` beats, with `lead` seconds more on both sides to fade in
+export const passage = (name, bpm, to, first, count, lead = 0.06) => {
+  const x = load(name),
+    raw = beats(x, bpm),
+    // the pulse of the group, not the hand of one player: a straight line through nine beats
+    at = raw.map((_, i) => {
+      const l = Math.max(0, i - 4),
+        r = Math.min(raw.length - 1, i + 4),
+        n = r - l + 1,
+        mid = (l + r) / 2;
+      let sum = 0,
+        up = 0,
+        sq = 0;
+      for (let k = l; k <= r; k++) {
+        sum += raw[k];
+        up += (k - mid) * raw[k];
+        sq += (k - mid) ** 2;
+      }
+      return sum / n + ((i - mid) * up) / sq;
+    }),
+    T = 60 / to,
+    out = new Float32Array(Math.ceil((count * T + 2 * lead) * RATE));
+  for (let again = 0; again < 3; again++) late(x, at).forEach((v, k) => (at[k] += v));
+  if (first + count >= at.length) throw Error(`${name}: only ${at.length} beats`);
+  // the bar begins where the big drums are strongest
+  const skin = low(low(x.slice(), 170), 170),
+    weight = (f) => {
+      let e = 0;
+      for (let b = f; b < at.length; b += 4)
+        for (let i = 0; i < 0.12 * RATE; i++) e += (skin[Math.round(at[b] * RATE) + i] ?? 0) ** 2;
+      return e / Math.ceil((at.length - f) / 4);
+    };
+  for (let f = first + 1, end = first + 4; f < end && f + count < at.length; f++)
+    if (weight(f) > weight(first)) first = f;
+  const where = (sec) => {
+    const b = first + (sec - lead) / T,
+      k = Math.min(at.length - 2, Math.max(0, Math.floor(b)));
+    return Math.round((at[k] + (b - k) * (at[k + 1] - at[k])) * RATE);
+  };
+  return glide(x, where, out.length);
 };
 // The strokes of the big drums in a passage: [seconds from its first beat, loudness 0 to 1]
 export const played = (x, lead = 0.06) => {
