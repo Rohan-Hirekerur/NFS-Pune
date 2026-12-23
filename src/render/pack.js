@@ -1,7 +1,10 @@
 // Pictures packed to a quarter of their size in graphics memory. The files stay small WebP and JPEG; the graphics chip packs them itself, once, while the game loads.
 // Each square of 4 x 4 pixels becomes 16 bytes: BC7 where the chip has it (computers, recent Samsung phones), ASTC on other phones. Reading them takes less memory traffic, which is much of what heats a phone.
 const jobs = new Map(); // texture -> 'colour' | 'alpha' (its transparency counts too) | 'normal' (the directions of a surface, of which only two parts are read)
-export const packed = (texture, kind = 'colour') => { jobs.set(texture, kind); return texture; };
+export const packed = (texture, kind = 'colour') => {
+  jobs.set(texture, kind);
+  return texture;
+};
 
 const HEAD = /* wgsl */ `
 struct Job { row: u32, srgb: u32 }
@@ -69,25 +72,125 @@ fn encode() {
 
 export class Packer {
   constructor(renderer) {
-    this.r = renderer; this.B = renderer.backend; const f = this.B.device?.features, has = (n) => f?.has(`texture-compression-${n}`); this.by = has('bc') ? { colour: 'bc7', alpha: 'bc7', normal: 'bc5' } : has('astc') ? { colour: 'astc' } : null; this.lines = {}; this.saved = 0; if (!this.by) jobs.clear(); // pictures with transparency, and directions, stay as they are on chips with ASTC only
+    this.r = renderer;
+    this.B = renderer.backend;
+    const f = this.B.device?.features,
+      has = (n) => f?.has(`texture-compression-${n}`);
+    this.by = has('bc') ? { colour: 'bc7', alpha: 'bc7', normal: 'bc5' } : has('astc') ? { colour: 'astc' } : null;
+    this.lines = {};
+    this.saved = 0;
+    if (!this.by) jobs.clear(); // pictures with transparency, and directions, stay as they are on chips with ASTC only
   }
   // Packs one picture that has arrived, and says whether there was one
   async step() {
-    if (!this.by || this.busy) return false; for (const [t, kind] of jobs) { const own = this.r._textures.get(t); if (!own.initialized || own.isDefaultTexture || own.version !== t.version) continue; jobs.delete(t); const how = this.by[kind]; if (how) { this.busy = true; try { await this.pack(t, how, own); } finally { this.busy = false; } } return true; } return false;
+    if (!this.by || this.busy) return false;
+    for (const [t, kind] of jobs) {
+      const own = this.r._textures.get(t);
+      if (!own.initialized || own.isDefaultTexture || own.version !== t.version) continue;
+      jobs.delete(t);
+      const how = this.by[kind];
+      if (how) {
+        this.busy = true;
+        try {
+          await this.pack(t, how, own);
+        } finally {
+          this.busy = false;
+        }
+      }
+      return true;
+    }
+    return false;
   }
   async pack(t, how, own) {
-    const dev = this.B.device, d = this.B.get(t), old = d.texture, { width: w, height: h, depthOrArrayLayers: layers, mipLevelCount: levels } = old, srgb = old.format.endsWith('-srgb'); if (!old.format.startsWith('rgba8unorm') || w % 4 || h % 4) return; dev.pushErrorScope('out-of-memory'); dev.pushErrorScope('validation');
-    const line = (this.lines[how] ??= dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code: HEAD + CODE[how] + TAIL }), entryPoint: 'main' } }));
-    const format = { bc7: 'bc7-rgba-unorm', bc5: 'bc5-rg-unorm', astc: 'astc-4x4-unorm' }[how] + (srgb && how !== 'bc5' ? '-srgb' : ''), small = dev.createTexture({ label: t.name, size: [w, h, layers], mipLevelCount: levels, format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    const parts = []; let size = 0; for (let l = 0; l < levels; l++) { const bw = Math.ceil(Math.max(1, w >> l) / 4), bh = Math.ceil(Math.max(1, h >> l) / 4), row = Math.ceil((bw * 16) / 256) * 256; parts.push({ l, bw, bh, row, at: size, size: row * bh }); size += row * bh; }
-    const dst = dev.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }), info = dev.createBuffer({ size: 256 * levels, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); for (const p of parts) dev.queue.writeBuffer(info, 256 * p.l, new Uint32Array([p.row / 4, srgb ? 1 : 0]));
-    for (let z = 0; z < layers; z++) {
-      const e = dev.createCommandEncoder(), c = e.beginComputePass(); c.setPipeline(line);
-      for (const p of parts) { c.setBindGroup(0, dev.createBindGroup({ layout: line.getBindGroupLayout(0), entries: [{ binding: 0, resource: old.createView({ dimension: '2d', baseArrayLayer: z, arrayLayerCount: 1, baseMipLevel: p.l, mipLevelCount: 1 }) }, { binding: 1, resource: { buffer: dst, offset: p.at, size: p.size } }, { binding: 2, resource: { buffer: info, offset: 256 * p.l, size: 16 } }] })); c.dispatchWorkgroups(Math.ceil(p.bw / 8), Math.ceil(p.bh / 8)); }
-      c.end(); for (const p of parts) e.copyBufferToTexture({ buffer: dst, offset: p.at, bytesPerRow: p.row }, { texture: small, mipLevel: p.l, origin: [0, 0, z] }, [p.bw * 4, p.bh * 4, 1]); dev.queue.submit([e.finish()]);
+    const dev = this.B.device,
+      d = this.B.get(t),
+      old = d.texture,
+      { width: w, height: h, depthOrArrayLayers: layers, mipLevelCount: levels } = old,
+      srgb = old.format.endsWith('-srgb');
+    if (!old.format.startsWith('rgba8unorm') || w % 4 || h % 4) return;
+    dev.pushErrorScope('out-of-memory');
+    dev.pushErrorScope('validation');
+    const line = (this.lines[how] ??= dev.createComputePipeline({
+      layout: 'auto',
+      compute: { module: dev.createShaderModule({ code: HEAD + CODE[how] + TAIL }), entryPoint: 'main' },
+    }));
+    const format =
+        { bc7: 'bc7-rgba-unorm', bc5: 'bc5-rg-unorm', astc: 'astc-4x4-unorm' }[how] +
+        (srgb && how !== 'bc5' ? '-srgb' : ''),
+      small = dev.createTexture({
+        label: t.name,
+        size: [w, h, layers],
+        mipLevelCount: levels,
+        format,
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+    const parts = [];
+    let size = 0;
+    for (let l = 0; l < levels; l++) {
+      const bw = Math.ceil(Math.max(1, w >> l) / 4),
+        bh = Math.ceil(Math.max(1, h >> l) / 4),
+        row = Math.ceil((bw * 16) / 256) * 256;
+      parts.push({ l, bw, bh, row, at: size, size: row * bh });
+      size += row * bh;
     }
-    const [a, b] = await Promise.all([dev.popErrorScope(), dev.popErrorScope()]), wrong = a ?? b; dst.destroy(); info.destroy(); if (wrong || d.texture !== old) { small.destroy(); if (wrong) { this.by = null; jobs.clear(); } return; } // this chip will not have it, so its pictures stay as they are
+    const dst = dev.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC }),
+      info = dev.createBuffer({ size: 256 * levels, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    for (const p of parts) dev.queue.writeBuffer(info, 256 * p.l, new Uint32Array([p.row / 4, srgb ? 1 : 0]));
+    for (let z = 0; z < layers; z++) {
+      const e = dev.createCommandEncoder(),
+        c = e.beginComputePass();
+      c.setPipeline(line);
+      for (const p of parts) {
+        c.setBindGroup(
+          0,
+          dev.createBindGroup({
+            layout: line.getBindGroupLayout(0),
+            entries: [
+              {
+                binding: 0,
+                resource: old.createView({
+                  dimension: '2d',
+                  baseArrayLayer: z,
+                  arrayLayerCount: 1,
+                  baseMipLevel: p.l,
+                  mipLevelCount: 1,
+                }),
+              },
+              { binding: 1, resource: { buffer: dst, offset: p.at, size: p.size } },
+              { binding: 2, resource: { buffer: info, offset: 256 * p.l, size: 16 } },
+            ],
+          }),
+        );
+        c.dispatchWorkgroups(Math.ceil(p.bw / 8), Math.ceil(p.bh / 8));
+      }
+      c.end();
+      for (const p of parts)
+        e.copyBufferToTexture(
+          { buffer: dst, offset: p.at, bytesPerRow: p.row },
+          { texture: small, mipLevel: p.l, origin: [0, 0, z] },
+          [p.bw * 4, p.bh * 4, 1],
+        );
+      dev.queue.submit([e.finish()]);
+    }
+    const [a, b] = await Promise.all([dev.popErrorScope(), dev.popErrorScope()]),
+      wrong = a ?? b;
+    dst.destroy();
+    info.destroy();
+    if (wrong || d.texture !== old) {
+      small.destroy();
+      if (wrong) {
+        this.by = null;
+        jobs.clear();
+      }
+      return;
+    } // this chip will not have it, so its pictures stay as they are
     // put it in the old one's place; the new version number makes three.js bind it afresh
-    for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k]; d.texture = small; d.format = format; t.version++; own.version = own.generation = t.version; old.destroy(); this.saved += w * h * layers * 4;
+    for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k];
+    d.texture = small;
+    d.format = format;
+    t.version++;
+    own.version = own.generation = t.version;
+    old.destroy();
+    this.saved += w * h * layers * 4;
   }
 }

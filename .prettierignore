@@ -1,0 +1,13 @@
+# generated
+src/world/city/landmarks.js
+public/
+dist/
+release/
+data/
+areas/
+# prose and data keep the form they were written in
+*.md
+*.json
+*.html
+# pieces that only make sense when they are joined by tools/landmarks/build.mjs
+tools/landmarks/parts/sites_hand.js

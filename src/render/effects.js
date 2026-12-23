@@ -1,29 +1,297 @@
 // Contact shadows, tyre marks, tail-light trails, sparks and tyre smoke. Three draws in total.
 import * as THREE from 'three/webgpu';
 import { attribute, uv, float, vec3, smoothstep, length } from 'three/tsl';
-class Dyn { // a buffer of quads rewritten every frame
-  constructor(max, mat) { this.max = max; this.p = new Float32Array(max * 12); this.c = new Float32Array(max * 16); const g = (this.g = new THREE.BufferGeometry()), i = new Uint32Array(max * 6); for (let k = 0; k < max; k++) i.set([0, 1, 2, 0, 2, 3].map((v) => v + k * 4), k * 6); this.pa = new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage); this.ca = new THREE.BufferAttribute(this.c, 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.pa); g.setAttribute('tint', this.ca); g.setIndex(new THREE.BufferAttribute(i, 1)); this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.layers.set(1); this.n = 0; }
-  begin(keep = 0) { this.n = keep; } quad(a, b, c, d, ca, cb, cc, cd) { if (this.n >= this.max) return; const o = this.n * 12, q = this.n * 16; [a, b, c, d].forEach((v, k) => this.p.set(v, o + k * 3)); [ca, cb, cc, cd].forEach((v, k) => this.c.set(v, q + k * 4)); this.n++; } end() { this.g.setDrawRange(0, this.n * 6); this.mesh.visible = this.n > 0; this.pa.needsUpdate = this.ca.needsUpdate = true; }
+class Dyn {
+  // a buffer of quads rewritten every frame
+  constructor(max, mat) {
+    this.max = max;
+    this.p = new Float32Array(max * 12);
+    this.c = new Float32Array(max * 16);
+    const g = (this.g = new THREE.BufferGeometry()),
+      i = new Uint32Array(max * 6);
+    for (let k = 0; k < max; k++)
+      i.set(
+        [0, 1, 2, 0, 2, 3].map((v) => v + k * 4),
+        k * 6,
+      );
+    this.pa = new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage);
+    this.ca = new THREE.BufferAttribute(this.c, 4).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.pa);
+    g.setAttribute('tint', this.ca);
+    g.setIndex(new THREE.BufferAttribute(i, 1));
+    this.mesh = new THREE.Mesh(g, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.layers.set(1);
+    this.n = 0;
+  }
+  begin(keep = 0) {
+    this.n = keep;
+  }
+  quad(a, b, c, d, ca, cb, cc, cd) {
+    if (this.n >= this.max) return;
+    const o = this.n * 12,
+      q = this.n * 16;
+    [a, b, c, d].forEach((v, k) => this.p.set(v, o + k * 3));
+    [ca, cb, cc, cd].forEach((v, k) => this.c.set(v, q + k * 4));
+    this.n++;
+  }
+  end() {
+    this.g.setDrawRange(0, this.n * 6);
+    this.mesh.visible = this.n > 0;
+    this.pa.needsUpdate = this.ca.needsUpdate = true;
+  }
 }
-const MARKS = 420, OCT = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * 6.283 + 0.39; return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.5, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.5]; });
+const MARKS = 420,
+  OCT = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * 6.283 + 0.39;
+    return [
+      Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.5,
+      Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.5,
+    ];
+  });
 export class Effects {
   constructor(scene) {
-    const dark = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }), t = attribute('tint', 'vec4'); dark.colorNode = t.rgb; dark.opacityNode = t.a; const add = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }); add.colorNode = t.rgb; add.opacityNode = t.a;
-    this.dark = new Dyn(MARKS + 480, dark); this.glow = new Dyn(420, add); this.dark.mesh.renderOrder = 1; this.glow.mesh.renderOrder = 3; this.mark = 0; this.last = new Map(); this.trails = new Map(); this.sparks = [];
-    const sm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }); sm.colorNode = vec3(0.23, 0.19, 0.16); sm.opacityNode = smoothstep(0.5, 0.05, length(uv().sub(0.5))).mul(attribute('fade', 'float')); this.S = 56; const g = new THREE.PlaneGeometry(1, 1); this.fade = new THREE.InstancedBufferAttribute(new Float32Array(this.S), 1).setUsage(THREE.DynamicDrawUsage); g.setAttribute('fade', this.fade); this.smoke = new THREE.InstancedMesh(g, sm, this.S); this.smoke.frustumCulled = false; this.smoke.layers.set(1); this.smoke.renderOrder = 4; this.puffs = Array.from({ length: this.S }, () => ({ t: 9, x: 0, y: -99, z: 0, vx: 0, vz: 0, s: 1, a: 0 })); this.pi = 0; scene.add(this.dark.mesh, this.glow.mesh, this.smoke);
+    const dark = new THREE.MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      }),
+      t = attribute('tint', 'vec4');
+    dark.colorNode = t.rgb;
+    dark.opacityNode = t.a;
+    const add = new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    add.colorNode = t.rgb;
+    add.opacityNode = t.a;
+    this.dark = new Dyn(MARKS + 480, dark);
+    this.glow = new Dyn(420, add);
+    this.dark.mesh.renderOrder = 1;
+    this.glow.mesh.renderOrder = 3;
+    this.mark = 0;
+    this.last = new Map();
+    this.trails = new Map();
+    this.sparks = [];
+    const sm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
+    sm.colorNode = vec3(0.23, 0.19, 0.16);
+    sm.opacityNode = smoothstep(0.5, 0.05, length(uv().sub(0.5))).mul(attribute('fade', 'float'));
+    this.S = 56;
+    const g = new THREE.PlaneGeometry(1, 1);
+    this.fade = new THREE.InstancedBufferAttribute(new Float32Array(this.S), 1).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('fade', this.fade);
+    this.smoke = new THREE.InstancedMesh(g, sm, this.S);
+    this.smoke.frustumCulled = false;
+    this.smoke.layers.set(1);
+    this.smoke.renderOrder = 4;
+    this.puffs = Array.from({ length: this.S }, () => ({ t: 9, x: 0, y: -99, z: 0, vx: 0, vz: 0, s: 1, a: 0 }));
+    this.pi = 0;
+    scene.add(this.dark.mesh, this.glow.mesh, this.smoke);
   }
-  clear() { this.last.clear(); this.trails.clear(); this.sparks = []; this.dark.c.fill(0); this.mark = 0; this.puffs.forEach((p) => (p.t = 9)); }
-  burst(x, y, z, v) { for (let i = 0; i < Math.min(26, v * 3); i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * v * 0.5; this.sparks.push({ x, y: y + 0.4, z, vx: Math.cos(a) * s, vy: 1 + Math.random() * 4, vz: Math.sin(a) * s, t: 0.25 + Math.random() * 0.45 }); } }
+  clear() {
+    this.last.clear();
+    this.trails.clear();
+    this.sparks = [];
+    this.dark.c.fill(0);
+    this.mark = 0;
+    this.puffs.forEach((p) => (p.t = 9));
+  }
+  burst(x, y, z, v) {
+    for (let i = 0; i < Math.min(26, v * 3); i++) {
+      const a = Math.random() * 6.28,
+        s = 2 + Math.random() * v * 0.5;
+      this.sparks.push({
+        x,
+        y: y + 0.4,
+        z,
+        vx: Math.cos(a) * s,
+        vy: 1 + Math.random() * 4,
+        vz: Math.sin(a) * s,
+        t: 0.25 + Math.random() * 0.45,
+      });
+    }
+  }
   // bodies: [{x,y,z,h,l,w,phys?,id}]
   update(dt, bodies, camera) {
-    const D = this.dark, A = (a) => [0, 0, 0, a];
-    for (const b of bodies) { const p = b.phys; if (!p) continue; const sl = Math.min(1, Math.max(0, Math.abs(p.slipR) - 0.13) * 2.4 + (p.speed < 12 ? p.wheelspin * 0.4 : 0)) * (p.speed > 2 || p.wheelspin > 0.2 ? 1 : 0), ch = Math.cos(b.h), sh = Math.sin(b.h), now = [-1, 1].map((s) => [b.x - ch * 1.3 - sh * s * 0.78, b.y + 0.022, b.z - sh * 1.3 + ch * s * 0.78]), was = this.last.get(b.id);
-      if (sl > 0.08 && was && Math.hypot(now[0][0] - was[0][0], now[0][2] - was[0][2]) > 0.35) { for (const s of [0, 1]) { const a = was[s], c = now[s], dx = c[0] - a[0], dz = c[2] - a[2], L = Math.hypot(dx, dz) || 1, nx = (-dz / L) * 0.12, nz = (dx / L) * 0.12, k = A(sl * 0.42); if (L < 4) { const keep = D.n; D.n = this.mark; D.quad([a[0] - nx, a[1], a[2] - nz], [a[0] + nx, a[1], a[2] + nz], [c[0] + nx, c[1], c[2] + nz], [c[0] - nx, c[1], c[2] - nz], k, k, k, k); D.n = keep; this.mark = (this.mark + 1) % MARKS; } } this.last.set(b.id, now); } else if (!was || sl <= 0.08) this.last.set(b.id, now);
-      if (sl > 0.3 && Math.random() < dt * 55 * sl) { const s = Math.random() < 0.5 ? 0 : 1, q = this.puffs[this.pi++ % this.S]; Object.assign(q, { t: 0, x: now[s][0], y: b.y + 0.25, z: now[s][2], vx: p.vx * 0.25 + (Math.random() - 0.5) * 2, vz: p.vz * 0.25 + (Math.random() - 0.5) * 2, s: 0.8, a: sl * 0.3 }); } }
-    D.begin(MARKS); for (const b of bodies) { const ch = Math.cos(b.h), sh = Math.sin(b.h), P = (k, m) => { const u = OCT[k % 8][0] * (b.l / 2) * m, v = OCT[k % 8][1] * (b.w / 2) * m; return [b.x + ch * u - sh * v, b.y + 0.03, b.z + sh * u + ch * v]; }, C = [b.x, b.y + 0.03, b.z], a = A(0.88), e = A(0); for (let k = 0; k < 8; k += 2) D.quad(C, P(k, 0.86), P(k + 1, 0.86), P(k + 2, 0.86), a, a, a, a); for (let k = 0; k < 8; k++) D.quad(P(k, 0.86), P(k, 1.32), P(k + 1, 1.32), P(k + 1, 0.86), a, e, e, a); } D.end();
-    const G = this.glow; G.begin(); const cam = camera.position; for (const b of bodies) { const p = b.phys; if (!p) continue; let T = this.trails.get(b.id); if (!T) this.trails.set(b.id, (T = [])); const ch = Math.cos(b.h), sh = Math.sin(b.h); T.unshift([b.x - ch * 2.1, b.y + 0.72, b.z - sh * 2.1, -sh, ch]); if (T.length > 13) T.pop(); const k = Math.min(1, Math.max(0, p.speed - 30) / 34) * (p.boosting ? 1 : 0.45); if (k <= 0.02) continue; const col = p.boosting ? [0.7, 0.5, 2.6] : [2.6, 0.12, 0.07]; for (let i = 0; i < T.length - 1; i++) for (const s of [-0.62, 0.62]) { const a = T[i], c = T[i + 1], f = (1 - i / 12) ** 2 * 0.34 * k, f2 = (1 - (i + 1) / 12) ** 2 * 0.34 * k, w = 0.05, Z = [0, 0, 0, 0]; if (Math.hypot(a[0] - c[0], a[2] - c[2]) > 6) break; for (const e of [-w, w]) G.quad([a[0] + a[3] * s, a[1], a[2] + a[4] * s], [a[0] + a[3] * s, a[1] + e, a[2] + a[4] * s], [c[0] + c[3] * s, c[1] + e, c[2] + c[4] * s], [c[0] + c[3] * s, c[1], c[2] + c[4] * s], [...col, f], Z, Z, [...col, f2]); }
-      if (p.boosting) for (const s of [-0.42, 0.42]) { const L = 0.5 + Math.random() * 0.5, x = b.x - ch * 2.2 - sh * s, z = b.z - sh * 2.2 + ch * s, y = b.y + 0.33, q = [0.5, 1.4, 5]; G.quad([x, y - 0.09, z], [x, y + 0.09, z], [x - ch * L, y + 0.01, z - sh * L], [x - ch * L, y - 0.01, z - sh * L], [...q, 0.9], [...q, 0.9], [...q, 0], [...q, 0]); G.quad([x + sh * 0.09, y, z - ch * 0.09], [x - sh * 0.09, y, z + ch * 0.09], [x - ch * L, y, z - sh * L], [x - ch * L, y, z - sh * L], [...q, 0.9], [...q, 0.9], [...q, 0], [...q, 0]); } }
-    this.sparks = this.sparks.filter((s) => (s.t -= dt) > 0); for (const s of this.sparks) { s.vy -= 12 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; const k = 0.045, c = [7, 3.2, 0.9, Math.min(1, s.t * 4)], e = [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k]; G.quad([s.x, s.y - 0.012, s.z], [s.x, s.y + 0.012, s.z], [e[0], e[1] + 0.006, e[2]], [e[0], e[1] - 0.006, e[2]], c, c, c, c); } G.end();
-    const M = new THREE.Matrix4(), q = camera.quaternion, v = new THREE.Vector3(), sc = new THREE.Vector3(); this.puffs.forEach((p, i) => { p.t += dt; const L = p.t / 1.5; if (L < 1) { p.x += p.vx * dt; p.z += p.vz * dt; p.y += 0.75 * dt; } const s = L < 1 ? 0.7 + L * 3.2 : 0.0001; M.compose(v.set(p.x, p.y, p.z), q, sc.set(s, s, s)); this.smoke.setMatrixAt(i, M); this.fade.array[i] = L < 1 ? p.a * (1 - L) ** 1.4 : 0; }); this.smoke.instanceMatrix.needsUpdate = this.fade.needsUpdate = true;
+    const D = this.dark,
+      A = (a) => [0, 0, 0, a];
+    for (const b of bodies) {
+      const p = b.phys;
+      if (!p) continue;
+      const sl =
+          Math.min(1, Math.max(0, Math.abs(p.slipR) - 0.13) * 2.4 + (p.speed < 12 ? p.wheelspin * 0.4 : 0)) *
+          (p.speed > 2 || p.wheelspin > 0.2 ? 1 : 0),
+        ch = Math.cos(b.h),
+        sh = Math.sin(b.h),
+        now = [-1, 1].map((s) => [b.x - ch * 1.3 - sh * s * 0.78, b.y + 0.022, b.z - sh * 1.3 + ch * s * 0.78]),
+        was = this.last.get(b.id);
+      if (sl > 0.08 && was && Math.hypot(now[0][0] - was[0][0], now[0][2] - was[0][2]) > 0.35) {
+        for (const s of [0, 1]) {
+          const a = was[s],
+            c = now[s],
+            dx = c[0] - a[0],
+            dz = c[2] - a[2],
+            L = Math.hypot(dx, dz) || 1,
+            nx = (-dz / L) * 0.12,
+            nz = (dx / L) * 0.12,
+            k = A(sl * 0.42);
+          if (L < 4) {
+            const keep = D.n;
+            D.n = this.mark;
+            D.quad(
+              [a[0] - nx, a[1], a[2] - nz],
+              [a[0] + nx, a[1], a[2] + nz],
+              [c[0] + nx, c[1], c[2] + nz],
+              [c[0] - nx, c[1], c[2] - nz],
+              k,
+              k,
+              k,
+              k,
+            );
+            D.n = keep;
+            this.mark = (this.mark + 1) % MARKS;
+          }
+        }
+        this.last.set(b.id, now);
+      } else if (!was || sl <= 0.08) this.last.set(b.id, now);
+      if (sl > 0.3 && Math.random() < dt * 55 * sl) {
+        const s = Math.random() < 0.5 ? 0 : 1,
+          q = this.puffs[this.pi++ % this.S];
+        Object.assign(q, {
+          t: 0,
+          x: now[s][0],
+          y: b.y + 0.25,
+          z: now[s][2],
+          vx: p.vx * 0.25 + (Math.random() - 0.5) * 2,
+          vz: p.vz * 0.25 + (Math.random() - 0.5) * 2,
+          s: 0.8,
+          a: sl * 0.3,
+        });
+      }
+    }
+    D.begin(MARKS);
+    for (const b of bodies) {
+      const ch = Math.cos(b.h),
+        sh = Math.sin(b.h),
+        P = (k, m) => {
+          const u = OCT[k % 8][0] * (b.l / 2) * m,
+            v = OCT[k % 8][1] * (b.w / 2) * m;
+          return [b.x + ch * u - sh * v, b.y + 0.03, b.z + sh * u + ch * v];
+        },
+        C = [b.x, b.y + 0.03, b.z],
+        a = A(0.88),
+        e = A(0);
+      for (let k = 0; k < 8; k += 2) D.quad(C, P(k, 0.86), P(k + 1, 0.86), P(k + 2, 0.86), a, a, a, a);
+      for (let k = 0; k < 8; k++) D.quad(P(k, 0.86), P(k, 1.32), P(k + 1, 1.32), P(k + 1, 0.86), a, e, e, a);
+    }
+    D.end();
+    const G = this.glow;
+    G.begin();
+    const cam = camera.position;
+    for (const b of bodies) {
+      const p = b.phys;
+      if (!p) continue;
+      let T = this.trails.get(b.id);
+      if (!T) this.trails.set(b.id, (T = []));
+      const ch = Math.cos(b.h),
+        sh = Math.sin(b.h);
+      T.unshift([b.x - ch * 2.1, b.y + 0.72, b.z - sh * 2.1, -sh, ch]);
+      if (T.length > 13) T.pop();
+      const k = Math.min(1, Math.max(0, p.speed - 30) / 34) * (p.boosting ? 1 : 0.45);
+      if (k <= 0.02) continue;
+      const col = p.boosting ? [0.7, 0.5, 2.6] : [2.6, 0.12, 0.07];
+      for (let i = 0; i < T.length - 1; i++)
+        for (const s of [-0.62, 0.62]) {
+          const a = T[i],
+            c = T[i + 1],
+            f = (1 - i / 12) ** 2 * 0.34 * k,
+            f2 = (1 - (i + 1) / 12) ** 2 * 0.34 * k,
+            w = 0.05,
+            Z = [0, 0, 0, 0];
+          if (Math.hypot(a[0] - c[0], a[2] - c[2]) > 6) break;
+          for (const e of [-w, w])
+            G.quad(
+              [a[0] + a[3] * s, a[1], a[2] + a[4] * s],
+              [a[0] + a[3] * s, a[1] + e, a[2] + a[4] * s],
+              [c[0] + c[3] * s, c[1] + e, c[2] + c[4] * s],
+              [c[0] + c[3] * s, c[1], c[2] + c[4] * s],
+              [...col, f],
+              Z,
+              Z,
+              [...col, f2],
+            );
+        }
+      if (p.boosting)
+        for (const s of [-0.42, 0.42]) {
+          const L = 0.5 + Math.random() * 0.5,
+            x = b.x - ch * 2.2 - sh * s,
+            z = b.z - sh * 2.2 + ch * s,
+            y = b.y + 0.33,
+            q = [0.5, 1.4, 5];
+          G.quad(
+            [x, y - 0.09, z],
+            [x, y + 0.09, z],
+            [x - ch * L, y + 0.01, z - sh * L],
+            [x - ch * L, y - 0.01, z - sh * L],
+            [...q, 0.9],
+            [...q, 0.9],
+            [...q, 0],
+            [...q, 0],
+          );
+          G.quad(
+            [x + sh * 0.09, y, z - ch * 0.09],
+            [x - sh * 0.09, y, z + ch * 0.09],
+            [x - ch * L, y, z - sh * L],
+            [x - ch * L, y, z - sh * L],
+            [...q, 0.9],
+            [...q, 0.9],
+            [...q, 0],
+            [...q, 0],
+          );
+        }
+    }
+    this.sparks = this.sparks.filter((s) => (s.t -= dt) > 0);
+    for (const s of this.sparks) {
+      s.vy -= 12 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+      const k = 0.045,
+        c = [7, 3.2, 0.9, Math.min(1, s.t * 4)],
+        e = [s.x - s.vx * k, s.y - s.vy * k, s.z - s.vz * k];
+      G.quad(
+        [s.x, s.y - 0.012, s.z],
+        [s.x, s.y + 0.012, s.z],
+        [e[0], e[1] + 0.006, e[2]],
+        [e[0], e[1] - 0.006, e[2]],
+        c,
+        c,
+        c,
+        c,
+      );
+    }
+    G.end();
+    const M = new THREE.Matrix4(),
+      q = camera.quaternion,
+      v = new THREE.Vector3(),
+      sc = new THREE.Vector3();
+    this.puffs.forEach((p, i) => {
+      p.t += dt;
+      const L = p.t / 1.5;
+      if (L < 1) {
+        p.x += p.vx * dt;
+        p.z += p.vz * dt;
+        p.y += 0.75 * dt;
+      }
+      const s = L < 1 ? 0.7 + L * 3.2 : 0.0001;
+      M.compose(v.set(p.x, p.y, p.z), q, sc.set(s, s, s));
+      this.smoke.setMatrixAt(i, M);
+      this.fade.array[i] = L < 1 ? p.a * (1 - L) ** 1.4 : 0;
+    });
+    this.smoke.instanceMatrix.needsUpdate = this.fade.needsUpdate = true;
   }
 }

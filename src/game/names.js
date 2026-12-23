@@ -1,5 +1,35 @@
 // Marathi names of roads and landmarks. A Marathi reader should check these before a public release.
 // Marathi for roads whose map entry only has English
-const MR = { 'Prabhat Path': 'प्रभात पथ', 'Aravind Ranade Path': 'अरविंद रानडे पथ', 'Sqn Ldr Sureshchandra Bhagwat Marg': 'सुरेशचंद्र भागवत मार्ग', 'Shivaji Road': 'शिवाजी रस्ता', 'Maharshi Vitthal Ramji Shinde Bridge': 'महर्षी विठ्ठल रामजी शिंदे पूल', 'Jagannath Kaniram Kasat Path': 'जगन्नाथ कनीराम कासट पथ', 'Gopal Ganesh Agarkar Path': 'गोपाळ गणेश आगरकर पथ', 'Annasaheb Aavate Path': 'अण्णासाहेब आवटे पथ', 'Baburao Baloba Bahirat (Patil) Path': 'बाबूराव बाळोबा बहिरट पथ', 'Deccan Gymkhana Road': 'डेक्कन जिमखाना रस्ता', 'Lane 3': 'गल्ली क्र. ३', 'Appasaheb Shinde Path': 'अप्पासाहेब शिंदे पथ', 'Manohar Mahadev More Path': 'मनोहर महादेव मोरे पथ', 'Keshav Ramchandra Kanitkar Path': 'केशव रामचंद्र कानिटकर पथ', 'Baba Maharaj Sahasrabuddhe Path': 'बाबा महाराज सहस्रबुद्धे पथ', 'Kushabhau Jejurikar Road': 'कुशाभाऊ जेजुरीकर रस्ता', 'Sitaram Laxman Kanase Path': 'सीताराम लक्ष्मण कणसे पथ', 'Mamasaheb Pradhan Marg': 'मामासाहेब प्रधान मार्ग', 'Gokhale Road': 'गोखले रस्ता', 'Dr. Rajendra Prasad Path': 'डॉ. राजेंद्र प्रसाद पथ', 'Tatyasaheb Talim Path': 'तात्यासाहेब तालीम पथ', 'Baburao Tangewale Path': 'बाबूराव टांगेवाले पथ', 'Dhondiba Gunaji Bane Path': 'धोंडिबा गुणाजी बने पथ', 'Anna Saheb Apte Path': 'अण्णासाहेब आपटे पथ', 'Sadguru Morya Gosavi Underpass': 'मोरया गोसावी भुयारी मार्ग', 'Off FC Road': 'फर्ग्युसन रस्ता गल्ली', 'Deccan PMPML Bus Stand Road': 'डेक्कन बस स्थानक रस्ता', 'Riverside Road': 'नदीकाठ रस्ता', ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`Deccan Bus Stop Lane ${n}`, `डेक्कन बस स्टॉप गल्ली ${'०१२३४५'[n]}`])) };
+const MR = {
+  'Prabhat Path': 'प्रभात पथ',
+  'Aravind Ranade Path': 'अरविंद रानडे पथ',
+  'Sqn Ldr Sureshchandra Bhagwat Marg': 'सुरेशचंद्र भागवत मार्ग',
+  'Shivaji Road': 'शिवाजी रस्ता',
+  'Maharshi Vitthal Ramji Shinde Bridge': 'महर्षी विठ्ठल रामजी शिंदे पूल',
+  'Jagannath Kaniram Kasat Path': 'जगन्नाथ कनीराम कासट पथ',
+  'Gopal Ganesh Agarkar Path': 'गोपाळ गणेश आगरकर पथ',
+  'Annasaheb Aavate Path': 'अण्णासाहेब आवटे पथ',
+  'Baburao Baloba Bahirat (Patil) Path': 'बाबूराव बाळोबा बहिरट पथ',
+  'Deccan Gymkhana Road': 'डेक्कन जिमखाना रस्ता',
+  'Lane 3': 'गल्ली क्र. ३',
+  'Appasaheb Shinde Path': 'अप्पासाहेब शिंदे पथ',
+  'Manohar Mahadev More Path': 'मनोहर महादेव मोरे पथ',
+  'Keshav Ramchandra Kanitkar Path': 'केशव रामचंद्र कानिटकर पथ',
+  'Baba Maharaj Sahasrabuddhe Path': 'बाबा महाराज सहस्रबुद्धे पथ',
+  'Kushabhau Jejurikar Road': 'कुशाभाऊ जेजुरीकर रस्ता',
+  'Sitaram Laxman Kanase Path': 'सीताराम लक्ष्मण कणसे पथ',
+  'Mamasaheb Pradhan Marg': 'मामासाहेब प्रधान मार्ग',
+  'Gokhale Road': 'गोखले रस्ता',
+  'Dr. Rajendra Prasad Path': 'डॉ. राजेंद्र प्रसाद पथ',
+  'Tatyasaheb Talim Path': 'तात्यासाहेब तालीम पथ',
+  'Baburao Tangewale Path': 'बाबूराव टांगेवाले पथ',
+  'Dhondiba Gunaji Bane Path': 'धोंडिबा गुणाजी बने पथ',
+  'Anna Saheb Apte Path': 'अण्णासाहेब आपटे पथ',
+  'Sadguru Morya Gosavi Underpass': 'मोरया गोसावी भुयारी मार्ग',
+  'Off FC Road': 'फर्ग्युसन रस्ता गल्ली',
+  'Deccan PMPML Bus Stand Road': 'डेक्कन बस स्थानक रस्ता',
+  'Riverside Road': 'नदीकाठ रस्ता',
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`Deccan Bus Stop Lane ${n}`, `डेक्कन बस स्टॉप गल्ली ${'०१२३४५'[n]}`])),
+};
 // the Marathi name of a road: from the map, otherwise from the list above, otherwise nothing
-export const marathi = ([mr, en]) => (/[ऀ-ॿ]/.test(mr ?? '') ? mr : MR[en] ?? '');
+export const marathi = ([mr, en]) => (/[ऀ-ॿ]/.test(mr ?? '') ? mr : (MR[en] ?? ''));

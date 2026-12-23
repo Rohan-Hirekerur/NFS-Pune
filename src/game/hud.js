@@ -1,46 +1,224 @@
 // The driving display: speed, gear and nitrous, the name plates of the streets, the drift angle, and the round map.
 import { $, clamp, calm, FONT } from './dom.js';
 import { marathi } from './names.js';
-const A0 = 215, A1 = -35, arc = (r, a, b) => { const p = (d) => [100 + r * Math.cos((d * Math.PI) / 180), 100 - r * Math.sin((d * Math.PI) / 180)], [x0, y0] = p(a), [x1, y1] = p(b); return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${Math.abs(a - b) > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+const A0 = 215,
+  A1 = -35,
+  arc = (r, a, b) => {
+    const p = (d) => [100 + r * Math.cos((d * Math.PI) / 180), 100 - r * Math.sin((d * Math.PI) / 180)],
+      [x0, y0] = p(a),
+      [x1, y1] = p(b);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${Math.abs(a - b) > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
 export class Hud {
   // streets: StreetMap; here: the part of the city that is loaded; map(): opens the city map
   constructor({ streets, here, map }) {
-    this.streets = streets; this.here = here; this.draft = !here.ready; this.at = { x: 0, z: 0, h: 0 }; this.last = {}; this.tick = 0; this.build(map);
-    addEventListener('resize', () => { if (!this.hud.hidden) this.sizeMini(); });
+    this.streets = streets;
+    this.here = here;
+    this.draft = !here.ready;
+    this.at = { x: 0, z: 0, h: 0 };
+    this.last = {};
+    this.tick = 0;
+    this.build(map);
+    addEventListener('resize', () => {
+      if (!this.hud.hidden) this.sizeMini();
+    });
   }
   build(map) {
-    const ticks = Array.from({ length: 9 }, (_, i) => { const a = ((A0 + ((A1 - A0) * i) / 8) * Math.PI) / 180, c = Math.cos(a), s = -Math.sin(a); return `<line x1="${100 + c * 78}" y1="${100 + s * 78}" x2="${100 + c * 88}" y2="${100 + s * 88}" class="${i > 6 ? 'red' : ''}"/><text x="${100 + c * 66}" y="${104 + s * 66}">${i}</text>`; }).join('');
-    this.hud = $(`<section class="hud ${this.draft ? 'draft' : ''}" hidden>${this.draft ? `<p class="works"><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b>${this.here.title} is still being built</b></p>` : ''}<div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div></div></section>`);
-    this.mini = $('<button class="mini" hidden aria-label="Open the map"><canvas></canvas></button>'); this.mini.onclick = map; const q = (s) => this.hud.querySelector(s); this.el = { msg: q('.msg'), plate: q('.plate'), mr: q('.plate span'), en: q('.plate b'), slide: q('.slide'), angle: q('.slide b'), nos: q('.nos'), needle: q('.needle'), speed: q('.speed b'), gear: q('.gear') };
+    const ticks = Array.from({ length: 9 }, (_, i) => {
+      const a = ((A0 + ((A1 - A0) * i) / 8) * Math.PI) / 180,
+        c = Math.cos(a),
+        s = -Math.sin(a);
+      return `<line x1="${100 + c * 78}" y1="${100 + s * 78}" x2="${100 + c * 88}" y2="${100 + s * 88}" class="${i > 6 ? 'red' : ''}"/><text x="${100 + c * 66}" y="${104 + s * 66}">${i}</text>`;
+    }).join('');
+    this.hud = $(
+      `<section class="hud ${this.draft ? 'draft' : ''}" hidden>${this.draft ? `<p class="works"><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b>${this.here.title} is still being built</b></p>` : ''}<div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div></div></section>`,
+    );
+    this.mini = $('<button class="mini" hidden aria-label="Open the map"><canvas></canvas></button>');
+    this.mini.onclick = map;
+    const q = (s) => this.hud.querySelector(s);
+    this.el = {
+      msg: q('.msg'),
+      plate: q('.plate'),
+      mr: q('.plate span'),
+      en: q('.plate b'),
+      slide: q('.slide'),
+      angle: q('.slide b'),
+      nos: q('.nos'),
+      needle: q('.needle'),
+      speed: q('.speed b'),
+      gear: q('.gear'),
+    };
   }
-  show(on) { this.hud.hidden = this.mini.hidden = !on; if (on && (!this.M || this.M.css !== this.mini.clientWidth)) this.sizeMini(); }
+  show(on) {
+    this.hud.hidden = this.mini.hidden = !on;
+    if (on && (!this.M || this.M.css !== this.mini.clientWidth)) this.sizeMini();
+  }
   // the first drive after opening the game: which keys or buttons do what, for a few seconds
-  tip(html) { if (this.tipped || !html) return; this.tipped = true; const t = $(`<p class="tip" role="status">${html}</p>`); this.hud.append(t); setTimeout(() => t.classList.add('gone'), 7000); setTimeout(() => t.remove(), 7600); }
-  say(t, k = '', ms = 1100) { const m = this.el.msg; m.textContent = t; m.className = `msg show ${k}`; clearTimeout(this.mt); if (ms) this.mt = setTimeout(() => (m.className = 'msg'), ms); }
-  road(name) {
-    if (!name) return; const e = this.el, [, en] = name, mr = marathi(name); if (en === this.lastRoad && e.plate.classList.contains('show')) return; this.lastRoad = en; clearTimeout(this.pt); const put = () => { e.mr.textContent = mr; e.mr.hidden = !mr; e.en.textContent = en; e.plate.classList.add('show'); this.pt = setTimeout(() => e.plate.classList.remove('show'), 2500); };
-    if (e.plate.classList.contains('show')) { e.plate.classList.remove('show'); this.pt = setTimeout(put, 170); } else put();
+  tip(html) {
+    if (this.tipped || !html) return;
+    this.tipped = true;
+    const t = $(`<p class="tip" role="status">${html}</p>`);
+    this.hud.append(t);
+    setTimeout(() => t.classList.add('gone'), 7000);
+    setTimeout(() => t.remove(), 7600);
   }
-  set(k, v, f) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
+  say(t, k = '', ms = 1100) {
+    const m = this.el.msg;
+    m.textContent = t;
+    m.className = `msg show ${k}`;
+    clearTimeout(this.mt);
+    if (ms) this.mt = setTimeout(() => (m.className = 'msg'), ms);
+  }
+  road(name) {
+    if (!name) return;
+    const e = this.el,
+      [, en] = name,
+      mr = marathi(name);
+    if (en === this.lastRoad && e.plate.classList.contains('show')) return;
+    this.lastRoad = en;
+    clearTimeout(this.pt);
+    const put = () => {
+      e.mr.textContent = mr;
+      e.mr.hidden = !mr;
+      e.en.textContent = en;
+      e.plate.classList.add('show');
+      this.pt = setTimeout(() => e.plate.classList.remove('show'), 2500);
+    };
+    if (e.plate.classList.contains('show')) {
+      e.plate.classList.remove('show');
+      this.pt = setTimeout(put, 170);
+    } else put();
+  }
+  set(k, v, f) {
+    if (this.last[k] !== v) {
+      this.last[k] = v;
+      f(v);
+    }
+  }
   // Every frame. Touches the page only where a value changed, and redraws the round map on every second frame.
   update(s) {
-    const e = this.el, a = this.at; a.x = s.x; a.z = s.z; a.h = s.h;
-    this.set('sp', Math.round(s.kmh), (v) => (e.speed.textContent = v)); this.set('g', s.gear, (v) => (e.gear.textContent = v)); this.set('n', Math.round(s.nitro * 100), (v) => (e.nos.style.strokeDasharray = `${v} 100`)); this.set('b', !!s.boosting, (v) => e.nos.classList.toggle('on', v)); this.set('r', Math.round(-A0 - ((A1 - A0) * clamp(s.rpm / 1000, 0, 8)) / 8), (v) => (e.needle.style.transform = `rotate(${v}deg)`));
-    const d = Math.round(Math.abs(s.driftAngle ?? 0) * 57.3), sliding = d > (this.last.dr ? 8 : 14) && s.kmh > 25; this.set('dr', sliding, (v) => e.slide.classList.toggle('show', v)); if (sliding) this.set('da', d, (v) => (e.angle.textContent = `${v}°`));
+    const e = this.el,
+      a = this.at;
+    a.x = s.x;
+    a.z = s.z;
+    a.h = s.h;
+    this.set('sp', Math.round(s.kmh), (v) => (e.speed.textContent = v));
+    this.set('g', s.gear, (v) => (e.gear.textContent = v));
+    this.set('n', Math.round(s.nitro * 100), (v) => (e.nos.style.strokeDasharray = `${v} 100`));
+    this.set('b', !!s.boosting, (v) => e.nos.classList.toggle('on', v));
+    this.set(
+      'r',
+      Math.round(-A0 - ((A1 - A0) * clamp(s.rpm / 1000, 0, 8)) / 8),
+      (v) => (e.needle.style.transform = `rotate(${v}deg)`),
+    );
+    const d = Math.round(Math.abs(s.driftAngle ?? 0) * 57.3),
+      sliding = d > (this.last.dr ? 8 : 14) && s.kmh > 25;
+    this.set('dr', sliding, (v) => e.slide.classList.toggle('show', v));
+    if (sliding) this.set('da', d, (v) => (e.angle.textContent = `${v}°`));
     if ((this.tick ^= 1)) this.drawMini(s);
   }
   sizeMini() {
-    const c = this.mini.firstElementChild, dpr = Math.min(3, devicePixelRatio || 1), css = this.mini.clientWidth || 116, k = Math.min(1.15, 0.58 * dpr), B = this.streets.box; c.width = c.height = Math.round(css * dpr); let base = this.M?.base;
-    if (base?.k !== k) { base = Object.assign(document.createElement('canvas'), { width: Math.ceil((B.x1 - B.x0) * k), height: Math.ceil((B.z1 - B.z0) * k), k }); const g = base.getContext('2d'); g.fillStyle = '#090c12'; g.fillRect(0, 0, base.width, base.height); g.scale(k, k); g.translate(-B.x0, -B.z0); this.streets.roads(g, 2.2); } // the whole city once; each frame only copies a turned piece of it
-    this.M = { g: c.getContext('2d'), n: c.width, dpr, css, range: this.M?.range ?? 140, base }; this.last.mx = undefined;
+    const c = this.mini.firstElementChild,
+      dpr = Math.min(3, devicePixelRatio || 1),
+      css = this.mini.clientWidth || 116,
+      k = Math.min(1.15, 0.58 * dpr),
+      B = this.streets.box;
+    c.width = c.height = Math.round(css * dpr);
+    let base = this.M?.base;
+    if (base?.k !== k) {
+      base = Object.assign(document.createElement('canvas'), {
+        width: Math.ceil((B.x1 - B.x0) * k),
+        height: Math.ceil((B.z1 - B.z0) * k),
+        k,
+      });
+      const g = base.getContext('2d');
+      g.fillStyle = '#090c12';
+      g.fillRect(0, 0, base.width, base.height);
+      g.scale(k, k);
+      g.translate(-B.x0, -B.z0);
+      this.streets.roads(g, 2.2);
+    } // the whole city once; each frame only copies a turned piece of it
+    this.M = { g: c.getContext('2d'), n: c.width, dpr, css, range: this.M?.range ?? 140, base };
+    this.last.mx = undefined;
   }
   drawMini(s) {
-    const M = this.M, L = this.last; if (!M) return; const want = calm.matches ? 150 : 115 + clamp(s.kmh, 0, 180) * 0.5; M.range += (want - M.range) * 0.04; const time = s.time, beat = time === undefined ? 0 : Math.floor(time * 4);
-    if (L.mx !== undefined && Math.abs(L.mx - s.x) + Math.abs(L.mz - s.z) < 0.25 && Math.abs(L.mh - s.h) < 0.004 && L.beat === beat && Math.abs(want - M.range) < 0.5) return; L.mx = s.x; L.mz = s.z; L.mh = s.h; L.beat = beat;
-    const { g, n, dpr, base } = M, cx = n / 2, cy = n * 0.6, k = n / 2 / M.range, B = this.streets.box, th = -Math.PI / 2 - s.h, co = Math.cos(th), si = Math.sin(th), R = n / 2, C = this.streets, seen = (x, z, f, pad) => { const dx = (x - s.x) * k, dz = (z - s.z) * k, px = cx + dx * co - dz * si, py = cy + dx * si + dz * co; if (Math.hypot(px - R, py - R) < R + pad) f(px, py); };
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#090c12'; g.fillRect(0, 0, n, n); g.translate(cx, cy); g.rotate(th); g.scale(k, k); g.drawImage(base, B.x0 - s.x, B.z0 - s.z, B.x1 - B.x0, B.z1 - B.z0); g.setTransform(1, 0, 0, 1, 0, 0);
-    const u = dpr * clamp(M.css / 130, 0.9, 1.3); for (const m of C.shields) seen(m.x, m.z, (x, y) => Math.hypot(x - cx, y - cy) > 20 * u && C.shield(g, m.t, x, y, 11 * u), 14 * u); for (const m of C.marks) seen(m.x, m.z, (x, y) => C.badge(g, m.k, x, y, 8 * u), 10 * u);
-    const fx = Math.cos(s.h), fz = Math.sin(s.h); for (const m of C.signals) seen(m.x, m.z, (x, y) => { g.fillStyle = 'rgba(4,6,10,.85)'; g.beginPath(); g.arc(x, y, 5 * u, 0, 7); g.fill(); g.fillStyle = C.lamp(m, time, fx, fz); g.beginPath(); g.arc(x, y, 3.3 * u, 0, 7); g.fill(); }, 6 * u);
-    C.arrow(g, cx, cy, -Math.PI / 2, 8 * u); const na = th - Math.PI / 2, nr = R - 9 * u; g.fillStyle = 'rgba(6,8,13,.8)'; g.beginPath(); g.arc(R + Math.cos(na) * nr, R + Math.sin(na) * nr, 7 * u, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `800 ${10 * u}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', R + Math.cos(na) * nr, R + Math.sin(na) * nr + 0.5 * u);
+    const M = this.M,
+      L = this.last;
+    if (!M) return;
+    const want = calm.matches ? 150 : 115 + clamp(s.kmh, 0, 180) * 0.5;
+    M.range += (want - M.range) * 0.04;
+    const time = s.time,
+      beat = time === undefined ? 0 : Math.floor(time * 4);
+    if (
+      L.mx !== undefined &&
+      Math.abs(L.mx - s.x) + Math.abs(L.mz - s.z) < 0.25 &&
+      Math.abs(L.mh - s.h) < 0.004 &&
+      L.beat === beat &&
+      Math.abs(want - M.range) < 0.5
+    )
+      return;
+    L.mx = s.x;
+    L.mz = s.z;
+    L.mh = s.h;
+    L.beat = beat;
+    const { g, n, dpr, base } = M,
+      cx = n / 2,
+      cy = n * 0.6,
+      k = n / 2 / M.range,
+      B = this.streets.box,
+      th = -Math.PI / 2 - s.h,
+      co = Math.cos(th),
+      si = Math.sin(th),
+      R = n / 2,
+      C = this.streets,
+      seen = (x, z, f, pad) => {
+        const dx = (x - s.x) * k,
+          dz = (z - s.z) * k,
+          px = cx + dx * co - dz * si,
+          py = cy + dx * si + dz * co;
+        if (Math.hypot(px - R, py - R) < R + pad) f(px, py);
+      };
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#090c12';
+    g.fillRect(0, 0, n, n);
+    g.translate(cx, cy);
+    g.rotate(th);
+    g.scale(k, k);
+    g.drawImage(base, B.x0 - s.x, B.z0 - s.z, B.x1 - B.x0, B.z1 - B.z0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const u = dpr * clamp(M.css / 130, 0.9, 1.3);
+    for (const m of C.shields)
+      seen(m.x, m.z, (x, y) => Math.hypot(x - cx, y - cy) > 20 * u && C.shield(g, m.t, x, y, 11 * u), 14 * u);
+    for (const m of C.marks) seen(m.x, m.z, (x, y) => C.badge(g, m.k, x, y, 8 * u), 10 * u);
+    const fx = Math.cos(s.h),
+      fz = Math.sin(s.h);
+    for (const m of C.signals)
+      seen(
+        m.x,
+        m.z,
+        (x, y) => {
+          g.fillStyle = 'rgba(4,6,10,.85)';
+          g.beginPath();
+          g.arc(x, y, 5 * u, 0, 7);
+          g.fill();
+          g.fillStyle = C.lamp(m, time, fx, fz);
+          g.beginPath();
+          g.arc(x, y, 3.3 * u, 0, 7);
+          g.fill();
+        },
+        6 * u,
+      );
+    C.arrow(g, cx, cy, -Math.PI / 2, 8 * u);
+    const na = th - Math.PI / 2,
+      nr = R - 9 * u;
+    g.fillStyle = 'rgba(6,8,13,.8)';
+    g.beginPath();
+    g.arc(R + Math.cos(na) * nr, R + Math.sin(na) * nr, 7 * u, 0, 7);
+    g.fill();
+    g.fillStyle = '#fff';
+    g.font = `800 ${10 * u}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('N', R + Math.cos(na) * nr, R + Math.sin(na) * nr + 0.5 * u);
   }
 }

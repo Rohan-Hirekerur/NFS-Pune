@@ -16,18 +16,83 @@ export const NOTICES = [
 export class Title {
   // pressed(): runs inside the player's first tap, click or key, so sound may start there
   constructor({ pressed = () => {} } = {}) {
-    this.el = document.getElementById('boot'); this.onPress = pressed; this.pressed = screenful.installed; this.loaded = false; document.body.classList.toggle('is-touch', TOUCH); const [mr, en] = NOTICES[Math.floor(Math.random() * NOTICES.length)];
-    this.art = Object.assign(new Image(), { alt: '', className: 'art' }); this.art.onload = () => this.art.classList.add('in'); this.art.src = '/art/title.jpg'; this.el.prepend(this.art); this.el.append($(`<figure class="notice"><b lang="mr">${mr}</b><figcaption>${en}</figcaption></figure>`)); this.ask = $(`<p class="ask"><span lang="mr">सुरू करा</span>${TOUCH ? 'Tap to start' : 'Press any key'}</p>`); this.el.querySelector('.front').append(this.ask); this.ask.hidden = this.pressed;
-    this.done = () => {}; this.el.addEventListener('click', () => this.press()); addEventListener('keydown', (e) => { if (this.open && this.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    this.el = document.getElementById('boot');
+    this.onPress = pressed;
+    this.pressed = screenful.installed;
+    this.loaded = false;
+    document.body.classList.toggle('is-touch', TOUCH);
+    const [mr, en] = NOTICES[Math.floor(Math.random() * NOTICES.length)];
+    this.art = Object.assign(new Image(), { alt: '', className: 'art' });
+    this.art.onload = () => this.art.classList.add('in');
+    this.art.src = '/art/title.jpg';
+    this.el.prepend(this.art);
+    this.el.append($(`<figure class="notice"><b lang="mr">${mr}</b><figcaption>${en}</figcaption></figure>`));
+    this.ask = $(`<p class="ask"><span lang="mr">सुरू करा</span>${TOUCH ? 'Tap to start' : 'Press any key'}</p>`);
+    this.el.querySelector('.front').append(this.ask);
+    this.ask.hidden = this.pressed;
+    this.done = () => {};
+    this.el.addEventListener('click', () => this.press());
+    addEventListener(
+      'keydown',
+      (e) => {
+        if (this.open && this.key(e)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      },
+      true,
+    );
   }
-  get open() { return !this.el.hidden; }
+  get open() {
+    return !this.el.hidden;
+  }
   // Escape is not a key to begin with: the browser would leave full screen again
-  key(e) { if (e.metaKey || e.ctrlKey || e.altKey || /^(Escape|Tab|F\d+|Shift|Control|Alt|Meta)/.test(e.code)) return false; this.press(); return true; }
-  press() { if (this.pressed || !this.open || this.failed) return; this.pressed = true; if (TOUCH || store.get().full !== false) screenful.enter(); this.onPress(); this.ask.hidden = true; this.go(); }
-  progress(f, t) { const v = clamp(f, 0, 1); this.el.querySelector('#bar i').style.transform = `scaleX(${v})`; if (t) this.what = t; if (!this.failed) this.el.querySelector('#bootmsg').textContent = `${this.what ?? 'Loading Pune'} ${Math.round(v * 100)}%`; }
+  key(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || /^(Escape|Tab|F\d+|Shift|Control|Alt|Meta)/.test(e.code)) return false;
+    this.press();
+    return true;
+  }
+  press() {
+    if (this.pressed || !this.open || this.failed) return;
+    this.pressed = true;
+    if (TOUCH || store.get().full !== false) screenful.enter();
+    this.onPress();
+    this.ask.hidden = true;
+    this.go();
+  }
+  progress(f, t) {
+    const v = clamp(f, 0, 1);
+    this.el.querySelector('#bar i').style.transform = `scaleX(${v})`;
+    if (t) this.what = t;
+    if (!this.failed)
+      this.el.querySelector('#bootmsg').textContent = `${this.what ?? 'Loading Pune'} ${Math.round(v * 100)}%`;
+  }
   // Everything is loaded: on to `next` now, or as soon as the player has tapped
-  ready(next) { this.loaded = true; this.done = next; this.progress(1, 'Ready'); this.el.classList.add('ready'); this.go(); }
-  go() { if (this.loaded && this.pressed) { const d = this.done; this.done = () => {}; d(); } }
-  fail(t) { this.failed = true; this.ask.hidden = true; this.el.hidden = false; this.el.classList.add('failed'); this.el.querySelector('#bootmsg').textContent = t; }
-  enter() { this.el.hidden = false; } leave() { this.el.hidden = true; }
+  ready(next) {
+    this.loaded = true;
+    this.done = next;
+    this.progress(1, 'Ready');
+    this.el.classList.add('ready');
+    this.go();
+  }
+  go() {
+    if (this.loaded && this.pressed) {
+      const d = this.done;
+      this.done = () => {};
+      d();
+    }
+  }
+  fail(t) {
+    this.failed = true;
+    this.ask.hidden = true;
+    this.el.hidden = false;
+    this.el.classList.add('failed');
+    this.el.querySelector('#bootmsg').textContent = t;
+  }
+  enter() {
+    this.el.hidden = false;
+  }
+  leave() {
+    this.el.hidden = true;
+  }
 }

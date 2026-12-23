@@ -1,431 +1,4773 @@
 // Pune landmarks modelled in code. Runs in a worker: plain triangles only, no three.js and no page access.
 // Everything is written the way you see it from the front: u = to your right, v = up, w = towards you.
 import earcut from 'earcut';
-const GLOW = 64, PI = Math.PI, U4 = [[0, 0], [1, 0], [1, 1], [0, 1]], lit = (r, g, b) => [GLOW + r, GLOW + g, GLOW + b], mul = (t, k) => (t[0] >= GLOW / 2 ? t : [t[0] * k, t[1] * k, t[2] * k]), lerp = (a, b, k) => a + (b - a) * k, mixT = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)], sum = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
-const BASALT = [0.15, 0.135, 0.12], TRIM = [0.36, 0.32, 0.25], CREAMST = [0.6, 0.5, 0.33], TILE = [0.3, 0.1, 0.055], WOOD = [0.1, 0.052, 0.032], DARK = [0.012, 0.013, 0.017], SAFFRON = [0.95, 0.2, 0.015], WHITE = [0.72, 0.7, 0.66], BLACK = [0.02, 0.021, 0.024], STEEL = [0.34, 0.35, 0.37], CONC = [0.4, 0.38, 0.34], GREEN = [0.03, 0.075, 0.025], BRONZE = [0.36, 0.13, 0.065], BROWN = [0.13, 0.065, 0.045], CREAM = [0.62, 0.47, 0.2], GOLD = [0.75, 0.5, 0.14];
-const LAMP = [300, 160, 70], TUBE = [150, 180, 200], WARM = lit(1.35, 0.74, 0.27), ROOM = lit(0.8, 0.42, 0.15), COOL = lit(3.4, 4, 4.4), DIYA = lit(9, 4.2, 0.9);
+const GLOW = 64,
+  PI = Math.PI,
+  U4 = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ],
+  lit = (r, g, b) => [GLOW + r, GLOW + g, GLOW + b],
+  mul = (t, k) => (t[0] >= GLOW / 2 ? t : [t[0] * k, t[1] * k, t[2] * k]),
+  lerp = (a, b, k) => a + (b - a) * k,
+  mixT = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)],
+  sum = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const BASALT = [0.15, 0.135, 0.12],
+  TRIM = [0.36, 0.32, 0.25],
+  CREAMST = [0.6, 0.5, 0.33],
+  TILE = [0.3, 0.1, 0.055],
+  WOOD = [0.1, 0.052, 0.032],
+  DARK = [0.012, 0.013, 0.017],
+  SAFFRON = [0.95, 0.2, 0.015],
+  WHITE = [0.72, 0.7, 0.66],
+  BLACK = [0.02, 0.021, 0.024],
+  STEEL = [0.34, 0.35, 0.37],
+  CONC = [0.4, 0.38, 0.34],
+  GREEN = [0.03, 0.075, 0.025],
+  BRONZE = [0.36, 0.13, 0.065],
+  BROWN = [0.13, 0.065, 0.045],
+  CREAM = [0.62, 0.47, 0.2],
+  GOLD = [0.75, 0.5, 0.14];
+const LAMP = [300, 160, 70],
+  TUBE = [150, 180, 200],
+  WARM = lit(1.35, 0.74, 0.27),
+  ROOM = lit(0.8, 0.42, 0.15),
+  COOL = lit(3.4, 4, 4.4),
+  DIYA = lit(9, 4.2, 0.9);
 
 // --- arches: q = { u, s: sill, sp: spring line, hw: half width, k: 'p' pointed | 'r' round | 's' shallow | 'f' flat }
-const rise = (q) => (q.k === 'p' ? q.hw * (q.pt ?? 1.32) : q.k === 'r' ? q.hw : q.k === 's' ? q.hw * 0.34 : 0), crown = (q) => q.sp + rise(q);
-const half = (q, v) => { const y = Math.max(0, v - q.sp), a = q.hw, H = rise(q); if (y <= 0) return a; if (q.k === 's') { const R = (a * a + H * H) / (2 * H); return Math.sqrt(Math.max(0, R * R - (y + R - H) ** 2)); } const R = (a * a + H * H) / (2 * a); return Math.max(0, Math.sqrt(Math.max(0, R * R - y * y)) - (R - a)); };
-const arc = (q, grow = 0, n = 5) => { const a = q.hw, H = rise(q); if (q.k === 'f') return [[q.u - a - grow, q.sp + grow], [q.u + a + grow, q.sp + grow]]; if (q.k === 's') { const R = (a * a + H * H) / (2 * H), t = Math.asin(Math.min(1, a / R)); return range(2 * n + 1, (i) => { const k = -t + (t * i) / n; return [q.u + (R + grow) * Math.sin(k), q.sp + H - R + (R + grow) * Math.cos(k)]; }); } const R = (a * a + H * H) / (2 * a), G = R + grow, end = Math.acos((R - a) / G), l = range(n + 1, (i) => { const t = (end * i) / n; return [-(G * Math.cos(t) - (R - a)), G * Math.sin(t)]; }); return [...l, ...l.slice(0, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [q.u + x, q.sp + y]); };
+const rise = (q) => (q.k === 'p' ? q.hw * (q.pt ?? 1.32) : q.k === 'r' ? q.hw : q.k === 's' ? q.hw * 0.34 : 0),
+  crown = (q) => q.sp + rise(q);
+const half = (q, v) => {
+  const y = Math.max(0, v - q.sp),
+    a = q.hw,
+    H = rise(q);
+  if (y <= 0) return a;
+  if (q.k === 's') {
+    const R = (a * a + H * H) / (2 * H);
+    return Math.sqrt(Math.max(0, R * R - (y + R - H) ** 2));
+  }
+  const R = (a * a + H * H) / (2 * a);
+  return Math.max(0, Math.sqrt(Math.max(0, R * R - y * y)) - (R - a));
+};
+const arc = (q, grow = 0, n = 5) => {
+  const a = q.hw,
+    H = rise(q);
+  if (q.k === 'f')
+    return [
+      [q.u - a - grow, q.sp + grow],
+      [q.u + a + grow, q.sp + grow],
+    ];
+  if (q.k === 's') {
+    const R = (a * a + H * H) / (2 * H),
+      t = Math.asin(Math.min(1, a / R));
+    return range(2 * n + 1, (i) => {
+      const k = -t + (t * i) / n;
+      return [q.u + (R + grow) * Math.sin(k), q.sp + H - R + (R + grow) * Math.cos(k)];
+    });
+  }
+  const R = (a * a + H * H) / (2 * a),
+    G = R + grow,
+    end = Math.acos((R - a) / G),
+    l = range(n + 1, (i) => {
+      const t = (end * i) / n;
+      return [-(G * Math.cos(t) - (R - a)), G * Math.sin(t)];
+    });
+  return [
+    ...l,
+    ...l
+      .slice(0, -1)
+      .reverse()
+      .map(([x, y]) => [-x, y]),
+  ].map(([x, y]) => [q.u + x, q.sp + y]);
+};
 
 export class Fr {
-  constructor(g, x, y, z, h, rnd = Math.random) { this.g = g; this.o = [x, y, z]; this.h = h; this.N = [Math.cos(h), Math.sin(h)]; this.U = [Math.sin(h), -Math.cos(h)]; this.rnd = rnd; }
-  P(u, v, w) { return [this.o[0] + this.U[0] * u + this.N[0] * w, this.o[1] + v, this.o[2] + this.U[1] * u + this.N[1] * w]; }
-  at(u, v, w, turn = 0) { return new Fr(this.g, ...this.P(u, v, w), this.h + turn, this.rnd); } // turn: +90° faces your left, -90° your right
+  constructor(g, x, y, z, h, rnd = Math.random) {
+    this.g = g;
+    this.o = [x, y, z];
+    this.h = h;
+    this.N = [Math.cos(h), Math.sin(h)];
+    this.U = [Math.sin(h), -Math.cos(h)];
+    this.rnd = rnd;
+  }
+  P(u, v, w) {
+    return [this.o[0] + this.U[0] * u + this.N[0] * w, this.o[1] + v, this.o[2] + this.U[1] * u + this.N[1] * w];
+  }
+  at(u, v, w, turn = 0) {
+    return new Fr(this.g, ...this.P(u, v, w), this.h + turn, this.rnd);
+  } // turn: +90° faces your left, -90° your right
   // four corners, counter-clockwise from the front; the last two may have another colour
-  q(a, b, c, d, t, t2 = t, n) { const [A, B, C, D] = [this.P(...a), this.P(...b), this.P(...c), this.P(...d)]; if (!n) { const x = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], y = [D[0] - B[0], D[1] - B[1], D[2] - B[2]]; n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const L = Math.hypot(...n); if (L < 1e-9) return this; n = n.map((v) => v / L); } const g = this.g, i = g.v(A, n, U4[0], { tone: t }); g.v(B, n, U4[1], { tone: t }); g.v(C, n, U4[2], { tone: t2 }); g.v(D, n, U4[3], { tone: t2 }); g.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); return this; }
-  tri(a, b, c, t, t2 = t) { const [A, B, C] = [this.P(...a), this.P(...b), this.P(...c)], x = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], y = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], L = Math.hypot(...n); if (L < 1e-9) return this; const m = n.map((v) => v / L), g = this.g, i = g.v(A, m, U4[0], { tone: t }); g.v(B, m, U4[1], { tone: t }); g.v(C, m, U4[2], { tone: t2 }); g.idx.push(i, i + 1, i + 2); return this; }
+  q(a, b, c, d, t, t2 = t, n) {
+    const [A, B, C, D] = [this.P(...a), this.P(...b), this.P(...c), this.P(...d)];
+    if (!n) {
+      const x = [C[0] - A[0], C[1] - A[1], C[2] - A[2]],
+        y = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+      n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+      const L = Math.hypot(...n);
+      if (L < 1e-9) return this;
+      n = n.map((v) => v / L);
+    }
+    const g = this.g,
+      i = g.v(A, n, U4[0], { tone: t });
+    g.v(B, n, U4[1], { tone: t });
+    g.v(C, n, U4[2], { tone: t2 });
+    g.v(D, n, U4[3], { tone: t2 });
+    g.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    return this;
+  }
+  tri(a, b, c, t, t2 = t) {
+    const [A, B, C] = [this.P(...a), this.P(...b), this.P(...c)],
+      x = [B[0] - A[0], B[1] - A[1], B[2] - A[2]],
+      y = [C[0] - A[0], C[1] - A[1], C[2] - A[2]],
+      n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]],
+      L = Math.hypot(...n);
+    if (L < 1e-9) return this;
+    const m = n.map((v) => v / L),
+      g = this.g,
+      i = g.v(A, m, U4[0], { tone: t });
+    g.v(B, m, U4[1], { tone: t });
+    g.v(C, m, U4[2], { tone: t2 });
+    g.idx.push(i, i + 1, i + 2);
+    return this;
+  }
   // a flat patch facing you
-  f(u0, u1, v0, v1, w, t, t2 = t) { return this.q([u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], t, t2); }
+  f(u0, u1, v0, v1, w, t, t2 = t) {
+    return this.q([u0, v0, w], [u1, v0, w], [u1, v1, w], [u0, v1, w], t, t2);
+  }
   // box between limits; skip: any of f(ront) k(back) l r t b
-  bx(u0, u1, v0, v1, w0, w1, t, skip = 'b', t2 = t) { const s = (c) => !skip.includes(c); if (s('f')) this.f(u0, u1, v0, v1, w1, t, t2); if (s('k')) this.q([u1, v0, w0], [u0, v0, w0], [u0, v1, w0], [u1, v1, w0], t, t2); if (s('l')) this.q([u0, v0, w0], [u0, v0, w1], [u0, v1, w1], [u0, v1, w0], t, t2); if (s('r')) this.q([u1, v0, w1], [u1, v0, w0], [u1, v1, w0], [u1, v1, w1], t, t2); if (s('t')) this.q([u0, v1, w1], [u1, v1, w1], [u1, v1, w0], [u0, v1, w0], t2); if (s('b')) this.q([u0, v0, w0], [u1, v0, w0], [u1, v0, w1], [u0, v0, w1], t); return this; }
+  bx(u0, u1, v0, v1, w0, w1, t, skip = 'b', t2 = t) {
+    const s = (c) => !skip.includes(c);
+    if (s('f')) this.f(u0, u1, v0, v1, w1, t, t2);
+    if (s('k')) this.q([u1, v0, w0], [u0, v0, w0], [u0, v1, w0], [u1, v1, w0], t, t2);
+    if (s('l')) this.q([u0, v0, w0], [u0, v0, w1], [u0, v1, w1], [u0, v1, w0], t, t2);
+    if (s('r')) this.q([u1, v0, w1], [u1, v0, w0], [u1, v1, w0], [u1, v1, w1], t, t2);
+    if (s('t')) this.q([u0, v1, w1], [u1, v1, w1], [u1, v1, w0], [u0, v1, w0], t2);
+    if (s('b')) this.q([u0, v0, w0], [u1, v0, w0], [u1, v0, w1], [u0, v0, w1], t);
+    return this;
+  }
   // sloping bar in the plane of the wall, thickness th above the line a-b
-  bar(a, b, th, w0, w1, t, ends = true) { const [au, av] = a, [bu, bv] = b, L = Math.hypot(bu - au, bv - av), n = [(-(bv - av) / L) * th, ((bu - au) / L) * th], c = [bu + n[0], bv + n[1]], d = [au + n[0], av + n[1]]; this.q([au, av, w1], [bu, bv, w1], [...c, w1], [...d, w1], t); this.q([bu, bv, w0], [au, av, w0], [...d, w0], [...c, w0], t); this.q([...d, w1], [...c, w1], [...c, w0], [...d, w0], t); this.q([au, av, w0], [bu, bv, w0], [bu, bv, w1], [au, av, w1], t); if (ends) { this.q([au, av, w0], [au, av, w1], [...d, w1], [...d, w0], t); this.q([bu, bv, w1], [bu, bv, w0], [...c, w0], [...c, w1], t); } return this; }
+  bar(a, b, th, w0, w1, t, ends = true) {
+    const [au, av] = a,
+      [bu, bv] = b,
+      L = Math.hypot(bu - au, bv - av),
+      n = [(-(bv - av) / L) * th, ((bu - au) / L) * th],
+      c = [bu + n[0], bv + n[1]],
+      d = [au + n[0], av + n[1]];
+    this.q([au, av, w1], [bu, bv, w1], [...c, w1], [...d, w1], t);
+    this.q([bu, bv, w0], [au, av, w0], [...d, w0], [...c, w0], t);
+    this.q([...d, w1], [...c, w1], [...c, w0], [...d, w0], t);
+    this.q([au, av, w0], [bu, bv, w0], [bu, bv, w1], [au, av, w1], t);
+    if (ends) {
+      this.q([au, av, w0], [au, av, w1], [...d, w1], [...d, w0], t);
+      this.q([bu, bv, w1], [bu, bv, w0], [...c, w0], [...c, w1], t);
+    }
+    return this;
+  }
   // turned shape round a vertical axis: prof [[radius, height], ...] from the bottom; t may be a list, one per step
-  lathe(u, w, prof, n, t, flat = false, spin = 0, a0 = 0, a1 = 2 * PI) { const g = this.g, O = this.P(u, 0, w), full = a1 - a0 > 6.28; for (let k = 0; k + 1 < prof.length; k++) { const [r0, v0] = prof[k], [r1, v1] = prof[k + 1], tone = { tone: Array.isArray(t[0]) ? t[k % t.length] : t }, L = Math.hypot(r1 - r0, v1 - v0) || 1, ny = (r0 - r1) / L, nr = (v1 - v0) / L, dir = (a) => [Math.cos(a), Math.sin(a)], p = (a, r, v) => { const d = dir(a); return [O[0] + d[0] * r, O[1] + v, O[2] + d[1] * r]; }; let prev = null;
-      for (let i = 0; i <= n; i++) { const a = this.h + spin + a0 + ((a1 - a0) * i) / n, mk = (b) => { const d = dir(b); return [d[0] * nr, ny, d[1] * nr]; }; if (flat) { if (i === n) break; const b = this.h + spin + a0 + ((a1 - a0) * (i + 1)) / n, m = mk((a + b) / 2), j = g.v(p(b, r0, v0), m, U4[0], tone); g.v(p(a, r0, v0), m, U4[1], tone); g.v(p(a, r1, v1), m, U4[2], tone); g.v(p(b, r1, v1), m, U4[3], tone); if (r0 > 1e-4) g.idx.push(j, j + 1, j + 2); if (r1 > 1e-4) g.idx.push(j, j + 2, j + 3); continue; } const m = mk(a), j = g.v(p(a, r0, v0), m, U4[0], tone); g.v(p(a, r1, v1), m, U4[3], tone); if (prev !== null) { if (r0 > 1e-4) g.idx.push(prev, prev + 1, j); if (r1 > 1e-4) g.idx.push(j, prev + 1, j + 1); } prev = j; } } return this; }
-  ball(u, v, w, r, t, n = 6, sy = 1, m = 4) { return this.lathe(u, w, range(m + 1, (i) => [Math.sin((PI * i) / m) * r, v - Math.cos((PI * i) / m) * r * sy]), n, t); }
-  tube(pts, n, t) { this.g.tube(pts.map(([u, v, w, r]) => [...this.P(u, v, w), r]), n, { tone: t }); return this; }
+  lathe(u, w, prof, n, t, flat = false, spin = 0, a0 = 0, a1 = 2 * PI) {
+    const g = this.g,
+      O = this.P(u, 0, w),
+      full = a1 - a0 > 6.28;
+    for (let k = 0; k + 1 < prof.length; k++) {
+      const [r0, v0] = prof[k],
+        [r1, v1] = prof[k + 1],
+        tone = { tone: Array.isArray(t[0]) ? t[k % t.length] : t },
+        L = Math.hypot(r1 - r0, v1 - v0) || 1,
+        ny = (r0 - r1) / L,
+        nr = (v1 - v0) / L,
+        dir = (a) => [Math.cos(a), Math.sin(a)],
+        p = (a, r, v) => {
+          const d = dir(a);
+          return [O[0] + d[0] * r, O[1] + v, O[2] + d[1] * r];
+        };
+      let prev = null;
+      for (let i = 0; i <= n; i++) {
+        const a = this.h + spin + a0 + ((a1 - a0) * i) / n,
+          mk = (b) => {
+            const d = dir(b);
+            return [d[0] * nr, ny, d[1] * nr];
+          };
+        if (flat) {
+          if (i === n) break;
+          const b = this.h + spin + a0 + ((a1 - a0) * (i + 1)) / n,
+            m = mk((a + b) / 2),
+            j = g.v(p(b, r0, v0), m, U4[0], tone);
+          g.v(p(a, r0, v0), m, U4[1], tone);
+          g.v(p(a, r1, v1), m, U4[2], tone);
+          g.v(p(b, r1, v1), m, U4[3], tone);
+          if (r0 > 1e-4) g.idx.push(j, j + 1, j + 2);
+          if (r1 > 1e-4) g.idx.push(j, j + 2, j + 3);
+          continue;
+        }
+        const m = mk(a),
+          j = g.v(p(a, r0, v0), m, U4[0], tone);
+        g.v(p(a, r1, v1), m, U4[3], tone);
+        if (prev !== null) {
+          if (r0 > 1e-4) g.idx.push(prev, prev + 1, j);
+          if (r1 > 1e-4) g.idx.push(j, prev + 1, j + 1);
+        }
+        prev = j;
+      }
+    }
+    return this;
+  }
+  ball(u, v, w, r, t, n = 6, sy = 1, m = 4) {
+    return this.lathe(
+      u,
+      w,
+      range(m + 1, (i) => [Math.sin((PI * i) / m) * r, v - Math.cos((PI * i) / m) * r * sy]),
+      n,
+      t,
+    );
+  }
+  tube(pts, n, t) {
+    this.g.tube(
+      pts.map(([u, v, w, r]) => [...this.P(u, v, w), r]),
+      n,
+      { tone: t },
+    );
+    return this;
+  }
   // flat outline [[u,v],...] facing you
-  poly(p, w, t, holes = []) { const a = [...p, ...holes.flat()], cut = []; let n = p.length; for (const h of holes) { cut.push(n); n += h.length; } const g = this.g, m = [this.N[0], 0, this.N[1]], i0 = g.n; for (const [u, v] of a) g.v(this.P(u, v, w), m, [u, v], { tone: t }); const id = earcut(a.flat(), cut.length ? cut : null); for (let i = 0; i < id.length; i += 3) { const [x, y, z] = [a[id[i]], a[id[i + 1]], a[id[i + 2]]], cw = (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0]) < 0; g.idx.push(i0 + id[i], i0 + id[cw ? i + 2 : i + 1], i0 + id[cw ? i + 1 : i + 2]); } return this; }
+  poly(p, w, t, holes = []) {
+    const a = [...p, ...holes.flat()],
+      cut = [];
+    let n = p.length;
+    for (const h of holes) {
+      cut.push(n);
+      n += h.length;
+    }
+    const g = this.g,
+      m = [this.N[0], 0, this.N[1]],
+      i0 = g.n;
+    for (const [u, v] of a) g.v(this.P(u, v, w), m, [u, v], { tone: t });
+    const id = earcut(a.flat(), cut.length ? cut : null);
+    for (let i = 0; i < id.length; i += 3) {
+      const [x, y, z] = [a[id[i]], a[id[i + 1]], a[id[i + 2]]],
+        cw = (y[0] - x[0]) * (z[1] - x[1]) - (y[1] - x[1]) * (z[0] - x[0]) < 0;
+      g.idx.push(i0 + id[i], i0 + id[cw ? i + 2 : i + 1], i0 + id[cw ? i + 1 : i + 2]);
+    }
+    return this;
+  }
   // coursed stone or plain wall with real openings; each course is darker at its foot, which reads as a joint
-  wall(u0, u1, v0, v1, o = {}) { const { w = 0, op = [], t = BASALT, course = 0.45, block = 1.7, gable, vary = 0.62, joint = 0.8 } = o, top = gable ? gable[1] : v1, lim = (v) => { if (!gable || v <= v1) return [u0, u1]; const k = (v - v1) / (top - v1); return [lerp(u0, gable[0], k), lerp(u1, gable[0], k)]; }, cut = new Set([top, v1, v0]); for (const q of op) { cut.add(q.s); cut.add(q.sp); const H = rise(q); if (H) for (const k of [0.6, 1]) cut.add(q.sp + H * k); } const fixed = [...cut]; for (let v = v0 + course; v < top - 0.1; v += course) if (!fixed.some((x) => Math.abs(x - v) < course * 0.27)) cut.add(v);
-    const vs = [...cut].filter((v) => v >= v0 && v <= top).sort((a, b) => a - b); for (let i = 0; i + 1 < vs.length; i++) { const a = vs[i], b = vs[i + 1]; if (b - a < 0.004) continue; const m = (a + b) / 2, row = i, k0 = joint, k1 = Math.min(1.07, joint + (1.07 - joint) * ((b - a) / course + 0.35)), A = lim(a), B = lim(b), act = op.filter((q) => m > q.s && m < crown(q)).sort((x, y) => x.u - y.u);
-      const run = (p, r) => { const L = r[0] - p[0]; if (L < 0.01 && r[1] - p[1] < 0.01) return; const n = Math.max(1, Math.round(L / block)), s = n > 1 ? (row % 2 ? 0.28 : -0.12) : 0; let e = 0; for (let j = 0; j < n; j++) { const f = j === n - 1 ? 1 : (j + 1 + s * (0.6 + this.rnd() * 0.8)) / n, c = 1 - vary / 2 + vary * this.rnd(); this.q([lerp(p[0], r[0], e), a, w], [lerp(p[0], r[0], f), a, w], [lerp(p[1], r[1], f), b, w], [lerp(p[1], r[1], e), b, w], mul(t, c * k0), mul(t, c * k1)); e = f; } };
-      let cur = [A[0], B[0]]; for (const q of act) { run(cur, [q.u - half(q, a), q.u - half(q, b)]); cur = [q.u + half(q, a), q.u + half(q, b)]; } run(cur, [A[1], B[1]]); } return this; }
+  wall(u0, u1, v0, v1, o = {}) {
+    const { w = 0, op = [], t = BASALT, course = 0.45, block = 1.7, gable, vary = 0.62, joint = 0.8 } = o,
+      top = gable ? gable[1] : v1,
+      lim = (v) => {
+        if (!gable || v <= v1) return [u0, u1];
+        const k = (v - v1) / (top - v1);
+        return [lerp(u0, gable[0], k), lerp(u1, gable[0], k)];
+      },
+      cut = new Set([top, v1, v0]);
+    for (const q of op) {
+      cut.add(q.s);
+      cut.add(q.sp);
+      const H = rise(q);
+      if (H) for (const k of [0.6, 1]) cut.add(q.sp + H * k);
+    }
+    const fixed = [...cut];
+    for (let v = v0 + course; v < top - 0.1; v += course)
+      if (!fixed.some((x) => Math.abs(x - v) < course * 0.27)) cut.add(v);
+    const vs = [...cut].filter((v) => v >= v0 && v <= top).sort((a, b) => a - b);
+    for (let i = 0; i + 1 < vs.length; i++) {
+      const a = vs[i],
+        b = vs[i + 1];
+      if (b - a < 0.004) continue;
+      const m = (a + b) / 2,
+        row = i,
+        k0 = joint,
+        k1 = Math.min(1.07, joint + (1.07 - joint) * ((b - a) / course + 0.35)),
+        A = lim(a),
+        B = lim(b),
+        act = op.filter((q) => m > q.s && m < crown(q)).sort((x, y) => x.u - y.u);
+      const run = (p, r) => {
+        const L = r[0] - p[0];
+        if (L < 0.01 && r[1] - p[1] < 0.01) return;
+        const n = Math.max(1, Math.round(L / block)),
+          s = n > 1 ? (row % 2 ? 0.28 : -0.12) : 0;
+        let e = 0;
+        for (let j = 0; j < n; j++) {
+          const f = j === n - 1 ? 1 : (j + 1 + s * (0.6 + this.rnd() * 0.8)) / n,
+            c = 1 - vary / 2 + vary * this.rnd();
+          this.q(
+            [lerp(p[0], r[0], e), a, w],
+            [lerp(p[0], r[0], f), a, w],
+            [lerp(p[1], r[1], f), b, w],
+            [lerp(p[1], r[1], e), b, w],
+            mul(t, c * k0),
+            mul(t, c * k1),
+          );
+          e = f;
+        }
+      };
+      let cur = [A[0], B[0]];
+      for (const q of act) {
+        run(cur, [q.u - half(q, a), q.u - half(q, b)]);
+        cur = [q.u + half(q, a), q.u + half(q, b)];
+      }
+      run(cur, [A[1], B[1]]);
+    }
+    return this;
+  }
   // raised arch ring, optionally of two alternating stones
-  band(q, wd, w0, w1, t, t2 = t, n = 5, legs = 0) { const a = arc(q, 0, n), b = arc(q, wd, n); for (let i = 0; i + 1 < a.length; i++) { const c = i % 2 ? t2 : t; this.q([...a[i], w1], [...a[i + 1], w1], [...b[i + 1], w1], [...b[i], w1], c); this.q([...b[i], w1], [...b[i + 1], w1], [...b[i + 1], w0], [...b[i], w0], mul(c, 0.9)); } if (legs) for (const s of [-1, 1]) { const x = q.u + s * q.hw, y = x + s * wd; this.bx(Math.min(x, y), Math.max(x, y), q.sp - legs, q.sp, w0, w1, t, 'kb'); } return this; }
+  band(q, wd, w0, w1, t, t2 = t, n = 5, legs = 0) {
+    const a = arc(q, 0, n),
+      b = arc(q, wd, n);
+    for (let i = 0; i + 1 < a.length; i++) {
+      const c = i % 2 ? t2 : t;
+      this.q([...a[i], w1], [...a[i + 1], w1], [...b[i + 1], w1], [...b[i], w1], c);
+      this.q([...b[i], w1], [...b[i + 1], w1], [...b[i + 1], w0], [...b[i], w0], mul(c, 0.9));
+    }
+    if (legs)
+      for (const s of [-1, 1]) {
+        const x = q.u + s * q.hw,
+          y = x + s * wd;
+        this.bx(Math.min(x, y), Math.max(x, y), q.sp - legs, q.sp, w0, w1, t, 'kb');
+      }
+    return this;
+  }
   // sides of an opening, going in by d
-  reveal(q, d, t, w = 0, n = 5) { const a = arc(q, 0, n), l = q.u - q.hw, r = q.u + q.hw; for (let i = 0; i + 1 < a.length; i++) this.q([...a[i + 1], w], [...a[i], w], [...a[i], w - d], [...a[i + 1], w - d], mul(t, 0.7)); this.q([l, q.s, w], [l, q.s, w - d], [l, q.sp, w - d], [l, q.sp, w], t); this.q([r, q.s, w - d], [r, q.s, w], [r, q.sp, w], [r, q.sp, w - d], t); this.q([l, q.s, w], [r, q.s, w], [r, q.s, w - d], [l, q.s, w - d], mul(t, 1.25)); return this; }
-  fan(q, w, t, n = 5, t2 = t) { const a = arc(q, 0, n); for (let i = 0; i + 1 < a.length; i++) this.tri([q.u, q.sp, w], [...a[i + 1], w], [...a[i], w], t, t2); return this; }
-  pane(q, w, t, t2 = t, n = 5) { this.f(q.u - q.hw, q.u + q.hw, q.s, q.sp, w, t, t2); return q.k === 'f' ? this : this.fan(q, w, t2, n); }
+  reveal(q, d, t, w = 0, n = 5) {
+    const a = arc(q, 0, n),
+      l = q.u - q.hw,
+      r = q.u + q.hw;
+    for (let i = 0; i + 1 < a.length; i++)
+      this.q([...a[i + 1], w], [...a[i], w], [...a[i], w - d], [...a[i + 1], w - d], mul(t, 0.7));
+    this.q([l, q.s, w], [l, q.s, w - d], [l, q.sp, w - d], [l, q.sp, w], t);
+    this.q([r, q.s, w - d], [r, q.s, w], [r, q.sp, w], [r, q.sp, w - d], t);
+    this.q([l, q.s, w], [r, q.s, w], [r, q.s, w - d], [l, q.s, w - d], mul(t, 1.25));
+    return this;
+  }
+  fan(q, w, t, n = 5, t2 = t) {
+    const a = arc(q, 0, n);
+    for (let i = 0; i + 1 < a.length; i++) this.tri([q.u, q.sp, w], [...a[i + 1], w], [...a[i], w], t, t2);
+    return this;
+  }
+  pane(q, w, t, t2 = t, n = 5) {
+    this.f(q.u - q.hw, q.u + q.hw, q.s, q.sp, w, t, t2);
+    return q.k === 'f' ? this : this.fan(q, w, t2, n);
+  }
   // window with frame bars; tr: pale stone tracery in the arch head
-  win(q, { d = 0.28, glass = DARK, frame = WOOD, stone = TRIM, bars = 3, ring = 0.2, stripe, tr, n = 4, out = 0.07 } = {}) { const g2 = glass[0] >= 32 ? glass.map((v) => GLOW + (v - GLOW) * 0.55) : glass; this.reveal(q, d, mul(stone, 0.75), 0, n); this.pane(q, -d, g2, glass, n); const w = -d + 0.05, x = 0.035; this.f(q.u - x, q.u + x, q.s, tr ? q.sp : crown(q), w, frame); for (let i = 1; i <= bars; i++) { const v = lerp(q.s, q.sp, i / bars); this.f(q.u - q.hw, q.u + q.hw, v - 0.03, v + (i === bars ? 0.06 : 0.03), w, frame); } if (tr) { this.fan(q, -d * 0.35, tr, n); const r = q.hw * 0.34, c = q.sp + rise(q) * 0.36; this.poly(range(6, (i) => [q.u + Math.cos((i / 6) * 2 * PI + 0.52) * r, c + Math.sin((i / 6) * 2 * PI + 0.52) * r]), -d * 0.35 + 0.012, glass); } if (ring) this.band(q, ring, 0, out, stone, stripe ?? stone, n); return this; }
+  win(
+    q,
+    { d = 0.28, glass = DARK, frame = WOOD, stone = TRIM, bars = 3, ring = 0.2, stripe, tr, n = 4, out = 0.07 } = {},
+  ) {
+    const g2 = glass[0] >= 32 ? glass.map((v) => GLOW + (v - GLOW) * 0.55) : glass;
+    this.reveal(q, d, mul(stone, 0.75), 0, n);
+    this.pane(q, -d, g2, glass, n);
+    const w = -d + 0.05,
+      x = 0.035;
+    this.f(q.u - x, q.u + x, q.s, tr ? q.sp : crown(q), w, frame);
+    for (let i = 1; i <= bars; i++) {
+      const v = lerp(q.s, q.sp, i / bars);
+      this.f(q.u - q.hw, q.u + q.hw, v - 0.03, v + (i === bars ? 0.06 : 0.03), w, frame);
+    }
+    if (tr) {
+      this.fan(q, -d * 0.35, tr, n);
+      const r = q.hw * 0.34,
+        c = q.sp + rise(q) * 0.36;
+      this.poly(
+        range(6, (i) => [q.u + Math.cos((i / 6) * 2 * PI + 0.52) * r, c + Math.sin((i / 6) * 2 * PI + 0.52) * r]),
+        -d * 0.35 + 0.012,
+        glass,
+      );
+    }
+    if (ring) this.band(q, ring, 0, out, stone, stripe ?? stone, n);
+    return this;
+  }
   // ring of stone with a flower-shaped hole
-  rose(u, v, r, t, hole = DARK, w = 0.05, n = 8) { const c = (R, z) => range(n, (i) => [u + Math.cos((i / n) * 2 * PI) * R, v + Math.sin((i / n) * 2 * PI) * R, z]), a = c(r, w), b = c(r * 0.66, w), e = c(r, 0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.q(a[i], a[j], b[j], b[i], t); this.q(e[i], e[j], a[j], a[i], t); } this.poly(b.map((p) => [p[0], p[1]]), w * 0.3 + 0.004, mul(t, 0.8)); this.poly(range(10, (i) => { const k = r * (i % 2 ? 0.2 : 0.5); return [u + Math.cos((i / 10) * 2 * PI) * k, v + Math.sin((i / 10) * 2 * PI) * k]; }), w * 0.3 + 0.012, hole); return this; }
+  rose(u, v, r, t, hole = DARK, w = 0.05, n = 8) {
+    const c = (R, z) => range(n, (i) => [u + Math.cos((i / n) * 2 * PI) * R, v + Math.sin((i / n) * 2 * PI) * R, z]),
+      a = c(r, w),
+      b = c(r * 0.66, w),
+      e = c(r, 0);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      this.q(a[i], a[j], b[j], b[i], t);
+      this.q(e[i], e[j], a[j], a[i], t);
+    }
+    this.poly(
+      b.map((p) => [p[0], p[1]]),
+      w * 0.3 + 0.004,
+      mul(t, 0.8),
+    );
+    this.poly(
+      range(10, (i) => {
+        const k = r * (i % 2 ? 0.2 : 0.5);
+        return [u + Math.cos((i / 10) * 2 * PI) * k, v + Math.sin((i / 10) * 2 * PI) * k];
+      }),
+      w * 0.3 + 0.012,
+      hole,
+    );
+    return this;
+  }
   // rows of clay tiles or sheets between the lower edge a-b and the upper edge d-c
-  tiles(a, b, c, d, rows, t = TILE, joint = 0.45, vary = 0.2) { const m = (p, q, k) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k), lerp(p[2], q[2], k)]; for (let i = 0; i < rows; i++) { const k = 1 - vary / 2 + vary * this.rnd(); this.q(m(a, d, i / rows), m(b, c, i / rows), m(b, c, (i + 1) / rows), m(a, d, (i + 1) / rows), mul(t, 1.15 * k), mul(t, joint * k)); } return this; }
+  tiles(a, b, c, d, rows, t = TILE, joint = 0.45, vary = 0.2) {
+    const m = (p, q, k) => [lerp(p[0], q[0], k), lerp(p[1], q[1], k), lerp(p[2], q[2], k)];
+    for (let i = 0; i < rows; i++) {
+      const k = 1 - vary / 2 + vary * this.rnd();
+      this.q(
+        m(a, d, i / rows),
+        m(b, c, i / rows),
+        m(b, c, (i + 1) / rows),
+        m(a, d, (i + 1) / rows),
+        mul(t, 1.15 * k),
+        mul(t, joint * k),
+      );
+    }
+    return this;
+  }
   // railing along u: flat upright bars, seen from both sides
-  rail(u0, u1, v, h, w, t, step = 0.16, bw = 0.05, top = 0.07) { this.bx(u0, u1, v + h - top, v + h, w - 0.05, w + 0.05, t); this.bx(u0, u1, v + 0.06, v + 0.12, w - 0.03, w + 0.03, t); const n = Math.max(1, Math.round((u1 - u0) / step)); for (let i = 0; i < n; i++) { const u = lerp(u0, u1, (i + 0.5) / n); this.f(u - bw / 2, u + bw / 2, v + 0.1, v + h - top, w, t); } return this; }
+  rail(u0, u1, v, h, w, t, step = 0.16, bw = 0.05, top = 0.07) {
+    this.bx(u0, u1, v + h - top, v + h, w - 0.05, w + 0.05, t);
+    this.bx(u0, u1, v + 0.06, v + 0.12, w - 0.03, w + 0.03, t);
+    const n = Math.max(1, Math.round((u1 - u0) / step));
+    for (let i = 0; i < n; i++) {
+      const u = lerp(u0, u1, (i + 0.5) / n);
+      this.f(u - bw / 2, u + bw / 2, v + 0.1, v + h - top, w, t);
+    }
+    return this;
+  }
   // letters baked from real type; size = em in metres; R bends the line round a circle whose centre is (u, v)
-  txt(key, u, v, w, size, t, { al = 0, R = 0, fit } = {}) { const L = letters(key); if (!L) return 0; let k = size / 200; if (fit && L.w * k > fit) k = fit / L.w; const x0 = al === 0 ? -L.w / 2 : al > 0 ? -L.w : 0, m = ([x, y]) => { const X = (x + x0) * k, Y = y * k; if (!R) return [u + X, v + Y]; const a = X / R; return [u + Math.sin(a) * (R + Y), v + Math.cos(a) * (R + Y)]; }, nn = [this.N[0], 0, this.N[1]], g = this.g; for (const s of R ? L.raw.map((c) => tess(c.map((l) => dense(l).map(m)))) : L.shapes) { const i0 = g.n; for (const p of s.p) g.v(this.P(...(R ? p : m(p)), w), nn, [0, 0], { tone: t }); for (let i = 0; i < s.i.length; i += 3) g.idx.push(i0 + s.i[i], i0 + s.i[i + 1], i0 + s.i[i + 2]); } return L.w * k; }
+  txt(key, u, v, w, size, t, { al = 0, R = 0, fit } = {}) {
+    const L = letters(key);
+    if (!L) return 0;
+    let k = size / 200;
+    if (fit && L.w * k > fit) k = fit / L.w;
+    const x0 = al === 0 ? -L.w / 2 : al > 0 ? -L.w : 0,
+      m = ([x, y]) => {
+        const X = (x + x0) * k,
+          Y = y * k;
+        if (!R) return [u + X, v + Y];
+        const a = X / R;
+        return [u + Math.sin(a) * (R + Y), v + Math.cos(a) * (R + Y)];
+      },
+      nn = [this.N[0], 0, this.N[1]],
+      g = this.g;
+    for (const s of R ? L.raw.map((c) => tess(c.map((l) => dense(l).map(m)))) : L.shapes) {
+      const i0 = g.n;
+      for (const p of s.p) g.v(this.P(...(R ? p : m(p)), w), nn, [0, 0], { tone: t });
+      for (let i = 0; i < s.i.length; i += 3) g.idx.push(i0 + s.i[i], i0 + s.i[i + 1], i0 + s.i[i + 2]);
+    }
+    return L.w * k;
+  }
   // string of little lights hanging between points
-  string(pts, step, sag, t = lit(7, 4.2, 1.5), r = 0.035) { for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / step)); for (let j = 0; j < n; j++) { const k = j / n; this.spark(lerp(a[0], b[0], k), lerp(a[1], b[1], k) - sag * 4 * k * (1 - k), lerp(a[2], b[2], k), r, t); } } return this; }
-  spark(u, v, w, r, t) { const p = [u, v + r * 1.4, w], q = [u, v - r * 1.4, w], c = [[u - r, v, w + r], [u + r, v, w + r], [u, v, w - r * 1.3]]; for (let i = 0; i < 3; i++) { this.tri(c[i], c[(i + 1) % 3], p, t); this.tri(c[(i + 1) % 3], c[i], q, t); } return this; }
+  string(pts, step, sag, t = lit(7, 4.2, 1.5), r = 0.035) {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i],
+        b = pts[i + 1],
+        L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+        n = Math.max(1, Math.round(L / step));
+      for (let j = 0; j < n; j++) {
+        const k = j / n;
+        this.spark(lerp(a[0], b[0], k), lerp(a[1], b[1], k) - sag * 4 * k * (1 - k), lerp(a[2], b[2], k), r, t);
+      }
+    }
+    return this;
+  }
+  spark(u, v, w, r, t) {
+    const p = [u, v + r * 1.4, w],
+      q = [u, v - r * 1.4, w],
+      c = [
+        [u - r, v, w + r],
+        [u + r, v, w + r],
+        [u, v, w - r * 1.3],
+      ];
+    for (let i = 0; i < 3; i++) {
+      this.tri(c[i], c[(i + 1) % 3], p, t);
+      this.tri(c[(i + 1) % 3], c[i], q, t);
+    }
+    return this;
+  }
   // swallow-tailed saffron dhwaj on a pole, flying to your right
-  flag(u, w, v, h, s = 1, dir = 1, t = SAFFRON) { this.tube([[u, v, w, 0.045], [u, v + h, w, 0.03]], 5, [0.3, 0.2, 0.1]); this.ball(u, v + h + 0.06, w, 0.08, GOLD, 5); const y = v + h - 0.1, f = (k) => Math.sin(k * 5) * 0.12 * s; const T = range(6, (i) => { const k = i / 5; return [[u + dir * k * 1.5 * s, y - k * 0.42 * s, w + f(k)], [u + dir * k * (i === 5 ? 1.5 : 1.35) * s, y - (1.25 - k * 0.5) * s - k * 0.1 * s, w + f(k)]]; }); const mid = [u + dir * 0.85 * s, y - 0.72 * s, w + f(0.6)]; for (let i = 0; i < 3; i++) this.q(T[i][1], T[i + 1][1], T[i + 1][0], T[i][0], mul(t, 0.85 + 0.15 * i), mul(t, 1)); this.tri(T[3][0], mid, T[5][0], t); this.tri(T[3][1], T[5][1], mid, t); this.tri(T[3][1], mid, T[3][0], t); return this; }
-  steps(u0, u1, v0, v1, w0, w1, n, t) { for (let i = 0; i < n; i++) this.bx(u0, u1, v0, lerp(v0, v1, (i + 1) / n), w0, lerp(w1, w0, i / n), mul(t, 1 - 0.06 * i), 'kb'); return this; }
+  flag(u, w, v, h, s = 1, dir = 1, t = SAFFRON) {
+    this.tube(
+      [
+        [u, v, w, 0.045],
+        [u, v + h, w, 0.03],
+      ],
+      5,
+      [0.3, 0.2, 0.1],
+    );
+    this.ball(u, v + h + 0.06, w, 0.08, GOLD, 5);
+    const y = v + h - 0.1,
+      f = (k) => Math.sin(k * 5) * 0.12 * s;
+    const T = range(6, (i) => {
+      const k = i / 5;
+      return [
+        [u + dir * k * 1.5 * s, y - k * 0.42 * s, w + f(k)],
+        [u + dir * k * (i === 5 ? 1.5 : 1.35) * s, y - (1.25 - k * 0.5) * s - k * 0.1 * s, w + f(k)],
+      ];
+    });
+    const mid = [u + dir * 0.85 * s, y - 0.72 * s, w + f(0.6)];
+    for (let i = 0; i < 3; i++) this.q(T[i][1], T[i + 1][1], T[i + 1][0], T[i][0], mul(t, 0.85 + 0.15 * i), mul(t, 1));
+    this.tri(T[3][0], mid, T[5][0], t);
+    this.tri(T[3][1], T[5][1], mid, t);
+    this.tri(T[3][1], mid, T[3][0], t);
+    return this;
+  }
+  steps(u0, u1, v0, v1, w0, w1, n, t) {
+    for (let i = 0; i < n; i++)
+      this.bx(u0, u1, v0, lerp(v0, v1, (i + 1) / n), w0, lerp(w1, w0, i / n), mul(t, 1 - 0.06 * i), 'kb');
+    return this;
+  }
   // sweep a cross-section [[across, up], ...] along points [u, v, w]: across = right of travel, list it clockwise as seen looking along
-  sweep(pts, sec, t, close = false) { const n = pts.length, F = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], x = b[0] - a[0], y = b[2] - a[2], l = Math.hypot(x, y) || 1, e = i && i < n - 1 ? (() => { const c = pts[i], l1 = Math.hypot(c[0] - a[0], c[2] - a[2]) || 1, l2 = Math.hypot(b[0] - c[0], b[2] - c[2]) || 1, d = ((c[0] - a[0]) * (b[0] - c[0]) + (c[2] - a[2]) * (b[2] - c[2])) / l1 / l2; return 1 / Math.sqrt(Math.max(0.3, (1 + d) / 2)); })() : 1; return [(-y / l) * e, (x / l) * e]; }), at = (i, s) => [pts[i][0] + F[i][0] * s[0], pts[i][1] + s[1], pts[i][2] + F[i][1] * s[0]], m = close ? sec.length : sec.length - 1; for (let i = 0; i + 1 < n; i++) for (let k = 0; k < m; k++) { const a = sec[k], b = sec[(k + 1) % sec.length]; this.q(at(i, a), at(i, b), at(i + 1, b), at(i + 1, a), Array.isArray(t[0]) ? t[k % t.length] : t); } return this; }
+  sweep(pts, sec, t, close = false) {
+    const n = pts.length,
+      F = pts.map((p, i) => {
+        const a = pts[Math.max(0, i - 1)],
+          b = pts[Math.min(n - 1, i + 1)],
+          x = b[0] - a[0],
+          y = b[2] - a[2],
+          l = Math.hypot(x, y) || 1,
+          e =
+            i && i < n - 1
+              ? (() => {
+                  const c = pts[i],
+                    l1 = Math.hypot(c[0] - a[0], c[2] - a[2]) || 1,
+                    l2 = Math.hypot(b[0] - c[0], b[2] - c[2]) || 1,
+                    d = ((c[0] - a[0]) * (b[0] - c[0]) + (c[2] - a[2]) * (b[2] - c[2])) / l1 / l2;
+                  return 1 / Math.sqrt(Math.max(0.3, (1 + d) / 2));
+                })()
+              : 1;
+        return [(-y / l) * e, (x / l) * e];
+      }),
+      at = (i, s) => [pts[i][0] + F[i][0] * s[0], pts[i][1] + s[1], pts[i][2] + F[i][1] * s[0]],
+      m = close ? sec.length : sec.length - 1;
+    for (let i = 0; i + 1 < n; i++)
+      for (let k = 0; k < m; k++) {
+        const a = sec[k],
+          b = sec[(k + 1) % sec.length];
+        this.q(at(i, a), at(i, b), at(i + 1, b), at(i + 1, a), Array.isArray(t[0]) ? t[k % t.length] : t);
+      }
+    return this;
+  }
 }
 // outline and holes -> points and triangles, counter-clockwise
-const tess = (c) => { const p = c.flat(), cut = []; let n = 0; c.forEach((l, i) => { if (i) cut.push(n); n += l.length; }); const id = earcut(p.flat(), cut.length ? cut : null); for (let i = 0; i < id.length; i += 3) { const [a, b, e] = [p[id[i]], p[id[i + 1]], p[id[i + 2]]]; if ((b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]) < 0) [id[i + 1], id[i + 2]] = [id[i + 2], id[i + 1]]; } return { p, i: id }; };
-const dense = (l) => l.flatMap((a, i) => { const b = l[(i + 1) % l.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 30) || 1; return range(n, (k) => [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]); });
+const tess = (c) => {
+  const p = c.flat(),
+    cut = [];
+  let n = 0;
+  c.forEach((l, i) => {
+    if (i) cut.push(n);
+    n += l.length;
+  });
+  const id = earcut(p.flat(), cut.length ? cut : null);
+  for (let i = 0; i < id.length; i += 3) {
+    const [a, b, e] = [p[id[i]], p[id[i + 1]], p[id[i + 2]]];
+    if ((b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]) < 0)
+      [id[i + 1], id[i + 2]] = [id[i + 2], id[i + 1]];
+  }
+  return { p, i: id };
+};
+const dense = (l) =>
+  l.flatMap((a, i) => {
+    const b = l[(i + 1) % l.length],
+      n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 30) || 1;
+    return range(n, (k) => [lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n)]);
+  });
 const dec = new Map(); // key -> { w, shapes: [{ p: [[x, y]], i: [triangles] }] }, units 1/200 em
-function letters(key) { let r = dec.get(key); if (r !== undefined) return r; const s = LETTERS[key]; if (!s) { dec.set(key, null); return null; } const B = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), D = new DataView(B.buffer); let o = 2; const sh = []; while (o < B.length) { const n = D.getUint16(o, true), hole = n >> 15, m = n & 32767; let x = D.getInt16(o + 2, true), y = D.getInt16(o + 4, true); o += 6; const L = [[x, y]]; for (let i = 1; i < m; i++, o += 2) L.push([(x += D.getInt8(o)), (y += D.getInt8(o + 1))]); if (hole) sh.at(-1).push(L); else sh.push([L]); } r = { w: D.getInt16(0, true), raw: sh, shapes: sh.map(tess) }; dec.set(key, r); return r; }
-export const addLetters = (o) => { for (const k in o) { LETTERS[k] = o[k]; dec.delete(k); } }; // lettering that comes with the map of another area
-const frame = (g, l, ctx, dy = 0.15, h = l.h) => new Fr(g, l.x, ctx.y(l.x, l.z) + dy, l.z, h, ctx.rnd), glowAt = (F, ctx, u, v, w, c, r = 14) => ctx.light(...F.P(u, v, w), c, r), wallOf = (F, ctx, u0, w0, u1, w1, tag = 'wall') => { const a = F.P(u0, 0, w0), b = F.P(u1, 0, w1); ctx.collide.segment(a[0], a[2], b[0], b[2], tag); }, postAt = (F, ctx, u, w, r, tag = 'post') => { const a = F.P(u, 0, w); ctx.collide.post(a[0], a[2], r, tag); }, ground = (F, ctx, u, w) => { const p = F.P(u, 0, w); return ctx.y(p[0], p[2]) - F.o[1] + 0.15; }, block = (F, ctx, u0, u1, w0, w1) => { wallOf(F, ctx, u0, w1, u1, w1); wallOf(F, ctx, u1, w1, u1, w0); wallOf(F, ctx, u1, w0, u0, w0); wallOf(F, ctx, u0, w0, u0, w1); };
-
+function letters(key) {
+  let r = dec.get(key);
+  if (r !== undefined) return r;
+  const s = LETTERS[key];
+  if (!s) {
+    dec.set(key, null);
+    return null;
+  }
+  const B = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+    D = new DataView(B.buffer);
+  let o = 2;
+  const sh = [];
+  while (o < B.length) {
+    const n = D.getUint16(o, true),
+      hole = n >> 15,
+      m = n & 32767;
+    let x = D.getInt16(o + 2, true),
+      y = D.getInt16(o + 4, true);
+    o += 6;
+    const L = [[x, y]];
+    for (let i = 1; i < m; i++, o += 2) L.push([(x += D.getInt8(o)), (y += D.getInt8(o + 1))]);
+    if (hole) sh.at(-1).push(L);
+    else sh.push([L]);
+  }
+  r = { w: D.getInt16(0, true), raw: sh, shapes: sh.map(tess) };
+  dec.set(key, r);
+  return r;
+}
+export const addLetters = (o) => {
+  for (const k in o) {
+    LETTERS[k] = o[k];
+    dec.delete(k);
+  }
+}; // lettering that comes with the map of another area
+const frame = (g, l, ctx, dy = 0.15, h = l.h) => new Fr(g, l.x, ctx.y(l.x, l.z) + dy, l.z, h, ctx.rnd),
+  glowAt = (F, ctx, u, v, w, c, r = 14) => ctx.light(...F.P(u, v, w), c, r),
+  wallOf = (F, ctx, u0, w0, u1, w1, tag = 'wall') => {
+    const a = F.P(u0, 0, w0),
+      b = F.P(u1, 0, w1);
+    ctx.collide.segment(a[0], a[2], b[0], b[2], tag);
+  },
+  postAt = (F, ctx, u, w, r, tag = 'post') => {
+    const a = F.P(u, 0, w);
+    ctx.collide.post(a[0], a[2], r, tag);
+  },
+  ground = (F, ctx, u, w) => {
+    const p = F.P(u, 0, w);
+    return ctx.y(p[0], p[2]) - F.o[1] + 0.15;
+  },
+  block = (F, ctx, u0, u1, w0, w1) => {
+    wallOf(F, ctx, u0, w1, u1, w1);
+    wallOf(F, ctx, u1, w1, u1, w0);
+    wallOf(F, ctx, u1, w0, u0, w0);
+    wallOf(F, ctx, u0, w0, u0, w1);
+  };
 
 // ===== Fergusson College main building, 1895: basalt with pale trim, gabled wings, porch tower towards the avenue =====
 // The footprint is OSM way 282003231. Origin: middle of the porch on the front wall line; the front looks north on to the avenue.
-const FC = { x: -777.45, z: -262.5, h: -1.376 }, W1 = 1.05, W2 = 6.35;
+const FC = { x: -777.45, z: -262.5, h: -1.376 },
+  W1 = 1.05,
+  W2 = 6.35;
 function fergusson(g, l, ctx) {
-  const O = { ...l, ...FC }, y = ctx.y(FC.x, FC.z) + 0.62, F = new Fr(g, FC.x, y, FC.z, FC.h, ctx.rnd), r = ctx.rnd, pick = (p) => (r() < p ? (r() < 0.5 ? ROOM : WARM) : DARK), LACE = [0.5, 0.46, 0.38], S = 5.25, E = 8.9;
-  const lower = (u, hw = 0.5) => ({ u, s: W1, sp: 3.05, hw, k: 'p' }), upper = (u, hw = 0.46, sp = 7.9, s = W2) => ({ u, s, sp, hw, k: 'p', pt: 1.2 }), door = (u, hw = 0.6) => ({ u, s: 0, sp: 2.5, hw, k: 's' });
-  const string = (f, u0, u1, v, d = 0.12, h = 0.2) => f.bx(u0, u1, v, v + h, 0, d, TRIM, 'k'), plinth = (f, u0, u1) => { f.bx(u0, u1, -2.4, 0.55, 0, 0.14, mul(BASALT, 0.8), 'kb'); f.bx(u0, u1, 0.55, 0.68, 0, 0.18, TRIM, 'kb'); };
-  const corbels = (f, u0, u1, v, d = 0.2, step = 0.42) => { const n = Math.round((u1 - u0) / step); for (let i = 0; i < n; i++) { const u = lerp(u0, u1, (i + 0.5) / n); f.bx(u - 0.09, u + 0.09, v - 0.22, v, 0, d, TRIM, 'kt'); } };
+  const O = { ...l, ...FC },
+    y = ctx.y(FC.x, FC.z) + 0.62,
+    F = new Fr(g, FC.x, y, FC.z, FC.h, ctx.rnd),
+    r = ctx.rnd,
+    pick = (p) => (r() < p ? (r() < 0.5 ? ROOM : WARM) : DARK),
+    LACE = [0.5, 0.46, 0.38],
+    S = 5.25,
+    E = 8.9;
+  const lower = (u, hw = 0.5) => ({ u, s: W1, sp: 3.05, hw, k: 'p' }),
+    upper = (u, hw = 0.46, sp = 7.9, s = W2) => ({ u, s, sp, hw, k: 'p', pt: 1.2 }),
+    door = (u, hw = 0.6) => ({ u, s: 0, sp: 2.5, hw, k: 's' });
+  const string = (f, u0, u1, v, d = 0.12, h = 0.2) => f.bx(u0, u1, v, v + h, 0, d, TRIM, 'k'),
+    plinth = (f, u0, u1) => {
+      f.bx(u0, u1, -2.4, 0.55, 0, 0.14, mul(BASALT, 0.8), 'kb');
+      f.bx(u0, u1, 0.55, 0.68, 0, 0.18, TRIM, 'kb');
+    };
+  const corbels = (f, u0, u1, v, d = 0.2, step = 0.42) => {
+    const n = Math.round((u1 - u0) / step);
+    for (let i = 0; i < n; i++) {
+      const u = lerp(u0, u1, (i + 0.5) / n);
+      f.bx(u - 0.09, u + 0.09, v - 0.22, v, 0, d, TRIM, 'kt');
+    }
+  };
   // --- a gabled pavilion, seen from its own front
-  const pavilion = (cu, hw) => { const f = F.at(cu, 0, 0.6), d = hw * 0.47, lo = [-d - 0.62, -d + 0.62, d - 0.62, d + 0.62].map((u) => lower(u, 0.48)), up = [upper(-hw * 0.6), upper(-0.62, 0.46, 8.35), upper(0.62, 0.46, 8.35), upper(hw * 0.6)], apex = E + hw * 0.8; f.wall(-hw, hw, 0, E, { op: [...lo, ...up], gable: [0, apex], block: 2.2 }); plinth(f, -hw - 0.05, hw + 0.05);
-    for (const q of lo) f.win(q, { glass: pick(0.55), tr: LACE, ring: 0.17 }); for (const q of up) f.win(q, { glass: pick(0.6), ring: 0.2, stripe: CREAMST }); string(f, -hw, hw, S - 0.1); string(f, -hw * 0.6 - 0.8, hw * 0.6 + 0.8, W2 - 0.16, 0.14, 0.14); for (const s of [-d, d]) string(f, s - 1.35, s + 1.35, W1 - 0.14, 0.16, 0.14);
-    f.rose(0, 4.55, 0.34, CREAMST); f.rose(0, 9.65, 0.32, CREAMST); f.rose(0, apex - 1.65, 0.44, CREAMST); for (const s of [-1, 1]) { f.at(s * hw, 0, 0, s > 0 ? -PI / 2 : PI / 2).wall(s > 0 ? 0 : -0.6, s > 0 ? 0.6 : 0, 0, E, { block: 3 }); }
+  const pavilion = (cu, hw) => {
+    const f = F.at(cu, 0, 0.6),
+      d = hw * 0.47,
+      lo = [-d - 0.62, -d + 0.62, d - 0.62, d + 0.62].map((u) => lower(u, 0.48)),
+      up = [upper(-hw * 0.6), upper(-0.62, 0.46, 8.35), upper(0.62, 0.46, 8.35), upper(hw * 0.6)],
+      apex = E + hw * 0.8;
+    f.wall(-hw, hw, 0, E, { op: [...lo, ...up], gable: [0, apex], block: 2.2 });
+    plinth(f, -hw - 0.05, hw + 0.05);
+    for (const q of lo) f.win(q, { glass: pick(0.55), tr: LACE, ring: 0.17 });
+    for (const q of up) f.win(q, { glass: pick(0.6), ring: 0.2, stripe: CREAMST });
+    string(f, -hw, hw, S - 0.1);
+    string(f, -hw * 0.6 - 0.8, hw * 0.6 + 0.8, W2 - 0.16, 0.14, 0.14);
+    for (const s of [-d, d]) string(f, s - 1.35, s + 1.35, W1 - 0.14, 0.16, 0.14);
+    f.rose(0, 4.55, 0.34, CREAMST);
+    f.rose(0, 9.65, 0.32, CREAMST);
+    f.rose(0, apex - 1.65, 0.44, CREAMST);
+    for (const s of [-1, 1]) {
+      f.at(s * hw, 0, 0, s > 0 ? -PI / 2 : PI / 2).wall(s > 0 ? 0 : -0.6, s > 0 ? 0.6 : 0, 0, E, { block: 3 });
+    }
     // timber bargeboards under deep eaves
-    const k = 0.8, o = hw + 0.75, e = apex - k * o; for (const s of [-1, 1]) { const a = [s * o, e - 0.02], b = [0, apex - 0.02]; s < 0 ? f.bar(b, a, 0.3, 0.72, 0.8, WOOD) : f.bar(a, b, 0.3, 0.72, 0.8, WOOD); for (let i = 1; i < 13; i++) { const u = (s * o * i) / 13, v = apex - k * Math.abs(u); f.tri([u - 0.13, v - 0.3, 0.77], [u, v - 0.52, 0.77], [u + 0.13, v - 0.3, 0.77], WOOD); } } f.lathe(0, 0.76, [[0.09, apex - 0.1], [0.05, apex + 0.35], [0.1, apex + 0.5], [0, apex + 1.1]], 5, WOOD); return { cu, hw, apex, k, o }; };
+    const k = 0.8,
+      o = hw + 0.75,
+      e = apex - k * o;
+    for (const s of [-1, 1]) {
+      const a = [s * o, e - 0.02],
+        b = [0, apex - 0.02];
+      s < 0 ? f.bar(b, a, 0.3, 0.72, 0.8, WOOD) : f.bar(a, b, 0.3, 0.72, 0.8, WOOD);
+      for (let i = 1; i < 13; i++) {
+        const u = (s * o * i) / 13,
+          v = apex - k * Math.abs(u);
+        f.tri([u - 0.13, v - 0.3, 0.77], [u, v - 0.52, 0.77], [u + 0.13, v - 0.3, 0.77], WOOD);
+      }
+    }
+    f.lathe(
+      0,
+      0.76,
+      [
+        [0.09, apex - 0.1],
+        [0.05, apex + 0.35],
+        [0.1, apex + 0.5],
+        [0, apex + 1.1],
+      ],
+      5,
+      WOOD,
+    );
+    return { cu, hw, apex, k, o };
+  };
   // --- verandah: pale timber posts and balusters on brackets, tiled lean-to above
-  const verandah = (f, u0, u1, n, d = 1.5, white = false) => { const v = S - 0.32, P = white ? [0.62, 0.5, 0.26] : [0.36, 0.3, 0.24], R = white ? [0.7, 0.68, 0.6] : [0.44, 0.38, 0.32]; f.bx(u0, u1, v - 0.16, v + 0.06, 0, d, WOOD, ''); for (let i = 0; i <= n; i++) { const u = lerp(u0 + 0.1, u1 - 0.1, i / n); f.bx(u - 0.09, u + 0.09, v, 7.45, d - 0.24, d - 0.06, P, 'btk'); f.q([u - 0.06, v - 0.95, 0.02], [u + 0.06, v - 0.95, 0.02], [u + 0.06, v - 0.16, d - 0.1], [u - 0.06, v - 0.16, d - 0.1], WOOD); f.q([u, v - 0.95, 0], [u, v - 0.16, d - 0.1], [u, v - 0.16, 0], [u, v - 0.16, 0], WOOD); if (i < n) { const u2 = lerp(u0 + 0.1, u1 - 0.1, (i + 1) / n); f.rail(u + 0.09, u2 - 0.09, v + 0.06, 0.95, d - 0.15, R, 0.2, 0.095); for (const [a, b] of [[u + 0.09, 1], [u2 - 0.09, -1]]) f.tri([a, 7.45, d - 0.15], b > 0 ? [a, 7, d - 0.15] : [a - 0.42, 7.45, d - 0.15], b > 0 ? [a + 0.42, 7.45, d - 0.15] : [a, 7, d - 0.15], P); } }
-    f.bx(u0, u1, 7.4, 7.56, d - 0.26, d - 0.04, WOOD, ''); if (!white) { f.tiles([u0 - 0.1, 7.32, d + 0.35], [u1 + 0.1, 7.32, d + 0.35], [u1 + 0.1, 8.02, 0.02], [u0 - 0.1, 8.02, 0.02], 4); f.f(u0 - 0.1, u1 + 0.1, 7.2, 7.34, d + 0.34, WOOD); } f.q([u0, v + 0.065, d], [u1, v + 0.065, d], [u1, v + 0.065, 0], [u0, v + 0.065, 0], [0.12, 0.09, 0.07]); };
-  const flats = (u0, u1, n, p = 0.45) => range(n, (i) => ({ u: lerp(u0, u1, (i + 0.5) / n), s: 5.15, sp: 7.15, hw: Math.min(0.5, ((u1 - u0) / n) * 0.36), k: 'f', p }));
-  const link = (u0, u1, n) => { const f = F, c = (u0 + u1) / 2, w = u1 - u0, big = w > 7, lo = big ? [c - 2.6, c - 1.5, c + 0.2, c + 1.3].map((u) => lower(u, 0.44)) : [c - 0.95, c + 0.15].map((u) => lower(u, 0.44)), dr = door(big ? c + 3.0 : c + 1.75, 0.5), up = flats(u0 + 0.2, u1 - 0.2, n); f.wall(u0, u1, 0, E, { op: [...lo, dr, ...up], block: 2.6 }); plinth(f, u0, dr.u - 0.6); for (const q of lo) f.win(q, { glass: pick(0.5), tr: LACE, ring: 0.17 }); f.win(dr, { glass: [0.035, 0.018, 0.012], bars: 2, ring: 0.18 }); for (const q of up) f.win(q, { glass: pick(0.45), ring: 0, bars: 4, d: 0.2 }); f.rose(dr.u, 3.75, 0.3, CREAMST); verandah(f, u0, u1, n); for (let i = 0; i < 2 + big; i++) f.rose(lerp(u0, u1, (i + 0.6) / (2.2 + big)), 8.45, 0.2, TRIM); string(f, u0, u1, E - 0.12, 0.16, 0.14); };
-  const lowBay = (u0, u1) => { const c = (u0 + u1) / 2, d = door(c, 0.62), q = upper(c, 0.42, 7, 5.9); F.wall(u0, u1, 0, 8, { op: [d, q], block: 1.2 }); F.win(d, { glass: [0.03, 0.016, 0.012], bars: 2, ring: 0.2 }); F.win(q, { glass: pick(0.5), ring: 0.2 }); string(F, u0, u1, S - 0.1); F.steps(c - 0.9, c + 0.9, -2, 0, 0.1, 1.5, 5, TRIM); };
+  const verandah = (f, u0, u1, n, d = 1.5, white = false) => {
+    const v = S - 0.32,
+      P = white ? [0.62, 0.5, 0.26] : [0.36, 0.3, 0.24],
+      R = white ? [0.7, 0.68, 0.6] : [0.44, 0.38, 0.32];
+    f.bx(u0, u1, v - 0.16, v + 0.06, 0, d, WOOD, '');
+    for (let i = 0; i <= n; i++) {
+      const u = lerp(u0 + 0.1, u1 - 0.1, i / n);
+      f.bx(u - 0.09, u + 0.09, v, 7.45, d - 0.24, d - 0.06, P, 'btk');
+      f.q(
+        [u - 0.06, v - 0.95, 0.02],
+        [u + 0.06, v - 0.95, 0.02],
+        [u + 0.06, v - 0.16, d - 0.1],
+        [u - 0.06, v - 0.16, d - 0.1],
+        WOOD,
+      );
+      f.q([u, v - 0.95, 0], [u, v - 0.16, d - 0.1], [u, v - 0.16, 0], [u, v - 0.16, 0], WOOD);
+      if (i < n) {
+        const u2 = lerp(u0 + 0.1, u1 - 0.1, (i + 1) / n);
+        f.rail(u + 0.09, u2 - 0.09, v + 0.06, 0.95, d - 0.15, R, 0.2, 0.095);
+        for (const [a, b] of [
+          [u + 0.09, 1],
+          [u2 - 0.09, -1],
+        ])
+          f.tri(
+            [a, 7.45, d - 0.15],
+            b > 0 ? [a, 7, d - 0.15] : [a - 0.42, 7.45, d - 0.15],
+            b > 0 ? [a + 0.42, 7.45, d - 0.15] : [a, 7, d - 0.15],
+            P,
+          );
+      }
+    }
+    f.bx(u0, u1, 7.4, 7.56, d - 0.26, d - 0.04, WOOD, '');
+    if (!white) {
+      f.tiles(
+        [u0 - 0.1, 7.32, d + 0.35],
+        [u1 + 0.1, 7.32, d + 0.35],
+        [u1 + 0.1, 8.02, 0.02],
+        [u0 - 0.1, 8.02, 0.02],
+        4,
+      );
+      f.f(u0 - 0.1, u1 + 0.1, 7.2, 7.34, d + 0.34, WOOD);
+    }
+    f.q([u0, v + 0.065, d], [u1, v + 0.065, d], [u1, v + 0.065, 0], [u0, v + 0.065, 0], [0.12, 0.09, 0.07]);
+  };
+  const flats = (u0, u1, n, p = 0.45) =>
+    range(n, (i) => ({
+      u: lerp(u0, u1, (i + 0.5) / n),
+      s: 5.15,
+      sp: 7.15,
+      hw: Math.min(0.5, ((u1 - u0) / n) * 0.36),
+      k: 'f',
+      p,
+    }));
+  const link = (u0, u1, n) => {
+    const f = F,
+      c = (u0 + u1) / 2,
+      w = u1 - u0,
+      big = w > 7,
+      lo = big
+        ? [c - 2.6, c - 1.5, c + 0.2, c + 1.3].map((u) => lower(u, 0.44))
+        : [c - 0.95, c + 0.15].map((u) => lower(u, 0.44)),
+      dr = door(big ? c + 3.0 : c + 1.75, 0.5),
+      up = flats(u0 + 0.2, u1 - 0.2, n);
+    f.wall(u0, u1, 0, E, { op: [...lo, dr, ...up], block: 2.6 });
+    plinth(f, u0, dr.u - 0.6);
+    for (const q of lo) f.win(q, { glass: pick(0.5), tr: LACE, ring: 0.17 });
+    f.win(dr, { glass: [0.035, 0.018, 0.012], bars: 2, ring: 0.18 });
+    for (const q of up) f.win(q, { glass: pick(0.45), ring: 0, bars: 4, d: 0.2 });
+    f.rose(dr.u, 3.75, 0.3, CREAMST);
+    verandah(f, u0, u1, n);
+    for (let i = 0; i < 2 + big; i++) f.rose(lerp(u0, u1, (i + 0.6) / (2.2 + big)), 8.45, 0.2, TRIM);
+    string(f, u0, u1, E - 0.12, 0.16, 0.14);
+  };
+  const lowBay = (u0, u1) => {
+    const c = (u0 + u1) / 2,
+      d = door(c, 0.62),
+      q = upper(c, 0.42, 7, 5.9);
+    F.wall(u0, u1, 0, 8, { op: [d, q], block: 1.2 });
+    F.win(d, { glass: [0.03, 0.016, 0.012], bars: 2, ring: 0.2 });
+    F.win(q, { glass: pick(0.5), ring: 0.2 });
+    string(F, u0, u1, S - 0.1);
+    F.steps(c - 0.9, c + 0.9, -2, 0, 0.1, 1.5, 5, TRIM);
+  };
   // --- porch tower
-  const T = 4.3, D = 5.3, TE = 11.7, TA = 14.3, tower = F.at(0, 0, D), big = { u: 0, s: 5.75, sp: 8.55, hw: 2.9, k: 'r' }; { const f = tower, arches = [{ u: 0, s: 0, sp: 3.1, hw: 1.12, k: 'r' }, { u: -2.32, s: 0, sp: 3.1, hw: 0.6, k: 'r' }, { u: 2.32, s: 0, sp: 3.1, hw: 0.6, k: 'r' }]; f.wall(-T, T, 0, TE, { op: [...arches, big], gable: [0, TA], block: 1.5, course: 0.45 }); for (const q of arches) { f.reveal(q, 0.8, TRIM); f.band(q, q.hw > 1 ? 0.34 : 0.26, 0, 0.09, TRIM, CREAMST, 6); } for (const u of [-3.35, -1.42, 1.42, 3.35]) { f.bx(u - 0.42, u + 0.42, 2.92, 3.14, -0.8, 0.12, TRIM, 'k'); f.bx(u - 0.4, u + 0.4, 0, 0.35, -0.8, 0.1, TRIM, 'kb'); }
-    f.reveal(big, 0.34, TRIM, 0, 9); const up = [{ u: 0, s: 6.35, sp: 8.75, hw: 0.72, k: 'p' }, { u: -1.75, s: 6.35, sp: 8.3, hw: 0.45, k: 'p' }, { u: 1.75, s: 6.35, sp: 8.3, hw: 0.45, k: 'p' }], b = f.at(0, 0, -0.34); b.wall(-2.9, 2.9, 5.75, 11.45, { op: up, block: 1.3, course: 0.45 }); up.forEach((q, i) => b.win(q, { glass: i ? ROOM : lit(1.7, 0.95, 0.36), ring: 0.22, bars: 5, stripe: CREAMST, d: 0.22 })); b.rose(0, 10.62, 0.42, CREAMST, ROOM); b.rose(-1.2, 10, 0.24, CREAMST); b.rose(1.2, 10, 0.24, CREAMST);
-    f.band(big, 0.56, 0, 0.12, TRIM, CREAMST, 9); for (const s of [-1, 1]) { f.lathe(s * 3.18, 0.12, [[0.2, 5.55], [0.13, 5.75], [0.13, 8.2], [0.26, 8.5], [0.26, 8.6]], 6, CREAMST); f.lathe(s * (T - 0.12), 0.05, [[0.26, 0], [0.2, 0.4], [0.2, 9.4], [0.32, 9.8], [0.32, 9.95], [0.18, 10], [0.18, TE - 0.6]], 6, TRIM); }
-    string(f, -T - 0.12, T + 0.12, 5.3, 0.18, 0.26); string(f, -T, -2.9, 8.5, 0.12, 0.18); string(f, 2.9, T, 8.5, 0.12, 0.18); f.rose(0, 13.05, 0.34, CREAMST);
+  const T = 4.3,
+    D = 5.3,
+    TE = 11.7,
+    TA = 14.3,
+    tower = F.at(0, 0, D),
+    big = { u: 0, s: 5.75, sp: 8.55, hw: 2.9, k: 'r' };
+  {
+    const f = tower,
+      arches = [
+        { u: 0, s: 0, sp: 3.1, hw: 1.12, k: 'r' },
+        { u: -2.32, s: 0, sp: 3.1, hw: 0.6, k: 'r' },
+        { u: 2.32, s: 0, sp: 3.1, hw: 0.6, k: 'r' },
+      ];
+    f.wall(-T, T, 0, TE, { op: [...arches, big], gable: [0, TA], block: 1.5, course: 0.45 });
+    for (const q of arches) {
+      f.reveal(q, 0.8, TRIM);
+      f.band(q, q.hw > 1 ? 0.34 : 0.26, 0, 0.09, TRIM, CREAMST, 6);
+    }
+    for (const u of [-3.35, -1.42, 1.42, 3.35]) {
+      f.bx(u - 0.42, u + 0.42, 2.92, 3.14, -0.8, 0.12, TRIM, 'k');
+      f.bx(u - 0.4, u + 0.4, 0, 0.35, -0.8, 0.1, TRIM, 'kb');
+    }
+    f.reveal(big, 0.34, TRIM, 0, 9);
+    const up = [
+        { u: 0, s: 6.35, sp: 8.75, hw: 0.72, k: 'p' },
+        { u: -1.75, s: 6.35, sp: 8.3, hw: 0.45, k: 'p' },
+        { u: 1.75, s: 6.35, sp: 8.3, hw: 0.45, k: 'p' },
+      ],
+      b = f.at(0, 0, -0.34);
+    b.wall(-2.9, 2.9, 5.75, 11.45, { op: up, block: 1.3, course: 0.45 });
+    up.forEach((q, i) =>
+      b.win(q, { glass: i ? ROOM : lit(1.7, 0.95, 0.36), ring: 0.22, bars: 5, stripe: CREAMST, d: 0.22 }),
+    );
+    b.rose(0, 10.62, 0.42, CREAMST, ROOM);
+    b.rose(-1.2, 10, 0.24, CREAMST);
+    b.rose(1.2, 10, 0.24, CREAMST);
+    f.band(big, 0.56, 0, 0.12, TRIM, CREAMST, 9);
+    for (const s of [-1, 1]) {
+      f.lathe(
+        s * 3.18,
+        0.12,
+        [
+          [0.2, 5.55],
+          [0.13, 5.75],
+          [0.13, 8.2],
+          [0.26, 8.5],
+          [0.26, 8.6],
+        ],
+        6,
+        CREAMST,
+      );
+      f.lathe(
+        s * (T - 0.12),
+        0.05,
+        [
+          [0.26, 0],
+          [0.2, 0.4],
+          [0.2, 9.4],
+          [0.32, 9.8],
+          [0.32, 9.95],
+          [0.18, 10],
+          [0.18, TE - 0.6],
+        ],
+        6,
+        TRIM,
+      );
+    }
+    string(f, -T - 0.12, T + 0.12, 5.3, 0.18, 0.26);
+    string(f, -T, -2.9, 8.5, 0.12, 0.18);
+    string(f, 2.9, T, 8.5, 0.12, 0.18);
+    f.rose(0, 13.05, 0.34, CREAMST);
     // stepped cornice, corner blocks and the stone fleur-de-lis
-    const a = [T + 0.1, TE], c = [0, TA], z = [-T - 0.1, TE]; f.bar(a, c, 0.34, -0.5, 0.3, CREAMST); f.bar(c, z, 0.34, -0.5, 0.3, CREAMST); for (const s of [-1, 1]) { for (let i = 1; i < 11; i++) { const u = (s * T * (i - 0.3)) / 10.4, v = TA - (Math.abs(u) / T) * (TA - TE); f.bx(u - 0.1, u + 0.1, v - 0.3, v + 0.02, 0, 0.22, CREAMST, 'kt'); } f.bx(s * (T - 0.35) - 0.65, s * (T - 0.35) + 0.65, TE - 0.35, TE + 0.42, -0.95, 0.34, CREAMST, ''); }
-    f.bx(-0.45, 0.45, TA + 0.1, TA + 0.62, -0.55, 0.35, CREAMST, 'b'); f.lathe(0, -0.1, [[0.36, TA + 0.6], [0.2, TA + 0.75], [0.16, TA + 1.0], [0.3, TA + 1.1], [0.12, TA + 1.25], [0.2, TA + 1.6], [0, TA + 2.15]], 7, CREAMST); for (const s of [-1, 1]) f.tube([[0, TA + 1.2, -0.1, 0.1], [s * 0.34, TA + 1.55, -0.1, 0.12], [s * 0.52, TA + 1.42, -0.1, 0.05]], 5, CREAMST);
+    const a = [T + 0.1, TE],
+      c = [0, TA],
+      z = [-T - 0.1, TE];
+    f.bar(a, c, 0.34, -0.5, 0.3, CREAMST);
+    f.bar(c, z, 0.34, -0.5, 0.3, CREAMST);
+    for (const s of [-1, 1]) {
+      for (let i = 1; i < 11; i++) {
+        const u = (s * T * (i - 0.3)) / 10.4,
+          v = TA - (Math.abs(u) / T) * (TA - TE);
+        f.bx(u - 0.1, u + 0.1, v - 0.3, v + 0.02, 0, 0.22, CREAMST, 'kt');
+      }
+      f.bx(s * (T - 0.35) - 0.65, s * (T - 0.35) + 0.65, TE - 0.35, TE + 0.42, -0.95, 0.34, CREAMST, '');
+    }
+    f.bx(-0.45, 0.45, TA + 0.1, TA + 0.62, -0.55, 0.35, CREAMST, 'b');
+    f.lathe(
+      0,
+      -0.1,
+      [
+        [0.36, TA + 0.6],
+        [0.2, TA + 0.75],
+        [0.16, TA + 1.0],
+        [0.3, TA + 1.1],
+        [0.12, TA + 1.25],
+        [0.2, TA + 1.6],
+        [0, TA + 2.15],
+      ],
+      7,
+      CREAMST,
+    );
+    for (const s of [-1, 1])
+      f.tube(
+        [
+          [0, TA + 1.2, -0.1, 0.1],
+          [s * 0.34, TA + 1.55, -0.1, 0.12],
+          [s * 0.52, TA + 1.42, -0.1, 0.05],
+        ],
+        5,
+        CREAMST,
+      );
     // sides with the carriage arch
-    for (const s of [-1, 1]) { const q = f.at(s * T, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2), H = D / 2, arch = { u: 0, s: 0, sp: 2.75, hw: 1.62, k: 'r' }, rel = { u: 0, s: 6.3, sp: 8.8, hw: 1.7, k: 'r' }, w2 = [-0.68, 0.68].map((u) => ({ u, s: 6.35, sp: 8.35, hw: 0.42, k: 'p' })); q.wall(-H, H, 0, TE + 0.1, { op: [arch, ...w2], block: 1.5, course: 0.45 }); q.reveal(arch, 0.8, TRIM); q.band(arch, 0.36, 0, 0.09, TRIM, CREAMST, 7); for (const q2 of w2) q.win(q2, { glass: WARM, ring: 0.18, bars: 4, stripe: CREAMST }); q.band(rel, 0.44, 0, 0.12, TRIM, CREAMST, 8); q.rose(0, 9.75, 0.3, CREAMST); string(q, -H, H, 5.3, 0.18, 0.26); string(q, -H, H, 8.62, 0.1, 0.16); q.bx(-H, H, TE - 0.05, TE + 0.35, -0.5, 0.26, CREAMST, ''); corbels(q, -H, H, TE - 0.05, 0.22); q.lathe(0, 0, [[0.2, TE + 0.35], [0.12, TE + 0.6], [0.22, TE + 0.72], [0, TE + 1.05]], 6, CREAMST);
-      const col = s < 0 ? 1 : -1; q.bx(col * 0.62 - 1.35, col * 0.62 + 1.35, 4.68, 5.22, 0, 0.12, [0.62, 0.6, 0.54], 'kb'); q.txt('main', col * 0.62, 4.84, 0.135, 0.34, BLACK, { fit: 2.5 }); }
-    f.tiles([-T, TE + 0.05, -D - 3.5], [-T, TE + 0.05, -0.5], [0, TA + 0.02, -0.5], [0, TA + 0.02, -D - 3.5], 9); f.tiles([T, TE + 0.05, -0.5], [T, TE + 0.05, -D - 3.5], [0, TA + 0.02, -D - 3.5], [0, TA + 0.02, -0.5], 9);
+    for (const s of [-1, 1]) {
+      const q = f.at(s * T, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2),
+        H = D / 2,
+        arch = { u: 0, s: 0, sp: 2.75, hw: 1.62, k: 'r' },
+        rel = { u: 0, s: 6.3, sp: 8.8, hw: 1.7, k: 'r' },
+        w2 = [-0.68, 0.68].map((u) => ({ u, s: 6.35, sp: 8.35, hw: 0.42, k: 'p' }));
+      q.wall(-H, H, 0, TE + 0.1, { op: [arch, ...w2], block: 1.5, course: 0.45 });
+      q.reveal(arch, 0.8, TRIM);
+      q.band(arch, 0.36, 0, 0.09, TRIM, CREAMST, 7);
+      for (const q2 of w2) q.win(q2, { glass: WARM, ring: 0.18, bars: 4, stripe: CREAMST });
+      q.band(rel, 0.44, 0, 0.12, TRIM, CREAMST, 8);
+      q.rose(0, 9.75, 0.3, CREAMST);
+      string(q, -H, H, 5.3, 0.18, 0.26);
+      string(q, -H, H, 8.62, 0.1, 0.16);
+      q.bx(-H, H, TE - 0.05, TE + 0.35, -0.5, 0.26, CREAMST, '');
+      corbels(q, -H, H, TE - 0.05, 0.22);
+      q.lathe(
+        0,
+        0,
+        [
+          [0.2, TE + 0.35],
+          [0.12, TE + 0.6],
+          [0.22, TE + 0.72],
+          [0, TE + 1.05],
+        ],
+        6,
+        CREAMST,
+      );
+      const col = s < 0 ? 1 : -1;
+      q.bx(col * 0.62 - 1.35, col * 0.62 + 1.35, 4.68, 5.22, 0, 0.12, [0.62, 0.6, 0.54], 'kb');
+      q.txt('main', col * 0.62, 4.84, 0.135, 0.34, BLACK, { fit: 2.5 });
+    }
+    f.tiles([-T, TE + 0.05, -D - 3.5], [-T, TE + 0.05, -0.5], [0, TA + 0.02, -0.5], [0, TA + 0.02, -D - 3.5], 9);
+    f.tiles([T, TE + 0.05, -0.5], [T, TE + 0.05, -D - 3.5], [0, TA + 0.02, -D - 3.5], [0, TA + 0.02, -0.5], 9);
     // inside: floor, ceiling, lit doorway into the hall
-    f.q([-T, 0, 0], [T, 0, 0], [T, 0, -D], [-T, 0, -D], [0.2, 0.18, 0.16]); f.q([-T, 5, -D], [T, 5, -D], [T, 5, 0], [-T, 5, 0], [0.42, 0.37, 0.29]); f.bx(-T, T, -2.4, 0, -D, 0.12, mul(BASALT, 0.8), 'kbt'); const hall = F.at(0, 0, 0.03); hall.pane({ u: 0, s: 0, sp: 2.6, hw: 1, k: 'r' }, 0.06, lit(1.0, 0.58, 0.23), lit(1.6, 0.95, 0.38), 6); hall.band({ u: 0, s: 0, sp: 2.6, hw: 1, k: 'r' }, 0.25, 0, 0.1, TRIM, CREAMST, 6, 2.6); for (const u of [-0.33, 0.33]) hall.f(u - 0.03, u + 0.03, 0, 3.4, 0.08, WOOD); hall.f(-1, 1, 2.56, 2.66, 0.08, WOOD); F.bx(-0.7, 0.7, 4.86, 4.92, D * 0.5 - 0.05, D * 0.5 + 0.05, COOL, 't'); f.steps(-T, T, -1.2, 0, 0.12, 1.5, 4, TRIM); for (const s of [-1, 1]) f.at(s * T, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2).steps(-1.7, 1.7, -1.6, 0, 0.1, 2, 5, TRIM); }
+    f.q([-T, 0, 0], [T, 0, 0], [T, 0, -D], [-T, 0, -D], [0.2, 0.18, 0.16]);
+    f.q([-T, 5, -D], [T, 5, -D], [T, 5, 0], [-T, 5, 0], [0.42, 0.37, 0.29]);
+    f.bx(-T, T, -2.4, 0, -D, 0.12, mul(BASALT, 0.8), 'kbt');
+    const hall = F.at(0, 0, 0.03);
+    hall.pane({ u: 0, s: 0, sp: 2.6, hw: 1, k: 'r' }, 0.06, lit(1.0, 0.58, 0.23), lit(1.6, 0.95, 0.38), 6);
+    hall.band({ u: 0, s: 0, sp: 2.6, hw: 1, k: 'r' }, 0.25, 0, 0.1, TRIM, CREAMST, 6, 2.6);
+    for (const u of [-0.33, 0.33]) hall.f(u - 0.03, u + 0.03, 0, 3.4, 0.08, WOOD);
+    hall.f(-1, 1, 2.56, 2.66, 0.08, WOOD);
+    F.bx(-0.7, 0.7, 4.86, 4.92, D * 0.5 - 0.05, D * 0.5 + 0.05, COOL, 't');
+    f.steps(-T, T, -1.2, 0, 0.12, 1.5, 4, TRIM);
+    for (const s of [-1, 1])
+      f.at(s * T, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2).steps(-1.7, 1.7, -1.6, 0, 0.1, 2, 5, TRIM);
+  }
   F.wall(-T, T, 0, E, { block: 2.2 });
-  link(-9.9, -T, 4); link(T, 12.4, 6); const pe = pavilion(-14.4, 4.5), pw = pavilion(17.4, 5); lowBay(-21.5, -18.9); lowBay(22.4, 25.9);
+  link(-9.9, -T, 4);
+  link(T, 12.4, 6);
+  const pe = pavilion(-14.4, 4.5),
+    pw = pavilion(17.4, 5);
+  lowBay(-21.5, -18.9);
+  lowBay(22.4, 25.9);
   // --- long sides: white arcade below, balcony with white balustrade above
-  const side = (f, L, bays, w = 0) => { const solid = 4.6, m = (L - solid - 0.6) / bays, A = range(bays, (i) => ({ u: solid + m * (i + 0.5), s: 0, sp: 2.55, hw: m * 0.36, k: 'r' })), front = [lower(1.4, 0.44), lower(3.1, 0.44)], up = [upper(1.4, 0.4, 7, 5.9), upper(3.1, 0.4, 7, 5.9)], fl = flats(solid + 0.2, L - 0.8, bays, 0.4); f.wall(0, L, 0, 8, { op: [...front, ...up, ...A, ...fl], block: 3, w }); plinth(f, 0, solid); for (const q of front) f.win(q, { glass: pick(0.5), tr: LACE }); for (const q of up) f.win(q, { glass: pick(0.5) }); A.forEach((q, i) => { f.reveal(q, 0.45, TRIM); f.band(q, 0.26, 0, 0.1, CREAMST, TRIM, 6); const mid = i === Math.floor(bays / 2), wh = [0.6, 0.56, 0.46]; f.pane(q, -0.45, mid ? [0.02, 0.018, 0.018] : wh, mid ? WOOD : wh, 6); if (!mid) { const x = q.hw * 0.42, on = pick(0.55); f.f(q.u - x, q.u + x, 1.1, 2.35, -0.43, on); f.f(q.u - 0.03, q.u + 0.03, 1.1, 2.35, -0.41, WOOD); f.bx(q.u - x - 0.08, q.u + x + 0.08, 2.35, 2.45, -0.45, -0.38, WOOD, 'kt'); } f.bx(q.u - m / 2 - 0.13, q.u - q.hw, 2.4, 2.6, 0, 0.12, CREAMST, 'k'); f.bx(q.u + q.hw, q.u + m / 2 + 0.13, 2.4, 2.6, 0, 0.12, CREAMST, 'k'); }); for (const q of fl) f.win(q, { glass: pick(q.p), ring: 0, bars: 4, d: 0.2, frame: [0.5, 0.4, 0.2] }); f.bx(solid, L, -2.4, 0, 0, 0.12, mul(BASALT, 0.8), 'kb'); string(f, 0, L, S - 0.1); verandah(f, solid, L - 0.4, bays, 1.25, true); };
+  const side = (f, L, bays, w = 0) => {
+    const solid = 4.6,
+      m = (L - solid - 0.6) / bays,
+      A = range(bays, (i) => ({ u: solid + m * (i + 0.5), s: 0, sp: 2.55, hw: m * 0.36, k: 'r' })),
+      front = [lower(1.4, 0.44), lower(3.1, 0.44)],
+      up = [upper(1.4, 0.4, 7, 5.9), upper(3.1, 0.4, 7, 5.9)],
+      fl = flats(solid + 0.2, L - 0.8, bays, 0.4);
+    f.wall(0, L, 0, 8, { op: [...front, ...up, ...A, ...fl], block: 3, w });
+    plinth(f, 0, solid);
+    for (const q of front) f.win(q, { glass: pick(0.5), tr: LACE });
+    for (const q of up) f.win(q, { glass: pick(0.5) });
+    A.forEach((q, i) => {
+      f.reveal(q, 0.45, TRIM);
+      f.band(q, 0.26, 0, 0.1, CREAMST, TRIM, 6);
+      const mid = i === Math.floor(bays / 2),
+        wh = [0.6, 0.56, 0.46];
+      f.pane(q, -0.45, mid ? [0.02, 0.018, 0.018] : wh, mid ? WOOD : wh, 6);
+      if (!mid) {
+        const x = q.hw * 0.42,
+          on = pick(0.55);
+        f.f(q.u - x, q.u + x, 1.1, 2.35, -0.43, on);
+        f.f(q.u - 0.03, q.u + 0.03, 1.1, 2.35, -0.41, WOOD);
+        f.bx(q.u - x - 0.08, q.u + x + 0.08, 2.35, 2.45, -0.45, -0.38, WOOD, 'kt');
+      }
+      f.bx(q.u - m / 2 - 0.13, q.u - q.hw, 2.4, 2.6, 0, 0.12, CREAMST, 'k');
+      f.bx(q.u + q.hw, q.u + m / 2 + 0.13, 2.4, 2.6, 0, 0.12, CREAMST, 'k');
+    });
+    for (const q of fl) f.win(q, { glass: pick(q.p), ring: 0, bars: 4, d: 0.2, frame: [0.5, 0.4, 0.2] });
+    f.bx(solid, L, -2.4, 0, 0, 0.12, mul(BASALT, 0.8), 'kb');
+    string(f, 0, L, S - 0.1);
+    verandah(f, solid, L - 0.4, bays, 1.25, true);
+  };
   side(F.at(-21.5, 0, 0, PI / 2).at(-25.5, 0, 0), 25.5, 7); // east: its left end is the back
-  const ws = F.at(25.9, 0, 0, -PI / 2); side(ws, 25.9, 7);
+  const ws = F.at(25.9, 0, 0, -PI / 2);
+  side(ws, 25.9, 7);
   // --- plain backs round the courtyard
-  const back = (f, L, n) => { const o = [...range(n, (i) => ({ u: (L * (i + 0.5)) / n, s: 1.2, sp: 2.9, hw: 0.45, k: 's' })), ...range(n, (i) => ({ u: (L * (i + 0.5)) / n, s: 5.9, sp: 7.2, hw: 0.45, k: 's' }))]; f.wall(0, L, -2.4, 8, { op: o, course: 0.8, block: 3.4 }); for (const q of o) f.pane(q, -0.02, pick(0.35), undefined, 2); };
-  back(F.at(-10.5, 0, -25.5, PI), 11, 4); back(F.at(25.9, 0, -25.9, PI), 17.3, 5); back(F.at(8.6, 0, -13.3, PI), 19.1, 6); back(F.at(-10.5, 0, -13.3, -PI / 2), 12.2, 4); back(F.at(8.6, 0, -25.9, PI / 2), 12.6, 4);
+  const back = (f, L, n) => {
+    const o = [
+      ...range(n, (i) => ({ u: (L * (i + 0.5)) / n, s: 1.2, sp: 2.9, hw: 0.45, k: 's' })),
+      ...range(n, (i) => ({ u: (L * (i + 0.5)) / n, s: 5.9, sp: 7.2, hw: 0.45, k: 's' })),
+    ];
+    f.wall(0, L, -2.4, 8, { op: o, course: 0.8, block: 3.4 });
+    for (const q of o) f.pane(q, -0.02, pick(0.35), undefined, 2);
+  };
+  back(F.at(-10.5, 0, -25.5, PI), 11, 4);
+  back(F.at(25.9, 0, -25.9, PI), 17.3, 5);
+  back(F.at(8.6, 0, -13.3, PI), 19.1, 6);
+  back(F.at(-10.5, 0, -13.3, -PI / 2), 12.2, 4);
+  back(F.at(8.6, 0, -25.9, PI / 2), 12.6, 4);
   // --- tiled roofs
-  const ridge = 12.35; F.tiles([-21.5, E - 0.1, 0.5], [25.9, E - 0.1, 0.5], [25.9, ridge, -6.6], [-21.5, ridge, -6.6], 9); F.tiles([25.9, 7.9, -13.9], [-21.5, 7.9, -13.9], [-21.5, ridge, -6.6], [25.9, ridge, -6.6], 7); F.bx(-19, 23, ridge - 0.05, ridge + 0.16, -6.75, -6.45, mul(TILE, 1.3), 'b');
-  const arm = (p, uo, ui, wb) => { const { cu, apex, k, o } = p, s = Math.sign(uo - cu), eo = 7.86, f0 = 1.45, hip = wb + 5, gA = apex + 0.12, ev = gA - k * o, lo = (a, b, c, d, n) => (s < 0 ? F.tiles(a, b, c, d, n) : F.tiles(b, a, d, c, n)); // outer slope is steep over the gable and eases out over the side
-    lo([cu + s * o, ev, -4.2], [cu + s * o, ev, f0], [cu, gA, f0], [cu, gA, -4.2], 9); const ux = uo + s * 1.25, ex = 7.42; lo([ux, ex, wb - 0.6], [ux, ex, -4.2], [cu, gA, -4.2], [cu, gA, hip], 10); F.bx(Math.min(ux, ux - s * 0.1), Math.max(ux, ux - s * 0.1), ex - 0.22, ex + 0.02, wb - 0.6, -4.2, WOOD, ''); F.tri(...(s < 0 ? [[ux, ex, -4.2], [uo, eo, -4.2], [cu, gA, -4.2]] : [[uo, eo, -4.2], [ux, ex, -4.2], [cu, gA, -4.2]]), WOOD); lo([uo, eo, -4.2], [uo, eo, 0.6], [cu + s * (o - 0.35), ev + 0.35, 0.6], [cu + s * (o - 0.35), ev + 0.35, -4.2], 4); F.bx(Math.min(uo, uo - s * 0.12), Math.max(uo, uo - s * 0.12), eo - 0.2, eo + 0.02, -4.2, 0.62, WOOD, ''); F.f(Math.min(uo, cu + s * o), Math.max(uo, cu + s * o), eo - 0.2, eo + 0.02, 0.61, WOOD); lo([ui, 7.86, f0 - 1.4], [ui, 7.86, wb - 0.6], [cu, gA, hip], [cu, gA, f0 - 1.4], 9); lo([cu - s * o, ev, f0], [cu - s * o, ev, -3], [cu, gA, -3], [cu, gA, f0], 9); F.tiles([Math.max(ux, ui), s > 0 ? ex : 7.86, wb - 0.6], [Math.min(ux, ui), s > 0 ? 7.86 : ex, wb - 0.6], [cu, gA, hip], [cu, gA, hip], 8); F.bx(cu - 0.14, cu + 0.14, gA - 0.06, gA + 0.14, hip, f0, mul(TILE, 1.3), 'b'); F.lathe(cu, hip, [[0.1, gA], [0.05, gA + 0.5], [0, gA + 1]], 5, WOOD); };
-  arm(pe, -22.2, -10, -25.5); arm(pw, 26.6, 8.1, -25.9);
+  const ridge = 12.35;
+  F.tiles([-21.5, E - 0.1, 0.5], [25.9, E - 0.1, 0.5], [25.9, ridge, -6.6], [-21.5, ridge, -6.6], 9);
+  F.tiles([25.9, 7.9, -13.9], [-21.5, 7.9, -13.9], [-21.5, ridge, -6.6], [25.9, ridge, -6.6], 7);
+  F.bx(-19, 23, ridge - 0.05, ridge + 0.16, -6.75, -6.45, mul(TILE, 1.3), 'b');
+  const arm = (p, uo, ui, wb) => {
+    const { cu, apex, k, o } = p,
+      s = Math.sign(uo - cu),
+      eo = 7.86,
+      f0 = 1.45,
+      hip = wb + 5,
+      gA = apex + 0.12,
+      ev = gA - k * o,
+      lo = (a, b, c, d, n) => (s < 0 ? F.tiles(a, b, c, d, n) : F.tiles(b, a, d, c, n)); // outer slope is steep over the gable and eases out over the side
+    lo([cu + s * o, ev, -4.2], [cu + s * o, ev, f0], [cu, gA, f0], [cu, gA, -4.2], 9);
+    const ux = uo + s * 1.25,
+      ex = 7.42;
+    lo([ux, ex, wb - 0.6], [ux, ex, -4.2], [cu, gA, -4.2], [cu, gA, hip], 10);
+    F.bx(Math.min(ux, ux - s * 0.1), Math.max(ux, ux - s * 0.1), ex - 0.22, ex + 0.02, wb - 0.6, -4.2, WOOD, '');
+    F.tri(
+      ...(s < 0
+        ? [
+            [ux, ex, -4.2],
+            [uo, eo, -4.2],
+            [cu, gA, -4.2],
+          ]
+        : [
+            [uo, eo, -4.2],
+            [ux, ex, -4.2],
+            [cu, gA, -4.2],
+          ]),
+      WOOD,
+    );
+    lo([uo, eo, -4.2], [uo, eo, 0.6], [cu + s * (o - 0.35), ev + 0.35, 0.6], [cu + s * (o - 0.35), ev + 0.35, -4.2], 4);
+    F.bx(Math.min(uo, uo - s * 0.12), Math.max(uo, uo - s * 0.12), eo - 0.2, eo + 0.02, -4.2, 0.62, WOOD, '');
+    F.f(Math.min(uo, cu + s * o), Math.max(uo, cu + s * o), eo - 0.2, eo + 0.02, 0.61, WOOD);
+    lo([ui, 7.86, f0 - 1.4], [ui, 7.86, wb - 0.6], [cu, gA, hip], [cu, gA, f0 - 1.4], 9);
+    lo([cu - s * o, ev, f0], [cu - s * o, ev, -3], [cu, gA, -3], [cu, gA, f0], 9);
+    F.tiles(
+      [Math.max(ux, ui), s > 0 ? ex : 7.86, wb - 0.6],
+      [Math.min(ux, ui), s > 0 ? 7.86 : ex, wb - 0.6],
+      [cu, gA, hip],
+      [cu, gA, hip],
+      8,
+    );
+    F.bx(cu - 0.14, cu + 0.14, gA - 0.06, gA + 0.14, hip, f0, mul(TILE, 1.3), 'b');
+    F.lathe(
+      cu,
+      hip,
+      [
+        [0.1, gA],
+        [0.05, gA + 0.5],
+        [0, gA + 1],
+      ],
+      5,
+      WOOD,
+    );
+  };
+  arm(pe, -22.2, -10, -25.5);
+  arm(pw, 26.6, 8.1, -25.9);
   // --- hedges along the wings and warm floodlights in them
-  for (const [a, b] of [[-18.4, -10.6], [-9.6, -5], [5, 11.6], [13, 21.8]]) { F.bx(a - 0.3, b + 0.3, -3, Math.max(0.12, ground(F, ctx, (a + b) / 2, 2.2) + 0.22), 1.3, 2.9, mul(BASALT, 0.9), 'kb'); const n = Math.round((b - a) / 1.05); for (let i = 0; i < n; i++) { const u = lerp(a, b, (i + 0.5) / n), v = Math.max(0.1, ground(F, ctx, u, 2.2) + 0.2), q = 0.5 + r() * 0.24; F.ball(u, v + q * 0.55, 1.9 + r() * 0.5, q, mul(GREEN, 0.35 + r() * 0.55), 5, 0.9 + r() * 0.5, 3); } }
-  for (const u of [-14.4, 17.4]) glowAt(F, ctx, u, 1.6, 6.5, [150, 98, 51], 19); glowAt(F, ctx, 0, 2.2, D + 6, [165, 109, 58], 20); glowAt(F, ctx, 0, 3.8, D * 0.5, [70, 62, 46], 11); glowAt(F, ctx, -29, 1.4, -11, [105, 68, 36], 18);
-  ctx.prop?.('postbox', ...(() => { const p = F.P(2.9, 0, D + 1.7); return [p[0], p[2]]; })(), FC.h);
-  wallOf(F, ctx, -21.5, 0.2, -T, 0.2); wallOf(F, ctx, T, 0.2, 25.9, 0.2); wallOf(F, ctx, 25.9, 0.2, 25.9, -25.9); wallOf(F, ctx, -21.5, -25.5, -21.5, 0.2); wallOf(F, ctx, -10.5, -25.5, -21.5, -25.5); wallOf(F, ctx, 25.9, -25.9, 8.6, -25.9); block(F, ctx, -T, T, 0, D - 0.6); void O;
+  for (const [a, b] of [
+    [-18.4, -10.6],
+    [-9.6, -5],
+    [5, 11.6],
+    [13, 21.8],
+  ]) {
+    F.bx(
+      a - 0.3,
+      b + 0.3,
+      -3,
+      Math.max(0.12, ground(F, ctx, (a + b) / 2, 2.2) + 0.22),
+      1.3,
+      2.9,
+      mul(BASALT, 0.9),
+      'kb',
+    );
+    const n = Math.round((b - a) / 1.05);
+    for (let i = 0; i < n; i++) {
+      const u = lerp(a, b, (i + 0.5) / n),
+        v = Math.max(0.1, ground(F, ctx, u, 2.2) + 0.2),
+        q = 0.5 + r() * 0.24;
+      F.ball(u, v + q * 0.55, 1.9 + r() * 0.5, q, mul(GREEN, 0.35 + r() * 0.55), 5, 0.9 + r() * 0.5, 3);
+    }
+  }
+  for (const u of [-14.4, 17.4]) glowAt(F, ctx, u, 1.6, 6.5, [150, 98, 51], 19);
+  glowAt(F, ctx, 0, 2.2, D + 6, [165, 109, 58], 20);
+  glowAt(F, ctx, 0, 3.8, D * 0.5, [70, 62, 46], 11);
+  glowAt(F, ctx, -29, 1.4, -11, [105, 68, 36], 18);
+  ctx.prop?.(
+    'postbox',
+    ...(() => {
+      const p = F.P(2.9, 0, D + 1.7);
+      return [p[0], p[2]];
+    })(),
+    FC.h,
+  );
+  wallOf(F, ctx, -21.5, 0.2, -T, 0.2);
+  wallOf(F, ctx, T, 0.2, 25.9, 0.2);
+  wallOf(F, ctx, 25.9, 0.2, 25.9, -25.9);
+  wallOf(F, ctx, -21.5, -25.5, -21.5, 0.2);
+  wallOf(F, ctx, -10.5, -25.5, -21.5, -25.5);
+  wallOf(F, ctx, 25.9, -25.9, 8.6, -25.9);
+  block(F, ctx, -T, T, 0, D - 0.6);
+  void O;
 }
 // ===== the white arch on FC Road, letters bent along it =====
-function fcgate(g, l, ctx) { // l.h points along the road into the campus or out of it; the arch spans the road
-  const out = Math.cos(l.h) > 0 ? l.h : l.h + PI, F = frame(g, l, ctx, 0, out), HW = 3.9, V = 3.5, Ri = 3.55, Ro = 5.32, W = [0.56, 0.55, 0.52], n = 22, A = (R, i) => { const a = -PI / 2 + (PI * i) / n; return [Math.sin(a) * R * (R === Ri ? 1.02 : 1), V + Math.cos(a) * R * (R === Ri ? 0.98 : 1)]; };
-  for (const s of [-1, 1]) { const u = s * (HW + 0.35), gy = ground(F, ctx, u, 0) - 0.15; F.bx(u - 0.62, u + 0.62, gy - 1, gy + 0.5, -0.55, 0.55, mul(W, 0.75)); F.bx(u - 0.52, u + 0.52, gy, V - 0.32, -0.45, 0.45, W); for (const z of [0.46, -0.46]) for (let i = 0; i < 5; i++) { const x = u - 0.38 + i * 0.19; F.bx(x - 0.04, x + 0.04, gy + 0.7, V - 0.5, Math.min(z, z * 1.1), Math.max(z, z * 1.1), mul(W, 0.62), 'bt' + (z > 0 ? 'k' : 'f')); } F.bx(u - 0.7, u + 0.7, V - 0.32, V + 0.06, -0.6, 0.6, [0.55, 0.5, 0.4]); postAt(F, ctx, u, 0, 0.75, 'pier'); }
-  for (let i = 0; i < n; i++) { const a = A(Ri, i), b = A(Ri, i + 1), c = A(Ro, i + 1), d = A(Ro, i); F.q([...a, 0.3], [...b, 0.3], [...c, 0.3], [...d, 0.3], W, W); F.q([...b, -0.3], [...a, -0.3], [...d, -0.3], [...c, -0.3], W); F.q([...d, 0.3], [...c, 0.3], [...c, -0.3], [...d, -0.3], mul(W, 0.9)); F.q([...b, 0.3], [...a, 0.3], [...a, -0.3], [...b, -0.3], mul(W, 0.6)); const m = [(a[0] + b[0]) / 2 * 0.955, V + ((a[1] + b[1]) / 2 - V) * 0.955]; F.tri([a[0], a[1], 0.05], [m[0], m[1], 0.05], [b[0], b[1], 0.05], [0.12, 0.05, 0.035]); }
-  const INK = [0.012, 0.011, 0.02]; for (const [f, all] of [[F.at(0, V, 0.31), 1], [F.at(0, V, -0.31, PI), 0]]) { if (all) { f.txt('fcs', 0, 0, 0, 0.26, INK, { R: 4.98 }); f.txt('fcsE', 0, 0, 0, 0.15, INK, { R: 4.11 }); } f.txt('fc', 0, 0, 0, 0.66, INK, { R: 4.4 }); f.txt('fcE', 0, 0, 0, 0.52, INK, { R: 3.72 }); }
-  F.poly([[-0.36, V + 6.05], [-0.36, V + 5.55], [0, V + 5.25], [0.36, V + 5.55], [0.36, V + 6.05]], 0.06, [0.6, 0.58, 0.52]); F.poly([[-0.24, V + 5.96], [-0.24, V + 5.62], [0, V + 5.40], [0.24, V + 5.62], [0.24, V + 5.96]], 0.075, [0.32, 0.03, 0.03]); F.bx(-0.36, 0.36, V + 5.28, V + 6.05, -0.04, 0.05, W, 'f');
+function fcgate(g, l, ctx) {
+  // l.h points along the road into the campus or out of it; the arch spans the road
+  const out = Math.cos(l.h) > 0 ? l.h : l.h + PI,
+    F = frame(g, l, ctx, 0, out),
+    HW = 3.9,
+    V = 3.5,
+    Ri = 3.55,
+    Ro = 5.32,
+    W = [0.56, 0.55, 0.52],
+    n = 22,
+    A = (R, i) => {
+      const a = -PI / 2 + (PI * i) / n;
+      return [Math.sin(a) * R * (R === Ri ? 1.02 : 1), V + Math.cos(a) * R * (R === Ri ? 0.98 : 1)];
+    };
+  for (const s of [-1, 1]) {
+    const u = s * (HW + 0.35),
+      gy = ground(F, ctx, u, 0) - 0.15;
+    F.bx(u - 0.62, u + 0.62, gy - 1, gy + 0.5, -0.55, 0.55, mul(W, 0.75));
+    F.bx(u - 0.52, u + 0.52, gy, V - 0.32, -0.45, 0.45, W);
+    for (const z of [0.46, -0.46])
+      for (let i = 0; i < 5; i++) {
+        const x = u - 0.38 + i * 0.19;
+        F.bx(
+          x - 0.04,
+          x + 0.04,
+          gy + 0.7,
+          V - 0.5,
+          Math.min(z, z * 1.1),
+          Math.max(z, z * 1.1),
+          mul(W, 0.62),
+          'bt' + (z > 0 ? 'k' : 'f'),
+        );
+      }
+    F.bx(u - 0.7, u + 0.7, V - 0.32, V + 0.06, -0.6, 0.6, [0.55, 0.5, 0.4]);
+    postAt(F, ctx, u, 0, 0.75, 'pier');
+  }
+  for (let i = 0; i < n; i++) {
+    const a = A(Ri, i),
+      b = A(Ri, i + 1),
+      c = A(Ro, i + 1),
+      d = A(Ro, i);
+    F.q([...a, 0.3], [...b, 0.3], [...c, 0.3], [...d, 0.3], W, W);
+    F.q([...b, -0.3], [...a, -0.3], [...d, -0.3], [...c, -0.3], W);
+    F.q([...d, 0.3], [...c, 0.3], [...c, -0.3], [...d, -0.3], mul(W, 0.9));
+    F.q([...b, 0.3], [...a, 0.3], [...a, -0.3], [...b, -0.3], mul(W, 0.6));
+    const m = [((a[0] + b[0]) / 2) * 0.955, V + ((a[1] + b[1]) / 2 - V) * 0.955];
+    F.tri([a[0], a[1], 0.05], [m[0], m[1], 0.05], [b[0], b[1], 0.05], [0.12, 0.05, 0.035]);
+  }
+  const INK = [0.012, 0.011, 0.02];
+  for (const [f, all] of [
+    [F.at(0, V, 0.31), 1],
+    [F.at(0, V, -0.31, PI), 0],
+  ]) {
+    if (all) {
+      f.txt('fcs', 0, 0, 0, 0.26, INK, { R: 4.98 });
+      f.txt('fcsE', 0, 0, 0, 0.15, INK, { R: 4.11 });
+    }
+    f.txt('fc', 0, 0, 0, 0.66, INK, { R: 4.4 });
+    f.txt('fcE', 0, 0, 0, 0.52, INK, { R: 3.72 });
+  }
+  F.poly(
+    [
+      [-0.36, V + 6.05],
+      [-0.36, V + 5.55],
+      [0, V + 5.25],
+      [0.36, V + 5.55],
+      [0.36, V + 6.05],
+    ],
+    0.06,
+    [0.6, 0.58, 0.52],
+  );
+  F.poly(
+    [
+      [-0.24, V + 5.96],
+      [-0.24, V + 5.62],
+      [0, V + 5.4],
+      [0.24, V + 5.62],
+      [0.24, V + 5.96],
+    ],
+    0.075,
+    [0.32, 0.03, 0.03],
+  );
+  F.bx(-0.36, 0.36, V + 5.28, V + 6.05, -0.04, 0.05, W, 'f');
   // open gate leaves, side gates and the green tin wall
-  for (const s of [-1, 1]) { const f = F.at(s * 3.72, ground(F, ctx, s * 3.7, -1.6) - 0.15, -0.5, s < 0 ? -PI / 2 : PI / 2), a = s < 0 ? 0 : -3, b = a + 3; f.bx(a, b, 1.9, 1.97, -0.03, 0.03, STEEL, ''); f.bx(a, b, 0.15, 0.22, -0.03, 0.03, STEEL, ''); for (let i = 0; i <= 14; i++) { const u = lerp(a, b, i / 14); f.f(u - 0.018, u + 0.018, 0.15, 1.97, 0, STEEL); } for (let i = 1; i < 8; i++) f.f(a, b, 0.15 + i * 0.22, 0.175 + i * 0.22, 0.005, STEEL); wallOf(F, ctx, s * 3.75, -0.5, s * 3.75, -3.5, 'gate');
-    const k = s < 0 ? F.at(-6.45, 0, 0) : F.at(6.45, 0, 0), gy = ground(k, ctx, 0, 0); k.at(-1.1, gy, 0).rail(0, 2.2, 0, 1.9, 0, STEEL, 0.16, 0.035, 0.05); const a2 = s < 0 ? -15 : 7.7, b2 = s < 0 ? -7.7 : 15; for (let i = 0; i < 24; i++) { const u0 = lerp(a2, b2, i / 24), u1 = lerp(a2, b2, (i + 1) / 24), um = (u0 + u1) / 2, y0 = ground(F, ctx, um, 0) - 0.2, c = [0.05, 0.2, 0.1]; F.q([u0, y0, 0], [um, y0, 0.07], [um, y0 + 2.5, 0.07], [u0, y0 + 2.5, 0], mul(c, 0.7), c); F.q([um, y0, 0.07], [u1, y0, 0], [u1, y0 + 2.5, 0], [um, y0 + 2.5, 0.07], mul(c, 0.5), mul(c, 0.8)); } F.bx(s < 0 ? -7.85 : 7.45, s < 0 ? -7.45 : 7.85, gy - 1, gy + 2.7, -0.2, 0.2, W); wallOf(F, ctx, s * 5.2, 0, s * 15, 0); }
+  for (const s of [-1, 1]) {
+    const f = F.at(s * 3.72, ground(F, ctx, s * 3.7, -1.6) - 0.15, -0.5, s < 0 ? -PI / 2 : PI / 2),
+      a = s < 0 ? 0 : -3,
+      b = a + 3;
+    f.bx(a, b, 1.9, 1.97, -0.03, 0.03, STEEL, '');
+    f.bx(a, b, 0.15, 0.22, -0.03, 0.03, STEEL, '');
+    for (let i = 0; i <= 14; i++) {
+      const u = lerp(a, b, i / 14);
+      f.f(u - 0.018, u + 0.018, 0.15, 1.97, 0, STEEL);
+    }
+    for (let i = 1; i < 8; i++) f.f(a, b, 0.15 + i * 0.22, 0.175 + i * 0.22, 0.005, STEEL);
+    wallOf(F, ctx, s * 3.75, -0.5, s * 3.75, -3.5, 'gate');
+    const k = s < 0 ? F.at(-6.45, 0, 0) : F.at(6.45, 0, 0),
+      gy = ground(k, ctx, 0, 0);
+    k.at(-1.1, gy, 0).rail(0, 2.2, 0, 1.9, 0, STEEL, 0.16, 0.035, 0.05);
+    const a2 = s < 0 ? -15 : 7.7,
+      b2 = s < 0 ? -7.7 : 15;
+    for (let i = 0; i < 24; i++) {
+      const u0 = lerp(a2, b2, i / 24),
+        u1 = lerp(a2, b2, (i + 1) / 24),
+        um = (u0 + u1) / 2,
+        y0 = ground(F, ctx, um, 0) - 0.2,
+        c = [0.05, 0.2, 0.1];
+      F.q([u0, y0, 0], [um, y0, 0.07], [um, y0 + 2.5, 0.07], [u0, y0 + 2.5, 0], mul(c, 0.7), c);
+      F.q([um, y0, 0.07], [u1, y0, 0], [u1, y0 + 2.5, 0], [um, y0 + 2.5, 0.07], mul(c, 0.5), mul(c, 0.8));
+    }
+    F.bx(s < 0 ? -7.85 : 7.45, s < 0 ? -7.45 : 7.85, gy - 1, gy + 2.7, -0.2, 0.2, W);
+    wallOf(F, ctx, s * 5.2, 0, s * 15, 0);
+  }
   // watchman's hut just inside
-  { const f = F.at(-6.6, ground(F, ctx, -6.6, -4), -4); const w = [0.5, 0.42, 0.26]; f.bx(-1, 1, -0.6, 0.95, -1, 1, w); f.bx(-1, 1, 2.05, 2.5, -1, 1, w, 'b'); for (const [u, z] of [[-0.94, 0.94], [0.94, 0.94], [-0.94, -0.94], [0.94, -0.94]]) f.bx(u - 0.06, u + 0.06, 0.95, 2.05, z - 0.06, z + 0.06, w, 'bt'); f.bx(-0.9, 0.9, 0.95, 2.05, -0.9, 0.9, lit(1.25, 0.86, 0.42), 'bt'); f.bx(-1.25, 1.25, 2.5, 2.62, -1.25, 1.25, TILE, ''); f.bx(-0.5, 0.5, 2.44, 2.49, 1.02, 1.1, COOL, ''); block(f, ctx, -1.05, 1.05, -1.05, 1.05); }
-  for (const s of [-1, 1]) { F.bx(s * 4.25 - 0.14, s * 4.25 + 0.14, V + 0.06, V + 0.2, 0.7, 0.9, BLACK, ''); F.q([s * 4.25 - 0.11, V + 0.205, 0.88], [s * 4.25 + 0.11, V + 0.205, 0.88], [s * 4.25 + 0.11, V + 0.205, 0.72], [s * 4.25 - 0.11, V + 0.205, 0.72], lit(12, 11, 9)); } glowAt(F, ctx, 0, V + 1.5, 6, [44, 37, 27], 17); glowAt(F, ctx, 0, V + 1, -4.5, [38, 30, 19], 13);
+  {
+    const f = F.at(-6.6, ground(F, ctx, -6.6, -4), -4);
+    const w = [0.5, 0.42, 0.26];
+    f.bx(-1, 1, -0.6, 0.95, -1, 1, w);
+    f.bx(-1, 1, 2.05, 2.5, -1, 1, w, 'b');
+    for (const [u, z] of [
+      [-0.94, 0.94],
+      [0.94, 0.94],
+      [-0.94, -0.94],
+      [0.94, -0.94],
+    ])
+      f.bx(u - 0.06, u + 0.06, 0.95, 2.05, z - 0.06, z + 0.06, w, 'bt');
+    f.bx(-0.9, 0.9, 0.95, 2.05, -0.9, 0.9, lit(1.25, 0.86, 0.42), 'bt');
+    f.bx(-1.25, 1.25, 2.5, 2.62, -1.25, 1.25, TILE, '');
+    f.bx(-0.5, 0.5, 2.44, 2.49, 1.02, 1.1, COOL, '');
+    block(f, ctx, -1.05, 1.05, -1.05, 1.05);
+  }
+  for (const s of [-1, 1]) {
+    F.bx(s * 4.25 - 0.14, s * 4.25 + 0.14, V + 0.06, V + 0.2, 0.7, 0.9, BLACK, '');
+    F.q(
+      [s * 4.25 - 0.11, V + 0.205, 0.88],
+      [s * 4.25 + 0.11, V + 0.205, 0.88],
+      [s * 4.25 + 0.11, V + 0.205, 0.72],
+      [s * 4.25 - 0.11, V + 0.205, 0.72],
+      lit(12, 11, 9),
+    );
+  }
+  glowAt(F, ctx, 0, V + 1.5, 6, [44, 37, 27], 17);
+  glowAt(F, ctx, 0, V + 1, -4.5, [38, 30, 19], 13);
 }
-
 
 // ===== Bal Gandharva Rangmandir: olive box on dark columns, musicians' mural to the garden, jaali and drive-through porch at the entrance end =====
 function balgandharva(g, l, ctx) {
-  const P = l.p, n = P.length / 2; let best = null; for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = P[i * 2], az = P[i * 2 + 1], bx = P[j * 2], bz = P[j * 2 + 1], L = Math.hypot(bx - ax, bz - az), m = [(ax + bx) / 2, (az + bz) / 2], h = Math.atan2(m[1] - l.z, m[0] - l.x); if (!best || L * 1 - m[1] * 0.4 > best.s) best = { s: L - m[1] * 0.4, L, m, d: Math.hypot(m[0] - l.x, m[1] - l.z), h }; }
-  const HW = best.L / 2, D = best.d * 2, F = new Fr(g, best.m[0], ctx.y(...best.m) + 0.15, best.m[1], best.h, ctx.rnd), OL = [0.3, 0.235, 0.05], V0 = 3.3, V1 = 9.6, TR = [0.5, 0.42, 0.14], GRAN = [0.028, 0.028, 0.032], glowWin = lit(0.85, 0.5, 0.2);
+  const P = l.p,
+    n = P.length / 2;
+  let best = null;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n,
+      ax = P[i * 2],
+      az = P[i * 2 + 1],
+      bx = P[j * 2],
+      bz = P[j * 2 + 1],
+      L = Math.hypot(bx - ax, bz - az),
+      m = [(ax + bx) / 2, (az + bz) / 2],
+      h = Math.atan2(m[1] - l.z, m[0] - l.x);
+    if (!best || L * 1 - m[1] * 0.4 > best.s)
+      best = { s: L - m[1] * 0.4, L, m, d: Math.hypot(m[0] - l.x, m[1] - l.z), h };
+  }
+  const HW = best.L / 2,
+    D = best.d * 2,
+    F = new Fr(g, best.m[0], ctx.y(...best.m) + 0.15, best.m[1], best.h, ctx.rnd),
+    OL = [0.3, 0.235, 0.05],
+    V0 = 3.3,
+    V1 = 9.6,
+    TR = [0.5, 0.42, 0.14],
+    GRAN = [0.028, 0.028, 0.032],
+    glowWin = lit(0.85, 0.5, 0.2);
   // hexagonal pierced screen, lit from behind
-  const jaali = (f, u0, u1, v0, v1) => { f.f(u0, u1, v0, v1, 0.02, lit(1.5, 0.95, 0.42), lit(0.85, 0.5, 0.2)); const s = 0.62, h = 0.54, c = Math.round((u1 - u0) / s), r = Math.round((v1 - v0) / h), T = [0.5, 0.44, 0.24]; for (let j = 0; j <= r; j++) { const v = lerp(v0, v1, j / r); f.f(u0, u1, v - 0.055, v + 0.055, 0.06, T); if (j < r) for (let i = 0; i <= c; i++) { const u = lerp(u0, u1, (i + (j % 2) * 0.5) / c); if (u > u1) continue; f.f(Math.max(u0, u - 0.075), Math.min(u1, u + 0.075), v, v + h, 0.06, T); } } for (const [a, b, c2, d] of [[u0 - 0.1, u0 + 0.06, v0, v1], [u1 - 0.06, u1 + 0.1, v0, v1]]) f.bx(a, b, c2, d, 0, 0.14, T, 'kb'); };
-  const shell = (f, hw, op) => { f.wall(-hw, hw, V0, V1, { op, t: OL, course: 3.2, block: 40, vary: 0, joint: 0.94 }); f.bx(-hw - 0.1, hw + 0.1, V0 - 0.22, V0 + 0.02, -0.4, 0.12, mul(OL, 1.35), ''); f.bx(-hw - 0.1, hw + 0.1, V1, V1 + 0.32, -0.5, 0.16, mul(OL, 1.25), 'b'); };
+  const jaali = (f, u0, u1, v0, v1) => {
+    f.f(u0, u1, v0, v1, 0.02, lit(1.5, 0.95, 0.42), lit(0.85, 0.5, 0.2));
+    const s = 0.62,
+      h = 0.54,
+      c = Math.round((u1 - u0) / s),
+      r = Math.round((v1 - v0) / h),
+      T = [0.5, 0.44, 0.24];
+    for (let j = 0; j <= r; j++) {
+      const v = lerp(v0, v1, j / r);
+      f.f(u0, u1, v - 0.055, v + 0.055, 0.06, T);
+      if (j < r)
+        for (let i = 0; i <= c; i++) {
+          const u = lerp(u0, u1, (i + (j % 2) * 0.5) / c);
+          if (u > u1) continue;
+          f.f(Math.max(u0, u - 0.075), Math.min(u1, u + 0.075), v, v + h, 0.06, T);
+        }
+    }
+    for (const [a, b, c2, d] of [
+      [u0 - 0.1, u0 + 0.06, v0, v1],
+      [u1 - 0.06, u1 + 0.1, v0, v1],
+    ])
+      f.bx(a, b, c2, d, 0, 0.14, T, 'kb');
+  };
+  const shell = (f, hw, op) => {
+    f.wall(-hw, hw, V0, V1, { op, t: OL, course: 3.2, block: 40, vary: 0, joint: 0.94 });
+    f.bx(-hw - 0.1, hw + 0.1, V0 - 0.22, V0 + 0.02, -0.4, 0.12, mul(OL, 1.35), '');
+    f.bx(-hw - 0.1, hw + 0.1, V1, V1 + 0.32, -0.5, 0.16, mul(OL, 1.25), 'b');
+  };
   // --- garden side
-  const cl = { u: 0, s: 7.75, sp: 8.75, hw: HW - 1.6, k: 'f' }; shell(F, HW, [cl]); F.reveal(cl, 0.5, mul(OL, 0.8)); F.f(-HW + 1.6, HW - 1.6, 7.75, 8.75, -0.5, glowWin, lit(0.5, 0.3, 0.13)); for (let i = 0; i <= 6; i++) { const u = lerp(-HW + 1.6, HW - 1.6, i / 6); F.bx(u - 0.12, u + 0.12, 7.75, 8.75, -0.5, 0, mul(OL, 0.9), 'kbt'); }
-  { const BR = [0.55, 0.13, 0.05], BL = [0.03, 0.14, 0.42], W = [0.7, 0.62, 0.45], f = F.at(0, 5.55, 0.04), r = ctx.rnd; for (let i = 0; i < 15; i++) { const u = -13.5 + i * 1.92, k = 1 - Math.abs(u) / 19, h = 0.28 + k * 0.7 * (0.5 + r() * 0.7), v = (r() - 0.5) * 0.7; f.f(u - 1.15, u + 1.15, v - h, v + h, 0.002 * (i % 3), mul(BR, 0.8 + r() * 0.4)); } // brick relief with instruments
-    const veena = (u) => { f.lathe(u, 0.05, [[0, -1.15], [0.42, -0.95], [0.5, -0.7], [0.3, -0.35], [0.08, -0.2], [0.08, 1.5], [0.16, 1.55], [0.1, 1.75]], 7, BL); }, tabla = (u, s) => f.lathe(u, 0.08, [[0.22 * s, -0.55], [0.4 * s, -0.25], [0.36 * s, 0.12 * s], [0.3 * s, 0.14 * s], [0, 0.15 * s]], 8, [BL, W, W, BLACK]), mask = (u, v, s, c) => { f.poly(range(12, (i) => { const a = (i / 12) * 2 * PI; return [u + Math.sin(a) * 0.42 * s, v + Math.cos(a) * 0.55 * s - (Math.cos(a) < -0.5 ? 0.12 * s : 0)]; }), 0.1, c); for (const e of [-1, 1]) f.poly([[u + e * 0.08 * s, v + 0.1 * s], [u + e * 0.28 * s, v + 0.06 * s], [u + e * 0.28 * s, v + 0.18 * s], [u + e * 0.08 * s, v + 0.2 * s]], 0.115, BLACK); f.poly([[u - 0.2 * s, v - 0.2 * s], [u, v - 0.34 * s], [u + 0.2 * s, v - 0.2 * s], [u, v - 0.26 * s]], 0.115, BLACK); };
-    veena(-8.6); veena(-6.4); tabla(-7.5, 1.3); tabla(4.4, 1.5); tabla(5.8, 1.15); mask(-4.4, -0.1, 1.5, W); mask(8.4, -0.1, 1.3, BL); f.bx(6.9, 10.6, 0.55, 0.95, 0, 0.12, BL, 'k'); f.bx(-11.5, -9.4, 0.3, 0.75, 0, 0.12, BL, 'k');
-    const sun = [0.72, 0.33, 0.05]; for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * PI, c = Math.cos, s = Math.sin; f.tri([c(a - 0.09) * 0.55, s(a - 0.09) * 0.55, 0.07], [c(a + 0.09) * 0.55, s(a + 0.09) * 0.55, 0.07], [c(a) * 1.3, s(a) * 1.05, 0.07], sun); } // dancer in front of the sun
-    f.ball(0, 0.5, 0.12, 0.17, GOLD, 6); f.tube([[0, 0.35, 0.12, 0.1], [0, -0.05, 0.14, 0.15], [0.05, -0.3, 0.14, 0.2]], 6, GOLD); f.tube([[0.05, -0.3, 0.14, 0.13], [0.42, -0.5, 0.16, 0.1], [0.16, -0.95, 0.14, 0.06]], 5, GOLD); f.tube([[0, -0.3, 0.12, 0.13], [-0.4, -0.45, 0.12, 0.1], [-0.42, -0.95, 0.12, 0.06]], 5, GOLD); f.tube([[0, 0.25, 0.12, 0.06], [-0.4, 0.3, 0.14, 0.055], [-0.5, 0.75, 0.12, 0.04]], 5, GOLD); f.tube([[0, 0.25, 0.12, 0.06], [0.42, 0.12, 0.16, 0.055], [0.62, 0.45, 0.16, 0.04]], 5, GOLD); }
+  const cl = { u: 0, s: 7.75, sp: 8.75, hw: HW - 1.6, k: 'f' };
+  shell(F, HW, [cl]);
+  F.reveal(cl, 0.5, mul(OL, 0.8));
+  F.f(-HW + 1.6, HW - 1.6, 7.75, 8.75, -0.5, glowWin, lit(0.5, 0.3, 0.13));
+  for (let i = 0; i <= 6; i++) {
+    const u = lerp(-HW + 1.6, HW - 1.6, i / 6);
+    F.bx(u - 0.12, u + 0.12, 7.75, 8.75, -0.5, 0, mul(OL, 0.9), 'kbt');
+  }
+  {
+    const BR = [0.55, 0.13, 0.05],
+      BL = [0.03, 0.14, 0.42],
+      W = [0.7, 0.62, 0.45],
+      f = F.at(0, 5.55, 0.04),
+      r = ctx.rnd;
+    for (let i = 0; i < 15; i++) {
+      const u = -13.5 + i * 1.92,
+        k = 1 - Math.abs(u) / 19,
+        h = 0.28 + k * 0.7 * (0.5 + r() * 0.7),
+        v = (r() - 0.5) * 0.7;
+      f.f(u - 1.15, u + 1.15, v - h, v + h, 0.002 * (i % 3), mul(BR, 0.8 + r() * 0.4));
+    } // brick relief with instruments
+    const veena = (u) => {
+        f.lathe(
+          u,
+          0.05,
+          [
+            [0, -1.15],
+            [0.42, -0.95],
+            [0.5, -0.7],
+            [0.3, -0.35],
+            [0.08, -0.2],
+            [0.08, 1.5],
+            [0.16, 1.55],
+            [0.1, 1.75],
+          ],
+          7,
+          BL,
+        );
+      },
+      tabla = (u, s) =>
+        f.lathe(
+          u,
+          0.08,
+          [
+            [0.22 * s, -0.55],
+            [0.4 * s, -0.25],
+            [0.36 * s, 0.12 * s],
+            [0.3 * s, 0.14 * s],
+            [0, 0.15 * s],
+          ],
+          8,
+          [BL, W, W, BLACK],
+        ),
+      mask = (u, v, s, c) => {
+        f.poly(
+          range(12, (i) => {
+            const a = (i / 12) * 2 * PI;
+            return [u + Math.sin(a) * 0.42 * s, v + Math.cos(a) * 0.55 * s - (Math.cos(a) < -0.5 ? 0.12 * s : 0)];
+          }),
+          0.1,
+          c,
+        );
+        for (const e of [-1, 1])
+          f.poly(
+            [
+              [u + e * 0.08 * s, v + 0.1 * s],
+              [u + e * 0.28 * s, v + 0.06 * s],
+              [u + e * 0.28 * s, v + 0.18 * s],
+              [u + e * 0.08 * s, v + 0.2 * s],
+            ],
+            0.115,
+            BLACK,
+          );
+        f.poly(
+          [
+            [u - 0.2 * s, v - 0.2 * s],
+            [u, v - 0.34 * s],
+            [u + 0.2 * s, v - 0.2 * s],
+            [u, v - 0.26 * s],
+          ],
+          0.115,
+          BLACK,
+        );
+      };
+    veena(-8.6);
+    veena(-6.4);
+    tabla(-7.5, 1.3);
+    tabla(4.4, 1.5);
+    tabla(5.8, 1.15);
+    mask(-4.4, -0.1, 1.5, W);
+    mask(8.4, -0.1, 1.3, BL);
+    f.bx(6.9, 10.6, 0.55, 0.95, 0, 0.12, BL, 'k');
+    f.bx(-11.5, -9.4, 0.3, 0.75, 0, 0.12, BL, 'k');
+    const sun = [0.72, 0.33, 0.05];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 2 * PI,
+        c = Math.cos,
+        s = Math.sin;
+      f.tri(
+        [c(a - 0.09) * 0.55, s(a - 0.09) * 0.55, 0.07],
+        [c(a + 0.09) * 0.55, s(a + 0.09) * 0.55, 0.07],
+        [c(a) * 1.3, s(a) * 1.05, 0.07],
+        sun,
+      );
+    } // dancer in front of the sun
+    f.ball(0, 0.5, 0.12, 0.17, GOLD, 6);
+    f.tube(
+      [
+        [0, 0.35, 0.12, 0.1],
+        [0, -0.05, 0.14, 0.15],
+        [0.05, -0.3, 0.14, 0.2],
+      ],
+      6,
+      GOLD,
+    );
+    f.tube(
+      [
+        [0.05, -0.3, 0.14, 0.13],
+        [0.42, -0.5, 0.16, 0.1],
+        [0.16, -0.95, 0.14, 0.06],
+      ],
+      5,
+      GOLD,
+    );
+    f.tube(
+      [
+        [0, -0.3, 0.12, 0.13],
+        [-0.4, -0.45, 0.12, 0.1],
+        [-0.42, -0.95, 0.12, 0.06],
+      ],
+      5,
+      GOLD,
+    );
+    f.tube(
+      [
+        [0, 0.25, 0.12, 0.06],
+        [-0.4, 0.3, 0.14, 0.055],
+        [-0.5, 0.75, 0.12, 0.04],
+      ],
+      5,
+      GOLD,
+    );
+    f.tube(
+      [
+        [0, 0.25, 0.12, 0.06],
+        [0.42, 0.12, 0.16, 0.055],
+        [0.62, 0.45, 0.16, 0.04],
+      ],
+      5,
+      GOLD,
+    );
+  }
   F.txt('bal', HW - 4.6, 8.95, 0.05, 0.62, BLACK); // rooftop letters on their steel frame
-  { const v = V1 + 0.7, NEON = lit(2.5, 1.7, 0.8), w = F.txt('bal', 0, v + 1.35, -0.6, 2.5, NEON), k = w / 2 + 0.3; F.txt('pmc', 0, v + 0.1, -0.6, 1.25, lit(1.7, 1.2, 0.6)); for (const h of [v + 0.02, v + 1.22, v + 2.9]) F.bx(-k, k, h - 0.03, h + 0.03, -0.72, -0.66, STEEL, 'kb'); for (let i = 0; i <= 6; i++) { const u = lerp(-k, k, i / 6); F.bx(u - 0.03, u + 0.03, V1, v + 3.4, -0.75, -0.69, STEEL, 'b'); F.bar([u, V1 + 0.3], [u + 0.02, v + 2.6], 0.03, -1.7, -1.66, STEEL, false); } }
+  {
+    const v = V1 + 0.7,
+      NEON = lit(2.5, 1.7, 0.8),
+      w = F.txt('bal', 0, v + 1.35, -0.6, 2.5, NEON),
+      k = w / 2 + 0.3;
+    F.txt('pmc', 0, v + 0.1, -0.6, 1.25, lit(1.7, 1.2, 0.6));
+    for (const h of [v + 0.02, v + 1.22, v + 2.9]) F.bx(-k, k, h - 0.03, h + 0.03, -0.72, -0.66, STEEL, 'kb');
+    for (let i = 0; i <= 6; i++) {
+      const u = lerp(-k, k, i / 6);
+      F.bx(u - 0.03, u + 0.03, V1, v + 3.4, -0.75, -0.69, STEEL, 'b');
+      F.bar([u, V1 + 0.3], [u + 0.02, v + 2.6], 0.03, -1.7, -1.66, STEEL, false);
+    }
+  }
   // --- open ground floor: dark granite columns, lit foyer with play posters
-  const foyer = (f, hw, step) => { const m = Math.round((hw * 2) / step); for (let i = 0; i <= m; i++) { const u = lerp(-hw + 0.5, hw - 0.5, i / m); f.bx(u - 0.3, u + 0.3, -1.6, V0, -0.85, -0.2, GRAN, 'bt'); } f.f(-hw + 0.3, hw - 0.3, 0, V0 - 0.2, -4, lit(0.42, 0.25, 0.1), lit(0.75, 0.48, 0.22)); for (let i = 0; i < m * 2; i++) { const u = lerp(-hw + 1, hw - 1, (i + 0.5) / (m * 2)); if (i % 3 === 1) { f.f(u - 0.75, u + 0.75, 0.8, 2.6, -3.94, [[0.6, 0.08, 0.05], [0.75, 0.5, 0.08], [0.08, 0.2, 0.5]][i % 9 % 3 ? 1 : i % 2 ? 0 : 2]); f.f(u - 0.6, u + 0.6, 1.9, 2.4, -3.92, WHITE); f.f(u - 0.5, u + 0.5, 1.1, 1.65, -3.92, [0.8, 0.6, 0.3]); } else f.f(u - 0.06, u + 0.06, 0, V0 - 0.2, -3.95, GRAN); if (i % 2) f.bx(u - 0.6, u + 0.6, V0 - 0.3, V0 - 0.24, -2.1, -2, COOL, ''); } };
-  foyer(F, HW, 4.2); F.q([-HW, V0 - 0.2, -D], [HW, V0 - 0.2, -D], [HW, V0 - 0.2, 0], [-HW, V0 - 0.2, 0], [0.4, 0.36, 0.28]); F.q([-HW, 0.01, 0], [HW, 0.01, 0], [HW, 0.01, -D], [-HW, 0.01, -D], [0.16, 0.12, 0.1]); F.bx(-HW, HW, -2.6, 0.02, -D + 0.05, 0.05, [0.2, 0.18, 0.15], 'bt');
+  const foyer = (f, hw, step) => {
+    const m = Math.round((hw * 2) / step);
+    for (let i = 0; i <= m; i++) {
+      const u = lerp(-hw + 0.5, hw - 0.5, i / m);
+      f.bx(u - 0.3, u + 0.3, -1.6, V0, -0.85, -0.2, GRAN, 'bt');
+    }
+    f.f(-hw + 0.3, hw - 0.3, 0, V0 - 0.2, -4, lit(0.42, 0.25, 0.1), lit(0.75, 0.48, 0.22));
+    for (let i = 0; i < m * 2; i++) {
+      const u = lerp(-hw + 1, hw - 1, (i + 0.5) / (m * 2));
+      if (i % 3 === 1) {
+        f.f(
+          u - 0.75,
+          u + 0.75,
+          0.8,
+          2.6,
+          -3.94,
+          [
+            [0.6, 0.08, 0.05],
+            [0.75, 0.5, 0.08],
+            [0.08, 0.2, 0.5],
+          ][(i % 9) % 3 ? 1 : i % 2 ? 0 : 2],
+        );
+        f.f(u - 0.6, u + 0.6, 1.9, 2.4, -3.92, WHITE);
+        f.f(u - 0.5, u + 0.5, 1.1, 1.65, -3.92, [0.8, 0.6, 0.3]);
+      } else f.f(u - 0.06, u + 0.06, 0, V0 - 0.2, -3.95, GRAN);
+      if (i % 2) f.bx(u - 0.6, u + 0.6, V0 - 0.3, V0 - 0.24, -2.1, -2, COOL, '');
+    }
+  };
+  foyer(F, HW, 4.2);
+  F.q([-HW, V0 - 0.2, -D], [HW, V0 - 0.2, -D], [HW, V0 - 0.2, 0], [-HW, V0 - 0.2, 0], [0.4, 0.36, 0.28]);
+  F.q([-HW, 0.01, 0], [HW, 0.01, 0], [HW, 0.01, -D], [-HW, 0.01, -D], [0.16, 0.12, 0.1]);
+  F.bx(-HW, HW, -2.6, 0.02, -D + 0.05, 0.05, [0.2, 0.18, 0.15], 'bt');
   // --- entrance end, towards the bridge chowk
-  const end = (s) => F.at(s * HW, 0, -D / 2, s > 0 ? -PI / 2 : PI / 2), A = end(eastSide(F, HW)), hw = D / 2; shell(A, hw, []); foyer(A, hw, 3.6); jaali(A, -hw + 2.2, -hw + 5, 3.95, 9.1); jaali(A, hw - 7.4, hw - 0.8, 3.95, 9.1); const cx = (-hw + 5 + hw - 7.4) / 2; A.txt('bal', cx, 5.0, 0.06, 1.62, lit(1.9, 1.3, 0.6), { fit: 9.6 }); A.txt('pmc', cx, 6.55, 0.06, 0.95, lit(1.8, 1.25, 0.6)); for (const [u, v, t] of [[cx - 5, 7.2, -0.3], [cx + 5, 4.6, 0.3]]) { const f = A.at(u, v, 0.08); f.poly(range(10, (i) => { const a = (i / 10) * 2 * PI; return [Math.sin(a + t) * 0.36, Math.cos(a) * 0.46]; }), 0, WHITE); for (const q of [-0.13, 0.13]) f.f(q - 0.07, q + 0.07, 0.03, 0.13, 0.02, BLACK); f.f(-0.14, 0.14, -0.2, -0.13, 0.02, BLACK); }
-  A.bx(-hw, hw, V0 - 0.3, V0 - 0.02, 0, 3.2, mul(OL, 1.1), ''); for (const u of [-hw + 0.5, 0, hw - 0.5]) A.bx(u - 0.25, u + 0.25, -1.6, V0 - 0.3, 2.5, 3, GRAN, 'bt'); for (let i = 0; i < 4; i++) A.bx(lerp(-hw, hw, (i + 0.5) / 4) - 0.6, lerp(-hw, hw, (i + 0.5) / 4) + 0.6, V0 - 0.36, V0 - 0.3, 1.5, 1.6, COOL, '');
-  const B = end(-eastSide(F, HW)); shell(B, hw, []); foyer(B, hw, 5); F.at(0, 0, -D, PI).wall(-HW, HW, -3, V1, { t: mul(OL, 0.9), course: 3.2, block: 40, vary: 0, joint: 0.9 }); F.q([-HW, V1 + 0.1, 0], [HW, V1 + 0.1, 0], [HW, V1 + 0.1, -D], [-HW, V1 + 0.1, -D], [0.16, 0.15, 0.14]); F.bx(-HW * 0.45, HW * 0.45, V1, V1 + 4.2, -D + 2, -D + 11, mul(OL, 0.8)); // fly tower over the stage
+  const end = (s) => F.at(s * HW, 0, -D / 2, s > 0 ? -PI / 2 : PI / 2),
+    A = end(eastSide(F, HW)),
+    hw = D / 2;
+  shell(A, hw, []);
+  foyer(A, hw, 3.6);
+  jaali(A, -hw + 2.2, -hw + 5, 3.95, 9.1);
+  jaali(A, hw - 7.4, hw - 0.8, 3.95, 9.1);
+  const cx = (-hw + 5 + hw - 7.4) / 2;
+  A.txt('bal', cx, 5.0, 0.06, 1.62, lit(1.9, 1.3, 0.6), { fit: 9.6 });
+  A.txt('pmc', cx, 6.55, 0.06, 0.95, lit(1.8, 1.25, 0.6));
+  for (const [u, v, t] of [
+    [cx - 5, 7.2, -0.3],
+    [cx + 5, 4.6, 0.3],
+  ]) {
+    const f = A.at(u, v, 0.08);
+    f.poly(
+      range(10, (i) => {
+        const a = (i / 10) * 2 * PI;
+        return [Math.sin(a + t) * 0.36, Math.cos(a) * 0.46];
+      }),
+      0,
+      WHITE,
+    );
+    for (const q of [-0.13, 0.13]) f.f(q - 0.07, q + 0.07, 0.03, 0.13, 0.02, BLACK);
+    f.f(-0.14, 0.14, -0.2, -0.13, 0.02, BLACK);
+  }
+  A.bx(-hw, hw, V0 - 0.3, V0 - 0.02, 0, 3.2, mul(OL, 1.1), '');
+  for (const u of [-hw + 0.5, 0, hw - 0.5]) A.bx(u - 0.25, u + 0.25, -1.6, V0 - 0.3, 2.5, 3, GRAN, 'bt');
+  for (let i = 0; i < 4; i++)
+    A.bx(
+      lerp(-hw, hw, (i + 0.5) / 4) - 0.6,
+      lerp(-hw, hw, (i + 0.5) / 4) + 0.6,
+      V0 - 0.36,
+      V0 - 0.3,
+      1.5,
+      1.6,
+      COOL,
+      '',
+    );
+  const B = end(-eastSide(F, HW));
+  shell(B, hw, []);
+  foyer(B, hw, 5);
+  F.at(0, 0, -D, PI).wall(-HW, HW, -3, V1, { t: mul(OL, 0.9), course: 3.2, block: 40, vary: 0, joint: 0.9 });
+  F.q([-HW, V1 + 0.1, 0], [HW, V1 + 0.1, 0], [HW, V1 + 0.1, -D], [-HW, V1 + 0.1, -D], [0.16, 0.15, 0.14]);
+  F.bx(-HW * 0.45, HW * 0.45, V1, V1 + 4.2, -D + 2, -D + 11, mul(OL, 0.8)); // fly tower over the stage
   // --- garden: blue mosaic fountain, white wall, cast-iron lamps
-  const base = (u, w) => ground(F, ctx, u, w); { const bl = [0.03, 0.3, 0.6], gy = base(0, 7) + 0.05, c = range(13, (i) => { const a = PI * (0.88 - (0.76 * i) / 12); return [Math.cos(a) * 9, 3.5 + Math.sin(a) * 4.6]; }); for (let i = 0; i < 12; i++) { const [a, b] = [c[i], c[i + 1]], o = (p, k) => [p[0] * k, 3.5 + (p[1] - 3.5) * k]; for (const [k0, k1] of [[1, 1.05], [0.72, 0.77]]) { const [p, q, r2, s] = [o(a, k1), o(b, k1), o(b, k0), o(a, k0)]; F.q([p[0], gy + 0.4, p[1]], [q[0], gy + 0.4, q[1]], [r2[0], gy + 0.4, r2[1]], [s[0], gy + 0.4, s[1]], bl, bl, [0, 1, 0]); F.q([p[0], gy - 0.4, p[1]], [q[0], gy - 0.4, q[1]], [q[0], gy + 0.4, q[1]], [p[0], gy + 0.4, p[1]], mul(bl, 0.8)); } const [p, q, r2, s] = [o(a, 1), o(b, 1), o(b, 0.77), o(a, 0.77)]; F.q([p[0], gy + 0.22, p[1]], [q[0], gy + 0.22, q[1]], [r2[0], gy + 0.22, r2[1]], [s[0], gy + 0.22, s[1]], lit(0.15, 0.75, 1.15), lit(0.1, 0.4, 0.8), [0, 1, 0]); if (i % 2) F.tube([[lerp(p[0], s[0], 0.5), gy + 0.2, lerp(p[1], s[1], 0.5), 0.03], [lerp(p[0], s[0], 0.5), gy + 1.5, lerp(p[1], s[1], 0.5), 0.08]], 4, lit(0.6, 0.9, 1.1)); } }
-  for (const u of [-15, -5, 5, 15]) { const w = 5.2, gy = base(u, w); F.lathe(u, w, [[0.16, gy], [0.09, gy + 0.5], [0.05, gy + 0.6], [0.05, gy + 3], [0.12, gy + 3.05]], 6, BLACK); F.lathe(u, w, [[0.1, gy + 3.05], [0.2, gy + 3.45]], 6, lit(6, 4.6, 2.6)); F.lathe(u, w, [[0.24, gy + 3.45], [0.05, gy + 3.65], [0, gy + 3.8]], 6, BLACK); }
-  for (const u of [-13, 0, 13]) glowAt(F, ctx, u, 1.2, 5.5, [120, 88, 48], 15); glowAt(A, ctx, 0, 1.4, 6, [120, 86, 46], 17);
-  wallOf(F, ctx, -HW, 0, HW, 0); wallOf(F, ctx, HW, 0, HW, -D); wallOf(F, ctx, HW, -D, -HW, -D); wallOf(F, ctx, -HW, -D, -HW, 0);
+  const base = (u, w) => ground(F, ctx, u, w);
+  {
+    const bl = [0.03, 0.3, 0.6],
+      gy = base(0, 7) + 0.05,
+      c = range(13, (i) => {
+        const a = PI * (0.88 - (0.76 * i) / 12);
+        return [Math.cos(a) * 9, 3.5 + Math.sin(a) * 4.6];
+      });
+    for (let i = 0; i < 12; i++) {
+      const [a, b] = [c[i], c[i + 1]],
+        o = (p, k) => [p[0] * k, 3.5 + (p[1] - 3.5) * k];
+      for (const [k0, k1] of [
+        [1, 1.05],
+        [0.72, 0.77],
+      ]) {
+        const [p, q, r2, s] = [o(a, k1), o(b, k1), o(b, k0), o(a, k0)];
+        F.q(
+          [p[0], gy + 0.4, p[1]],
+          [q[0], gy + 0.4, q[1]],
+          [r2[0], gy + 0.4, r2[1]],
+          [s[0], gy + 0.4, s[1]],
+          bl,
+          bl,
+          [0, 1, 0],
+        );
+        F.q(
+          [p[0], gy - 0.4, p[1]],
+          [q[0], gy - 0.4, q[1]],
+          [q[0], gy + 0.4, q[1]],
+          [p[0], gy + 0.4, p[1]],
+          mul(bl, 0.8),
+        );
+      }
+      const [p, q, r2, s] = [o(a, 1), o(b, 1), o(b, 0.77), o(a, 0.77)];
+      F.q(
+        [p[0], gy + 0.22, p[1]],
+        [q[0], gy + 0.22, q[1]],
+        [r2[0], gy + 0.22, r2[1]],
+        [s[0], gy + 0.22, s[1]],
+        lit(0.15, 0.75, 1.15),
+        lit(0.1, 0.4, 0.8),
+        [0, 1, 0],
+      );
+      if (i % 2)
+        F.tube(
+          [
+            [lerp(p[0], s[0], 0.5), gy + 0.2, lerp(p[1], s[1], 0.5), 0.03],
+            [lerp(p[0], s[0], 0.5), gy + 1.5, lerp(p[1], s[1], 0.5), 0.08],
+          ],
+          4,
+          lit(0.6, 0.9, 1.1),
+        );
+    }
+  }
+  for (const u of [-15, -5, 5, 15]) {
+    const w = 5.2,
+      gy = base(u, w);
+    F.lathe(
+      u,
+      w,
+      [
+        [0.16, gy],
+        [0.09, gy + 0.5],
+        [0.05, gy + 0.6],
+        [0.05, gy + 3],
+        [0.12, gy + 3.05],
+      ],
+      6,
+      BLACK,
+    );
+    F.lathe(
+      u,
+      w,
+      [
+        [0.1, gy + 3.05],
+        [0.2, gy + 3.45],
+      ],
+      6,
+      lit(6, 4.6, 2.6),
+    );
+    F.lathe(
+      u,
+      w,
+      [
+        [0.24, gy + 3.45],
+        [0.05, gy + 3.65],
+        [0, gy + 3.8],
+      ],
+      6,
+      BLACK,
+    );
+  }
+  for (const u of [-13, 0, 13]) glowAt(F, ctx, u, 1.2, 5.5, [120, 88, 48], 15);
+  glowAt(A, ctx, 0, 1.4, 6, [120, 86, 46], 17);
+  wallOf(F, ctx, -HW, 0, HW, 0);
+  wallOf(F, ctx, HW, 0, HW, -D);
+  wallOf(F, ctx, HW, -D, -HW, -D);
+  wallOf(F, ctx, -HW, -D, -HW, 0);
 }
 const eastSide = (F, HW) => (F.P(HW, 0, 0)[0] > F.P(-HW, 0, 0)[0] ? 1 : -1);
 
 // ===== Chhatrapati Sambhaji Maharaj, Deccan: standing bronze with talwar, one foot on a rock, black granite plinth =====
 function statue(g, l, ctx) {
-  const F = frame(g, l, ctx), GR = [0.018, 0.019, 0.023], EDGE = [0.05, 0.052, 0.06], gold = [0.6, 0.4, 0.11], TP = 3.9;
-  const taper = (hu0, hw0, v0, hu1, hw1, v1, t, z = 0) => { for (const [a, b] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]]) { const n = 4; for (let i = 0; i < n; i++) { const k0 = i / n, k1 = (i + 1) / n, e = (c, k) => [c[0] * lerp(hu0, hu1, k), lerp(v0, v1, k), z + c[1] * lerp(hw0, hw1, k)]; F.q(e(a, k0), e(b, k0), e(b, k1), e(a, k1), mul(t, 1.9), mul(t, 1)); } } F.q([-hu1, v1, z + hw1], [hu1, v1, z + hw1], [hu1, v1, z - hw1], [-hu1, v1, z - hw1], mul(t, 1.6)); };
-  F.bx(-3.2, 3.2, -1, 0.2, -3.6, 3.6, [0.2, 0.19, 0.18]); F.bx(-2.7, 2.7, 0.2, 0.42, -3.1, 3.1, [0.26, 0.24, 0.22]); F.bx(-2.25, 2.25, 0.42, 0.64, -2.65, 2.65, EDGE); taper(1.75, 2.1, 0.64, 1.3, 1.7, TP, GR); F.bx(-1.36, 1.36, TP, TP + 0.12, -1.76, 1.76, EDGE);
-  F.bx(-1.55, 1.55, 2.55, 3.55, 1.2, 2.35, GR, ''); F.bx(-1.58, 1.58, 3.55, 3.6, 1.2, 2.38, EDGE); F.txt('chh', 0, 3.1, 2.37, 0.5, gold); F.txt('samb', 0, 2.68, 2.37, 0.46, gold, { fit: 2.8 }); // name block
-  F.f(-0.75, 0.75, 0.95, 2.2, 1.99, mul(GR, 2.6)); for (let i = 0; i < 6; i++) F.f(-0.58, 0.58 - (i % 3) * 0.12, 1.98 - i * 0.16, 2.02 - i * 0.16, 2.02, mul(gold, 0.6)); // inscription
-  for (const s of [-1, 1]) { const f = F.at(s * 1.53, 2.15, -0.2, s > 0 ? -PI / 2 : PI / 2), c = (r) => range(16, (i) => [Math.cos((i / 16) * 2 * PI) * r, Math.sin((i / 16) * 2 * PI) * r * 1.1]); f.poly(c(0.58), 0.1, BRONZE); f.poly(c(0.5), 0.13, mul(BRONZE, 0.55)); f.poly([[-0.2, -0.3], [0.1, -0.34], [0.24, -0.1], [0.28, 0.08], [0.2, 0.3], [0.05, 0.4], [-0.16, 0.34], [-0.26, 0.1], [-0.2, -0.08]], 0.16, mul(BRONZE, 1.5)); }
-  const M = statueMesh(), S = F.at(0, TP + 0.1, 0), n0 = g.n; for (let i = 0; i < M.p.length; i += 3) { const c = M.p[i + 2], v = M.p[i + 1], N = [M.n[i], M.n[i + 1], M.n[i + 2]], y = M.p[i + 1]; g.v(S.P(M.p[i], v, c), [S.U[0] * N[0] + S.N[0] * N[2], N[1], S.U[1] * N[0] + S.N[1] * N[2]], [0, 0], { tone: y < 0.42 && c > 0.12 && M.p[i] > 0 && M.r[i / 3] ? [0.2, 0.085, 0.045] : mul(BRONZE, 1 + 0.35 * Math.max(0, N[1])) }); } for (const i of M.i) g.idx.push(n0 + i);
+  const F = frame(g, l, ctx),
+    GR = [0.018, 0.019, 0.023],
+    EDGE = [0.05, 0.052, 0.06],
+    gold = [0.6, 0.4, 0.11],
+    TP = 3.9;
+  const taper = (hu0, hw0, v0, hu1, hw1, v1, t, z = 0) => {
+    for (const [a, b] of [
+      [
+        [-1, 1],
+        [1, 1],
+      ],
+      [
+        [1, 1],
+        [1, -1],
+      ],
+      [
+        [1, -1],
+        [-1, -1],
+      ],
+      [
+        [-1, -1],
+        [-1, 1],
+      ],
+    ]) {
+      const n = 4;
+      for (let i = 0; i < n; i++) {
+        const k0 = i / n,
+          k1 = (i + 1) / n,
+          e = (c, k) => [c[0] * lerp(hu0, hu1, k), lerp(v0, v1, k), z + c[1] * lerp(hw0, hw1, k)];
+        F.q(e(a, k0), e(b, k0), e(b, k1), e(a, k1), mul(t, 1.9), mul(t, 1));
+      }
+    }
+    F.q([-hu1, v1, z + hw1], [hu1, v1, z + hw1], [hu1, v1, z - hw1], [-hu1, v1, z - hw1], mul(t, 1.6));
+  };
+  F.bx(-3.2, 3.2, -1, 0.2, -3.6, 3.6, [0.2, 0.19, 0.18]);
+  F.bx(-2.7, 2.7, 0.2, 0.42, -3.1, 3.1, [0.26, 0.24, 0.22]);
+  F.bx(-2.25, 2.25, 0.42, 0.64, -2.65, 2.65, EDGE);
+  taper(1.75, 2.1, 0.64, 1.3, 1.7, TP, GR);
+  F.bx(-1.36, 1.36, TP, TP + 0.12, -1.76, 1.76, EDGE);
+  F.bx(-1.55, 1.55, 2.55, 3.55, 1.2, 2.35, GR, '');
+  F.bx(-1.58, 1.58, 3.55, 3.6, 1.2, 2.38, EDGE);
+  F.txt('chh', 0, 3.1, 2.37, 0.5, gold);
+  F.txt('samb', 0, 2.68, 2.37, 0.46, gold, { fit: 2.8 }); // name block
+  F.f(-0.75, 0.75, 0.95, 2.2, 1.99, mul(GR, 2.6));
+  for (let i = 0; i < 6; i++) F.f(-0.58, 0.58 - (i % 3) * 0.12, 1.98 - i * 0.16, 2.02 - i * 0.16, 2.02, mul(gold, 0.6)); // inscription
+  for (const s of [-1, 1]) {
+    const f = F.at(s * 1.53, 2.15, -0.2, s > 0 ? -PI / 2 : PI / 2),
+      c = (r) => range(16, (i) => [Math.cos((i / 16) * 2 * PI) * r, Math.sin((i / 16) * 2 * PI) * r * 1.1]);
+    f.poly(c(0.58), 0.1, BRONZE);
+    f.poly(c(0.5), 0.13, mul(BRONZE, 0.55));
+    f.poly(
+      [
+        [-0.2, -0.3],
+        [0.1, -0.34],
+        [0.24, -0.1],
+        [0.28, 0.08],
+        [0.2, 0.3],
+        [0.05, 0.4],
+        [-0.16, 0.34],
+        [-0.26, 0.1],
+        [-0.2, -0.08],
+      ],
+      0.16,
+      mul(BRONZE, 1.5),
+    );
+  }
+  const M = statueMesh(),
+    S = F.at(0, TP + 0.1, 0),
+    n0 = g.n;
+  for (let i = 0; i < M.p.length; i += 3) {
+    const c = M.p[i + 2],
+      v = M.p[i + 1],
+      N = [M.n[i], M.n[i + 1], M.n[i + 2]],
+      y = M.p[i + 1];
+    g.v(S.P(M.p[i], v, c), [S.U[0] * N[0] + S.N[0] * N[2], N[1], S.U[1] * N[0] + S.N[1] * N[2]], [0, 0], {
+      tone:
+        y < 0.42 && c > 0.12 && M.p[i] > 0 && M.r[i / 3]
+          ? [0.2, 0.085, 0.045]
+          : mul(BRONZE, 1 + 0.35 * Math.max(0, N[1])),
+    });
+  }
+  for (const i of M.i) g.idx.push(n0 + i);
   // talwar in the right hand, scabbard under the left
-  { const b = M.blade, w = [0.04, 0.055, 0.058, 0.05, 0.004], e = range(b.length, (i) => { const a = b[Math.max(0, i - 1)], c = b[Math.min(b.length - 1, i + 1)], l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, n = [-(c[1] - a[1]) / l, (c[0] - a[0]) / l]; return [-1, 1].map((s) => [b[i][0] + n[0] * w[i] * s, b[i][1] + n[1] * w[i] * s, b[i][2]]); }), t = mul(BRONZE, 1.5); for (let i = 0; i + 1 < b.length; i++) { S.q(e[i][0], e[i + 1][0], e[i + 1][1], e[i][1], t); S.q(e[i][1].with(2, b[i][2] - 0.03), e[i + 1][1].with(2, b[i + 1][2] - 0.03), e[i + 1][0].with(2, b[i + 1][2] - 0.03), e[i][0].with(2, b[i][2] - 0.03), t); } S.tube([[b[0][0] - 0.1, b[0][1] + 0.17, b[0][2] - 0.05, 0.035], [b[0][0], b[0][1], b[0][2], 0.03]], 5, BRONZE); S.ball(b[0][0] - 0.1, b[0][1] + 0.18, b[0][2] - 0.05, 0.085, BRONZE, 6, 0.5); S.tube([[b[0][0] - 0.14, b[0][1] - 0.1, b[0][2], 0.02], [b[0][0] + 0.12, b[0][1] + 0.03, b[0][2], 0.02]], 4, BRONZE); S.tube(M.sheath.map((q, i) => [...q, [0.045, 0.055, 0.052, 0.045, 0.025][i]]), 6, mul(BRONZE, 1.15)); S.tube([M.sheath[0].map((v, i) => v + [-0.14, 0.13, 0.08][i]).concat(0.03), [...M.sheath[0], 0.035]], 5, BRONZE); }
+  {
+    const b = M.blade,
+      w = [0.04, 0.055, 0.058, 0.05, 0.004],
+      e = range(b.length, (i) => {
+        const a = b[Math.max(0, i - 1)],
+          c = b[Math.min(b.length - 1, i + 1)],
+          l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1,
+          n = [-(c[1] - a[1]) / l, (c[0] - a[0]) / l];
+        return [-1, 1].map((s) => [b[i][0] + n[0] * w[i] * s, b[i][1] + n[1] * w[i] * s, b[i][2]]);
+      }),
+      t = mul(BRONZE, 1.5);
+    for (let i = 0; i + 1 < b.length; i++) {
+      S.q(e[i][0], e[i + 1][0], e[i + 1][1], e[i][1], t);
+      S.q(
+        e[i][1].with(2, b[i][2] - 0.03),
+        e[i + 1][1].with(2, b[i + 1][2] - 0.03),
+        e[i + 1][0].with(2, b[i + 1][2] - 0.03),
+        e[i][0].with(2, b[i][2] - 0.03),
+        t,
+      );
+    }
+    S.tube(
+      [
+        [b[0][0] - 0.1, b[0][1] + 0.17, b[0][2] - 0.05, 0.035],
+        [b[0][0], b[0][1], b[0][2], 0.03],
+      ],
+      5,
+      BRONZE,
+    );
+    S.ball(b[0][0] - 0.1, b[0][1] + 0.18, b[0][2] - 0.05, 0.085, BRONZE, 6, 0.5);
+    S.tube(
+      [
+        [b[0][0] - 0.14, b[0][1] - 0.1, b[0][2], 0.02],
+        [b[0][0] + 0.12, b[0][1] + 0.03, b[0][2], 0.02],
+      ],
+      4,
+      BRONZE,
+    );
+    S.tube(
+      M.sheath.map((q, i) => [...q, [0.045, 0.055, 0.052, 0.045, 0.025][i]]),
+      6,
+      mul(BRONZE, 1.15),
+    );
+    S.tube([M.sheath[0].map((v, i) => v + [-0.14, 0.13, 0.08][i]).concat(0.03), [...M.sheath[0], 0.035]], 5, BRONZE);
+  }
   // marigold garlands, floodlights, saffron flags
-  const gl = (pts, r, cs, n = 26) => { for (let i = 0; i < n; i++) { const k = (i / (n - 1)) * (pts.length - 1), a = Math.min(pts.length - 2, Math.floor(k)), f = k - a, p = range(3, (j) => lerp(pts[a][j], pts[a + 1][j], f)); S.ball(p[0], p[1], p[2], r, cs[Math.floor(i / 2) % cs.length], 4, 1, 3); } }; if (M.garland) for (const q of M.garland) gl(q.p, q.r, q.c === 1 ? [[0.95, 0.62, 0.35], [0.85, 0.82, 0.7]] : [[0.95, 0.3, 0.01], [0.95, 0.52, 0.02]], q.n);
-  for (const s of [-1, 1]) { F.bx(s * 1.75 - 0.22, s * 1.75 + 0.22, 3.62, 3.95, 1.75, 1.95, BLACK, ''); F.q([s * 1.75 + 0.18, 3.92, 1.74], [s * 1.75 - 0.18, 3.92, 1.74], [s * 1.75 - 0.18, 3.66, 1.74], [s * 1.75 + 0.18, 3.66, 1.74], lit(14, 12, 9)); F.tube([[s * 1.3, 3.5, 1.7, 0.03], [s * 1.75, 3.62, 1.85, 0.03]], 4, BLACK); F.flag(s * 2.5, -2.3, 0.2, 8.8, 1.15, 1); }
-  glowAt(F, ctx, 0.6, TP + 1.6, 4, [92, 68, 42], 11); glowAt(F, ctx, 0, 3, 7, [74, 51, 28], 14); glowAt(F, ctx, -2.8, TP + 3, -2.2, [46, 36, 26], 10);
-  for (const s of [-1, 1]) { for (const [a, b] of [[-3.9, 3.9]]) { for (let i = 0; i <= 6; i++) F.lathe(s * 3.7, lerp(a, b, i / 6), [[0.05, -0.6], [0.05, 0.85], [0.08, 0.88], [0, 0.96]], 5, i % 2 ? BLACK : [0.42, 0.28, 0.02]); for (const v of [0.45, 0.8]) F.tube([[s * 3.7, v, a, 0.035], [s * 3.7, v, b, 0.035]], 4, [0.42, 0.28, 0.02]); } } for (const v of [0.45, 0.8]) for (const w of [-3.9, 3.9]) F.tube([[-3.7, v, w, 0.035], [3.7, v, w, 0.035]], 4, [0.42, 0.28, 0.02]);
-  F.at(-4.6, ground(F, ctx, -4.6, 4.4) - 0.1, 4.4).bx(-0.05, 0.05, 0, 0.9, -0.05, 0.05, BLACK); { const f = F.at(-3.2, 0, 4.9); f.bx(-1.35, 1.35, 0.7, 1.55, -0.05, 0.05, GR, ''); f.txt('nagar', 0, 1.06, 0.06, 0.52, WHITE); f.txt('pune4', 0, 0.8, 0.06, 0.24, WHITE); for (const s of [-1.1, 1.1]) f.bx(s - 0.04, s + 0.04, -0.6, 0.7, -0.04, 0.04, BLACK, 'bt'); }
+  const gl = (pts, r, cs, n = 26) => {
+    for (let i = 0; i < n; i++) {
+      const k = (i / (n - 1)) * (pts.length - 1),
+        a = Math.min(pts.length - 2, Math.floor(k)),
+        f = k - a,
+        p = range(3, (j) => lerp(pts[a][j], pts[a + 1][j], f));
+      S.ball(p[0], p[1], p[2], r, cs[Math.floor(i / 2) % cs.length], 4, 1, 3);
+    }
+  };
+  if (M.garland)
+    for (const q of M.garland)
+      gl(
+        q.p,
+        q.r,
+        q.c === 1
+          ? [
+              [0.95, 0.62, 0.35],
+              [0.85, 0.82, 0.7],
+            ]
+          : [
+              [0.95, 0.3, 0.01],
+              [0.95, 0.52, 0.02],
+            ],
+        q.n,
+      );
+  for (const s of [-1, 1]) {
+    F.bx(s * 1.75 - 0.22, s * 1.75 + 0.22, 3.62, 3.95, 1.75, 1.95, BLACK, '');
+    F.q(
+      [s * 1.75 + 0.18, 3.92, 1.74],
+      [s * 1.75 - 0.18, 3.92, 1.74],
+      [s * 1.75 - 0.18, 3.66, 1.74],
+      [s * 1.75 + 0.18, 3.66, 1.74],
+      lit(14, 12, 9),
+    );
+    F.tube(
+      [
+        [s * 1.3, 3.5, 1.7, 0.03],
+        [s * 1.75, 3.62, 1.85, 0.03],
+      ],
+      4,
+      BLACK,
+    );
+    F.flag(s * 2.5, -2.3, 0.2, 8.8, 1.15, 1);
+  }
+  glowAt(F, ctx, 0.6, TP + 1.6, 4, [92, 68, 42], 11);
+  glowAt(F, ctx, 0, 3, 7, [74, 51, 28], 14);
+  glowAt(F, ctx, -2.8, TP + 3, -2.2, [46, 36, 26], 10);
+  for (const s of [-1, 1]) {
+    for (const [a, b] of [[-3.9, 3.9]]) {
+      for (let i = 0; i <= 6; i++)
+        F.lathe(
+          s * 3.7,
+          lerp(a, b, i / 6),
+          [
+            [0.05, -0.6],
+            [0.05, 0.85],
+            [0.08, 0.88],
+            [0, 0.96],
+          ],
+          5,
+          i % 2 ? BLACK : [0.42, 0.28, 0.02],
+        );
+      for (const v of [0.45, 0.8])
+        F.tube(
+          [
+            [s * 3.7, v, a, 0.035],
+            [s * 3.7, v, b, 0.035],
+          ],
+          4,
+          [0.42, 0.28, 0.02],
+        );
+    }
+  }
+  for (const v of [0.45, 0.8])
+    for (const w of [-3.9, 3.9])
+      F.tube(
+        [
+          [-3.7, v, w, 0.035],
+          [3.7, v, w, 0.035],
+        ],
+        4,
+        [0.42, 0.28, 0.02],
+      );
+  F.at(-4.6, ground(F, ctx, -4.6, 4.4) - 0.1, 4.4).bx(-0.05, 0.05, 0, 0.9, -0.05, 0.05, BLACK);
+  {
+    const f = F.at(-3.2, 0, 4.9);
+    f.bx(-1.35, 1.35, 0.7, 1.55, -0.05, 0.05, GR, '');
+    f.txt('nagar', 0, 1.06, 0.06, 0.52, WHITE);
+    f.txt('pune4', 0, 0.8, 0.06, 0.24, WHITE);
+    for (const s of [-1.1, 1.1]) f.bx(s - 0.04, s + 0.04, -0.6, 0.7, -0.04, 0.04, BLACK, 'bt');
+  }
   block(F, ctx, -3.75, 3.75, -3.95, 3.95);
 }
 // the round concrete sign where the flyover starts
-function deccansign(g, l, ctx) { const F = frame(g, l, ctx), C = [0.62, 0.52, 0.34]; F.lathe(0, 0, [[1.15, -1], [1.15, 0.25], [0.62, 0.3], [0.55, 4], [0.8, 4.7]], 14, [mul(C, 0.6), mul(C, 0.6), C, C]); for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI; F.at(0, 0, 0, a).tri([0, 4.0, 0.5], [0, 4.75, 2.7], [0, 4.75, 0.5], mul(C, 0.8)); } F.lathe(0, 0, [[0.5, 4.75], [2.85, 4.78], [2.95, 4.9], [2.95, 6], [2.8, 6.08], [0, 6.1]], 28, [mul(C, 0.6), C, mul(C, 1.15), C, mul(C, 0.6)]);
-  for (const t of [0, (2 * PI) / 3, (-2 * PI) / 3]) for (const [k, s, dv] of [['dekE', 0.95, 5.1]]) { const L = letters(k), q = s / 200, i0 = g.n, R = 2.99; for (const sh of L.shapes) { const b = g.n; for (const [x, y] of sh.p) { const a = F.h + t - ((x - L.w / 2) * q) / R, d = [Math.cos(a), Math.sin(a)]; g.v([F.o[0] + d[0] * R, F.o[1] + dv + y * q, F.o[2] + d[1] * R], [d[0], 0, d[1]], [0, 0], { tone: [0.5, 0.03, 0.03] }); } for (const i of sh.i) g.idx.push(b + i); } void i0; } glowAt(F, ctx, 0, 2.6, 4.2, [48, 36, 21], 13); postAt(F, ctx, 0, 0, 1.2, 'pier'); }
+function deccansign(g, l, ctx) {
+  const F = frame(g, l, ctx),
+    C = [0.62, 0.52, 0.34];
+  F.lathe(
+    0,
+    0,
+    [
+      [1.15, -1],
+      [1.15, 0.25],
+      [0.62, 0.3],
+      [0.55, 4],
+      [0.8, 4.7],
+    ],
+    14,
+    [mul(C, 0.6), mul(C, 0.6), C, C],
+  );
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * 2 * PI;
+    F.at(0, 0, 0, a).tri([0, 4.0, 0.5], [0, 4.75, 2.7], [0, 4.75, 0.5], mul(C, 0.8));
+  }
+  F.lathe(
+    0,
+    0,
+    [
+      [0.5, 4.75],
+      [2.85, 4.78],
+      [2.95, 4.9],
+      [2.95, 6],
+      [2.8, 6.08],
+      [0, 6.1],
+    ],
+    28,
+    [mul(C, 0.6), C, mul(C, 1.15), C, mul(C, 0.6)],
+  );
+  for (const t of [0, (2 * PI) / 3, (-2 * PI) / 3])
+    for (const [k, s, dv] of [['dekE', 0.95, 5.1]]) {
+      const L = letters(k),
+        q = s / 200,
+        i0 = g.n,
+        R = 2.99;
+      for (const sh of L.shapes) {
+        const b = g.n;
+        for (const [x, y] of sh.p) {
+          const a = F.h + t - ((x - L.w / 2) * q) / R,
+            d = [Math.cos(a), Math.sin(a)];
+          g.v([F.o[0] + d[0] * R, F.o[1] + dv + y * q, F.o[2] + d[1] * R], [d[0], 0, d[1]], [0, 0], {
+            tone: [0.5, 0.03, 0.03],
+          });
+        }
+        for (const i of sh.i) g.idx.push(b + i);
+      }
+      void i0;
+    }
+  glowAt(F, ctx, 0, 2.6, 4.2, [48, 36, 21], 13);
+  postAt(F, ctx, 0, 0, 1.2, 'pier');
+}
 
 // ===== Sadguru Jangli Maharaj Mandir: open timber hall in blue paint under tin roofs, big bell in front =====
 function temple(g, l, ctx) {
-  const F = frame(g, l, ctx, 0.15, l.h || -0.148), B = [0.04, 0.25, 0.55], B2 = [0.05, 0.3, 0.3], TIN = [0.42, 0.44, 0.47], RED = [0.42, 0.09, 0.06], X = 7.4, Z = 6.3, x = 4.6, z = 3.9, PL = 0.55, corr = (a, b, c, d, n, t) => { const m = (p, q, k) => range(3, (i) => lerp(p[i], q[i], k)); for (let i = 0; i < n; i++) F.q(m(a, b, i / n), m(a, b, (i + 1) / n), m(d, c, (i + 1) / n), m(d, c, i / n), mul(t, i % 2 ? 0.72 : 1), mul(t, i % 2 ? 0.62 : 0.9)); };
-  F.bx(-X, X, -1.6, 0.16, -Z, Z, [0.3, 0.24, 0.2]); F.bx(-x, x, 0.16, PL, -z, z, B2, 'b'); F.bx(-x - 0.05, x + 0.05, PL - 0.08, PL, -z - 0.05, z + 0.05, [0.2, 0.42, 0.36], 'b'); F.q([-x, PL + 0.01, z], [x, PL + 0.01, z], [x, PL + 0.01, -z], [-x, PL + 0.01, -z], [0.42, 0.4, 0.36]); for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) F.bx(-0.95 + j * 0.24, -0.71 + j * 0.24, 0.16, 0.16 + (3 - i) * 0.13, z, z + 0.3 + i * 0.28, (i + j) % 2 ? [0.55, 0.6, 0.55] : [0.02, 0.22, 0.16], 'kblr');
-  const post = (u, w, h, s = 0.1, c = B) => { F.bx(u - s, u + s, 0.16, h, w - s, w + s, c, 'bt'); F.bx(u - s * 1.7, u + s * 1.7, 0.16, 0.42, w - s * 1.7, w + s * 1.7, c, 'b'); };
-  for (let i = 0; i <= 6; i++) for (const w of [-Z + 0.4, Z - 0.4]) { const u = lerp(-X + 0.4, X - 0.4, i / 6); if (w > 0 && i === 3) continue; post(u, w, 2.75); for (const s of [-1, 1]) if (Math.abs(u + s * 0.7) < X) F.bar(s > 0 ? [u, 2.05] : [u - 0.7, 2.72], s > 0 ? [u + 0.7, 2.72] : [u, 2.05], 0.09, w - 0.05, w + 0.05, B, false); } for (let i = 1; i < 5; i++) for (const u of [-X + 0.4, X - 0.4]) post(u, lerp(-Z + 0.4, Z - 0.4, i / 5), 2.75);
-  for (const w of [-Z + 0.4, Z - 0.4]) { F.bx(-X + 0.3, X - 0.3, 2.72, 2.88, w - 0.08, w + 0.08, B, ''); for (const [a, b] of w > 0 ? [[-X + 0.4, -1.5], [1.5, X - 0.4]] : [[-X + 0.4, X - 0.4]]) F.bx(a, b, 1.02, 1.12, w - 0.05, w + 0.05, B, ''); } for (const u of [-X + 0.4, X - 0.4]) { F.bx(u - 0.08, u + 0.08, 2.72, 2.88, -Z + 0.4, Z - 0.4, B, ''); F.bx(u - 0.05, u + 0.05, 1.02, 1.12, -Z + 0.4, Z - 0.4, B, ''); }
-  for (let i = 0; i <= 4; i++) for (const w of [-z + 0.25, z - 0.25]) F.lathe(lerp(-x + 0.3, x - 0.3, i / 4), w, [[0.17, PL], [0.13, PL + 0.3], [0.11, 3.2], [0.2, 3.4]], 6, B2);
+  const F = frame(g, l, ctx, 0.15, l.h || -0.148),
+    B = [0.04, 0.25, 0.55],
+    B2 = [0.05, 0.3, 0.3],
+    TIN = [0.42, 0.44, 0.47],
+    RED = [0.42, 0.09, 0.06],
+    X = 7.4,
+    Z = 6.3,
+    x = 4.6,
+    z = 3.9,
+    PL = 0.55,
+    corr = (a, b, c, d, n, t) => {
+      const m = (p, q, k) => range(3, (i) => lerp(p[i], q[i], k));
+      for (let i = 0; i < n; i++)
+        F.q(
+          m(a, b, i / n),
+          m(a, b, (i + 1) / n),
+          m(d, c, (i + 1) / n),
+          m(d, c, i / n),
+          mul(t, i % 2 ? 0.72 : 1),
+          mul(t, i % 2 ? 0.62 : 0.9),
+        );
+    };
+  F.bx(-X, X, -1.6, 0.16, -Z, Z, [0.3, 0.24, 0.2]);
+  F.bx(-x, x, 0.16, PL, -z, z, B2, 'b');
+  F.bx(-x - 0.05, x + 0.05, PL - 0.08, PL, -z - 0.05, z + 0.05, [0.2, 0.42, 0.36], 'b');
+  F.q([-x, PL + 0.01, z], [x, PL + 0.01, z], [x, PL + 0.01, -z], [-x, PL + 0.01, -z], [0.42, 0.4, 0.36]);
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 8; j++)
+      F.bx(
+        -0.95 + j * 0.24,
+        -0.71 + j * 0.24,
+        0.16,
+        0.16 + (3 - i) * 0.13,
+        z,
+        z + 0.3 + i * 0.28,
+        (i + j) % 2 ? [0.55, 0.6, 0.55] : [0.02, 0.22, 0.16],
+        'kblr',
+      );
+  const post = (u, w, h, s = 0.1, c = B) => {
+    F.bx(u - s, u + s, 0.16, h, w - s, w + s, c, 'bt');
+    F.bx(u - s * 1.7, u + s * 1.7, 0.16, 0.42, w - s * 1.7, w + s * 1.7, c, 'b');
+  };
+  for (let i = 0; i <= 6; i++)
+    for (const w of [-Z + 0.4, Z - 0.4]) {
+      const u = lerp(-X + 0.4, X - 0.4, i / 6);
+      if (w > 0 && i === 3) continue;
+      post(u, w, 2.75);
+      for (const s of [-1, 1])
+        if (Math.abs(u + s * 0.7) < X)
+          F.bar(
+            s > 0 ? [u, 2.05] : [u - 0.7, 2.72],
+            s > 0 ? [u + 0.7, 2.72] : [u, 2.05],
+            0.09,
+            w - 0.05,
+            w + 0.05,
+            B,
+            false,
+          );
+    }
+  for (let i = 1; i < 5; i++) for (const u of [-X + 0.4, X - 0.4]) post(u, lerp(-Z + 0.4, Z - 0.4, i / 5), 2.75);
+  for (const w of [-Z + 0.4, Z - 0.4]) {
+    F.bx(-X + 0.3, X - 0.3, 2.72, 2.88, w - 0.08, w + 0.08, B, '');
+    for (const [a, b] of w > 0
+      ? [
+          [-X + 0.4, -1.5],
+          [1.5, X - 0.4],
+        ]
+      : [[-X + 0.4, X - 0.4]])
+      F.bx(a, b, 1.02, 1.12, w - 0.05, w + 0.05, B, '');
+  }
+  for (const u of [-X + 0.4, X - 0.4]) {
+    F.bx(u - 0.08, u + 0.08, 2.72, 2.88, -Z + 0.4, Z - 0.4, B, '');
+    F.bx(u - 0.05, u + 0.05, 1.02, 1.12, -Z + 0.4, Z - 0.4, B, '');
+  }
+  for (let i = 0; i <= 4; i++)
+    for (const w of [-z + 0.25, z - 0.25])
+      F.lathe(
+        lerp(-x + 0.3, x - 0.3, i / 4),
+        w,
+        [
+          [0.17, PL],
+          [0.13, PL + 0.3],
+          [0.11, 3.2],
+          [0.2, 3.4],
+        ],
+        6,
+        B2,
+      );
   // lean-to all round, then the tall tin gable of the hall
-  const e = 2.72, t = 3.75, a = X + 0.5, b = Z + 0.5; corr([-a, e, b], [a, e, b], [x, t, z], [-x, t, z], 44, RED); corr([a, e, b], [a, e, -b], [x, t, -z], [x, t, z], 36, RED); corr([a, e, -b], [-a, e, -b], [-x, t, -z], [x, t, -z], 44, RED); corr([-a, e, -b], [-a, e, b], [-x, t, z], [-x, t, -z], 36, RED); F.q([-a, e, -b], [a, e, -b], [a, e, b], [-a, e, b], [0.1, 0.12, 0.14], undefined, [0, -1, 0]); for (const [p, q] of [[[-a, b], [a, b]]]) F.f(p[0], q[0], e - 0.09, e + 0.02, b, mul(RED, 0.5));
-  const G0 = 3.75, Ge = 4.35, Ga = 7.6; for (const s of [1, -1]) { const f = s > 0 ? F : F.at(0, 0, 0, PI); for (let i = 0; i < 30; i++) { const u0 = lerp(-x, x, i / 30), u1 = lerp(-x, x, (i + 1) / 30), c = Math.abs((u0 + u1) / 2), h = c < 1.2 ? 6.4 : c < 2.6 ? 5.6 : c < 3.9 ? 5 : 4.5; f.f(u0, u1, G0, h, z - 0.1, mul(TIN, i % 2 ? 0.7 : 1), mul(TIN, i % 2 ? 0.7 : 1)); } f.bar([-x - 0.7, Ge - 0.45], [0, Ga], 0.16, z + 0.45, z + 0.6, WOOD); f.bar([0, Ga], [x + 0.7, Ge - 0.45], 0.16, z + 0.45, z + 0.6, WOOD); f.bx(-0.07, 0.07, 5.6, Ga, z - 0.05, z + 0.05, WOOD, ''); }
-  F.tiles([-x - 0.7, Ge - 0.4, -z - 0.6], [-x - 0.7, Ge - 0.4, z + 0.6], [0, Ga + 0.12, z + 0.6], [0, Ga + 0.12, -z - 0.6], 9, [0.16, 0.075, 0.05]); F.tiles([x + 0.7, Ge - 0.4, z + 0.6], [x + 0.7, Ge - 0.4, -z - 0.6], [0, Ga + 0.12, -z - 0.6], [0, Ga + 0.12, z + 0.6], 9, [0.16, 0.075, 0.05]); for (const u of [-x, x]) F.bx(u - 0.05, u + 0.05, G0, Ge + 0.1, -z, z, mul(TIN, 0.6), '');
+  const e = 2.72,
+    t = 3.75,
+    a = X + 0.5,
+    b = Z + 0.5;
+  corr([-a, e, b], [a, e, b], [x, t, z], [-x, t, z], 44, RED);
+  corr([a, e, b], [a, e, -b], [x, t, -z], [x, t, z], 36, RED);
+  corr([a, e, -b], [-a, e, -b], [-x, t, -z], [x, t, -z], 44, RED);
+  corr([-a, e, -b], [-a, e, b], [-x, t, z], [-x, t, -z], 36, RED);
+  F.q([-a, e, -b], [a, e, -b], [a, e, b], [-a, e, b], [0.1, 0.12, 0.14], undefined, [0, -1, 0]);
+  for (const [p, q] of [
+    [
+      [-a, b],
+      [a, b],
+    ],
+  ])
+    F.f(p[0], q[0], e - 0.09, e + 0.02, b, mul(RED, 0.5));
+  const G0 = 3.75,
+    Ge = 4.35,
+    Ga = 7.6;
+  for (const s of [1, -1]) {
+    const f = s > 0 ? F : F.at(0, 0, 0, PI);
+    for (let i = 0; i < 30; i++) {
+      const u0 = lerp(-x, x, i / 30),
+        u1 = lerp(-x, x, (i + 1) / 30),
+        c = Math.abs((u0 + u1) / 2),
+        h = c < 1.2 ? 6.4 : c < 2.6 ? 5.6 : c < 3.9 ? 5 : 4.5;
+      f.f(u0, u1, G0, h, z - 0.1, mul(TIN, i % 2 ? 0.7 : 1), mul(TIN, i % 2 ? 0.7 : 1));
+    }
+    f.bar([-x - 0.7, Ge - 0.45], [0, Ga], 0.16, z + 0.45, z + 0.6, WOOD);
+    f.bar([0, Ga], [x + 0.7, Ge - 0.45], 0.16, z + 0.45, z + 0.6, WOOD);
+    f.bx(-0.07, 0.07, 5.6, Ga, z - 0.05, z + 0.05, WOOD, '');
+  }
+  F.tiles(
+    [-x - 0.7, Ge - 0.4, -z - 0.6],
+    [-x - 0.7, Ge - 0.4, z + 0.6],
+    [0, Ga + 0.12, z + 0.6],
+    [0, Ga + 0.12, -z - 0.6],
+    9,
+    [0.16, 0.075, 0.05],
+  );
+  F.tiles(
+    [x + 0.7, Ge - 0.4, z + 0.6],
+    [x + 0.7, Ge - 0.4, -z - 0.6],
+    [0, Ga + 0.12, -z - 0.6],
+    [0, Ga + 0.12, z + 0.6],
+    9,
+    [0.16, 0.075, 0.05],
+  );
+  for (const u of [-x, x]) F.bx(u - 0.05, u + 0.05, G0, Ge + 0.1, -z, z, mul(TIN, 0.6), '');
   // inside: samadhi under marigolds, lattice screens, brass bells, lamps
-  F.bx(-2.1, 2.1, PL, 3.3, -z + 0.4, -z + 0.5, lit(1.6, 1, 0.42), 'kb'); F.bx(-1.6, 1.6, PL, PL + 0.5, -2.6, -0.9, WHITE); F.bx(-1.1, 1.1, PL + 0.5, PL + 1, -2.4, -1.1, [0.8, 0.25, 0.02]); F.ball(0, PL + 1.15, -1.75, 0.42, [0.95, 0.45, 0.02], 7, 0.6); for (let i = 0; i < 9; i++) F.ball(-1 + i * 0.25, PL + 1.03, -1.08, 0.1, i % 2 ? [0.95, 0.35, 0.01] : [0.95, 0.65, 0.05], 5); for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) if ((i + j) % 2) F.f(s * 3.3 - 0.9 + i * 0.3, s * 3.3 - 0.6 + i * 0.3, PL + 0.3 + j * 0.3, PL + 0.6 + j * 0.3, -z + 0.45, B2); F.lathe(s * 1.8, -0.7, [[0.18, PL], [0.05, PL + 0.1], [0.04, PL + 1], [0.2, PL + 1.05], [0.02, PL + 1.1]], 6, GOLD); F.spark(s * 1.8, PL + 1.2, -0.7, 0.06, DIYA); }
-  const bell = (u, v, w, s, c = GOLD) => F.lathe(u, w, [[s, v], [s * 0.86, v + s * 0.35], [s * 0.6, v + s * 1.2], [s * 0.42, v + s * 1.7], [0, v + s * 1.85]], 8, c); for (const u of [-1.1, 0, 1.1]) { bell(u, 2.35, z - 0.6, 0.17); F.bx(u - 0.012, u + 0.012, 2.6, 3.6, z - 0.61, z - 0.59, STEEL, 'bt'); }
-  { const f = F.at(-3.2, ground(F, ctx, -3.2, Z + 4.2), Z + 4.2); for (const s of [-1, 1]) f.bx(s * 1.05 - 0.11, s * 1.05 + 0.11, -0.5, 4, -0.11, 0.11, B, 'b'); f.bx(-1.25, 1.25, 3.72, 3.95, -0.13, 0.13, B, ''); f.lathe(0, 0, [[0.62, 2.1], [0.5, 2.28], [0.4, 2.7], [0.34, 3.1], [0.1, 3.25], [0.06, 3.7]], 12, [0.3, 0.17, 0.11]); f.ball(0, 2.08, 0, 0.09, [0.12, 0.07, 0.05], 6); postAt(f, ctx, 0, 0, 1.2); }
-  F.flag(4.4, Z + 1.4, 0, 9.2, 1.1); F.string([[-a, e + 0.02, b + 0.05], [-a / 2, e + 0.02, b + 0.05], [0, e + 0.02, b + 0.05], [a / 2, e + 0.02, b + 0.05], [a, e + 0.02, b + 0.05]], 0.42, 0.14); F.string([[-x - 0.6, Ge - 0.4, z + 0.62], [0, Ga, z + 0.62], [x + 0.6, Ge - 0.4, z + 0.62]], 0.4, 0); for (let i = 0; i < 12; i++) F.spark(lerp(-X + 0.6, X - 0.6, i / 11), 0.24, Z - 0.12, 0.05, DIYA);
-  for (const u of [-3.4, 3.4]) F.bx(u - 0.6, u + 0.6, 2.6, 2.65, 4.95, 5.05, COOL, ''); glowAt(F, ctx, 0, 2.4, 1.2, [66, 41, 20], 12); glowAt(F, ctx, 0, 2.3, Z + 1.8, [74, 49, 27], 13); block(F, ctx, -X, X, -Z, Z);
+  F.bx(-2.1, 2.1, PL, 3.3, -z + 0.4, -z + 0.5, lit(1.6, 1, 0.42), 'kb');
+  F.bx(-1.6, 1.6, PL, PL + 0.5, -2.6, -0.9, WHITE);
+  F.bx(-1.1, 1.1, PL + 0.5, PL + 1, -2.4, -1.1, [0.8, 0.25, 0.02]);
+  F.ball(0, PL + 1.15, -1.75, 0.42, [0.95, 0.45, 0.02], 7, 0.6);
+  for (let i = 0; i < 9; i++)
+    F.ball(-1 + i * 0.25, PL + 1.03, -1.08, 0.1, i % 2 ? [0.95, 0.35, 0.01] : [0.95, 0.65, 0.05], 5);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 6; i++)
+      for (let j = 0; j < 7; j++)
+        if ((i + j) % 2)
+          F.f(s * 3.3 - 0.9 + i * 0.3, s * 3.3 - 0.6 + i * 0.3, PL + 0.3 + j * 0.3, PL + 0.6 + j * 0.3, -z + 0.45, B2);
+    F.lathe(
+      s * 1.8,
+      -0.7,
+      [
+        [0.18, PL],
+        [0.05, PL + 0.1],
+        [0.04, PL + 1],
+        [0.2, PL + 1.05],
+        [0.02, PL + 1.1],
+      ],
+      6,
+      GOLD,
+    );
+    F.spark(s * 1.8, PL + 1.2, -0.7, 0.06, DIYA);
+  }
+  const bell = (u, v, w, s, c = GOLD) =>
+    F.lathe(
+      u,
+      w,
+      [
+        [s, v],
+        [s * 0.86, v + s * 0.35],
+        [s * 0.6, v + s * 1.2],
+        [s * 0.42, v + s * 1.7],
+        [0, v + s * 1.85],
+      ],
+      8,
+      c,
+    );
+  for (const u of [-1.1, 0, 1.1]) {
+    bell(u, 2.35, z - 0.6, 0.17);
+    F.bx(u - 0.012, u + 0.012, 2.6, 3.6, z - 0.61, z - 0.59, STEEL, 'bt');
+  }
+  {
+    const f = F.at(-3.2, ground(F, ctx, -3.2, Z + 4.2), Z + 4.2);
+    for (const s of [-1, 1]) f.bx(s * 1.05 - 0.11, s * 1.05 + 0.11, -0.5, 4, -0.11, 0.11, B, 'b');
+    f.bx(-1.25, 1.25, 3.72, 3.95, -0.13, 0.13, B, '');
+    f.lathe(
+      0,
+      0,
+      [
+        [0.62, 2.1],
+        [0.5, 2.28],
+        [0.4, 2.7],
+        [0.34, 3.1],
+        [0.1, 3.25],
+        [0.06, 3.7],
+      ],
+      12,
+      [0.3, 0.17, 0.11],
+    );
+    f.ball(0, 2.08, 0, 0.09, [0.12, 0.07, 0.05], 6);
+    postAt(f, ctx, 0, 0, 1.2);
+  }
+  F.flag(4.4, Z + 1.4, 0, 9.2, 1.1);
+  F.string(
+    [
+      [-a, e + 0.02, b + 0.05],
+      [-a / 2, e + 0.02, b + 0.05],
+      [0, e + 0.02, b + 0.05],
+      [a / 2, e + 0.02, b + 0.05],
+      [a, e + 0.02, b + 0.05],
+    ],
+    0.42,
+    0.14,
+  );
+  F.string(
+    [
+      [-x - 0.6, Ge - 0.4, z + 0.62],
+      [0, Ga, z + 0.62],
+      [x + 0.6, Ge - 0.4, z + 0.62],
+    ],
+    0.4,
+    0,
+  );
+  for (let i = 0; i < 12; i++) F.spark(lerp(-X + 0.6, X - 0.6, i / 11), 0.24, Z - 0.12, 0.05, DIYA);
+  for (const u of [-3.4, 3.4]) F.bx(u - 0.6, u + 0.6, 2.6, 2.65, 4.95, 5.05, COOL, '');
+  glowAt(F, ctx, 0, 2.4, 1.2, [66, 41, 20], 12);
+  glowAt(F, ctx, 0, 2.3, Z + 1.8, [74, 49, 27], 13);
+  block(F, ctx, -X, X, -Z, Z);
 }
 // the white gate tower on JM Road with the name in red
-function jmgate(g, l, ctx) { const F = frame(g, l, ctx), W = [0.72, 0.7, 0.66], R = [0.5, 0.035, 0.025], o = [-0.85, 0.85].map((u) => ({ u, s: 5.45, sp: 7.1, hw: 0.42, k: 'r' })), d = { u: 0, s: 0.3, sp: 3.0, hw: 1.0, k: 'f' }, fl = { u: 0, s: 3.2, sp: 3.22, hw: 1.25, k: 's' }, slot = range(5, (i) => ({ u: -1.5 + i * 0.75, s: 8.5, sp: 8.85, hw: 0.14, k: 'p' })), H = 2.45; void fl;
-  F.wall(-H, H, -1, 9.2, { op: [d, ...o, ...slot], t: W, course: 5, block: 20, vary: 0.05, joint: 0.8 }); for (const s of [-1, 1]) F.at(s * H, 0, -1.9, s < 0 ? PI / 2 : -PI / 2).wall(-1.9, 1.9, -1, 9.2, { t: W, course: 5, block: 20, vary: 0.05, joint: 0.8 }); F.at(0, 0, -3.8, PI).wall(-H, H, -1, 9.2, { t: W, course: 5, block: 20, joint: 0.8 }); F.q([-H, 8.2, 0], [H, 8.2, 0], [H, 8.2, -3.8], [-H, 8.2, -3.8], [0.3, 0.28, 0.26]); F.reveal(d, 0.35, R); for (const q of o) { F.reveal(q, 0.2, W); F.pane(q, -0.2, [0.3, 0.17, 0.1]); F.fan(q, -0.17, W); for (let i = 0; i < 9; i++) F.f(q.u - 0.36, q.u + 0.36, 5.55 + i * 0.17, 5.6 + i * 0.17, -0.17, [0.16, 0.09, 0.055]); F.f(q.u - 0.02, q.u + 0.02, 5.45, 7.1, -0.16, WOOD); } for (const q of slot) F.reveal(q, 0.25, W);
-  for (const [v, k] of [[5.0, 0.2], [8.1, 0.2], [9.2, 0.18]]) for (const f of [F, F.at(-H, 0, -1.9, PI / 2), F.at(H, 0, -1.9, -PI / 2)]) f.bx(f === F ? -H - 0.14 : -2.04, f === F ? H + 0.14 : 2.04, v, v + k, -0.05, 0.14, R, '');
+function jmgate(g, l, ctx) {
+  const F = frame(g, l, ctx),
+    W = [0.72, 0.7, 0.66],
+    R = [0.5, 0.035, 0.025],
+    o = [-0.85, 0.85].map((u) => ({ u, s: 5.45, sp: 7.1, hw: 0.42, k: 'r' })),
+    d = { u: 0, s: 0.3, sp: 3.0, hw: 1.0, k: 'f' },
+    fl = { u: 0, s: 3.2, sp: 3.22, hw: 1.25, k: 's' },
+    slot = range(5, (i) => ({ u: -1.5 + i * 0.75, s: 8.5, sp: 8.85, hw: 0.14, k: 'p' })),
+    H = 2.45;
+  void fl;
+  F.wall(-H, H, -1, 9.2, { op: [d, ...o, ...slot], t: W, course: 5, block: 20, vary: 0.05, joint: 0.8 });
+  for (const s of [-1, 1])
+    F.at(s * H, 0, -1.9, s < 0 ? PI / 2 : -PI / 2).wall(-1.9, 1.9, -1, 9.2, {
+      t: W,
+      course: 5,
+      block: 20,
+      vary: 0.05,
+      joint: 0.8,
+    });
+  F.at(0, 0, -3.8, PI).wall(-H, H, -1, 9.2, { t: W, course: 5, block: 20, joint: 0.8 });
+  F.q([-H, 8.2, 0], [H, 8.2, 0], [H, 8.2, -3.8], [-H, 8.2, -3.8], [0.3, 0.28, 0.26]);
+  F.reveal(d, 0.35, R);
+  for (const q of o) {
+    F.reveal(q, 0.2, W);
+    F.pane(q, -0.2, [0.3, 0.17, 0.1]);
+    F.fan(q, -0.17, W);
+    for (let i = 0; i < 9; i++)
+      F.f(q.u - 0.36, q.u + 0.36, 5.55 + i * 0.17, 5.6 + i * 0.17, -0.17, [0.16, 0.09, 0.055]);
+    F.f(q.u - 0.02, q.u + 0.02, 5.45, 7.1, -0.16, WOOD);
+  }
+  for (const q of slot) F.reveal(q, 0.25, W);
+  for (const [v, k] of [
+    [5.0, 0.2],
+    [8.1, 0.2],
+    [9.2, 0.18],
+  ])
+    for (const f of [F, F.at(-H, 0, -1.9, PI / 2), F.at(H, 0, -1.9, -PI / 2)])
+      f.bx(f === F ? -H - 0.14 : -2.04, f === F ? H + 0.14 : 2.04, v, v + k, -0.05, 0.14, R, '');
   // yellow panelled door in a red frame, pierced half-moon above
-  F.f(-1, 1, 0.3, 3.0, -0.35, [0.09, 0.03, 0.02]); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) F.bx(s * 0.5 - 0.36, s * 0.5 + 0.36, 0.42 + i * 0.65, 0.95 + i * 0.65, -0.35, -0.28, [0.62, 0.36, 0.05], 'kb'); F.bx(-1.24, -1, 0.15, 3.0, -0.02, 0.1, R, 'kb'); F.bx(1, 1.24, 0.15, 3.0, -0.02, 0.1, R, 'kb'); F.bx(-1.3, 1.3, 3.0, 3.24, -0.02, 0.14, R, 'k'); const half0 = { u: 0, s: 3.24, sp: 3.24, hw: 1.2, k: 'r' }; F.fan(half0, 0.03, [0.62, 0.6, 0.56], 6); F.band(half0, 0.18, 0, 0.09, W, W, 6); for (const [u, v, r] of [[0, 3.72, 0.3], [-0.62, 3.56, 0.2], [0.62, 3.56, 0.2]]) F.poly(range(12, (i) => { const k = r * (i % 2 ? 0.45 : 1), a = (i / 12) * 2 * PI; return [u + Math.cos(a) * k, v + Math.sin(a) * k]; }), 0.045, lit(1.3, 0.8, 0.3)); F.steps(-1.6, 1.6, -0.6, 0.3, 0.05, 0.9, 3, [0.3, 0.28, 0.26]);
-  F.txt('jm', 0, 4.52, 0.06, 0.62, R, { fit: 4.5 }); F.bx(-0.2, 0.2, 7.35, 7.85, 0.35, 0.5, BLACK, ''); F.q([-0.17, 7.32, 0.36], [0.17, 7.32, 0.36], [0.17, 7.32, 0.5], [-0.17, 7.32, 0.5], lit(12, 11, 9)); F.string([[-H, 9.4, 0.18], [0, 9.4, 0.18], [H, 9.4, 0.18]], 0.3, 0); for (const s of [-1, 1]) F.string([[s * H, 9.4, 0.18], [s * H, 4.6, 0.18]], 0.34, 0);
-  for (const s of [-1, 1]) { const a = s < 0 ? -9 : H, b = s < 0 ? -H : 9; F.bx(a, b, -1.4, 1.3, -1.2, -0.95, [0.34, 0.08, 0.05]); F.bx(a, b, 1.3, 1.42, -1.25, -0.9, W); wallOf(F, ctx, a, -1, b, -1); } F.string([[-H, 4.4, 0.2], [0, 4.4, 0.2], [H, 4.4, 0.2]], 0.16, 0.12, [0.95, 0.35, 0.01], 0.07); // marigold toran
-  F.flag(-H + 0.3, -3.4, 9.2, 3.6, 1); glowAt(F, ctx, 0, 1.7, 6, [74, 62, 44], 16); block(F, ctx, -H, H, -3.8, 0.1); }
+  F.f(-1, 1, 0.3, 3.0, -0.35, [0.09, 0.03, 0.02]);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 4; i++)
+      F.bx(s * 0.5 - 0.36, s * 0.5 + 0.36, 0.42 + i * 0.65, 0.95 + i * 0.65, -0.35, -0.28, [0.62, 0.36, 0.05], 'kb');
+  F.bx(-1.24, -1, 0.15, 3.0, -0.02, 0.1, R, 'kb');
+  F.bx(1, 1.24, 0.15, 3.0, -0.02, 0.1, R, 'kb');
+  F.bx(-1.3, 1.3, 3.0, 3.24, -0.02, 0.14, R, 'k');
+  const half0 = { u: 0, s: 3.24, sp: 3.24, hw: 1.2, k: 'r' };
+  F.fan(half0, 0.03, [0.62, 0.6, 0.56], 6);
+  F.band(half0, 0.18, 0, 0.09, W, W, 6);
+  for (const [u, v, r] of [
+    [0, 3.72, 0.3],
+    [-0.62, 3.56, 0.2],
+    [0.62, 3.56, 0.2],
+  ])
+    F.poly(
+      range(12, (i) => {
+        const k = r * (i % 2 ? 0.45 : 1),
+          a = (i / 12) * 2 * PI;
+        return [u + Math.cos(a) * k, v + Math.sin(a) * k];
+      }),
+      0.045,
+      lit(1.3, 0.8, 0.3),
+    );
+  F.steps(-1.6, 1.6, -0.6, 0.3, 0.05, 0.9, 3, [0.3, 0.28, 0.26]);
+  F.txt('jm', 0, 4.52, 0.06, 0.62, R, { fit: 4.5 });
+  F.bx(-0.2, 0.2, 7.35, 7.85, 0.35, 0.5, BLACK, '');
+  F.q([-0.17, 7.32, 0.36], [0.17, 7.32, 0.36], [0.17, 7.32, 0.5], [-0.17, 7.32, 0.5], lit(12, 11, 9));
+  F.string(
+    [
+      [-H, 9.4, 0.18],
+      [0, 9.4, 0.18],
+      [H, 9.4, 0.18],
+    ],
+    0.3,
+    0,
+  );
+  for (const s of [-1, 1])
+    F.string(
+      [
+        [s * H, 9.4, 0.18],
+        [s * H, 4.6, 0.18],
+      ],
+      0.34,
+      0,
+    );
+  for (const s of [-1, 1]) {
+    const a = s < 0 ? -9 : H,
+      b = s < 0 ? -H : 9;
+    F.bx(a, b, -1.4, 1.3, -1.2, -0.95, [0.34, 0.08, 0.05]);
+    F.bx(a, b, 1.3, 1.42, -1.25, -0.9, W);
+    wallOf(F, ctx, a, -1, b, -1);
+  }
+  F.string(
+    [
+      [-H, 4.4, 0.2],
+      [0, 4.4, 0.2],
+      [H, 4.4, 0.2],
+    ],
+    0.16,
+    0.12,
+    [0.95, 0.35, 0.01],
+    0.07,
+  ); // marigold toran
+  F.flag(-H + 0.3, -3.4, 9.2, 3.6, 1);
+  glowAt(F, ctx, 0, 1.7, 6, [74, 62, 44], 16);
+  block(F, ctx, -H, H, -3.8, 0.1);
+}
 
 // ===== shrines on FC Road =====
-const kalash = (F, u, w, v, s, t = GOLD) => F.lathe(u, w, [[0.1 * s, v], [0.34 * s, v + 0.12 * s], [0.38 * s, v + 0.32 * s], [0.12 * s, v + 0.55 * s], [0.2 * s, v + 0.66 * s], [0.08 * s, v + 0.8 * s], [0, v + 1.25 * s]], 7, t);
-function shrine(g, l, ctx) { // Dnyaneshwar Paduka Mandir: terracotta-pink hall with cusped arches and a tiered shikhara
-  const F = frame(g, l, ctx, 0.15, l.h || 0.3), K = [0.62, 0.24, 0.17], R = [0.36, 0.06, 0.045], X = 3.1, D = 7.6, H = 3.9, inner = lit(2.2, 1.3, 0.5); F.bx(-X - 0.5, X + 0.5, -1.2, 0.45, -D - 0.5, 0.9, [0.4, 0.13, 0.1]); F.steps(-1.1, 1.1, -0.4, 0.45, 0.9, 1.7, 3, [0.3, 0.26, 0.24]);
-  const bay = (f, u, hw, open) => { const q = { u, s: 0.45, sp: 2.35, hw, k: 'p', pt: 0.85 }; f.reveal(q, 0.3, K); if (open) f.pane(q, -1.2, inner, lit(1.2, 0.65, 0.25)); else { f.pane(q, -0.3, K, mul(K, 0.8)); const x = hw * 0.62; f.f(u - x, u + x, 0.75, 2.3, -0.27, ctx.rnd() < 0.6 ? inner : DARK); for (let i = -2; i <= 2; i++) f.f(u + i * x * 0.4 - 0.015, u + i * x * 0.4 + 0.015, 0.75, 2.3, -0.25, WOOD); for (const s of [-1, 1]) f.bx(u + s * x - (s > 0 ? 0 : 0.3), u + s * x + (s > 0 ? 0.3 : 0), 0.75, 2.3, -0.25, -0.2, [0.32, 0.16, 0.07], 'kb'); } f.band(q, 0.17, 0, 0.1, R, R, 5); for (const [x, y] of arc(q, -0.06, 3)) f.poly(range(6, (i) => [x + Math.cos((i / 6) * 2 * PI) * 0.12, y + Math.sin((i / 6) * 2 * PI) * 0.12]), 0.05, R); return q; };
-  const col = (f, u) => f.lathe(u, 0.12, [[0.24, 0.45], [0.24, 0.62], [0.14, 0.75], [0.2, 1.35], [0.13, 1.95], [0.13, 2.1], [0.27, 2.3], [0.27, 2.42]], 8, [R, R, R, R, R, K, K]);
-  const face = (f, w, n, open) => { const m = (w * 2) / n, qs = range(n, (i) => bay(f, -w + m * (i + 0.5), m * 0.34, open?.(i))); f.wall(-w, w, 0.45, H, { op: qs, t: K, course: 4, block: 20, vary: 0, joint: 0.86 }); for (let i = 0; i <= n; i++) col(f, lerp(-w + 0.12, w - 0.12, i / n)); f.bx(-w - 0.1, w + 0.1, 3.35, 3.5, 0, 0.12, R, 'k'); for (let i = 0; i < n * 5; i++) { const u = lerp(-w, w, (i + 0.5) / (n * 5)); f.poly([[u - 0.13, 3.62], [u, 3.52], [u + 0.13, 3.62], [u + 0.13, 3.8], [u - 0.13, 3.8]], 0.05, i % 2 ? R : mul(K, 1.2)); } };
-  face(F, X, 3, (i) => i === 1); face(F.at(-X, 0, -D / 2, PI / 2), D / 2, 3); face(F.at(X, 0, -D / 2, -PI / 2), D / 2, 3); F.at(0, 0, -D, PI).wall(-X, X, 0.45, H, { t: K, course: 4, block: 20 });
+const kalash = (F, u, w, v, s, t = GOLD) =>
+  F.lathe(
+    u,
+    w,
+    [
+      [0.1 * s, v],
+      [0.34 * s, v + 0.12 * s],
+      [0.38 * s, v + 0.32 * s],
+      [0.12 * s, v + 0.55 * s],
+      [0.2 * s, v + 0.66 * s],
+      [0.08 * s, v + 0.8 * s],
+      [0, v + 1.25 * s],
+    ],
+    7,
+    t,
+  );
+function shrine(g, l, ctx) {
+  // Dnyaneshwar Paduka Mandir: terracotta-pink hall with cusped arches and a tiered shikhara
+  const F = frame(g, l, ctx, 0.15, l.h || 0.3),
+    K = [0.62, 0.24, 0.17],
+    R = [0.36, 0.06, 0.045],
+    X = 3.1,
+    D = 7.6,
+    H = 3.9,
+    inner = lit(2.2, 1.3, 0.5);
+  F.bx(-X - 0.5, X + 0.5, -1.2, 0.45, -D - 0.5, 0.9, [0.4, 0.13, 0.1]);
+  F.steps(-1.1, 1.1, -0.4, 0.45, 0.9, 1.7, 3, [0.3, 0.26, 0.24]);
+  const bay = (f, u, hw, open) => {
+    const q = { u, s: 0.45, sp: 2.35, hw, k: 'p', pt: 0.85 };
+    f.reveal(q, 0.3, K);
+    if (open) f.pane(q, -1.2, inner, lit(1.2, 0.65, 0.25));
+    else {
+      f.pane(q, -0.3, K, mul(K, 0.8));
+      const x = hw * 0.62;
+      f.f(u - x, u + x, 0.75, 2.3, -0.27, ctx.rnd() < 0.6 ? inner : DARK);
+      for (let i = -2; i <= 2; i++) f.f(u + i * x * 0.4 - 0.015, u + i * x * 0.4 + 0.015, 0.75, 2.3, -0.25, WOOD);
+      for (const s of [-1, 1])
+        f.bx(
+          u + s * x - (s > 0 ? 0 : 0.3),
+          u + s * x + (s > 0 ? 0.3 : 0),
+          0.75,
+          2.3,
+          -0.25,
+          -0.2,
+          [0.32, 0.16, 0.07],
+          'kb',
+        );
+    }
+    f.band(q, 0.17, 0, 0.1, R, R, 5);
+    for (const [x, y] of arc(q, -0.06, 3))
+      f.poly(
+        range(6, (i) => [x + Math.cos((i / 6) * 2 * PI) * 0.12, y + Math.sin((i / 6) * 2 * PI) * 0.12]),
+        0.05,
+        R,
+      );
+    return q;
+  };
+  const col = (f, u) =>
+    f.lathe(
+      u,
+      0.12,
+      [
+        [0.24, 0.45],
+        [0.24, 0.62],
+        [0.14, 0.75],
+        [0.2, 1.35],
+        [0.13, 1.95],
+        [0.13, 2.1],
+        [0.27, 2.3],
+        [0.27, 2.42],
+      ],
+      8,
+      [R, R, R, R, R, K, K],
+    );
+  const face = (f, w, n, open) => {
+    const m = (w * 2) / n,
+      qs = range(n, (i) => bay(f, -w + m * (i + 0.5), m * 0.34, open?.(i)));
+    f.wall(-w, w, 0.45, H, { op: qs, t: K, course: 4, block: 20, vary: 0, joint: 0.86 });
+    for (let i = 0; i <= n; i++) col(f, lerp(-w + 0.12, w - 0.12, i / n));
+    f.bx(-w - 0.1, w + 0.1, 3.35, 3.5, 0, 0.12, R, 'k');
+    for (let i = 0; i < n * 5; i++) {
+      const u = lerp(-w, w, (i + 0.5) / (n * 5));
+      f.poly(
+        [
+          [u - 0.13, 3.62],
+          [u, 3.52],
+          [u + 0.13, 3.62],
+          [u + 0.13, 3.8],
+          [u - 0.13, 3.8],
+        ],
+        0.05,
+        i % 2 ? R : mul(K, 1.2),
+      );
+    }
+  };
+  face(F, X, 3, (i) => i === 1);
+  face(F.at(-X, 0, -D / 2, PI / 2), D / 2, 3);
+  face(F.at(X, 0, -D / 2, -PI / 2), D / 2, 3);
+  F.at(0, 0, -D, PI).wall(-X, X, 0.45, H, { t: K, course: 4, block: 20 });
   // sloping eave slab
-  const a = X + 0.75, z0 = 0.75, z1 = -D - 0.75, E = H + 0.32; for (const [p, q, r, s] of [[[-a, H - 0.08, z0], [a, H - 0.08, z0], [X, E, 0], [-X, E, 0]], [[a, H - 0.08, z0], [a, H - 0.08, z1], [X, E, -D], [X, E, 0]], [[a, H - 0.08, z1], [-a, H - 0.08, z1], [-X, E, -D], [X, E, -D]], [[-a, H - 0.08, z1], [-a, H - 0.08, z0], [-X, E, 0], [-X, E, -D]]]) { F.q(p, q, r, s, R, mul(K, 0.9)); F.q([p[0], p[1] - 0.12, p[2]], [q[0], q[1] - 0.12, q[2]], q, p, K); } F.q([-a, H - 0.2, z1], [a, H - 0.2, z1], [a, H - 0.2, z0], [-a, H - 0.2, z0], mul(K, 0.7), undefined, [0, -1, 0]); F.q([-X, E, 0], [X, E, 0], [X, E, -D], [-X, E, -D], [0.3, 0.2, 0.17]);
-  F.bx(-2.5, 2.5, E - 0.1, E + 0.62, 0.02, 0.1, [0.72, 0.68, 0.6], 'b'); F.txt('dny', 0, E + 0.14, 0.12, 0.46, R, { fit: 4.7 }); const c = -D + 2.6, tier = (r, v0, v1, n, rr, t) => { F.lathe(0, c, [[r + 0.14, v0], [r + 0.14, v0 + 0.14], [r, v0 + 0.16], [rr, v1]], n, [R, R, t], true, PI / n); for (let i = 0; i < n; i++) { const f = F.at(0, 0, c, (i * 2 * PI) / n + (n === 4 ? 0 : 0)), w = r * Math.cos(PI / n), hh = v1 - v0, qw = r * Math.tan(PI / n) * 0.42, m = n === 4 ? [-0.55, 0.55].map((k) => k * r * 0.72) : [0]; for (const u of m) { const q = { u, s: v0 + 0.3, sp: v0 + hh * 0.55, hw: Math.max(0.16, Math.min(0.32, qw)), k: 'p' }; f.pane(q, w - 0.02, ctx.rnd() < 0.55 ? lit(1.6, 0.8, 0.3) : R, undefined, 3); f.band(q, 0.1, w - 0.1, w + 0.05, mul(K, 1.3), K, 3); } f.at(0, 0, 0, PI / n).ball(0, v1 + 0.12, r * 0.95, 0.13, mul(K, 1.3), 5, 1.5); } };
-  F.bx(-1.75, 1.75, E, E + 0.55, c - 1.75, c + 1.75, K, 'b'); tier(1.95, E + 0.55, E + 1.9, 4, 1.75, K); tier(1.35, E + 1.95, E + 3.2, 8, 1.2, K); tier(1.05, E + 3.25, E + 4.4, 8, 0.92, K); tier(0.78, E + 4.45, E + 5.3, 8, 0.6, K); F.lathe(0, c, [[0.5, E + 5.35], [0.85, E + 5.6], [0.82, E + 5.95], [0.45, E + 6.3], [0.2, E + 6.4]], 12, [R, mul(K, 1.1), R, K]); kalash(F, 0, c, E + 6.4, 0.75);
-  F.flag(-X - 1.2, -1.6, -0.2, 7.2, 0.9, -1); for (let i = 0; i < 16; i++) F.spark(lerp(-X - 0.3, X + 0.3, i / 15), 0.52, 0.72, 0.045, DIYA); F.string([[-a, H - 0.1, z0 + 0.04], [0, H - 0.1, z0 + 0.04], [a, H - 0.1, z0 + 0.04]], 0.34, 0.1); for (const s of [-1, 1]) F.string([[s * a, H - 0.1, z0], [s * 0.3, E + 6.2, c]], 0.45, 0.5); F.lathe(0, 0.35, [[0.17, 2.35], [0.14, 2.45], [0.1, 2.65], [0, 2.72]], 8, GOLD); F.bx(-0.01, 0.01, 2.7, H, 0.34, 0.36, GOLD, 'bt');
-  glowAt(F, ctx, 0, 1.6, 5.2, [84, 52, 27], 14); glowAt(F, ctx, 2.6, E + 2.4, c + 3.6, [60, 39, 22], 11); block(F, ctx, -X - 0.5, X + 0.5, -D - 0.5, 0.9); }
-function tukaram(g, l, ctx) { // Sant Tukaram Paduka Mandir: eight-sided, stone-tiled, ribbed cone with saffron petals
-  const F = frame(g, l, ctx, 0.15, l.h || 3.24), R = 3.05, ap = R * Math.cos(PI / 8), hw = R * Math.sin(PI / 8), C = [0.58, 0.52, 0.42], S = [0.62, 0.17, 0.05], H = 5.2, SC = [0.42, 0.05, 0.03]; F.lathe(0, 0, [[R + 0.25, -1.4], [R + 0.25, 0.3], [R, 0.32]], 8, mul(C, 0.6), true, -PI / 8);
-  for (let i = 0; i < 8; i++) { const f = F.at(0, 0, 0, (i * PI) / 4).at(0, 0, ap), op = i === 0 ? [{ u: 0, s: 0.3, sp: 2.45, hw: 0.55, k: 'f' }] : []; f.wall(-hw, hw, 0.3, H, { op, t: C, course: 0.3, block: 0.62, vary: 0.16, joint: 0.72 }); for (const [v, h] of [[4.45, 0.45], ...(i === 0 || i === 7 ? [] : [[2.75, 0.4]])]) { f.f(-hw * 0.72, hw * 0.72, v, v + h, 0.02, SC); for (let j = 0; j < 9; j++) for (let k = 0; k < 2; k++) if ((j + k) % 2) f.f(lerp(-hw * 0.7, hw * 0.7, j / 9), lerp(-hw * 0.7, hw * 0.7, (j + 1) / 9), v + 0.03 + k * h * 0.47, v + 0.03 + (k + 1) * h * 0.45, 0.03, lit(1.1, 0.6, 0.22)); }
-    if (i === 0) { f.pane(op[0], -0.5, lit(2.4, 1.45, 0.6), lit(1.5, 0.85, 0.35)); f.reveal(op[0], 0.5, C); f.ball(0, 0.85, -0.45, 0.26, [0.9, 0.35, 0.02], 7); f.tiles([-0.95, 2.62, 0.85], [0.95, 2.62, 0.85], [0.95, 2.95, 0], [-0.95, 2.95, 0], 3, SC); f.steps(-0.9, 0.9, -0.5, 0.3, 0, 0.9, 3, C); f.txt('tuk1', 0, 3.72, 0.04, 0.36, SC, { fit: 2.2 }); f.txt('tuk2', 0, 3.32, 0.04, 0.36, SC); for (const s of [-1, 1]) f.at(s * 1.0, 2.9, 0.12).flag(0, 0, 0, 0.5, 0.3, s); f.lathe(0.95, 0.75, [[0.22, -0.4], [0.2, 0.35], [0.28, 0.4], [0.28, 0.85], [0.2, 0.9]], 6, WHITE); f.ball(0.95, 1.08, 0.75, 0.24, [0.05, 0.14, 0.03], 6); }
-    if (i === 1 || i === 7) { f.bx(-0.8, 0.8, 0.95, 2.6, 0, 0.05, WHITE, 'kb'); f.f(-0.74, 0.74, 1.01, 2.54, 0.06, [0.05, 0.22, 0.12], [0.08, 0.3, 0.36]); f.poly(range(12, (k) => [Math.cos((k / 12) * 2 * PI) * 0.3, 2.12 + Math.sin((k / 12) * 2 * PI) * 0.3]), 0.07, [0.85, 0.45, 0.05]); f.poly([[-0.5, 1.02], [-0.42, 1.5], [-0.25, 1.62], [-0.1, 1.5], [-0.02, 1.02]], 0.075, WHITE); f.poly(range(8, (k) => [-0.26 + Math.cos((k / 8) * 2 * PI) * 0.1, 1.72 + Math.sin((k / 8) * 2 * PI) * 0.12]), 0.08, [0.4, 0.2, 0.1]); f.poly([[-0.38, 1.76], [-0.14, 1.76], [-0.2, 1.88], [-0.32, 1.88]], 0.085, WHITE); f.bx(0.18, 0.21, 1.05, 2.2, 0.06, 0.08, [0.3, 0.15, 0.05], 'kb'); f.tri([0.21, 2.18, 0.08], [0.58, 1.98, 0.08], [0.21, 1.78, 0.08], SAFFRON); }
+  const a = X + 0.75,
+    z0 = 0.75,
+    z1 = -D - 0.75,
+    E = H + 0.32;
+  for (const [p, q, r, s] of [
+    [
+      [-a, H - 0.08, z0],
+      [a, H - 0.08, z0],
+      [X, E, 0],
+      [-X, E, 0],
+    ],
+    [
+      [a, H - 0.08, z0],
+      [a, H - 0.08, z1],
+      [X, E, -D],
+      [X, E, 0],
+    ],
+    [
+      [a, H - 0.08, z1],
+      [-a, H - 0.08, z1],
+      [-X, E, -D],
+      [X, E, -D],
+    ],
+    [
+      [-a, H - 0.08, z1],
+      [-a, H - 0.08, z0],
+      [-X, E, 0],
+      [-X, E, -D],
+    ],
+  ]) {
+    F.q(p, q, r, s, R, mul(K, 0.9));
+    F.q([p[0], p[1] - 0.12, p[2]], [q[0], q[1] - 0.12, q[2]], q, p, K);
+  }
+  F.q([-a, H - 0.2, z1], [a, H - 0.2, z1], [a, H - 0.2, z0], [-a, H - 0.2, z0], mul(K, 0.7), undefined, [0, -1, 0]);
+  F.q([-X, E, 0], [X, E, 0], [X, E, -D], [-X, E, -D], [0.3, 0.2, 0.17]);
+  F.bx(-2.5, 2.5, E - 0.1, E + 0.62, 0.02, 0.1, [0.72, 0.68, 0.6], 'b');
+  F.txt('dny', 0, E + 0.14, 0.12, 0.46, R, { fit: 4.7 });
+  const c = -D + 2.6,
+    tier = (r, v0, v1, n, rr, t) => {
+      F.lathe(
+        0,
+        c,
+        [
+          [r + 0.14, v0],
+          [r + 0.14, v0 + 0.14],
+          [r, v0 + 0.16],
+          [rr, v1],
+        ],
+        n,
+        [R, R, t],
+        true,
+        PI / n,
+      );
+      for (let i = 0; i < n; i++) {
+        const f = F.at(0, 0, c, (i * 2 * PI) / n + (n === 4 ? 0 : 0)),
+          w = r * Math.cos(PI / n),
+          hh = v1 - v0,
+          qw = r * Math.tan(PI / n) * 0.42,
+          m = n === 4 ? [-0.55, 0.55].map((k) => k * r * 0.72) : [0];
+        for (const u of m) {
+          const q = { u, s: v0 + 0.3, sp: v0 + hh * 0.55, hw: Math.max(0.16, Math.min(0.32, qw)), k: 'p' };
+          f.pane(q, w - 0.02, ctx.rnd() < 0.55 ? lit(1.6, 0.8, 0.3) : R, undefined, 3);
+          f.band(q, 0.1, w - 0.1, w + 0.05, mul(K, 1.3), K, 3);
+        }
+        f.at(0, 0, 0, PI / n).ball(0, v1 + 0.12, r * 0.95, 0.13, mul(K, 1.3), 5, 1.5);
+      }
+    };
+  F.bx(-1.75, 1.75, E, E + 0.55, c - 1.75, c + 1.75, K, 'b');
+  tier(1.95, E + 0.55, E + 1.9, 4, 1.75, K);
+  tier(1.35, E + 1.95, E + 3.2, 8, 1.2, K);
+  tier(1.05, E + 3.25, E + 4.4, 8, 0.92, K);
+  tier(0.78, E + 4.45, E + 5.3, 8, 0.6, K);
+  F.lathe(
+    0,
+    c,
+    [
+      [0.5, E + 5.35],
+      [0.85, E + 5.6],
+      [0.82, E + 5.95],
+      [0.45, E + 6.3],
+      [0.2, E + 6.4],
+    ],
+    12,
+    [R, mul(K, 1.1), R, K],
+  );
+  kalash(F, 0, c, E + 6.4, 0.75);
+  F.flag(-X - 1.2, -1.6, -0.2, 7.2, 0.9, -1);
+  for (let i = 0; i < 16; i++) F.spark(lerp(-X - 0.3, X + 0.3, i / 15), 0.52, 0.72, 0.045, DIYA);
+  F.string(
+    [
+      [-a, H - 0.1, z0 + 0.04],
+      [0, H - 0.1, z0 + 0.04],
+      [a, H - 0.1, z0 + 0.04],
+    ],
+    0.34,
+    0.1,
+  );
+  for (const s of [-1, 1])
+    F.string(
+      [
+        [s * a, H - 0.1, z0],
+        [s * 0.3, E + 6.2, c],
+      ],
+      0.45,
+      0.5,
+    );
+  F.lathe(
+    0,
+    0.35,
+    [
+      [0.17, 2.35],
+      [0.14, 2.45],
+      [0.1, 2.65],
+      [0, 2.72],
+    ],
+    8,
+    GOLD,
+  );
+  F.bx(-0.01, 0.01, 2.7, H, 0.34, 0.36, GOLD, 'bt');
+  glowAt(F, ctx, 0, 1.6, 5.2, [84, 52, 27], 14);
+  glowAt(F, ctx, 2.6, E + 2.4, c + 3.6, [60, 39, 22], 11);
+  block(F, ctx, -X - 0.5, X + 0.5, -D - 0.5, 0.9);
+}
+function tukaram(g, l, ctx) {
+  // Sant Tukaram Paduka Mandir: eight-sided, stone-tiled, ribbed cone with saffron petals
+  const F = frame(g, l, ctx, 0.15, l.h || 3.24),
+    R = 3.05,
+    ap = R * Math.cos(PI / 8),
+    hw = R * Math.sin(PI / 8),
+    C = [0.58, 0.52, 0.42],
+    S = [0.62, 0.17, 0.05],
+    H = 5.2,
+    SC = [0.42, 0.05, 0.03];
+  F.lathe(
+    0,
+    0,
+    [
+      [R + 0.25, -1.4],
+      [R + 0.25, 0.3],
+      [R, 0.32],
+    ],
+    8,
+    mul(C, 0.6),
+    true,
+    -PI / 8,
+  );
+  for (let i = 0; i < 8; i++) {
+    const f = F.at(0, 0, 0, (i * PI) / 4).at(0, 0, ap),
+      op = i === 0 ? [{ u: 0, s: 0.3, sp: 2.45, hw: 0.55, k: 'f' }] : [];
+    f.wall(-hw, hw, 0.3, H, { op, t: C, course: 0.3, block: 0.62, vary: 0.16, joint: 0.72 });
+    for (const [v, h] of [[4.45, 0.45], ...(i === 0 || i === 7 ? [] : [[2.75, 0.4]])]) {
+      f.f(-hw * 0.72, hw * 0.72, v, v + h, 0.02, SC);
+      for (let j = 0; j < 9; j++)
+        for (let k = 0; k < 2; k++)
+          if ((j + k) % 2)
+            f.f(
+              lerp(-hw * 0.7, hw * 0.7, j / 9),
+              lerp(-hw * 0.7, hw * 0.7, (j + 1) / 9),
+              v + 0.03 + k * h * 0.47,
+              v + 0.03 + (k + 1) * h * 0.45,
+              0.03,
+              lit(1.1, 0.6, 0.22),
+            );
+    }
+    if (i === 0) {
+      f.pane(op[0], -0.5, lit(2.4, 1.45, 0.6), lit(1.5, 0.85, 0.35));
+      f.reveal(op[0], 0.5, C);
+      f.ball(0, 0.85, -0.45, 0.26, [0.9, 0.35, 0.02], 7);
+      f.tiles([-0.95, 2.62, 0.85], [0.95, 2.62, 0.85], [0.95, 2.95, 0], [-0.95, 2.95, 0], 3, SC);
+      f.steps(-0.9, 0.9, -0.5, 0.3, 0, 0.9, 3, C);
+      f.txt('tuk1', 0, 3.72, 0.04, 0.36, SC, { fit: 2.2 });
+      f.txt('tuk2', 0, 3.32, 0.04, 0.36, SC);
+      for (const s of [-1, 1]) f.at(s * 1.0, 2.9, 0.12).flag(0, 0, 0, 0.5, 0.3, s);
+      f.lathe(
+        0.95,
+        0.75,
+        [
+          [0.22, -0.4],
+          [0.2, 0.35],
+          [0.28, 0.4],
+          [0.28, 0.85],
+          [0.2, 0.9],
+        ],
+        6,
+        WHITE,
+      );
+      f.ball(0.95, 1.08, 0.75, 0.24, [0.05, 0.14, 0.03], 6);
+    }
+    if (i === 1 || i === 7) {
+      f.bx(-0.8, 0.8, 0.95, 2.6, 0, 0.05, WHITE, 'kb');
+      f.f(-0.74, 0.74, 1.01, 2.54, 0.06, [0.05, 0.22, 0.12], [0.08, 0.3, 0.36]);
+      f.poly(
+        range(12, (k) => [Math.cos((k / 12) * 2 * PI) * 0.3, 2.12 + Math.sin((k / 12) * 2 * PI) * 0.3]),
+        0.07,
+        [0.85, 0.45, 0.05],
+      );
+      f.poly(
+        [
+          [-0.5, 1.02],
+          [-0.42, 1.5],
+          [-0.25, 1.62],
+          [-0.1, 1.5],
+          [-0.02, 1.02],
+        ],
+        0.075,
+        WHITE,
+      );
+      f.poly(
+        range(8, (k) => [-0.26 + Math.cos((k / 8) * 2 * PI) * 0.1, 1.72 + Math.sin((k / 8) * 2 * PI) * 0.12]),
+        0.08,
+        [0.4, 0.2, 0.1],
+      );
+      f.poly(
+        [
+          [-0.38, 1.76],
+          [-0.14, 1.76],
+          [-0.2, 1.88],
+          [-0.32, 1.88],
+        ],
+        0.085,
+        WHITE,
+      );
+      f.bx(0.18, 0.21, 1.05, 2.2, 0.06, 0.08, [0.3, 0.15, 0.05], 'kb');
+      f.tri([0.21, 2.18, 0.08], [0.58, 1.98, 0.08], [0.21, 1.78, 0.08], SAFFRON);
+    }
     // petals over the eave
-    for (let j = 0; j < 4; j++) { const u = lerp(-hw, hw, (j + 0.5) / 4) * 1.13, w = 0.36, e = 0.32; f.q([u - w * 0.5, H - 0.05, e + 0.06], [u + w * 0.5, H - 0.05, e + 0.06], [u + w * 0.42, H + 0.5, e - 0.08], [u - w * 0.42, H + 0.5, e - 0.08], S, mul(S, 1.35)); f.tri([u - w * 0.42, H + 0.5, e - 0.08], [u + w * 0.42, H + 0.5, e - 0.08], [u, H + 0.72, e - 0.18], mul(S, 1.35)); } }
-  F.lathe(0, 0, [[R, H - 0.12], [R + 0.45, H - 0.06], [R + 0.45, H + 0.06]], 24, S); const n = 24, prof = [[R + 0.28, H + 0.06], [R - 0.35, H + 1], [R - 1.15, H + 2], [R - 1.95, H + 2.9], [0.62, H + 3.55]]; for (let k = 0; k + 1 < prof.length; k++) for (let i = 0; i < n; i++) { const a0 = (i / n) * 2 * PI, a1 = ((i + 1) / n) * 2 * PI, m = (a0 + a1) / 2, p = (a, [r, v], o = 0) => [Math.sin(a) * (r + o), v, Math.cos(a) * (r + o)], c = mixT([0.6, 0.52, 0.42], S, ctx.rnd() * 0.3); F.q(p(a0, prof[k]), p(m, prof[k], 0.09), p(m, prof[k + 1], 0.07), p(a0, prof[k + 1]), mul(c, 0.7), c); F.q(p(m, prof[k], 0.09), p(a1, prof[k]), p(a1, prof[k + 1]), p(m, prof[k + 1], 0.07), c, mul(c, 1.1)); }
-  F.lathe(0, 0, [[0.72, H + 3.5], [0.8, H + 3.62], [0.45, H + 3.8], [0.4, H + 4.0], [0.62, H + 4.12], [0.62, H + 4.38], [0.34, H + 4.55], [0.3, H + 4.7], [0.46, H + 4.85], [0.4, H + 5.1], [0.16, H + 5.3]], 10, [S, mul(S, 0.7), S, mul(S, 1.2)]); kalash(F, 0, 0, H + 5.25, 0.55, [0.12, 0.1, 0.09]); F.flag(-R - 0.1, 0.9, 1, H + 1.7, 0.7, -1);
-  F.string(range(17, (i) => { const a = (i / 16) * 2 * PI; return [Math.sin(a) * (R + 0.5), H - 0.05, Math.cos(a) * (R + 0.5)]; }), 0.36, 0.05); glowAt(F, ctx, 0.4, 1.7, R + 4.6, [80, 54, 30], 14); glowAt(F, ctx, -5.2, H + 1.2, 4, [55, 37, 21], 11); const c = range(8, (i) => { const a = ((i + 0.5) * PI) / 4; return [Math.sin(a) * (R + 0.25), Math.cos(a) * (R + 0.25)]; }); for (let i = 0; i < 8; i++) wallOf(F, ctx, ...c[i], ...c[(i + 1) % 8]); }
+    for (let j = 0; j < 4; j++) {
+      const u = lerp(-hw, hw, (j + 0.5) / 4) * 1.13,
+        w = 0.36,
+        e = 0.32;
+      f.q(
+        [u - w * 0.5, H - 0.05, e + 0.06],
+        [u + w * 0.5, H - 0.05, e + 0.06],
+        [u + w * 0.42, H + 0.5, e - 0.08],
+        [u - w * 0.42, H + 0.5, e - 0.08],
+        S,
+        mul(S, 1.35),
+      );
+      f.tri(
+        [u - w * 0.42, H + 0.5, e - 0.08],
+        [u + w * 0.42, H + 0.5, e - 0.08],
+        [u, H + 0.72, e - 0.18],
+        mul(S, 1.35),
+      );
+    }
+  }
+  F.lathe(
+    0,
+    0,
+    [
+      [R, H - 0.12],
+      [R + 0.45, H - 0.06],
+      [R + 0.45, H + 0.06],
+    ],
+    24,
+    S,
+  );
+  const n = 24,
+    prof = [
+      [R + 0.28, H + 0.06],
+      [R - 0.35, H + 1],
+      [R - 1.15, H + 2],
+      [R - 1.95, H + 2.9],
+      [0.62, H + 3.55],
+    ];
+  for (let k = 0; k + 1 < prof.length; k++)
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * 2 * PI,
+        a1 = ((i + 1) / n) * 2 * PI,
+        m = (a0 + a1) / 2,
+        p = (a, [r, v], o = 0) => [Math.sin(a) * (r + o), v, Math.cos(a) * (r + o)],
+        c = mixT([0.6, 0.52, 0.42], S, ctx.rnd() * 0.3);
+      F.q(p(a0, prof[k]), p(m, prof[k], 0.09), p(m, prof[k + 1], 0.07), p(a0, prof[k + 1]), mul(c, 0.7), c);
+      F.q(p(m, prof[k], 0.09), p(a1, prof[k]), p(a1, prof[k + 1]), p(m, prof[k + 1], 0.07), c, mul(c, 1.1));
+    }
+  F.lathe(
+    0,
+    0,
+    [
+      [0.72, H + 3.5],
+      [0.8, H + 3.62],
+      [0.45, H + 3.8],
+      [0.4, H + 4.0],
+      [0.62, H + 4.12],
+      [0.62, H + 4.38],
+      [0.34, H + 4.55],
+      [0.3, H + 4.7],
+      [0.46, H + 4.85],
+      [0.4, H + 5.1],
+      [0.16, H + 5.3],
+    ],
+    10,
+    [S, mul(S, 0.7), S, mul(S, 1.2)],
+  );
+  kalash(F, 0, 0, H + 5.25, 0.55, [0.12, 0.1, 0.09]);
+  F.flag(-R - 0.1, 0.9, 1, H + 1.7, 0.7, -1);
+  F.string(
+    range(17, (i) => {
+      const a = (i / 16) * 2 * PI;
+      return [Math.sin(a) * (R + 0.5), H - 0.05, Math.cos(a) * (R + 0.5)];
+    }),
+    0.36,
+    0.05,
+  );
+  glowAt(F, ctx, 0.4, 1.7, R + 4.6, [80, 54, 30], 14);
+  glowAt(F, ctx, -5.2, H + 1.2, 4, [55, 37, 21], 11);
+  const c = range(8, (i) => {
+    const a = ((i + 0.5) * PI) / 4;
+    return [Math.sin(a) * (R + 0.25), Math.cos(a) * (R + 0.25)];
+  });
+  for (let i = 0; i < 8; i++) wallOf(F, ctx, ...c[i], ...c[(i + 1) % 8]);
+}
 
 // ===== Pataleshwar: round Nandi mandapa in a rock-cut court, lit with diyas as on Tripuri Pournima =====
 function cave(g, l, ctx) {
-  const F = frame(g, l, ctx, 0.1, 0), K = [0.2, 0.165, 0.13], r = ctx.rnd, R = 6.9, ring = (n, rad, f) => { for (let i = 0; i < n; i++) f(F.at(0, 0, 0, (i / n) * 2 * PI + 0.0001), i, rad); }; F.lathe(0, 0, [[9.5, -1.2], [9.5, 0.1], [R + 0.2, 0.14], [R + 0.2, 0.42], [R, 0.45], [0, 0.45]], 28, [mul(K, 0.7), mul(K, 0.85), K, K, mul(K, 0.8)]);
-  ring(12, 5.75, (f, i, d) => { const s = 0.4 + r() * 0.04; f.at(0, 0, d).bx(-s, s, 0.4, 2.55, -s, s, mul(K, 1.1 + r() * 0.3), 'bt', mul(K, 0.9)); f.at(0, 0, d).bx(-s - 0.18, s + 0.18, 2.5, 2.85, -s - 0.1, s + 0.1, K, 't'); }); ring(4, 3, (f, i, d) => f.at(0, 0, d, 0).bx(-0.42, 0.42, 0.4, 2.85, -0.42, 0.42, mul(K, 1.2), 'bt'));
-  F.lathe(0, 0, [[0, 2.84], [R - 0.2, 2.82], [R + 0.35, 2.72], [R + 0.4, 3.1], [R + 0.1, 3.42], [R - 1.2, 3.62], [3.4, 3.8], [0, 3.86]], 28, [mul(K, 0.6), K, mul(K, 1.15), mul(K, 0.95), mul(K, 0.9), K, K]);
+  const F = frame(g, l, ctx, 0.1, 0),
+    K = [0.2, 0.165, 0.13],
+    r = ctx.rnd,
+    R = 6.9,
+    ring = (n, rad, f) => {
+      for (let i = 0; i < n; i++) f(F.at(0, 0, 0, (i / n) * 2 * PI + 0.0001), i, rad);
+    };
+  F.lathe(
+    0,
+    0,
+    [
+      [9.5, -1.2],
+      [9.5, 0.1],
+      [R + 0.2, 0.14],
+      [R + 0.2, 0.42],
+      [R, 0.45],
+      [0, 0.45],
+    ],
+    28,
+    [mul(K, 0.7), mul(K, 0.85), K, K, mul(K, 0.8)],
+  );
+  ring(12, 5.75, (f, i, d) => {
+    const s = 0.4 + r() * 0.04;
+    f.at(0, 0, d).bx(-s, s, 0.4, 2.55, -s, s, mul(K, 1.1 + r() * 0.3), 'bt', mul(K, 0.9));
+    f.at(0, 0, d).bx(-s - 0.18, s + 0.18, 2.5, 2.85, -s - 0.1, s + 0.1, K, 't');
+  });
+  ring(4, 3, (f, i, d) => f.at(0, 0, d, 0).bx(-0.42, 0.42, 0.4, 2.85, -0.42, 0.42, mul(K, 1.2), 'bt'));
+  F.lathe(
+    0,
+    0,
+    [
+      [0, 2.84],
+      [R - 0.2, 2.82],
+      [R + 0.35, 2.72],
+      [R + 0.4, 3.1],
+      [R + 0.1, 3.42],
+      [R - 1.2, 3.62],
+      [3.4, 3.8],
+      [0, 3.86],
+    ],
+    28,
+    [mul(K, 0.6), K, mul(K, 1.15), mul(K, 0.95), mul(K, 0.9), K, K],
+  );
   // Nandi on his pedestal, looking at the shrine
-  { const N = F.at(0, 0.45, 0, PI), B = [0.085, 0.075, 0.068]; N.bx(-0.75, 0.75, 0, 0.3, -1.2, 1.2, mul(K, 0.8)); N.bx(-0.6, 0.6, 0.3, 0.75, -1.05, 1.05, K); N.ball(0, 1.25, -0.25, 0.55, B, 8, 0.85, 5); N.ball(0, 1.3, -0.75, 0.48, B, 7, 0.8); N.ball(0, 1.55, 0.35, 0.42, B, 8, 1.05, 5); N.tube([[0, 1.6, 0.4, 0.3], [0, 1.95, 0.62, 0.26], [0, 2.0, 0.85, 0.2], [0, 1.88, 1.08, 0.13]], 7, B); for (const s of [-1, 1]) { N.tube([[s * 0.15, 2.1, 0.6, 0.07], [s * 0.26, 2.35, 0.62, 0.045], [s * 0.18, 2.5, 0.66, 0.01]], 5, mul(B, 1.6)); N.tube([[s * 0.2, 2.05, 0.6, 0.06], [s * 0.45, 1.98, 0.58, 0.02]], 4, B); N.tube([[s * 0.38, 1.0, 0.3, 0.17], [s * 0.42, 0.88, 0.85, 0.12]], 5, B); } for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * PI; N.ball(Math.sin(a) * 0.42, 1.55 + Math.cos(a) * 0.32, 0.62 - Math.cos(a) * 0.2, 0.07, i % 2 ? [0.95, 0.4, 0.02] : [0.9, 0.85, 0.7], 4, 1, 3); } }
+  {
+    const N = F.at(0, 0.45, 0, PI),
+      B = [0.085, 0.075, 0.068];
+    N.bx(-0.75, 0.75, 0, 0.3, -1.2, 1.2, mul(K, 0.8));
+    N.bx(-0.6, 0.6, 0.3, 0.75, -1.05, 1.05, K);
+    N.ball(0, 1.25, -0.25, 0.55, B, 8, 0.85, 5);
+    N.ball(0, 1.3, -0.75, 0.48, B, 7, 0.8);
+    N.ball(0, 1.55, 0.35, 0.42, B, 8, 1.05, 5);
+    N.tube(
+      [
+        [0, 1.6, 0.4, 0.3],
+        [0, 1.95, 0.62, 0.26],
+        [0, 2.0, 0.85, 0.2],
+        [0, 1.88, 1.08, 0.13],
+      ],
+      7,
+      B,
+    );
+    for (const s of [-1, 1]) {
+      N.tube(
+        [
+          [s * 0.15, 2.1, 0.6, 0.07],
+          [s * 0.26, 2.35, 0.62, 0.045],
+          [s * 0.18, 2.5, 0.66, 0.01],
+        ],
+        5,
+        mul(B, 1.6),
+      );
+      N.tube(
+        [
+          [s * 0.2, 2.05, 0.6, 0.06],
+          [s * 0.45, 1.98, 0.58, 0.02],
+        ],
+        4,
+        B,
+      );
+      N.tube(
+        [
+          [s * 0.38, 1.0, 0.3, 0.17],
+          [s * 0.42, 0.88, 0.85, 0.12],
+        ],
+        5,
+        B,
+      );
+    }
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 2 * PI;
+      N.ball(
+        Math.sin(a) * 0.42,
+        1.55 + Math.cos(a) * 0.32,
+        0.62 - Math.cos(a) * 0.2,
+        0.07,
+        i % 2 ? [0.95, 0.4, 0.02] : [0.9, 0.85, 0.7],
+        4,
+        1,
+        3,
+      );
+    }
+  }
   // rows of diyas round the roof and the platform
-  for (const [n, d, v] of [[34, R + 0.15, 3.42], [28, 5.6, 3.68], [18, 3.6, 3.84], [36, R + 0.06, 0.5]]) for (let i = 0; i < n; i++) { if (r() < 0.12) continue; const a = (i / n) * 2 * PI; F.spark(Math.sin(a) * d, v + 0.03, Math.cos(a) * d, 0.05, DIYA); }
+  for (const [n, d, v] of [
+    [34, R + 0.15, 3.42],
+    [28, 5.6, 3.68],
+    [18, 3.6, 3.84],
+    [36, R + 0.06, 0.5],
+  ])
+    for (let i = 0; i < n; i++) {
+      if (r() < 0.12) continue;
+      const a = (i / n) * 2 * PI;
+      F.spark(Math.sin(a) * d, v + 0.03, Math.cos(a) * d, 0.05, DIYA);
+    }
   // rim of cut rock round the court, open to the east where the path comes in
-  const n = 44, rad = (i) => 15 + Math.sin(i * 1.7) * 0.8 + Math.sin(i * 0.6) * 0.9, hh = range(n + 1, (i) => 1.5 + Math.sin(i * 0.9) * 0.35 + r() * 0.35), p = (i, d, v) => { const a = (i / n) * 2 * PI, q = [Math.sin(a) * (rad(i % n) + d), Math.cos(a) * (rad(i % n) + d)]; return [q[0], v === null ? ground(F, ctx, ...q) - 0.05 : v, q[1]]; }; for (let i = 0; i < n; i++) { const f = i / n; if (f < 0.045 || f > 0.955 || (f > 0.38 && f < 0.62)) continue; const c = mul(K, 0.8 + r() * 0.45), a = p(i, 0, null), b = p(i + 1, 0, null), h0 = hh[i], h1 = hh[i + 1]; F.q([b[0], b[1] - 0.6, b[2]], [a[0], a[1] - 0.6, a[2]], [a[0] * 1.02, a[1] + h0, a[2] * 1.02], [b[0] * 1.02, b[1] + h1, b[2] * 1.02], mul(c, 0.7), mul(c, 1.2)); const a2 = p(i, 2.2, null), b2 = p(i + 1, 2.2, null), a3 = p(i, 6, null), b3 = p(i + 1, 6, null), G2 = [0.05, 0.08, 0.03]; F.q([b[0] * 1.02, b[1] + h1, b[2] * 1.02], [a[0] * 1.02, a[1] + h0, a[2] * 1.02], [a2[0], a2[1] + h0 * 0.8, a2[2]], [b2[0], b2[1] + h1 * 0.8, b2[2]], c, G2); F.q([b2[0], b2[1] + h1 * 0.8, b2[2]], [a2[0], a2[1] + h0 * 0.8, a2[2]], [a3[0], a3[1] - 0.1, a3[2]], [b3[0], b3[1] - 0.1, b3[2]], G2, mul(G2, 0.7)); if (i % 3 === 0) F.spark(a[0] * 1.03, a[1] + h0 + 0.08, a[2] * 1.03, 0.05, DIYA); }
+  const n = 44,
+    rad = (i) => 15 + Math.sin(i * 1.7) * 0.8 + Math.sin(i * 0.6) * 0.9,
+    hh = range(n + 1, (i) => 1.5 + Math.sin(i * 0.9) * 0.35 + r() * 0.35),
+    p = (i, d, v) => {
+      const a = (i / n) * 2 * PI,
+        q = [Math.sin(a) * (rad(i % n) + d), Math.cos(a) * (rad(i % n) + d)];
+      return [q[0], v === null ? ground(F, ctx, ...q) - 0.05 : v, q[1]];
+    };
+  for (let i = 0; i < n; i++) {
+    const f = i / n;
+    if (f < 0.045 || f > 0.955 || (f > 0.38 && f < 0.62)) continue;
+    const c = mul(K, 0.8 + r() * 0.45),
+      a = p(i, 0, null),
+      b = p(i + 1, 0, null),
+      h0 = hh[i],
+      h1 = hh[i + 1];
+    F.q(
+      [b[0], b[1] - 0.6, b[2]],
+      [a[0], a[1] - 0.6, a[2]],
+      [a[0] * 1.02, a[1] + h0, a[2] * 1.02],
+      [b[0] * 1.02, b[1] + h1, b[2] * 1.02],
+      mul(c, 0.7),
+      mul(c, 1.2),
+    );
+    const a2 = p(i, 2.2, null),
+      b2 = p(i + 1, 2.2, null),
+      a3 = p(i, 6, null),
+      b3 = p(i + 1, 6, null),
+      G2 = [0.05, 0.08, 0.03];
+    F.q(
+      [b[0] * 1.02, b[1] + h1, b[2] * 1.02],
+      [a[0] * 1.02, a[1] + h0, a[2] * 1.02],
+      [a2[0], a2[1] + h0 * 0.8, a2[2]],
+      [b2[0], b2[1] + h1 * 0.8, b2[2]],
+      c,
+      G2,
+    );
+    F.q(
+      [b2[0], b2[1] + h1 * 0.8, b2[2]],
+      [a2[0], a2[1] + h0 * 0.8, a2[2]],
+      [a3[0], a3[1] - 0.1, a3[2]],
+      [b3[0], b3[1] - 0.1, b3[2]],
+      G2,
+      mul(G2, 0.7),
+    );
+    if (i % 3 === 0) F.spark(a[0] * 1.03, a[1] + h0 + 0.08, a[2] * 1.03, 0.05, DIYA);
+  }
   // cave front to the west
-  { const f = F.at(0, 0, -14.5), top = 4.6, op = [-6, -4.3, -2.6, 0, 2.6, 4.3, 6].map((u, i) => ({ u, s: 0.35, sp: 2.75, hw: i === 3 ? 1.35 : 0.58, k: 'f' })); f.wall(-8.5, 8.5, -0.5, top, { op, t: K, course: 0.95, block: 3.2, vary: 0.4, joint: 0.8 }); for (const q of op) { f.reveal(q, 1, mul(K, 0.9)); f.pane(q, -1, lit(0.8, 0.42, 0.15), lit(0.35, 0.18, 0.07)); } f.bx(-1.9, 1.9, -0.4, 0.35, 0, 1.6, K, 'kb'); f.bx(-8.5, 8.5, 2.85, 3.15, 0, 0.7, mul(K, 0.8), 'k'); f.q([-8.5, top, 0], [8.5, top, 0], [9.5, top - 0.6, -7], [-9.5, top - 0.6, -7], [0.05, 0.08, 0.03]); for (const s of [-1, 1]) { f.at(s * 8.5, 0, 0, s < 0 ? PI / 2 : -PI / 2).wall(s < 0 ? -7 : 0, s < 0 ? 0 : 7, -0.6, top - 0.3, { t: K, course: 0.95, block: 2.5, vary: 0.4 }); for (let i = 0; i < 5; i++) f.spark(s * (1.7 + i * 0.05), 0.42, 0.2 + i * 0.3, 0.05, DIYA); } f.f(-0.6, 0.6, 0.35, 2.5, -0.95, lit(2.4, 1.3, 0.45), lit(1.3, 0.7, 0.25)); f.string([[-8, 4.5, 0.1], [-4, 4.4, 0.1], [0, 4.5, 0.1], [4, 4.4, 0.1], [8, 4.5, 0.1]], 0.5, 0.2); }
-  { const f = F.at(3.6, ground(F, ctx, 3.6, 17), 17); for (const s of [-1, 1]) f.bx(s * 1.1 - 0.04, s * 1.1 + 0.04, -0.4, 2.2, -0.04, 0.04, STEEL); f.bx(-1.2, 1.2, 1.2, 2.2, -0.03, 0.03, [0.02, 0.09, 0.33], ''); f.txt('patal', 0, 1.6, 0.05, 0.4, WHITE, { fit: 2.2 }); f.f(-0.8, 0.8, 1.38, 1.42, 0.05, WHITE); } for (const s of [-1, 1]) for (const w of [10.5, 14, 18]) { const gy = ground(F, ctx, s * 1.9, w); F.lathe(s * 1.9, w, [[0.1, gy - 0.2], [0.08, gy + 0.75]], 6, BLACK); F.lathe(s * 1.9, w, [[0.1, gy + 0.75], [0.1, gy + 0.98]], 6, lit(5.5, 3.6, 1.5)); F.lathe(s * 1.9, w, [[0.15, gy + 0.98], [0, gy + 1.08]], 6, BLACK); }
-  glowAt(F, ctx, 0, 1.9, 4.4, [80, 46, 20], 11); glowAt(F, ctx, 0, 5.2, 0, [60, 34, 14], 12); glowAt(F, ctx, 0, 2.2, -10.8, [95, 54, 24], 12); for (let i = 0; i < 12; i++) { const a = (i / 12) * 2 * PI; postAt(F, ctx, Math.sin(a) * 5.75, Math.cos(a) * 5.75, 0.6, 'pier'); } wallOf(F, ctx, -8.5, -14.5, 8.5, -14.5);
+  {
+    const f = F.at(0, 0, -14.5),
+      top = 4.6,
+      op = [-6, -4.3, -2.6, 0, 2.6, 4.3, 6].map((u, i) => ({
+        u,
+        s: 0.35,
+        sp: 2.75,
+        hw: i === 3 ? 1.35 : 0.58,
+        k: 'f',
+      }));
+    f.wall(-8.5, 8.5, -0.5, top, { op, t: K, course: 0.95, block: 3.2, vary: 0.4, joint: 0.8 });
+    for (const q of op) {
+      f.reveal(q, 1, mul(K, 0.9));
+      f.pane(q, -1, lit(0.8, 0.42, 0.15), lit(0.35, 0.18, 0.07));
+    }
+    f.bx(-1.9, 1.9, -0.4, 0.35, 0, 1.6, K, 'kb');
+    f.bx(-8.5, 8.5, 2.85, 3.15, 0, 0.7, mul(K, 0.8), 'k');
+    f.q([-8.5, top, 0], [8.5, top, 0], [9.5, top - 0.6, -7], [-9.5, top - 0.6, -7], [0.05, 0.08, 0.03]);
+    for (const s of [-1, 1]) {
+      f.at(s * 8.5, 0, 0, s < 0 ? PI / 2 : -PI / 2).wall(s < 0 ? -7 : 0, s < 0 ? 0 : 7, -0.6, top - 0.3, {
+        t: K,
+        course: 0.95,
+        block: 2.5,
+        vary: 0.4,
+      });
+      for (let i = 0; i < 5; i++) f.spark(s * (1.7 + i * 0.05), 0.42, 0.2 + i * 0.3, 0.05, DIYA);
+    }
+    f.f(-0.6, 0.6, 0.35, 2.5, -0.95, lit(2.4, 1.3, 0.45), lit(1.3, 0.7, 0.25));
+    f.string(
+      [
+        [-8, 4.5, 0.1],
+        [-4, 4.4, 0.1],
+        [0, 4.5, 0.1],
+        [4, 4.4, 0.1],
+        [8, 4.5, 0.1],
+      ],
+      0.5,
+      0.2,
+    );
+  }
+  {
+    const f = F.at(3.6, ground(F, ctx, 3.6, 17), 17);
+    for (const s of [-1, 1]) f.bx(s * 1.1 - 0.04, s * 1.1 + 0.04, -0.4, 2.2, -0.04, 0.04, STEEL);
+    f.bx(-1.2, 1.2, 1.2, 2.2, -0.03, 0.03, [0.02, 0.09, 0.33], '');
+    f.txt('patal', 0, 1.6, 0.05, 0.4, WHITE, { fit: 2.2 });
+    f.f(-0.8, 0.8, 1.38, 1.42, 0.05, WHITE);
+  }
+  for (const s of [-1, 1])
+    for (const w of [10.5, 14, 18]) {
+      const gy = ground(F, ctx, s * 1.9, w);
+      F.lathe(
+        s * 1.9,
+        w,
+        [
+          [0.1, gy - 0.2],
+          [0.08, gy + 0.75],
+        ],
+        6,
+        BLACK,
+      );
+      F.lathe(
+        s * 1.9,
+        w,
+        [
+          [0.1, gy + 0.75],
+          [0.1, gy + 0.98],
+        ],
+        6,
+        lit(5.5, 3.6, 1.5),
+      );
+      F.lathe(
+        s * 1.9,
+        w,
+        [
+          [0.15, gy + 0.98],
+          [0, gy + 1.08],
+        ],
+        6,
+        BLACK,
+      );
+    }
+  glowAt(F, ctx, 0, 1.9, 4.4, [80, 46, 20], 11);
+  glowAt(F, ctx, 0, 5.2, 0, [60, 34, 14], 12);
+  glowAt(F, ctx, 0, 2.2, -10.8, [95, 54, 24], 12);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * 2 * PI;
+    postAt(F, ctx, Math.sin(a) * 5.75, Math.cos(a) * 5.75, 0.6, 'pier');
+  }
+  wallOf(F, ctx, -8.5, -14.5, 8.5, -14.5);
 }
 
 // ===== petrol pumps, two invented brands. ctx.side: +1 when the road is to the right of l.h, else -1 =====
-export const PUMP_UNITS = [{ x: -3.6, z: -2.1, h: 1.5708 }, { x: 3.6, z: -2.1, h: 1.5708 }, { x: -3.6, z: 2.1, h: 1.5708 }, { x: 3.6, z: 2.1, h: 1.5708 }]; // x along l.h, z to its right; machines have two faces
+export const PUMP_UNITS = [
+  { x: -3.6, z: -2.1, h: 1.5708 },
+  { x: 3.6, z: -2.1, h: 1.5708 },
+  { x: -3.6, z: 2.1, h: 1.5708 },
+  { x: 3.6, z: 2.1, h: 1.5708 },
+]; // x along l.h, z to its right; machines have two faces
 function pump(g, l, ctx) {
-  const side = l.side ?? ctx.side ?? 1, F = frame(g, l, ctx, 0.02, l.h + (side * PI) / 2), v = l.v ?? 0, on = l.o ?? 3, [tu, tw] = l.t ?? [9.9, 6.1], [A, B, tA] = v ? [[0.92, 0.55, 0.01], [0.01, 0.09, 0.4], lit(3.2, 2.1, 0.2)] : [[0.01, 0.08, 0.42], [0.62, 0.02, 0.02], lit(0.35, 1.1, 3.6)], X = 7.5, Z = 4.5, H = 5.1, T = 1.05; // front faces the road, u runs along it
-  { const G = (i, j) => { const u = lerp(-X - 1.5, X + 1.5, i / 7), w = lerp(-Z - 1.8, Z + 2.2, j / 5); return [u, ground(F, ctx, u, w) + 0.035, w]; }; for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) F.q(G(i, j + 1), G(i + 1, j + 1), G(i + 1, j), G(i, j), mul([0.17, 0.17, 0.165], (i + j) % 2 ? 1 : 0.88)); } for (const [u, w] of [[-3.6, -2.1], [3.6, -2.1], [-3.6, 2.1], [3.6, 2.1]]) { F.bx(u - 1.5, u + 1.5, -0.2, 0.2, w - 0.55, w + 0.55, [0.5, 0.49, 0.46], 'b'); F.bx(u - 1.52, u + 1.52, 0.08, 0.17, w - 0.57, w + 0.57, v ? A : [0.75, 0.55, 0.02], 'bt'); for (const s of [-1, 1]) F.tube([[u + s * 1.35, 0.2, w - 0.35, 0.045], [u + s * 1.35, 0.85, w - 0.35, 0.045], [u + s * 1.35, 0.85, w + 0.35, 0.045], [u + s * 1.35, 0.2, w + 0.35, 0.045]], 5, [0.8, 0.55, 0.02]); }
-  for (const u of [-5.4, 5.4]) for (const w of [-2.1, 2.1]) { F.bx(u - 0.2, u + 0.2, -0.3, H, w - 0.2, w + 0.2, [0.4, 0.4, 0.39], 'bt'); F.bx(u - 0.24, u + 0.24, 0, 1.1, w - 0.24, w + 0.24, B, 'b'); postAt(F, ctx, u, w, 0.35); } for (const [u, w] of [[-3.6, -2.1], [3.6, -2.1], [-3.6, 2.1], [3.6, 2.1]]) block(F, ctx, u - 1.5, u + 1.5, w - 0.55, w + 0.55);
+  const side = l.side ?? ctx.side ?? 1,
+    F = frame(g, l, ctx, 0.02, l.h + (side * PI) / 2),
+    v = l.v ?? 0,
+    on = l.o ?? 3,
+    [tu, tw] = l.t ?? [9.9, 6.1],
+    [A, B, tA] = v
+      ? [[0.92, 0.55, 0.01], [0.01, 0.09, 0.4], lit(3.2, 2.1, 0.2)]
+      : [[0.01, 0.08, 0.42], [0.62, 0.02, 0.02], lit(0.35, 1.1, 3.6)],
+    X = 7.5,
+    Z = 4.5,
+    H = 5.1,
+    T = 1.05; // front faces the road, u runs along it
+  {
+    const G = (i, j) => {
+      const u = lerp(-X - 1.5, X + 1.5, i / 7),
+        w = lerp(-Z - 1.8, Z + 2.2, j / 5);
+      return [u, ground(F, ctx, u, w) + 0.035, w];
+    };
+    for (let i = 0; i < 7; i++)
+      for (let j = 0; j < 5; j++)
+        F.q(G(i, j + 1), G(i + 1, j + 1), G(i + 1, j), G(i, j), mul([0.17, 0.17, 0.165], (i + j) % 2 ? 1 : 0.88));
+  }
+  for (const [u, w] of [
+    [-3.6, -2.1],
+    [3.6, -2.1],
+    [-3.6, 2.1],
+    [3.6, 2.1],
+  ]) {
+    F.bx(u - 1.5, u + 1.5, -0.2, 0.2, w - 0.55, w + 0.55, [0.5, 0.49, 0.46], 'b');
+    F.bx(u - 1.52, u + 1.52, 0.08, 0.17, w - 0.57, w + 0.57, v ? A : [0.75, 0.55, 0.02], 'bt');
+    for (const s of [-1, 1])
+      F.tube(
+        [
+          [u + s * 1.35, 0.2, w - 0.35, 0.045],
+          [u + s * 1.35, 0.85, w - 0.35, 0.045],
+          [u + s * 1.35, 0.85, w + 0.35, 0.045],
+          [u + s * 1.35, 0.2, w + 0.35, 0.045],
+        ],
+        5,
+        [0.8, 0.55, 0.02],
+      );
+  }
+  for (const u of [-5.4, 5.4])
+    for (const w of [-2.1, 2.1]) {
+      F.bx(u - 0.2, u + 0.2, -0.3, H, w - 0.2, w + 0.2, [0.4, 0.4, 0.39], 'bt');
+      F.bx(u - 0.24, u + 0.24, 0, 1.1, w - 0.24, w + 0.24, B, 'b');
+      postAt(F, ctx, u, w, 0.35);
+    }
+  for (const [u, w] of [
+    [-3.6, -2.1],
+    [3.6, -2.1],
+    [-3.6, 2.1],
+    [3.6, 2.1],
+  ])
+    block(F, ctx, u - 1.5, u + 1.5, w - 0.55, w + 0.55);
   // canopy with banded fascia, glowing edge and white panels underneath
-  F.q([-X, H, -Z], [X, H, -Z], [X, H, Z], [-X, H, Z], [0.62, 0.62, 0.6]); for (let i = 0; i < 5; i++) for (const w of [-2.9, 0, 2.9]) { const u = lerp(-X + 1.5, X - 1.5, i / 4); F.q([u - 0.55, H - 0.03, w - 0.3], [u + 0.55, H - 0.03, w - 0.3], [u + 0.55, H - 0.03, w + 0.3], [u - 0.55, H - 0.03, w + 0.3], lit(4.6, 5, 5.2)); }
-  for (const f of [F.at(0, H, Z), F.at(0, H, -Z, PI), F.at(X, H, 0, -PI / 2), F.at(-X, H, 0, PI / 2)]) { const w = f.h === F.h || Math.abs(f.h - F.h - PI) < 0.01 ? X : Z; f.bx(-w, w, -0.06, 0.3, -0.12, 0.06, B, 'k'); f.bx(-w, w, 0.3, 0.42, -0.12, 0.09, WHITE, 'k'); f.bx(-w, w, 0.42, T, -0.12, 0.06, A, 'k'); f.f(-w, w, 0.33, 0.39, 0.1, tA); } F.q([-X, H + T - 0.1, Z], [X, H + T - 0.1, Z], [X, H + T - 0.1, -Z], [-X, H + T - 0.1, -Z], [0.3, 0.3, 0.3]);
-  const name = v ? 'bh1' : 'pp1', ink = v ? [0.01, 0.05, 0.3] : lit(1.7, 1.75, 1.85); for (const f of [F.at(0, H, Z + 0.07), F.at(X + 0.07, H, 0, -PI / 2), F.at(-X - 0.07, H, 0, PI / 2)]) f.txt(name, f.o === undefined ? 0 : 0, 0.54, 0.01, 0.56, ink); const badge = (f, s) => { f.poly(range(18, (i) => [Math.cos((i / 18) * 2 * PI) * s, Math.sin((i / 18) * 2 * PI) * s]), 0, WHITE); f.poly(range(18, (i) => [Math.cos((i / 18) * 2 * PI) * s * 0.88, Math.sin((i / 18) * 2 * PI) * s * 0.88]), 0.015, v ? B : A); f.txt(v ? 'bh' : 'pp', 0, v ? -s * 0.3 : -s * 0.32, 0.03, s * (v ? 1.35 : 1.02), v ? lit(2, 1.3, 0.1) : lit(1.7, 1.7, 1.8)); }; badge(F.at(-X + 1.2, H + 0.72, Z + 0.1), 0.62); badge(F.at(X - 1.2, H + 0.72, Z + 0.1), 0.62);
-  for (const [u, w] of [[-3.6, -2.1], [3.6, -2.1], [-3.6, 2.1], [3.6, 2.1]]) { const p = F.P(u, 0.2, w); ctx.prop?.('pumpunit', p[0], p[2], F.h, 1.08, 0.5, p[1]); }
+  F.q([-X, H, -Z], [X, H, -Z], [X, H, Z], [-X, H, Z], [0.62, 0.62, 0.6]);
+  for (let i = 0; i < 5; i++)
+    for (const w of [-2.9, 0, 2.9]) {
+      const u = lerp(-X + 1.5, X - 1.5, i / 4);
+      F.q(
+        [u - 0.55, H - 0.03, w - 0.3],
+        [u + 0.55, H - 0.03, w - 0.3],
+        [u + 0.55, H - 0.03, w + 0.3],
+        [u - 0.55, H - 0.03, w + 0.3],
+        lit(4.6, 5, 5.2),
+      );
+    }
+  for (const f of [F.at(0, H, Z), F.at(0, H, -Z, PI), F.at(X, H, 0, -PI / 2), F.at(-X, H, 0, PI / 2)]) {
+    const w = f.h === F.h || Math.abs(f.h - F.h - PI) < 0.01 ? X : Z;
+    f.bx(-w, w, -0.06, 0.3, -0.12, 0.06, B, 'k');
+    f.bx(-w, w, 0.3, 0.42, -0.12, 0.09, WHITE, 'k');
+    f.bx(-w, w, 0.42, T, -0.12, 0.06, A, 'k');
+    f.f(-w, w, 0.33, 0.39, 0.1, tA);
+  }
+  F.q([-X, H + T - 0.1, Z], [X, H + T - 0.1, Z], [X, H + T - 0.1, -Z], [-X, H + T - 0.1, -Z], [0.3, 0.3, 0.3]);
+  const name = v ? 'bh1' : 'pp1',
+    ink = v ? [0.01, 0.05, 0.3] : lit(1.7, 1.75, 1.85);
+  for (const f of [F.at(0, H, Z + 0.07), F.at(X + 0.07, H, 0, -PI / 2), F.at(-X - 0.07, H, 0, PI / 2)])
+    f.txt(name, f.o === undefined ? 0 : 0, 0.54, 0.01, 0.56, ink);
+  const badge = (f, s) => {
+    f.poly(
+      range(18, (i) => [Math.cos((i / 18) * 2 * PI) * s, Math.sin((i / 18) * 2 * PI) * s]),
+      0,
+      WHITE,
+    );
+    f.poly(
+      range(18, (i) => [Math.cos((i / 18) * 2 * PI) * s * 0.88, Math.sin((i / 18) * 2 * PI) * s * 0.88]),
+      0.015,
+      v ? B : A,
+    );
+    f.txt(
+      v ? 'bh' : 'pp',
+      0,
+      v ? -s * 0.3 : -s * 0.32,
+      0.03,
+      s * (v ? 1.35 : 1.02),
+      v ? lit(2, 1.3, 0.1) : lit(1.7, 1.7, 1.8),
+    );
+  };
+  badge(F.at(-X + 1.2, H + 0.72, Z + 0.1), 0.62);
+  badge(F.at(X - 1.2, H + 0.72, Z + 0.1), 0.62);
+  for (const [u, w] of [
+    [-3.6, -2.1],
+    [3.6, -2.1],
+    [-3.6, 2.1],
+    [3.6, 2.1],
+  ]) {
+    const p = F.P(u, 0.2, w);
+    ctx.prop?.('pumpunit', p[0], p[2], F.h, 1.08, 0.5, p[1]);
+  }
   // price totem by the road
-  { const gy = ground(F, ctx, tu, tw) - 0.15, f = F.at(tu, gy, tw), rows = [['petrol', 'd1'], ['diesel', 'd2'], ['power', 'd3']]; for (const s of [0, PI]) { const k = F.at(tu, gy, tw, PI / 2 + s); k.f(-0.95, 0.95, 0.9, 6.3, 0.2, A); k.f(-0.95, 0.95, 4.6, 4.7, 0.21, B); badge(k.at(0, 5.5, 0.21), 0.66); rows.forEach(([a, b], i) => { const y = 3.55 - i * 0.92; k.f(-0.85, 0.85, y, y + 0.8, 0.21, [0.015, 0.016, 0.02]); k.txt(a, -0.78, y + 0.5, 0.22, 0.28, lit(0.7, 0.72, 0.75), { al: -1 }); k.txt(b, 0.78, y + 0.1, 0.22, 0.48, i === 1 ? lit(0.5, 2.4, 0.6) : lit(3, 0.6, 0.15), { al: 1 }); }); } f.at(0, 0, 0, PI / 2).bx(-0.95, 0.95, 0, 6.3, -0.2, 0.2, A, 'fkb'); f.at(0, 0, 0, PI / 2).bx(-0.8, 0.8, -0.8, 0.9, -0.18, 0.18, B, 'b'); postAt(F, ctx, tu, tw, 0.9); }
+  {
+    const gy = ground(F, ctx, tu, tw) - 0.15,
+      f = F.at(tu, gy, tw),
+      rows = [
+        ['petrol', 'd1'],
+        ['diesel', 'd2'],
+        ['power', 'd3'],
+      ];
+    for (const s of [0, PI]) {
+      const k = F.at(tu, gy, tw, PI / 2 + s);
+      k.f(-0.95, 0.95, 0.9, 6.3, 0.2, A);
+      k.f(-0.95, 0.95, 4.6, 4.7, 0.21, B);
+      badge(k.at(0, 5.5, 0.21), 0.66);
+      rows.forEach(([a, b], i) => {
+        const y = 3.55 - i * 0.92;
+        k.f(-0.85, 0.85, y, y + 0.8, 0.21, [0.015, 0.016, 0.02]);
+        k.txt(a, -0.78, y + 0.5, 0.22, 0.28, lit(0.7, 0.72, 0.75), { al: -1 });
+        k.txt(b, 0.78, y + 0.1, 0.22, 0.48, i === 1 ? lit(0.5, 2.4, 0.6) : lit(3, 0.6, 0.15), { al: 1 });
+      });
+    }
+    f.at(0, 0, 0, PI / 2).bx(-0.95, 0.95, 0, 6.3, -0.2, 0.2, A, 'fkb');
+    f.at(0, 0, 0, PI / 2).bx(-0.8, 0.8, -0.8, 0.9, -0.18, 0.18, B, 'b');
+    postAt(F, ctx, tu, tw, 0.9);
+  }
   // office behind, air and PUC booth beside it
-  { const w = -Z - 4.2; if (on & 1) { const f = F.at(-0.6, ground(F, ctx, 0, w) - 0.1, w), W = [0.6, 0.58, 0.52]; const op = [{ u: -2.2, s: 0.75, sp: 2.5, hw: 1.1, k: 'f' }, { u: 0.6, s: 0.1, sp: 2.5, hw: 0.55, k: 'f' }, { u: 2.5, s: 0.75, sp: 2.5, hw: 0.8, k: 'f' }]; f.wall(-3.8, 3.8, -0.8, 3.2, { op, t: W, course: 4, block: 20, joint: 0.8 }); for (const q of op) { f.pane(q, -0.06, lit(0.6, 0.62, 0.58), lit(1.05, 1.1, 1.05)); f.f(q.u - 0.03, q.u + 0.03, q.s, q.sp, -0.03, STEEL); f.f(q.u - q.hw, q.u + q.hw, 1.7, 1.75, -0.03, STEEL); } f.bx(-3.8, 3.8, -0.8, 3.2, -3.4, 0, W, 'fbt'); f.bx(-4, 4, 3.2, 3.55, -3.6, 0.5, A, 'b'); f.f(-4, 4, 3.17, 3.24, 0.51, tA); f.txt(name, 0, 3.26, 0.52, 0.3, v ? BLACK : WHITE); block(f, ctx, -3.9, 3.9, -3.5, 0.1); }
-    if (on & 2) { const k = F.at(6.6, ground(F, ctx, 6.6, w) - 0.1, w + 0.8); k.bx(-1.1, 1.1, -0.8, 2.5, -1.8, 0, [0.7, 0.55, 0.05], 'b'); k.f(-0.85, 0.25, 1, 1.95, 0.01, lit(1.7, 1.7, 1.5)); k.f(0.4, 0.95, 0.05, 1.95, 0.01, [0.12, 0.13, 0.15]); k.bx(-1.3, 1.3, 2.5, 2.62, -2, 0.4, [0.2, 0.2, 0.22], ''); k.bx(-1.1, 1.1, 2.05, 2.45, 0, 0.06, [0.02, 0.25, 0.08], 'k'); k.txt('puc', 0, 2.15, 0.07, 0.34, WHITE); k.lathe(1.7, 0.4, [[0.3, -0.3], [0.3, 1.2], [0.2, 1.35], [0, 1.4]], 8, [0.55, 0.02, 0.02]); k.bx(1.35, 3.6, 1.7, 2.15, 0.1, 0.16, [0.01, 0.12, 0.4], ''); k.txt('hava', 2.47, 1.82, 0.17, 0.25, WHITE, { fit: 2.1 }); for (const u of [1.45, 3.5]) k.bx(u - 0.03, u + 0.03, -0.5, 1.7, 0.1, 0.16, STEEL, 'bt'); block(k, ctx, -1.2, 1.2, -1.9, 0.1); } }
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) F.bx(-5.4 + i * 0.34 + 0.34, -5.4 + i * 0.34 + 0.6, 0, 0.32, -2.1 + j * 0.3 + 0.35, -2.1 + j * 0.3 + 0.6, [0.6, 0.02, 0.02]); // fire buckets
-  for (const u of [-3.7, 3.7]) glowAt(F, ctx, u, H - 0.9, 0, [70, 74, 77], 17); if (on & 1) glowAt(F, ctx, -1, 2.3, -Z - 2, [30, 32, 31], 9);
+  {
+    const w = -Z - 4.2;
+    if (on & 1) {
+      const f = F.at(-0.6, ground(F, ctx, 0, w) - 0.1, w),
+        W = [0.6, 0.58, 0.52];
+      const op = [
+        { u: -2.2, s: 0.75, sp: 2.5, hw: 1.1, k: 'f' },
+        { u: 0.6, s: 0.1, sp: 2.5, hw: 0.55, k: 'f' },
+        { u: 2.5, s: 0.75, sp: 2.5, hw: 0.8, k: 'f' },
+      ];
+      f.wall(-3.8, 3.8, -0.8, 3.2, { op, t: W, course: 4, block: 20, joint: 0.8 });
+      for (const q of op) {
+        f.pane(q, -0.06, lit(0.6, 0.62, 0.58), lit(1.05, 1.1, 1.05));
+        f.f(q.u - 0.03, q.u + 0.03, q.s, q.sp, -0.03, STEEL);
+        f.f(q.u - q.hw, q.u + q.hw, 1.7, 1.75, -0.03, STEEL);
+      }
+      f.bx(-3.8, 3.8, -0.8, 3.2, -3.4, 0, W, 'fbt');
+      f.bx(-4, 4, 3.2, 3.55, -3.6, 0.5, A, 'b');
+      f.f(-4, 4, 3.17, 3.24, 0.51, tA);
+      f.txt(name, 0, 3.26, 0.52, 0.3, v ? BLACK : WHITE);
+      block(f, ctx, -3.9, 3.9, -3.5, 0.1);
+    }
+    if (on & 2) {
+      const k = F.at(6.6, ground(F, ctx, 6.6, w) - 0.1, w + 0.8);
+      k.bx(-1.1, 1.1, -0.8, 2.5, -1.8, 0, [0.7, 0.55, 0.05], 'b');
+      k.f(-0.85, 0.25, 1, 1.95, 0.01, lit(1.7, 1.7, 1.5));
+      k.f(0.4, 0.95, 0.05, 1.95, 0.01, [0.12, 0.13, 0.15]);
+      k.bx(-1.3, 1.3, 2.5, 2.62, -2, 0.4, [0.2, 0.2, 0.22], '');
+      k.bx(-1.1, 1.1, 2.05, 2.45, 0, 0.06, [0.02, 0.25, 0.08], 'k');
+      k.txt('puc', 0, 2.15, 0.07, 0.34, WHITE);
+      k.lathe(
+        1.7,
+        0.4,
+        [
+          [0.3, -0.3],
+          [0.3, 1.2],
+          [0.2, 1.35],
+          [0, 1.4],
+        ],
+        8,
+        [0.55, 0.02, 0.02],
+      );
+      k.bx(1.35, 3.6, 1.7, 2.15, 0.1, 0.16, [0.01, 0.12, 0.4], '');
+      k.txt('hava', 2.47, 1.82, 0.17, 0.25, WHITE, { fit: 2.1 });
+      for (const u of [1.45, 3.5]) k.bx(u - 0.03, u + 0.03, -0.5, 1.7, 0.1, 0.16, STEEL, 'bt');
+      block(k, ctx, -1.2, 1.2, -1.9, 0.1);
+    }
+  }
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 2; j++)
+      F.bx(
+        -5.4 + i * 0.34 + 0.34,
+        -5.4 + i * 0.34 + 0.6,
+        0,
+        0.32,
+        -2.1 + j * 0.3 + 0.35,
+        -2.1 + j * 0.3 + 0.6,
+        [0.6, 0.02, 0.02],
+      ); // fire buckets
+  for (const u of [-3.7, 3.7]) glowAt(F, ctx, u, H - 0.9, 0, [70, 74, 77], 17);
+  if (on & 1) glowAt(F, ctx, -1, 2.3, -Z - 2, [30, 32, 31], 9);
 }
-
 
 // ===== Pune Metro along the river. World frame: u = x, w = z =====
-const world = (g, ctx) => new Fr(g, 0, 0, 0, PI / 2, ctx.rnd), pairs = (p) => range(p.length / 2, (i) => [p[i * 2], p[i * 2 + 1]]), MET = [0.52, 0.42, 0.25], deckY = (ctx, x, z) => Math.max(5.2, ctx.y(x, z) + 11.5);
-const along = (P) => { const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = s.at(-1); return { L, at: (d) => { let i = 1; while (i < P.length - 1 && s[i] < d) i++; const k = (d - s[i - 1]) / (s[i] - s[i - 1] || 1), a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { x: lerp(a[0], b[0], k), z: lerp(a[1], b[1], k), tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l }; } }; };
-function metro(g, l, ctx) { // l.p polyline of the middle of the two tracks, l.pier [[x, z], ...] optional
-  const W = world(g, ctx), P = pairs(l.p), A = along(P), n = Math.max(2, Math.round(A.L / 9)), pts = range(n + 1, (i) => { const q = A.at((A.L * i) / n); return [q.x, deckY(ctx, q.x, q.z), q.z]; }), C = MET;
-  W.sweep(pts, [[-4.5, 1.1], [-4.25, 1.1], [-4.25, 0], [4.25, 0], [4.25, 1.1], [4.5, 1.1], [4.5, -0.25], [2.3, -0.5], [1.7, -2.1], [-1.7, -2.1], [-2.3, -0.5], [-4.5, -0.25]], [C, C, mul(C, 0.5), C, C, C, C, mul(C, 0.6), mul(C, 0.5), mul(C, 0.6), C, C], true); for (const s of [-1, 1]) { W.sweep(pts, [[s * 4.53 - 0.02, 0.62], [s * 4.53 + 0.02, 0.62], [s * 4.53 + 0.02, 0.5], [s * 4.53 - 0.02, 0.5]], lit(0.5, 1.5, 4.2), true); W.sweep(pts, [[s * 2.1 - 0.75, 0.16], [s * 2.1 - 0.68, 0.16]], STEEL); W.sweep(pts, [[s * 2.1 + 0.68, 0.16], [s * 2.1 + 0.75, 0.16]], STEEL); }
-  const piers = l.pier ?? range(Math.max(1, Math.round(A.L / 28)), (i, m = Math.max(1, Math.round(A.L / 28))) => { const q = A.at((A.L * (i + 0.5)) / m); return [q.x, q.z]; }); for (const [x, z] of piers) { let q = null; for (let d = 0; d <= A.L; d += 2) { const c = A.at(d), e = Math.hypot(c.x - x, c.z - z); if (!q || e < q.e) q = { ...c, e }; } const y0 = ctx.y(x, z), y1 = deckY(ctx, x, z) - 2.1, f = new Fr(g, x, y0, z, Math.atan2(q.tz, q.tx), ctx.rnd), h = y1 - y0; f.lathe(0, 0, [[1.05, -1.5], [1.05, 2.4], [1.05, 2.4], [1.0, h - 2.2]], 12, [BLACK, C, C]); f.q([-1, h - 2.2, 0.95], [1, h - 2.2, 0.95], [2.1, h, 0.95], [-2.1, h, 0.95], C); f.q([1, h - 2.2, -0.95], [-1, h - 2.2, -0.95], [-2.1, h, -0.95], [2.1, h, -0.95], C); for (const s of [-1, 1]) { const a = [[s * 1, h - 2.2, 0.95], [s * 1, h - 2.2, -0.95], [s * 2.1, h, -0.95], [s * 2.1, h, 0.95]]; f.q(...(s > 0 ? a : [a[1], a[0], a[3], a[2]]), C); }
-    f.tube([[-4.2, h + 2.4, 0, 0.09], [-4.2, h + 8.2, 0, 0.08], [-3.6, h + 8.9, 0, 0.06], [-1.9, h + 9, 0, 0.05]], 5, STEEL); f.tube([[4.2, h + 2.4, 0, 0.09], [4.2, h + 8.2, 0, 0.08], [3.6, h + 8.9, 0, 0.06], [1.9, h + 9, 0, 0.05]], 5, STEEL); ctx.collide.post(x, z, 1.15, 'pier'); }
-  for (const s of [-2.1, 2.1]) W.sweep(pts.map((p) => [p[0], p[1] + 6.1, p[2]]), [[s - 0.02, 0], [s + 0.02, 0]], BLACK);
+const world = (g, ctx) => new Fr(g, 0, 0, 0, PI / 2, ctx.rnd),
+  pairs = (p) => range(p.length / 2, (i) => [p[i * 2], p[i * 2 + 1]]),
+  MET = [0.52, 0.42, 0.25],
+  deckY = (ctx, x, z) => Math.max(5.2, ctx.y(x, z) + 11.5);
+const along = (P) => {
+  const s = [0];
+  for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const L = s.at(-1);
+  return {
+    L,
+    at: (d) => {
+      let i = 1;
+      while (i < P.length - 1 && s[i] < d) i++;
+      const k = (d - s[i - 1]) / (s[i] - s[i - 1] || 1),
+        a = P[i - 1],
+        b = P[i],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return { x: lerp(a[0], b[0], k), z: lerp(a[1], b[1], k), tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l };
+    },
+  };
+};
+function metro(g, l, ctx) {
+  // l.p polyline of the middle of the two tracks, l.pier [[x, z], ...] optional
+  const W = world(g, ctx),
+    P = pairs(l.p),
+    A = along(P),
+    n = Math.max(2, Math.round(A.L / 9)),
+    pts = range(n + 1, (i) => {
+      const q = A.at((A.L * i) / n);
+      return [q.x, deckY(ctx, q.x, q.z), q.z];
+    }),
+    C = MET;
+  W.sweep(
+    pts,
+    [
+      [-4.5, 1.1],
+      [-4.25, 1.1],
+      [-4.25, 0],
+      [4.25, 0],
+      [4.25, 1.1],
+      [4.5, 1.1],
+      [4.5, -0.25],
+      [2.3, -0.5],
+      [1.7, -2.1],
+      [-1.7, -2.1],
+      [-2.3, -0.5],
+      [-4.5, -0.25],
+    ],
+    [C, C, mul(C, 0.5), C, C, C, C, mul(C, 0.6), mul(C, 0.5), mul(C, 0.6), C, C],
+    true,
+  );
+  for (const s of [-1, 1]) {
+    W.sweep(
+      pts,
+      [
+        [s * 4.53 - 0.02, 0.62],
+        [s * 4.53 + 0.02, 0.62],
+        [s * 4.53 + 0.02, 0.5],
+        [s * 4.53 - 0.02, 0.5],
+      ],
+      lit(0.5, 1.5, 4.2),
+      true,
+    );
+    W.sweep(
+      pts,
+      [
+        [s * 2.1 - 0.75, 0.16],
+        [s * 2.1 - 0.68, 0.16],
+      ],
+      STEEL,
+    );
+    W.sweep(
+      pts,
+      [
+        [s * 2.1 + 0.68, 0.16],
+        [s * 2.1 + 0.75, 0.16],
+      ],
+      STEEL,
+    );
+  }
+  const piers =
+    l.pier ??
+    range(Math.max(1, Math.round(A.L / 28)), (i, m = Math.max(1, Math.round(A.L / 28))) => {
+      const q = A.at((A.L * (i + 0.5)) / m);
+      return [q.x, q.z];
+    });
+  for (const [x, z] of piers) {
+    let q = null;
+    for (let d = 0; d <= A.L; d += 2) {
+      const c = A.at(d),
+        e = Math.hypot(c.x - x, c.z - z);
+      if (!q || e < q.e) q = { ...c, e };
+    }
+    const y0 = ctx.y(x, z),
+      y1 = deckY(ctx, x, z) - 2.1,
+      f = new Fr(g, x, y0, z, Math.atan2(q.tz, q.tx), ctx.rnd),
+      h = y1 - y0;
+    f.lathe(
+      0,
+      0,
+      [
+        [1.05, -1.5],
+        [1.05, 2.4],
+        [1.05, 2.4],
+        [1.0, h - 2.2],
+      ],
+      12,
+      [BLACK, C, C],
+    );
+    f.q([-1, h - 2.2, 0.95], [1, h - 2.2, 0.95], [2.1, h, 0.95], [-2.1, h, 0.95], C);
+    f.q([1, h - 2.2, -0.95], [-1, h - 2.2, -0.95], [-2.1, h, -0.95], [2.1, h, -0.95], C);
+    for (const s of [-1, 1]) {
+      const a = [
+        [s * 1, h - 2.2, 0.95],
+        [s * 1, h - 2.2, -0.95],
+        [s * 2.1, h, -0.95],
+        [s * 2.1, h, 0.95],
+      ];
+      f.q(...(s > 0 ? a : [a[1], a[0], a[3], a[2]]), C);
+    }
+    f.tube(
+      [
+        [-4.2, h + 2.4, 0, 0.09],
+        [-4.2, h + 8.2, 0, 0.08],
+        [-3.6, h + 8.9, 0, 0.06],
+        [-1.9, h + 9, 0, 0.05],
+      ],
+      5,
+      STEEL,
+    );
+    f.tube(
+      [
+        [4.2, h + 2.4, 0, 0.09],
+        [4.2, h + 8.2, 0, 0.08],
+        [3.6, h + 8.9, 0, 0.06],
+        [1.9, h + 9, 0, 0.05],
+      ],
+      5,
+      STEEL,
+    );
+    ctx.collide.post(x, z, 1.15, 'pier');
+  }
+  for (const s of [-2.1, 2.1])
+    W.sweep(
+      pts.map((p) => [p[0], p[1] + 6.1, p[2]]),
+      [
+        [s - 0.02, 0],
+        [s + 0.02, 0],
+      ],
+      BLACK,
+    );
 }
-function station(g, l, ctx) { // silver tube with the scarlet Mavala pagdi wrapped round its middle; l.h along the track, l.n = letters
-  const d = deckY(ctx, l.x, l.z), F = new Fr(g, l.x, d, l.z, l.h - PI / 2, ctx.rnd), gy = ctx.y(l.x, l.z) - d, half1 = [[12, -7.6], [13.3, -4], [13.9, 0], [13.3, 4.4], [10.8, 8.4], [6, 10.8], [0, 11.6]], prof = [...half1.map(([w, v]) => [-w, v]).reverse().slice(0, 0), ...half1.map(([w, v]) => [w, v]), ...half1.slice(0, -1).reverse().map(([w, v]) => [-w, v])], m = prof.length - 1, wAt = (v) => { for (let i = 0; i < 6; i++) if (v <= half1[i + 1][1]) return lerp(half1[i][0], half1[i + 1][0], (v - half1[i][1]) / (half1[i + 1][1] - half1[i][1])); return 0; }; // u runs along the track
-  const flare = (u) => 1 + 0.06 * Math.max(0, (Math.abs(u) - 30) / 36) ** 2, N = 27, S = [0.42, 0.44, 0.47]; for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const a = s * lerp(12, 66, i / N), b = s * lerp(12, 66, (i + 1) / N), [u0, u1] = s > 0 ? [a, b] : [b, a]; for (let k = 0; k < m; k++) { const [w0, v0] = prof[k], [w1, v1] = prof[k + 1], P = (u, w, v) => [u, v * (v > 0 ? flare(u) : 1), w], sh = (0.12 + 0.5 * Math.max(0, 1 - (Math.min(v0, v1) + 8) / 13)) * (i % 2 ? 0.8 : 1), c = [GLOW + 0.62 * sh, GLOW + 0.74 * sh, GLOW + 0.95 * sh]; F.q(P(u0, w0, v0), P(u1, w0, v0), P(u1, w1, v1), P(u0, w1, v1), Math.min(v0, v1) > 3 ? mul(S, i % 2 ? 0.75 : 1) : c); } }
+function station(g, l, ctx) {
+  // silver tube with the scarlet Mavala pagdi wrapped round its middle; l.h along the track, l.n = letters
+  const d = deckY(ctx, l.x, l.z),
+    F = new Fr(g, l.x, d, l.z, l.h - PI / 2, ctx.rnd),
+    gy = ctx.y(l.x, l.z) - d,
+    half1 = [
+      [12, -7.6],
+      [13.3, -4],
+      [13.9, 0],
+      [13.3, 4.4],
+      [10.8, 8.4],
+      [6, 10.8],
+      [0, 11.6],
+    ],
+    prof = [
+      ...half1
+        .map(([w, v]) => [-w, v])
+        .reverse()
+        .slice(0, 0),
+      ...half1.map(([w, v]) => [w, v]),
+      ...half1
+        .slice(0, -1)
+        .reverse()
+        .map(([w, v]) => [-w, v]),
+    ],
+    m = prof.length - 1,
+    wAt = (v) => {
+      for (let i = 0; i < 6; i++)
+        if (v <= half1[i + 1][1])
+          return lerp(half1[i][0], half1[i + 1][0], (v - half1[i][1]) / (half1[i + 1][1] - half1[i][1]));
+      return 0;
+    }; // u runs along the track
+  const flare = (u) => 1 + 0.06 * Math.max(0, (Math.abs(u) - 30) / 36) ** 2,
+    N = 27,
+    S = [0.42, 0.44, 0.47];
+  for (const s of [-1, 1])
+    for (let i = 0; i < N; i++) {
+      const a = s * lerp(12, 66, i / N),
+        b = s * lerp(12, 66, (i + 1) / N),
+        [u0, u1] = s > 0 ? [a, b] : [b, a];
+      for (let k = 0; k < m; k++) {
+        const [w0, v0] = prof[k],
+          [w1, v1] = prof[k + 1],
+          P = (u, w, v) => [u, v * (v > 0 ? flare(u) : 1), w],
+          sh = (0.12 + 0.5 * Math.max(0, 1 - (Math.min(v0, v1) + 8) / 13)) * (i % 2 ? 0.8 : 1),
+          c = [GLOW + 0.62 * sh, GLOW + 0.74 * sh, GLOW + 0.95 * sh];
+        F.q(
+          P(u0, w0, v0),
+          P(u1, w0, v0),
+          P(u1, w1, v1),
+          P(u0, w1, v1),
+          Math.min(v0, v1) > 3 ? mul(S, i % 2 ? 0.75 : 1) : c,
+        );
+      }
+    }
   // louvred slits with the platform lights behind, perforated darker triangles at the ends
-  for (const s of [-1, 1]) for (const z of [-1, 1]) { for (const [v0, v1, a, b, c] of [[1.2, 2.5, 20, 62, lit(3.2, 2.9, 2.2)], [-5.3, -4.3, 24, 50, lit(2.4, 2.1, 1.5)]]) for (let i = 0; i < 9; i++) { const p = lerp(a, b, i / 9), q = lerp(a, b, (i + 0.86) / 9), P = (u, v) => [s * u, v, z * (wAt(v) + 0.09)], o = [P(p, v0), P(q, v0), P(q, v1), P(p + (i ? 0 : 1.6), v1)]; F.q(...(s * z > 0 ? o : [o[1], o[0], o[3], o[2]]), c); for (const v of [0.33, 0.66]) { const w = lerp(v0, v1, v), O = [P(p, w), P(q, w), P(q, w + 0.12), P(p, w + 0.12)].map((e) => [e[0], e[1], e[2] + z * 0.03]); F.q(...(s * z > 0 ? O : [O[1], O[0], O[3], O[2]]), S); } } const T = [[s * 44, -7.5], [s * 66, -7.5], [s * 66, 0.4]].map(([u, v]) => [u, v, z * (wAt(v) + 0.12)]); s * z > 0 ? F.tri(...T, [0.13, 0.14, 0.155]) : F.tri(T[1], T[0], T[2], [0.13, 0.14, 0.155]); }
+  for (const s of [-1, 1])
+    for (const z of [-1, 1]) {
+      for (const [v0, v1, a, b, c] of [
+        [1.2, 2.5, 20, 62, lit(3.2, 2.9, 2.2)],
+        [-5.3, -4.3, 24, 50, lit(2.4, 2.1, 1.5)],
+      ])
+        for (let i = 0; i < 9; i++) {
+          const p = lerp(a, b, i / 9),
+            q = lerp(a, b, (i + 0.86) / 9),
+            P = (u, v) => [s * u, v, z * (wAt(v) + 0.09)],
+            o = [P(p, v0), P(q, v0), P(q, v1), P(p + (i ? 0 : 1.6), v1)];
+          F.q(...(s * z > 0 ? o : [o[1], o[0], o[3], o[2]]), c);
+          for (const v of [0.33, 0.66]) {
+            const w = lerp(v0, v1, v),
+              O = [P(p, w), P(q, w), P(q, w + 0.12), P(p, w + 0.12)].map((e) => [e[0], e[1], e[2] + z * 0.03]);
+            F.q(...(s * z > 0 ? O : [O[1], O[0], O[3], O[2]]), S);
+          }
+        }
+      const T = [
+        [s * 44, -7.5],
+        [s * 66, -7.5],
+        [s * 66, 0.4],
+      ].map(([u, v]) => [u, v, z * (wAt(v) + 0.12)]);
+      s * z > 0 ? F.tri(...T, [0.13, 0.14, 0.155]) : F.tri(T[1], T[0], T[2], [0.13, 0.14, 0.155]);
+    }
   // the pagdi
-  const M = 26; for (let i = 0; i < M; i++) for (let k = 0; k < m; k++) { const P = (i, k) => { const [w, v] = prof[k], h = Math.max(0, (v + 7.6) / 19.2), s = (i / M) * 2 - 1, len = lerp(12, 35, h ** 0.85), sw = 1.05 + 0.05 * s * s; return [s * len, v * (v > 0 ? 1 : 1.03) + (v > 4 ? s * s * 3.2 * ((v - 4) / 7.6) - 0.3 : 0) + (v > 0 ? 0.6 : -0.3), w * sw + Math.sign(w) * 0.5]; }, v = prof[k][1], u = Math.max(0, 1 - (Math.min(v, prof[k + 1][1]) + 8) / 17), q = (0.1 + 0.95 * u) * (i % 2 ? 0.78 : 1); F.q(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), [GLOW + 1.35 * q, GLOW + 0.045 * q, GLOW + 0.085 * q]); }
+  const M = 26;
+  for (let i = 0; i < M; i++)
+    for (let k = 0; k < m; k++) {
+      const P = (i, k) => {
+          const [w, v] = prof[k],
+            h = Math.max(0, (v + 7.6) / 19.2),
+            s = (i / M) * 2 - 1,
+            len = lerp(12, 35, h ** 0.85),
+            sw = 1.05 + 0.05 * s * s;
+          return [
+            s * len,
+            v * (v > 0 ? 1 : 1.03) + (v > 4 ? s * s * 3.2 * ((v - 4) / 7.6) - 0.3 : 0) + (v > 0 ? 0.6 : -0.3),
+            w * sw + Math.sign(w) * 0.5,
+          ];
+        },
+        v = prof[k][1],
+        u = Math.max(0, 1 - (Math.min(v, prof[k + 1][1]) + 8) / 17),
+        q = (0.1 + 0.95 * u) * (i % 2 ? 0.78 : 1);
+      F.q(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), [GLOW + 1.35 * q, GLOW + 0.045 * q, GLOW + 0.085 * q]);
+    }
   // open ends: ribs, platforms, screens, lights
-  for (const s of [-1, 1]) { const u = s * 66; F.tube(prof.map(([w, v]) => [u, v * (v > 0 ? flare(u) : 1), w, 0.32]), 5, [0.6, 0.6, 0.58]); F.tube(prof.map(([w, v]) => [u - s * 2.4, v * 0.96, w * 0.96, 0.16]), 4, STEEL); for (const w of [-9, 9]) F.bx(u - 0.25, u + 0.25, -7, 8, w - 0.25, w + 0.25, S); for (let i = 1; i < 6; i++) { const f = u - s * i * 4.4; F.bx(f - 0.1, f + 0.1, 8, 8.35, -10, 10, STEEL, ''); } }
-  for (const w of [-1, 1]) { F.bx(-68, 68, -0.6, 0.9, w > 0 ? 4.7 : -12.8, w > 0 ? 12.8 : -4.7, CONC, ''); F.bx(-64, 64, 4.4, 4.5, w * 8 - 0.12, w * 8 + 0.12, COOL, ''); F.bx(-60, 60, 0.9, 3.4, w * 12.2 - 0.05, w * 12.2 + 0.05, lit(0.7, 0.66, 0.52), 'tb'); } F.bx(-67, 67, -7.4, -6.9, -12, 12, CONC, ''); F.bx(-66, 66, -1.6, -1.5, -5, 5, COOL, 't'); for (const z of [-1, 1]) { const f = z > 0 ? F : F.at(0, 0, 0, PI), t = l.n ?? 'mdek'; for (const c of [-41]) { const w = wAt(-2) + 0.22; f.txt(t, c, -1.5, w, 2.1, lit(2.2, 1.7, 2.5), { fit: 24 }); f.txt(t + 'E', c, -3.1, w, 1.35, lit(1.7, 1.3, 2.1), { fit: 24 }); } }
-  if (l.legs) for (const u of l.legs) { F.bx(u - 1, u + 1, gy - 1.5, -8.6, -1, 1, MET, 'tb'); F.bx(u - 1.04, u + 1.04, gy - 1.5, gy + 2.4, -1.04, 1.04, BLACK, 'tb'); F.bx(u - 0.9, u + 0.9, -8.6, -7.4, -11, 11, MET, 't'); postAt(F, ctx, u, 0, 1.15, 'pier'); }
-  else for (let u = -60; u <= 60; u += 15) for (const w of [-9.5, 9.5]) { F.bx(u - 0.8, u + 0.8, gy - 1.5, -7.4, w - 0.6, w + 0.6, MET, 'tb'); F.bx(u - 0.84, u + 0.84, gy - 1.5, gy + 2.4, w - 0.64, w + 0.64, BLACK, 'tb'); postAt(F, ctx, u, w, 1.1, 'pier'); }
+  for (const s of [-1, 1]) {
+    const u = s * 66;
+    F.tube(
+      prof.map(([w, v]) => [u, v * (v > 0 ? flare(u) : 1), w, 0.32]),
+      5,
+      [0.6, 0.6, 0.58],
+    );
+    F.tube(
+      prof.map(([w, v]) => [u - s * 2.4, v * 0.96, w * 0.96, 0.16]),
+      4,
+      STEEL,
+    );
+    for (const w of [-9, 9]) F.bx(u - 0.25, u + 0.25, -7, 8, w - 0.25, w + 0.25, S);
+    for (let i = 1; i < 6; i++) {
+      const f = u - s * i * 4.4;
+      F.bx(f - 0.1, f + 0.1, 8, 8.35, -10, 10, STEEL, '');
+    }
+  }
+  for (const w of [-1, 1]) {
+    F.bx(-68, 68, -0.6, 0.9, w > 0 ? 4.7 : -12.8, w > 0 ? 12.8 : -4.7, CONC, '');
+    F.bx(-64, 64, 4.4, 4.5, w * 8 - 0.12, w * 8 + 0.12, COOL, '');
+    F.bx(-60, 60, 0.9, 3.4, w * 12.2 - 0.05, w * 12.2 + 0.05, lit(0.7, 0.66, 0.52), 'tb');
+  }
+  F.bx(-67, 67, -7.4, -6.9, -12, 12, CONC, '');
+  F.bx(-66, 66, -1.6, -1.5, -5, 5, COOL, 't');
+  for (const z of [-1, 1]) {
+    const f = z > 0 ? F : F.at(0, 0, 0, PI),
+      t = l.n ?? 'mdek';
+    for (const c of [-41]) {
+      const w = wAt(-2) + 0.22;
+      f.txt(t, c, -1.5, w, 2.1, lit(2.2, 1.7, 2.5), { fit: 24 });
+      f.txt(t + 'E', c, -3.1, w, 1.35, lit(1.7, 1.3, 2.1), { fit: 24 });
+    }
+  }
+  if (l.legs)
+    for (const u of l.legs) {
+      F.bx(u - 1, u + 1, gy - 1.5, -8.6, -1, 1, MET, 'tb');
+      F.bx(u - 1.04, u + 1.04, gy - 1.5, gy + 2.4, -1.04, 1.04, BLACK, 'tb');
+      F.bx(u - 0.9, u + 0.9, -8.6, -7.4, -11, 11, MET, 't');
+      postAt(F, ctx, u, 0, 1.15, 'pier');
+    }
+  else
+    for (let u = -60; u <= 60; u += 15)
+      for (const w of [-9.5, 9.5]) {
+        F.bx(u - 0.8, u + 0.8, gy - 1.5, -7.4, w - 0.6, w + 0.6, MET, 'tb');
+        F.bx(u - 0.84, u + 0.84, gy - 1.5, gy + 2.4, w - 0.64, w + 0.64, BLACK, 'tb');
+        postAt(F, ctx, u, w, 1.1, 'pier');
+      }
 }
 
 // ===== bridges: deck, railing, piers and lamps along l.p. l.w half width, l.up rise in the middle =====
 function bridge(g, l, ctx) {
-  const W = world(g, ctx), P = pairs(l.p), A = along(P), hw = l.w ?? 2.2, C = l.c ?? [0.36, 0.38, 0.4], R = l.r ?? [0.06, 0.16, 0.3], ya = ctx.y(...P[0]) + 0.2, yb = ctx.y(...P.at(-1)) + 0.2, dy = (s) => { const k = s / A.L; return lerp(ya, yb, k) + (l.up ?? 1.5) * Math.min(1, 9 * k * (1 - k)); }, n = Math.max(2, Math.round(A.L / 8)), pts = range(n + 1, (i) => { const q = A.at((A.L * i) / n); return [q.x, dy((A.L * i) / n), q.z]; }), th = l.th ?? 1.1;
-  W.sweep(pts, [[-hw, 0.22], [-hw + 0.25, 0.22], [-hw + 0.25, 0], [hw - 0.25, 0], [hw - 0.25, 0.22], [hw, 0.22], [hw, -0.35], [hw * 0.7, -th], [-hw * 0.7, -th], [-hw, -0.35]], [C, C, [0.1, 0.1, 0.1], C, C, mul(C, 1.1), mul(C, 0.7), mul(C, 0.5), mul(C, 0.7), mul(C, 1.1)], true); for (const s of [-1, 1]) for (const [v, t] of [[1.15, 0.09], [0.75, 0.05], [0.45, 0.05]]) W.sweep(pts, [[s * (hw - 0.12) - 0.04, v], [s * (hw - 0.12) + 0.04, v], [s * (hw - 0.12) + 0.04, v - t], [s * (hw - 0.12) - 0.04, v - t]], R, true);
-  const m = Math.round(A.L / 3.4); for (let i = 0; i <= m; i++) { const s = (A.L * i) / m, q = A.at(s), y = dy(s); for (const e of [-1, 1]) { const x = q.x - q.tz * e * (hw - 0.12), z = q.z + q.tx * e * (hw - 0.12); W.bx(x - 0.06, x + 0.06, y + 0.2, y + 1.1, z - 0.06, z + 0.06, R, 'bt'); } }
-  const step = l.lamp ?? 22, k = Math.max(1, Math.round(A.L / step)); for (let i = 0; i < k; i++) { const s = (A.L * (i + 0.5)) / k, q = A.at(s), y = dy(s), e = i % 2 ? 1 : -1, f = new Fr(g, q.x - q.tz * e * (hw - 0.15), y, q.z + q.tx * e * (hw - 0.15), Math.atan2(q.tx * -e, q.tz * e), ctx.rnd); f.tube([[0, 0.2, 0, 0.07], [0, 5.4, 0, 0.05], [0, 6, 0.4, 0.04], [0, 6.1, 1.3, 0.04]], 5, STEEL); f.bx(-0.12, 0.12, 6.02, 6.12, 1.0, 1.6, STEEL, 'b'); f.q([-0.1, 6.01, 1.02], [0.1, 6.01, 1.02], [0.1, 6.01, 1.58], [-0.1, 6.01, 1.58], lit(14, 8.6, 3.6), undefined, [0, -1, 0]); if (i % 3 === 1 && l.light !== 0) ctx.light(...f.P(0, 5.6, 1.3), [220, 130, 60], 18); }
-  const pc = Math.max(1, Math.round(A.L / (l.span ?? 24))); for (let i = 1; i < pc; i++) { const s = (A.L * i) / pc, q = A.at(s), y = dy(s) - th, y0 = ctx.y(q.x, q.z), f = new Fr(g, q.x, y0, q.z, Math.atan2(q.tz, q.tx), ctx.rnd); if (y - y0 < 1.5) continue; f.lathe(0, 0, [[0.55 + hw * 0.08, -1.5], [0.5 + hw * 0.08, y - y0 - 1]], 10, C); f.bx(-hw * 0.72, hw * 0.72, y - y0 - 1, y - y0 + 0.05, -0.55, 0.55, C, ''); ctx.collide.post(q.x, q.z, 1, 'pier'); }
+  const W = world(g, ctx),
+    P = pairs(l.p),
+    A = along(P),
+    hw = l.w ?? 2.2,
+    C = l.c ?? [0.36, 0.38, 0.4],
+    R = l.r ?? [0.06, 0.16, 0.3],
+    ya = ctx.y(...P[0]) + 0.2,
+    yb = ctx.y(...P.at(-1)) + 0.2,
+    dy = (s) => {
+      const k = s / A.L;
+      return lerp(ya, yb, k) + (l.up ?? 1.5) * Math.min(1, 9 * k * (1 - k));
+    },
+    n = Math.max(2, Math.round(A.L / 8)),
+    pts = range(n + 1, (i) => {
+      const q = A.at((A.L * i) / n);
+      return [q.x, dy((A.L * i) / n), q.z];
+    }),
+    th = l.th ?? 1.1;
+  W.sweep(
+    pts,
+    [
+      [-hw, 0.22],
+      [-hw + 0.25, 0.22],
+      [-hw + 0.25, 0],
+      [hw - 0.25, 0],
+      [hw - 0.25, 0.22],
+      [hw, 0.22],
+      [hw, -0.35],
+      [hw * 0.7, -th],
+      [-hw * 0.7, -th],
+      [-hw, -0.35],
+    ],
+    [C, C, [0.1, 0.1, 0.1], C, C, mul(C, 1.1), mul(C, 0.7), mul(C, 0.5), mul(C, 0.7), mul(C, 1.1)],
+    true,
+  );
+  for (const s of [-1, 1])
+    for (const [v, t] of [
+      [1.15, 0.09],
+      [0.75, 0.05],
+      [0.45, 0.05],
+    ])
+      W.sweep(
+        pts,
+        [
+          [s * (hw - 0.12) - 0.04, v],
+          [s * (hw - 0.12) + 0.04, v],
+          [s * (hw - 0.12) + 0.04, v - t],
+          [s * (hw - 0.12) - 0.04, v - t],
+        ],
+        R,
+        true,
+      );
+  const m = Math.round(A.L / 3.4);
+  for (let i = 0; i <= m; i++) {
+    const s = (A.L * i) / m,
+      q = A.at(s),
+      y = dy(s);
+    for (const e of [-1, 1]) {
+      const x = q.x - q.tz * e * (hw - 0.12),
+        z = q.z + q.tx * e * (hw - 0.12);
+      W.bx(x - 0.06, x + 0.06, y + 0.2, y + 1.1, z - 0.06, z + 0.06, R, 'bt');
+    }
+  }
+  const step = l.lamp ?? 22,
+    k = Math.max(1, Math.round(A.L / step));
+  for (let i = 0; i < k; i++) {
+    const s = (A.L * (i + 0.5)) / k,
+      q = A.at(s),
+      y = dy(s),
+      e = i % 2 ? 1 : -1,
+      f = new Fr(
+        g,
+        q.x - q.tz * e * (hw - 0.15),
+        y,
+        q.z + q.tx * e * (hw - 0.15),
+        Math.atan2(q.tx * -e, q.tz * e),
+        ctx.rnd,
+      );
+    f.tube(
+      [
+        [0, 0.2, 0, 0.07],
+        [0, 5.4, 0, 0.05],
+        [0, 6, 0.4, 0.04],
+        [0, 6.1, 1.3, 0.04],
+      ],
+      5,
+      STEEL,
+    );
+    f.bx(-0.12, 0.12, 6.02, 6.12, 1.0, 1.6, STEEL, 'b');
+    f.q(
+      [-0.1, 6.01, 1.02],
+      [0.1, 6.01, 1.02],
+      [0.1, 6.01, 1.58],
+      [-0.1, 6.01, 1.58],
+      lit(14, 8.6, 3.6),
+      undefined,
+      [0, -1, 0],
+    );
+    if (i % 3 === 1 && l.light !== 0) ctx.light(...f.P(0, 5.6, 1.3), [220, 130, 60], 18);
+  }
+  const pc = Math.max(1, Math.round(A.L / (l.span ?? 24)));
+  for (let i = 1; i < pc; i++) {
+    const s = (A.L * i) / pc,
+      q = A.at(s),
+      y = dy(s) - th,
+      y0 = ctx.y(q.x, q.z),
+      f = new Fr(g, q.x, y0, q.z, Math.atan2(q.tz, q.tx), ctx.rnd);
+    if (y - y0 < 1.5) continue;
+    f.lathe(
+      0,
+      0,
+      [
+        [0.55 + hw * 0.08, -1.5],
+        [0.5 + hw * 0.08, y - y0 - 1],
+      ],
+      10,
+      C,
+    );
+    f.bx(-hw * 0.72, hw * 0.72, y - y0 - 1, y - y0 + 0.05, -0.55, 0.55, C, '');
+    ctx.collide.post(q.x, q.z, 1, 'pier');
+  }
 }
-function zbridge(g, l, ctx) { bridge(g, { w: 3.9, th: 1.5, span: 26, up: 1.2, lamp: 24, ...l }, ctx); }
+function zbridge(g, l, ctx) {
+  bridge(g, { w: 3.9, th: 1.5, span: 26, up: 1.2, lamp: 24, ...l }, ctx);
+}
 // the cable-stayed footbridge by Sambhaji Udyan station, shaped like a tanpura and lit in changing colours
 function tanpura(g, l, ctx) {
-  bridge(g, { w: 2.6, th: 0.7, span: 26, up: 5, lamp: 18, light: 0, c: [0.3, 0.3, 0.32], r: STEEL, ...l }, ctx); const P = pairs(l.p), A = along(P), q = A.at(A.L * (l.at ?? 0.42)), yb = ctx.y(...P[0]) + 0.2, ye = ctx.y(...P.at(-1)) + 0.2, y = lerp(yb, ye, l.at ?? 0.42) + 5, F = new Fr(g, q.x, y, q.z, Math.atan2(q.tz, q.tx), ctx.rnd), B = [lit(0.14, 0.75, 3.8), lit(3.6, 0.12, 0.35), lit(2.9, 1.2, 0.1)][l.v ?? 0], B2 = B.map((v) => GLOW + (v - GLOW) * 0.45);
-  for (const s of [-1, 1]) { F.tube([[s * 4.6, -1, 0, 0.55], [s * 2.6, 7, 0, 0.5], [s * 0.55, 15.5, 0, 0.45]], 6, B); F.tube([[s * 0.34, 15.2, 0, 0.36], [s * 0.3, 31, 0, 0.3]], 4, B); } for (let i = 0; i < 8; i++) F.bx(-0.4, 0.4, 16 + i * 1.95, 16.35 + i * 1.95, -0.25, 0.25, B2, ''); F.bx(-0.75, 0.75, 31, 31.8, -0.4, 0.4, B, '');
-  const sh = (a, k) => { const r = 8.6 * Math.sin(Math.min(1, k * 1.04) * PI * 0.5) ** 0.8; return [Math.sin(a) * r, 13.6 * (1 - k ** 2.2) + 0.4, -Math.abs(Math.cos(a)) * r * 1.25 - 0.4]; }, rib = (p, w = 0.11) => { for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]]; F.q([a[0] - w, a[1] - w, a[2]], [a[0] + w, a[1] + w, a[2]], [b[0] + w, b[1] + w, b[2]], [b[0] - w, b[1] - w, b[2]], B2); } }; for (let i = 0; i < 12; i++) for (const s of [-1, 1]) rib(range(9, (j) => { const k = 0.06 + (j / 8) * 0.94, a = lerp(-PI / 2, PI / 2, (i + 0.5) / 12) + s * (j / 8) * 0.62; return sh(Math.max(-PI / 2, Math.min(PI / 2, a)), k); })); for (const k of [0.45, 0.75, 1]) rib(range(15, (j) => sh(lerp(-PI / 2, PI / 2, j / 14), k)), 0.14);
-  for (const z of [-1, 1]) for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const d = 14 + i * 9; F.tube([[s * 0.3, 30 - i * 2.6, 0, 0.05], [s * 2.5, 0.6, z * d, 0.05]], 3, i % 2 ? [0.5, 0.35, 0.08] : B2); } ctx.light(...F.P(0, 6, 4), l.v ? [210, 40, 50] : [40, 90, 260], 26);
+  bridge(g, { w: 2.6, th: 0.7, span: 26, up: 5, lamp: 18, light: 0, c: [0.3, 0.3, 0.32], r: STEEL, ...l }, ctx);
+  const P = pairs(l.p),
+    A = along(P),
+    q = A.at(A.L * (l.at ?? 0.42)),
+    yb = ctx.y(...P[0]) + 0.2,
+    ye = ctx.y(...P.at(-1)) + 0.2,
+    y = lerp(yb, ye, l.at ?? 0.42) + 5,
+    F = new Fr(g, q.x, y, q.z, Math.atan2(q.tz, q.tx), ctx.rnd),
+    B = [lit(0.14, 0.75, 3.8), lit(3.6, 0.12, 0.35), lit(2.9, 1.2, 0.1)][l.v ?? 0],
+    B2 = B.map((v) => GLOW + (v - GLOW) * 0.45);
+  for (const s of [-1, 1]) {
+    F.tube(
+      [
+        [s * 4.6, -1, 0, 0.55],
+        [s * 2.6, 7, 0, 0.5],
+        [s * 0.55, 15.5, 0, 0.45],
+      ],
+      6,
+      B,
+    );
+    F.tube(
+      [
+        [s * 0.34, 15.2, 0, 0.36],
+        [s * 0.3, 31, 0, 0.3],
+      ],
+      4,
+      B,
+    );
+  }
+  for (let i = 0; i < 8; i++) F.bx(-0.4, 0.4, 16 + i * 1.95, 16.35 + i * 1.95, -0.25, 0.25, B2, '');
+  F.bx(-0.75, 0.75, 31, 31.8, -0.4, 0.4, B, '');
+  const sh = (a, k) => {
+      const r = 8.6 * Math.sin(Math.min(1, k * 1.04) * PI * 0.5) ** 0.8;
+      return [Math.sin(a) * r, 13.6 * (1 - k ** 2.2) + 0.4, -Math.abs(Math.cos(a)) * r * 1.25 - 0.4];
+    },
+    rib = (p, w = 0.11) => {
+      for (let i = 0; i + 1 < p.length; i++) {
+        const [a, b] = [p[i], p[i + 1]];
+        F.q(
+          [a[0] - w, a[1] - w, a[2]],
+          [a[0] + w, a[1] + w, a[2]],
+          [b[0] + w, b[1] + w, b[2]],
+          [b[0] - w, b[1] - w, b[2]],
+          B2,
+        );
+      }
+    };
+  for (let i = 0; i < 12; i++)
+    for (const s of [-1, 1])
+      rib(
+        range(9, (j) => {
+          const k = 0.06 + (j / 8) * 0.94,
+            a = lerp(-PI / 2, PI / 2, (i + 0.5) / 12) + s * (j / 8) * 0.62;
+          return sh(Math.max(-PI / 2, Math.min(PI / 2, a)), k);
+        }),
+      );
+  for (const k of [0.45, 0.75, 1])
+    rib(
+      range(15, (j) => sh(lerp(-PI / 2, PI / 2, j / 14), k)),
+      0.14,
+    );
+  for (const z of [-1, 1])
+    for (let i = 0; i < 4; i++)
+      for (const s of [-1, 1]) {
+        const d = 14 + i * 9;
+        F.tube(
+          [
+            [s * 0.3, 30 - i * 2.6, 0, 0.05],
+            [s * 2.5, 0.6, z * d, 0.05],
+          ],
+          3,
+          i % 2 ? [0.5, 0.35, 0.08] : B2,
+        );
+      }
+  ctx.light(...F.P(0, 6, 4), l.v ? [210, 40, 50] : [40, 90, 260], 26);
 }
 
 // ===== brown covered skywalk. l.p path (world), l.v deck height above the road, l.st = [[x, z], ...] foot of each stair, l.pier; or l.x, l.z, l.h and l.w for a straight crossing =====
 function skywalk(g, l, ctx) {
-  const W = world(g, ctx), hd = l.v ?? 5.75, P = l.p ? pairs(l.p) : (() => { const w = l.w ?? 16, c = [-Math.sin(l.h), Math.cos(l.h)]; return [[l.x - c[0] * w, l.z - c[1] * w], [l.x + c[0] * w, l.z + c[1] * w]]; })(), A = along(P), top = Math.max(...range(12, (i) => { const q = A.at((A.L * i) / 11); return ctx.y(q.x, q.z); })), Y = l.y0 ?? top + hd, pts = P.map(([x, z]) => [x, Y, z]), RED = [0.3, 0.09, 0.06];
-  const sec = (a, b, v0, v1) => [[a, v1], [b, v1], [b, v0], [a, v0]]; W.sweep(pts, sec(-1.5, 1.5, -0.22, 0.22), [0.2, 0.19, 0.18], true); W.sweep(pts, sec(-1.95, 1.95, 2.9, 3.1), BROWN, true); for (const s of [-1, 1]) { W.sweep(pts, sec(s * 1.9 - 0.06, s * 1.9 + 0.06, 2.62, 3.12), BROWN, true); W.sweep(pts, sec(s * 1.5 - 0.1, s * 1.5 + 0.1, -0.3, 0.3), RED, true); W.sweep(pts, sec(s * 1.5 - 0.03, s * 1.5 + 0.03, 1.17, 1.23), STEEL, true); W.sweep(pts, sec(s * 1.5 - 0.03, s * 1.5 + 0.03, 0.47, 0.53), STEEL, true); }
-  for (let i = 0; i + 1 < P.length; i++) { const [a, b] = [P[i], P[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), f = new Fr(g, a[0], Y, a[1], Math.atan2(b[1] - a[1], b[0] - a[0]) + PI / 2, ctx.rnd), n = Math.max(1, Math.round(L / 1.6)); for (let j = 0; j <= n; j++) for (const s of [-1, 1]) f.bx((L * j) / n - 0.13, (L * j) / n + 0.13, 0.2, 2.95, s * 1.5 - 0.09, s * 1.5 + 0.09, BROWN, 'bt'); const m = Math.round(L / 0.32); for (let j = 0; j < m; j++) for (const s of [-1, 1]) { const u = (L * (j + 0.5)) / m; f.f(u - 0.016, u + 0.016, 0.25, 1.2, s * 1.5, STEEL); } for (let u = 1.6; u < L; u += 3.2) f.bx(u - 0.5, u + 0.5, 2.8, 2.86, -0.06, 0.06, lit(6, 6.5, 7), 't'); }
-  const pier = l.pier ?? [0.12, 0.88].map((k) => { const q = A.at(A.L * k); return [q.x, q.z]; }); for (const [x, z] of pier) { let q = null; for (let d = 0; d <= A.L; d += 1) { const c = A.at(d), e = Math.hypot(c.x - x, c.z - z); if (!q || e < q.e) q = { ...c, e }; } const y0 = ctx.y(x, z), f = new Fr(g, x, y0, z, Math.atan2(q.tz, q.tx), ctx.rnd), h = Y - y0; f.lathe(0, 0, [[0.55, -0.6], [0.5, h - 0.85]], 12, CREAM); { const o = (q.x - x) * f.U[0] + (q.z - z) * f.U[1]; f.bx(Math.min(-0.7, o - 1.55), Math.max(0.7, o + 1.55), h - 0.88, h - 0.22, -0.75, 0.75, CREAM, ''); } ctx.collide.post(x, z, 0.62, 'pier'); }
+  const W = world(g, ctx),
+    hd = l.v ?? 5.75,
+    P = l.p
+      ? pairs(l.p)
+      : (() => {
+          const w = l.w ?? 16,
+            c = [-Math.sin(l.h), Math.cos(l.h)];
+          return [
+            [l.x - c[0] * w, l.z - c[1] * w],
+            [l.x + c[0] * w, l.z + c[1] * w],
+          ];
+        })(),
+    A = along(P),
+    top = Math.max(
+      ...range(12, (i) => {
+        const q = A.at((A.L * i) / 11);
+        return ctx.y(q.x, q.z);
+      }),
+    ),
+    Y = l.y0 ?? top + hd,
+    pts = P.map(([x, z]) => [x, Y, z]),
+    RED = [0.3, 0.09, 0.06];
+  const sec = (a, b, v0, v1) => [
+    [a, v1],
+    [b, v1],
+    [b, v0],
+    [a, v0],
+  ];
+  W.sweep(pts, sec(-1.5, 1.5, -0.22, 0.22), [0.2, 0.19, 0.18], true);
+  W.sweep(pts, sec(-1.95, 1.95, 2.9, 3.1), BROWN, true);
+  for (const s of [-1, 1]) {
+    W.sweep(pts, sec(s * 1.9 - 0.06, s * 1.9 + 0.06, 2.62, 3.12), BROWN, true);
+    W.sweep(pts, sec(s * 1.5 - 0.1, s * 1.5 + 0.1, -0.3, 0.3), RED, true);
+    W.sweep(pts, sec(s * 1.5 - 0.03, s * 1.5 + 0.03, 1.17, 1.23), STEEL, true);
+    W.sweep(pts, sec(s * 1.5 - 0.03, s * 1.5 + 0.03, 0.47, 0.53), STEEL, true);
+  }
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [a, b] = [P[i], P[i + 1]],
+      L = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      f = new Fr(g, a[0], Y, a[1], Math.atan2(b[1] - a[1], b[0] - a[0]) + PI / 2, ctx.rnd),
+      n = Math.max(1, Math.round(L / 1.6));
+    for (let j = 0; j <= n; j++)
+      for (const s of [-1, 1])
+        f.bx((L * j) / n - 0.13, (L * j) / n + 0.13, 0.2, 2.95, s * 1.5 - 0.09, s * 1.5 + 0.09, BROWN, 'bt');
+    const m = Math.round(L / 0.32);
+    for (let j = 0; j < m; j++)
+      for (const s of [-1, 1]) {
+        const u = (L * (j + 0.5)) / m;
+        f.f(u - 0.016, u + 0.016, 0.25, 1.2, s * 1.5, STEEL);
+      }
+    for (let u = 1.6; u < L; u += 3.2) f.bx(u - 0.5, u + 0.5, 2.8, 2.86, -0.06, 0.06, lit(6, 6.5, 7), 't');
+  }
+  const pier =
+    l.pier ??
+    [0.12, 0.88].map((k) => {
+      const q = A.at(A.L * k);
+      return [q.x, q.z];
+    });
+  for (const [x, z] of pier) {
+    let q = null;
+    for (let d = 0; d <= A.L; d += 1) {
+      const c = A.at(d),
+        e = Math.hypot(c.x - x, c.z - z);
+      if (!q || e < q.e) q = { ...c, e };
+    }
+    const y0 = ctx.y(x, z),
+      f = new Fr(g, x, y0, z, Math.atan2(q.tz, q.tx), ctx.rnd),
+      h = Y - y0;
+    f.lathe(
+      0,
+      0,
+      [
+        [0.55, -0.6],
+        [0.5, h - 0.85],
+      ],
+      12,
+      CREAM,
+    );
+    {
+      const o = (q.x - x) * f.U[0] + (q.z - z) * f.U[1];
+      f.bx(Math.min(-0.7, o - 1.55), Math.max(0.7, o + 1.55), h - 0.88, h - 0.22, -0.75, 0.75, CREAM, '');
+    }
+    ctx.collide.post(x, z, 0.62, 'pier');
+  }
   // covered stair flights with a landing half way
-  (l.st ?? []).forEach(([x, z, e], i) => { const E = e === 0 ? P[0] : e === 1 ? P.at(-1) : Math.hypot(x - P[0][0], z - P[0][1]) < Math.hypot(x - P.at(-1)[0], z - P.at(-1)[1]) ? P[0] : P.at(-1), L = Math.hypot(E[0] - x, E[1] - z), y0 = ctx.y(x, z) + 0.12, H = Y + 0.22 - y0, f = new Fr(g, x, y0, z, Math.atan2(E[1] - z, E[0] - x) + PI / 2, ctx.rnd), n = 26, w = 1.15, ld = 0.09, vv = (k) => (k < 0.5 - ld / 2 ? (k / (0.5 - ld / 2)) * 0.5 : k < 0.5 + ld / 2 ? 0.5 : 0.5 + ((k - 0.5 - ld / 2) / (0.5 - ld / 2)) * 0.5) * H; for (let j = 0; j < n; j++) { const a = (L * j) / n, b = (L * (j + 1)) / n, v = vv((j + 1) / n), p = vv(j / n); f.q([a, p, w], [a, p, -w], [a, v, -w], [a, v, w], [0.3, 0.29, 0.27]); f.q([a, v, w], [b, v, w], [b, v, -w], [a, v, -w], [0.42, 0.4, 0.37]); }
-    const pr = [0, 0.5 - ld / 2, 0.5 + ld / 2, 1]; for (let j = 0; j < 3; j++) { const a = [L * pr[j], vv(pr[j])], b = [L * pr[j + 1], vv(pr[j + 1])]; for (const s of [-1, 1]) { f.bar([a[0], a[1] - 0.45], [b[0], b[1] - 0.45], 0.55, s * w - 0.07, s * w + 0.07, [0.5, 0.42, 0.28], false); f.bar([a[0], a[1] + 1], [b[0], b[1] + 1], 0.07, s * w - 0.03, s * w + 0.03, STEEL, false); f.bar([a[0], a[1] + 0.55], [b[0], b[1] + 0.55], 0.04, s * w - 0.02, s * w + 0.02, STEEL, false); } f.bar([a[0], a[1] + 2.7], [b[0], b[1] + 2.7], 0.12, -w - 0.25, w + 0.25, BROWN); } f.q([0, -0.3, -w], [L, H - 0.45, -w], [L, H - 0.45, w], [0, -0.3, w], [0.3, 0.27, 0.2]); for (let j = 0; j <= 6; j++) { const k = j / 6; for (const s of [-1, 1]) f.bx(L * k - 0.05, L * k + 0.05, vv(k) - 0.1, vv(k) + 2.75, s * w - 0.05, s * w + 0.05, BROWN, 'bt'); if (j % 2) f.bx(L * k - 0.4, L * k + 0.4, vv(k) + 2.6, vv(k) + 2.66, -0.05, 0.05, lit(5, 5.5, 6), 't'); }
-    f.bx(L * 0.5 - 0.3, L * 0.5 + 0.3, -0.8, H * 0.5 - 0.45, -0.8, 0.8, CREAM, 'bt'); wallOf(f, ctx, 0, -w, L, -w); wallOf(f, ctx, 0, w, L, w); });
-  if (l.n) { const q = A.at(A.L * 0.5), f = new Fr(g, q.x, Y, q.z, Math.atan2(q.tz, q.tx) + PI / 2, ctx.rnd); for (const k of [f, f.at(0, 0, 0, PI)]) { k.bx(-4, 4, -0.36, 0.36, 1.62, 1.68, [0.12, 0.02, 0.16], ''); k.txt(l.n, -1.9, -0.12, 1.7, 0.5, lit(1.9, 1.7, 2.1), { fit: 3.7 }); k.txt(l.n + 'E', 2, -0.1, 1.7, 0.36, lit(1.6, 1.4, 1.8), { fit: 3.7 }); } }
-  const c = A.at(A.L * (l.at ?? 0.5)); for (const s of l.p ? [-9, 9] : [-3.6, 3.6]) ctx.light(c.x + c.tx * s, Y + 2.2, c.z + c.tz * s, [54, 56, 60], 14);
+  (l.st ?? []).forEach(([x, z, e], i) => {
+    const E =
+        e === 0
+          ? P[0]
+          : e === 1
+            ? P.at(-1)
+            : Math.hypot(x - P[0][0], z - P[0][1]) < Math.hypot(x - P.at(-1)[0], z - P.at(-1)[1])
+              ? P[0]
+              : P.at(-1),
+      L = Math.hypot(E[0] - x, E[1] - z),
+      y0 = ctx.y(x, z) + 0.12,
+      H = Y + 0.22 - y0,
+      f = new Fr(g, x, y0, z, Math.atan2(E[1] - z, E[0] - x) + PI / 2, ctx.rnd),
+      n = 26,
+      w = 1.15,
+      ld = 0.09,
+      vv = (k) =>
+        (k < 0.5 - ld / 2
+          ? (k / (0.5 - ld / 2)) * 0.5
+          : k < 0.5 + ld / 2
+            ? 0.5
+            : 0.5 + ((k - 0.5 - ld / 2) / (0.5 - ld / 2)) * 0.5) * H;
+    for (let j = 0; j < n; j++) {
+      const a = (L * j) / n,
+        b = (L * (j + 1)) / n,
+        v = vv((j + 1) / n),
+        p = vv(j / n);
+      f.q([a, p, w], [a, p, -w], [a, v, -w], [a, v, w], [0.3, 0.29, 0.27]);
+      f.q([a, v, w], [b, v, w], [b, v, -w], [a, v, -w], [0.42, 0.4, 0.37]);
+    }
+    const pr = [0, 0.5 - ld / 2, 0.5 + ld / 2, 1];
+    for (let j = 0; j < 3; j++) {
+      const a = [L * pr[j], vv(pr[j])],
+        b = [L * pr[j + 1], vv(pr[j + 1])];
+      for (const s of [-1, 1]) {
+        f.bar([a[0], a[1] - 0.45], [b[0], b[1] - 0.45], 0.55, s * w - 0.07, s * w + 0.07, [0.5, 0.42, 0.28], false);
+        f.bar([a[0], a[1] + 1], [b[0], b[1] + 1], 0.07, s * w - 0.03, s * w + 0.03, STEEL, false);
+        f.bar([a[0], a[1] + 0.55], [b[0], b[1] + 0.55], 0.04, s * w - 0.02, s * w + 0.02, STEEL, false);
+      }
+      f.bar([a[0], a[1] + 2.7], [b[0], b[1] + 2.7], 0.12, -w - 0.25, w + 0.25, BROWN);
+    }
+    f.q([0, -0.3, -w], [L, H - 0.45, -w], [L, H - 0.45, w], [0, -0.3, w], [0.3, 0.27, 0.2]);
+    for (let j = 0; j <= 6; j++) {
+      const k = j / 6;
+      for (const s of [-1, 1])
+        f.bx(L * k - 0.05, L * k + 0.05, vv(k) - 0.1, vv(k) + 2.75, s * w - 0.05, s * w + 0.05, BROWN, 'bt');
+      if (j % 2) f.bx(L * k - 0.4, L * k + 0.4, vv(k) + 2.6, vv(k) + 2.66, -0.05, 0.05, lit(5, 5.5, 6), 't');
+    }
+    f.bx(L * 0.5 - 0.3, L * 0.5 + 0.3, -0.8, H * 0.5 - 0.45, -0.8, 0.8, CREAM, 'bt');
+    wallOf(f, ctx, 0, -w, L, -w);
+    wallOf(f, ctx, 0, w, L, w);
+  });
+  if (l.n) {
+    const q = A.at(A.L * 0.5),
+      f = new Fr(g, q.x, Y, q.z, Math.atan2(q.tz, q.tx) + PI / 2, ctx.rnd);
+    for (const k of [f, f.at(0, 0, 0, PI)]) {
+      k.bx(-4, 4, -0.36, 0.36, 1.62, 1.68, [0.12, 0.02, 0.16], '');
+      k.txt(l.n, -1.9, -0.12, 1.7, 0.5, lit(1.9, 1.7, 2.1), { fit: 3.7 });
+      k.txt(l.n + 'E', 2, -0.1, 1.7, 0.36, lit(1.6, 1.4, 1.8), { fit: 3.7 });
+    }
+  }
+  const c = A.at(A.L * (l.at ?? 0.5));
+  for (const s of l.p ? [-9, 9] : [-3.6, 3.6]) ctx.light(c.x + c.tx * s, Y + 2.2, c.z + c.tz * s, [54, 56, 60], 14);
 }
 
 // ===== Deccan bus stand: concrete slab over the lanes, offices above, hoarding on the roof. l.p footprint, first edge = long side to JM Road =====
 function busstand(g, l, ctx) {
-  const P = l.p ? pairs(l.p) : null, L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : l.w ?? 46, D = P ? Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]) : l.d ?? 16, h = P ? Math.atan2(P[1][0] - P[0][0], -(P[1][1] - P[0][1])) : l.h, c = P ? [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2] : [l.x, l.z], h2 = P && Math.cos(h) * (l.x - c[0]) + Math.sin(h) * (l.z - c[1]) > 0 ? h + PI : h, y0 = Math.max(ctx.y(...c), ctx.y(l.x, l.z)), F = new Fr(g, c[0], y0, c[1], h2, ctx.rnd), X = L / 2, R = l.rows ?? range(6, (i) => lerp(-L / 2 + 0.6, L / 2 - 0.6, i / 5)), n = R.length - 1, H = 4.9, C = [0.42, 0.38, 0.32], stain = (u0, u1, v0, v1, w) => { const m = Math.round((u1 - u0) / 1.6); for (let i = 0; i < m; i++) { const k = 0.7 + ctx.rnd() * 0.5; F.f(lerp(u0, u1, i / m), lerp(u0, u1, (i + 1) / m), v0, v1, w, mul(C, k), mul(C, k * (0.45 + ctx.rnd() * 0.4))); } };
-  F.bx(-X, X, H, H + 1.7, -D, 0, C, 'f'); stain(-X, X, H, H + 1.7, 0); for (let i = 0; i <= n; i++) { const u = R[i]; for (const w of [-0.7, -D * 0.5, -D + 0.7]) { F.bx(u - 0.32, u + 0.32, -1.5, H, w - 0.32, w + 0.32, mul(C, 0.9), 'bt'); const gw = ground(F, ctx, u, w) - 0.15; F.bx(u - 0.34, u + 0.34, gw - 0.3, gw + 1.1, w - 0.34, w + 0.34, i % 2 ? [0.42, 0.05, 0.04] : [0.75, 0.55, 0.03], 'bt'); postAt(F, ctx, u, w, 0.45, 'pier'); } const e = Math.max(...[-1.6, -D / 2, -D + 1.6].map((w) => ground(F, ctx, u, w))) - 0.13; F.bx(u - 0.75, u + 0.75, e - 1, e + 0.22, -D + 1.6, -1.6, [0.34, 0.31, 0.28], 'b'); for (const s of [-1, 1]) { const f = F.at(u + s * 0.68, e + 0.22, -D / 2, s > 0 ? -PI / 2 : PI / 2); f.rail(-D * 0.36, -0.6, 0, 0.95, 0, STEEL, 0.45, 0.04); f.rail(0.6, D * 0.36, 0, 0.95, 0, STEEL, 0.45, 0.04); } for (const w of [-D * 0.3, -D * 0.7]) { F.bx(u - 0.22, u + 0.22, e + 0.62, e + 0.68, w - 1.6, w + 1.6, [0.45, 0.06, 0.05], ''); } wallOf(F, ctx, u, -1.6, u, -D + 1.6);
-    if (i < n) { const m = (u + R[i + 1]) / 2; for (const w of [-2.2, -D * 0.5, -D + 2.2]) F.bx(m - 0.9, m + 0.9, H - 0.1, H - 0.04, w - 0.06, w + 0.06, COOL, 't'); F.bx(m - 1.9, m + 1.9, H - 0.95, H - 0.1, -0.35, -0.25, [0.02, 0.05, 0.16], ''); F.txt('bays', m, H - 0.62, -0.23, 0.36, lit(2.2, 1.05, 0.1), { fit: 3.4 }); } }
-  F.bx(-X, -X + 11, H + 0.1, H + 1.6, 0.02, 0.14, [0.02, 0.16, 0.1], 'k'); F.txt('bus', -X + 5.5, H + 0.62, 0.16, 1.15, lit(1.9, 1.9, 1.7), { fit: 10 }); F.q([-X, H - 0.02, -D], [X, H - 0.02, -D], [X, H - 0.02, 0], [-X, H - 0.02, 0], [0.4, 0.37, 0.32], undefined, [0, -1, 0]);
+  const P = l.p ? pairs(l.p) : null,
+    L = P ? Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]) : (l.w ?? 46),
+    D = P ? Math.hypot(P[2][0] - P[1][0], P[2][1] - P[1][1]) : (l.d ?? 16),
+    h = P ? Math.atan2(P[1][0] - P[0][0], -(P[1][1] - P[0][1])) : l.h,
+    c = P ? [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2] : [l.x, l.z],
+    h2 = P && Math.cos(h) * (l.x - c[0]) + Math.sin(h) * (l.z - c[1]) > 0 ? h + PI : h,
+    y0 = Math.max(ctx.y(...c), ctx.y(l.x, l.z)),
+    F = new Fr(g, c[0], y0, c[1], h2, ctx.rnd),
+    X = L / 2,
+    R = l.rows ?? range(6, (i) => lerp(-L / 2 + 0.6, L / 2 - 0.6, i / 5)),
+    n = R.length - 1,
+    H = 4.9,
+    C = [0.42, 0.38, 0.32],
+    stain = (u0, u1, v0, v1, w) => {
+      const m = Math.round((u1 - u0) / 1.6);
+      for (let i = 0; i < m; i++) {
+        const k = 0.7 + ctx.rnd() * 0.5;
+        F.f(lerp(u0, u1, i / m), lerp(u0, u1, (i + 1) / m), v0, v1, w, mul(C, k), mul(C, k * (0.45 + ctx.rnd() * 0.4)));
+      }
+    };
+  F.bx(-X, X, H, H + 1.7, -D, 0, C, 'f');
+  stain(-X, X, H, H + 1.7, 0);
+  for (let i = 0; i <= n; i++) {
+    const u = R[i];
+    for (const w of [-0.7, -D * 0.5, -D + 0.7]) {
+      F.bx(u - 0.32, u + 0.32, -1.5, H, w - 0.32, w + 0.32, mul(C, 0.9), 'bt');
+      const gw = ground(F, ctx, u, w) - 0.15;
+      F.bx(
+        u - 0.34,
+        u + 0.34,
+        gw - 0.3,
+        gw + 1.1,
+        w - 0.34,
+        w + 0.34,
+        i % 2 ? [0.42, 0.05, 0.04] : [0.75, 0.55, 0.03],
+        'bt',
+      );
+      postAt(F, ctx, u, w, 0.45, 'pier');
+    }
+    const e = Math.max(...[-1.6, -D / 2, -D + 1.6].map((w) => ground(F, ctx, u, w))) - 0.13;
+    F.bx(u - 0.75, u + 0.75, e - 1, e + 0.22, -D + 1.6, -1.6, [0.34, 0.31, 0.28], 'b');
+    for (const s of [-1, 1]) {
+      const f = F.at(u + s * 0.68, e + 0.22, -D / 2, s > 0 ? -PI / 2 : PI / 2);
+      f.rail(-D * 0.36, -0.6, 0, 0.95, 0, STEEL, 0.45, 0.04);
+      f.rail(0.6, D * 0.36, 0, 0.95, 0, STEEL, 0.45, 0.04);
+    }
+    for (const w of [-D * 0.3, -D * 0.7]) {
+      F.bx(u - 0.22, u + 0.22, e + 0.62, e + 0.68, w - 1.6, w + 1.6, [0.45, 0.06, 0.05], '');
+    }
+    wallOf(F, ctx, u, -1.6, u, -D + 1.6);
+    if (i < n) {
+      const m = (u + R[i + 1]) / 2;
+      for (const w of [-2.2, -D * 0.5, -D + 2.2])
+        F.bx(m - 0.9, m + 0.9, H - 0.1, H - 0.04, w - 0.06, w + 0.06, COOL, 't');
+      F.bx(m - 1.9, m + 1.9, H - 0.95, H - 0.1, -0.35, -0.25, [0.02, 0.05, 0.16], '');
+      F.txt('bays', m, H - 0.62, -0.23, 0.36, lit(2.2, 1.05, 0.1), { fit: 3.4 });
+    }
+  }
+  F.bx(-X, -X + 11, H + 0.1, H + 1.6, 0.02, 0.14, [0.02, 0.16, 0.1], 'k');
+  F.txt('bus', -X + 5.5, H + 0.62, 0.16, 1.15, lit(1.9, 1.9, 1.7), { fit: 10 });
+  F.q(
+    [-X, H - 0.02, -D],
+    [X, H - 0.02, -D],
+    [X, H - 0.02, 0],
+    [-X, H - 0.02, 0],
+    [0.4, 0.37, 0.32],
+    undefined,
+    [0, -1, 0],
+  );
   // offices over the far half: white bands and strip windows
-  const a = X * 0.05, b = X, z = -D * 0.12; for (let k = 0; k < 4; k++) { const v = H + 1.7 + k * 3.2; F.bx(a, b, v, v + 1.35, -D, z, WHITE, 'b'); F.bx(a, b, v + 1.35, v + 3.2, -D, z - 0.25, DARK, 'btf'); const m = 13; for (let i = 0; i < m; i++) { const u0 = lerp(a, b, i / m), u1 = lerp(a, b, (i + 1) / m), on = ctx.rnd(); F.f(u0 + 0.05, u1 - 0.05, v + 1.35, v + 3.2, z - 0.25, on < 0.22 ? lit(1.4, 1.5, 1.4) : on < 0.3 ? ROOM : [0.05, 0.055, 0.06]); } } F.bx(a - 0.2, b + 0.2, H + 14.5, H + 15.4, -D, z + 0.2, WHITE, '');
-  { const w = -D * 0.3, u0 = -X + 2, u1 = a - 2; for (let i = 0; i <= 3; i++) { const u = lerp(u0, u1, i / 3); F.bx(u - 0.08, u + 0.08, H + 1.7, H + 9.4, w - 0.3, w - 0.14, STEEL); F.tube([[u, H + 8, w - 0.3, 0.05], [u, H + 1.7, w - 2.6, 0.05]], 4, STEEL); } F.f(u0, u1, H + 3.2, H + 9.2, w - 0.02, [0.06, 0.14, 0.09]); const q = F.P((u0 + u1) / 2, H + 6.2, w + 0.02); ctx.board?.('hoarding1', ...q, Math.min(u1 - u0, 12), 6, F.h); for (const u of [0.25, 0.75]) F.bx(lerp(u0, u1, u) - 0.3, lerp(u0, u1, u) + 0.3, H + 2.9, H + 3.05, w + 0.9, w + 1.2, lit(9, 8.4, 7), ''); }
-  glowAt(F, ctx, -X * 0.5, H - 0.6, -D * 0.4, [130, 142, 150], 15); glowAt(F, ctx, X * 0.5, H - 0.6, -D * 0.4, [130, 142, 150], 15);
+  const a = X * 0.05,
+    b = X,
+    z = -D * 0.12;
+  for (let k = 0; k < 4; k++) {
+    const v = H + 1.7 + k * 3.2;
+    F.bx(a, b, v, v + 1.35, -D, z, WHITE, 'b');
+    F.bx(a, b, v + 1.35, v + 3.2, -D, z - 0.25, DARK, 'btf');
+    const m = 13;
+    for (let i = 0; i < m; i++) {
+      const u0 = lerp(a, b, i / m),
+        u1 = lerp(a, b, (i + 1) / m),
+        on = ctx.rnd();
+      F.f(
+        u0 + 0.05,
+        u1 - 0.05,
+        v + 1.35,
+        v + 3.2,
+        z - 0.25,
+        on < 0.22 ? lit(1.4, 1.5, 1.4) : on < 0.3 ? ROOM : [0.05, 0.055, 0.06],
+      );
+    }
+  }
+  F.bx(a - 0.2, b + 0.2, H + 14.5, H + 15.4, -D, z + 0.2, WHITE, '');
+  {
+    const w = -D * 0.3,
+      u0 = -X + 2,
+      u1 = a - 2;
+    for (let i = 0; i <= 3; i++) {
+      const u = lerp(u0, u1, i / 3);
+      F.bx(u - 0.08, u + 0.08, H + 1.7, H + 9.4, w - 0.3, w - 0.14, STEEL);
+      F.tube(
+        [
+          [u, H + 8, w - 0.3, 0.05],
+          [u, H + 1.7, w - 2.6, 0.05],
+        ],
+        4,
+        STEEL,
+      );
+    }
+    F.f(u0, u1, H + 3.2, H + 9.2, w - 0.02, [0.06, 0.14, 0.09]);
+    const q = F.P((u0 + u1) / 2, H + 6.2, w + 0.02);
+    ctx.board?.('hoarding1', ...q, Math.min(u1 - u0, 12), 6, F.h);
+    for (const u of [0.25, 0.75])
+      F.bx(lerp(u0, u1, u) - 0.3, lerp(u0, u1, u) + 0.3, H + 2.9, H + 3.05, w + 0.9, w + 1.2, lit(9, 8.4, 7), '');
+  }
+  glowAt(F, ctx, -X * 0.5, H - 0.6, -D * 0.4, [130, 142, 150], 15);
+  glowAt(F, ctx, X * 0.5, H - 0.6, -D * 0.4, [130, 142, 150], 15);
 }
 
 // ===== small ones =====
-function chowk(g, l, ctx) { // Kalakar Katta at Goodluck Chowk: stepped stone seat, letters, old lamp, plants
-  const F = frame(g, l, ctx, l.dy ?? 0.02), R = l.r ?? 3, S = [0.24, 0.22, 0.2]; for (let i = 0; i < 16; i++) { const a0 = (i / 16) * 2 * PI, a1 = ((i + 1) / 16) * 2 * PI, p = (a, r, v) => [Math.sin(a) * r, v, Math.cos(a) * r], c = i % 2 ? BLACK : [0.85, 0.6, 0.03]; F.q(p(a0, R, -0.3), p(a1, R, -0.3), p(a1, R, 0.3), p(a0, R, 0.3), c); F.q(p(a0, R, 0.3), p(a1, R, 0.3), p(a1, R - 0.3, 0.3), p(a0, R - 0.3, 0.3), c); } F.lathe(0, 0, [[R - 0.3, 0.3], [R - 0.3, 0.26], [0, 0.26]], 16, [0.07, 0.1, 0.04]);
-  const k = R / 3; F.bx(-1.7 * k, 1.7 * k, 0.2, 0.62, -0.9 * k, 0.9 * k, S); F.bx(-1.4 * k, 1.4 * k, 0.62, 1.0, -0.9 * k, 0.35 * k, mul(S, 1.2)); F.bx(-1.6 * k, 1.6 * k, 1.0, 1.95, -0.9 * k, -0.6 * k, [0.4, 0.07, 0.05]); F.bx(-1.68 * k, 1.68 * k, 1.95, 2.05, -0.95 * k, -0.55 * k, mul(S, 1.6), ''); F.txt('katta', 0, 1.34, -0.59 * k, 0.62, lit(1.9, 1.35, 0.55), { fit: 2.9 * k }); F.at(0, 0, -0.91 * k, PI).txt('good', 0, 1.34, 0, 0.62, lit(1.9, 1.35, 0.55), { fit: 2.9 * k });
-  for (let i = 0; i < 9; i++) { const a = 1.9 + (i / 8) * 2.5, r = R * 0.72, u = Math.sin(a) * r, w = Math.cos(a) * r; for (let j = 0; j < 5; j++) { const b = j * 1.26 + i, q = 0.35 + ctx.rnd() * 0.2; F.tri([u - 0.05, 0.26, w], [u + 0.05, 0.26, w], [u + Math.sin(b) * q, 0.75 + ctx.rnd() * 0.35, w + Math.cos(b) * q], mul(GREEN, 1 + ctx.rnd() * 1.4)); } }
-  F.lathe(1.95 * k, -0.5, [[0.18, 0.2], [0.12, 0.8], [0.06, 0.95], [0.05, 3.7], [0.1, 3.75]], 7, BLACK); F.tube([[1.35 * k, 3.6, -0.5, 0.03], [1.95 * k, 3.45, -0.5, 0.035], [2.55 * k, 3.6, -0.5, 0.03]], 4, BLACK); for (const u of [1.35 * k, 1.95 * k, 2.55 * k]) { const v = u === 1.95 * k ? 3.8 : 3.6; F.lathe(u, -0.5, [[0.09, v], [0.18, v + 0.3]], 6, lit(6.5, 4.6, 2.4)); F.lathe(u, -0.5, [[0.21, v + 0.3], [0.04, v + 0.45], [0, v + 0.55]], 6, BLACK); } glowAt(F, ctx, 1.4 * k, 3.4, 2.4, [84, 55, 29], 14); postAt(F, ctx, 0, 0, R, 'island'); }
-function wada(g, l, ctx) { // old Peth townhouse front: stone foot, studded door, carved timber balcony, clay tiles. l.w width
-  const F = frame(g, l, ctx, 0.12), X = (l.w ?? 11) / 2, D = l.d ?? 7, W = [0.6, 0.47, 0.32], T = [0.13, 0.055, 0.03], T2 = [0.2, 0.09, 0.045], H1 = 3.5, H2 = 6.5, dr = { u: 0, s: 0.25, sp: 2.35, hw: 0.85, k: 's' }, lo = [-X * 0.66, X * 0.66].map((u) => ({ u, s: 1.2, sp: 2.3, hw: 0.5, k: 'p', pt: 0.7 })), up = range(5, (i) => ({ u: lerp(-X * 0.78, X * 0.78, i / 4), s: H1 + 0.85, sp: H1 + 1.95, hw: 0.5, k: 'p', pt: 0.75 }));
-  F.wall(-X, X, -1, 1, { op: [dr], t: BASALT, course: 0.4, block: 0.9 }); F.wall(-X, X, 1, H2, { op: [dr, ...lo, ...up], t: W, course: 3, block: 20, vary: 0.05, joint: 0.8 }); for (const s of [-1, 1]) F.at(s * X, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2).wall(-D / 2, D / 2, -1, H2, { t: W, course: 3, block: 20, joint: 0.75 }); F.at(0, 0, -D, PI).wall(-X, X, -1, H2, { t: W, course: 3, block: 20 }); for (const q of [...lo, ...up]) { F.win(q, { glass: ctx.rnd() < 0.7 ? WARM : DARK, frame: T, stone: T2, ring: 0.16, bars: 2, d: 0.2 }); for (let i = -2; i <= 2; i++) F.f(q.u + i * 0.18 - 0.012, q.u + i * 0.18 + 0.012, q.s, q.sp, -0.1, T); }
-  F.reveal(dr, 0.35, T2); F.pane(dr, -0.35, T, T2); F.band(dr, 0.28, 0, 0.12, T2, T, 6, 2.1); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) F.spark(s * (0.16 + j * 0.26), 0.55 + i * 0.4, -0.32, 0.035, GOLD); F.f(-0.02, 0.02, 0.25, 2.5, -0.33, BLACK); F.f(0.14, 0.72, 0.35, 1.75, -0.335, mul(T, 0.7)); F.steps(-1.2, 1.2, -0.5, 0.25, 0, 0.75, 3, BASALT);
-  F.bx(-X, X, H1, H1 + 0.2, -0.1, 0.95, T2, ''); for (let i = 0; i <= 8; i++) { const u = lerp(-X + 0.15, X - 0.15, i / 8); F.bx(u - 0.08, u + 0.08, H1 + 0.2, H2 - 0.35, 0.7, 0.86, T, 'bt'); F.tube([[u, H1 - 0.8, 0.05, 0.05], [u, H1 - 0.45, 0.32, 0.09], [u, H1 - 0.02, 0.85, 0.07]], 5, T); if (i % 2 === 0) F.bx(u - 0.12, u + 0.12, 0.1, H1, 0, 0.16, T, 'k'); if (i < 8) { const v = lerp(-X + 0.15, X - 0.15, (i + 1) / 8), m = (u + v) / 2; F.rail(u + 0.08, v - 0.08, H1 + 0.2, 0.8, 0.78, T2, 0.13, 0.07); const q = { u: m, s: H1 + 2.1, sp: H1 + 2.1, hw: (v - u) / 2 - 0.08, k: 'p', pt: 0.6 }; F.wall(u + 0.08, v - 0.08, H1 + 2.1, H2 - 0.35, { op: [q], t: T2, w: 0.78, course: 1, block: 9, vary: 0 }); } } F.bx(-X, X, H2 - 0.35, H2 - 0.15, 0.62, 0.92, T, '');
-  F.tiles([-X - 0.4, H2 - 0.45, 1.5], [X + 0.4, H2 - 0.45, 1.5], [X + 0.4, H2 + 1.9, -D * 0.45], [-X - 0.4, H2 + 1.9, -D * 0.45], 10); F.tiles([X + 0.4, H2 - 0.45, -D - 0.6], [-X - 0.4, H2 - 0.45, -D - 0.6], [-X - 0.4, H2 + 1.9, -D * 0.45], [X + 0.4, H2 + 1.9, -D * 0.45], 8); for (const s of [-1, 1]) { const a = [s * X, H2, 0], b = [s * X, H2, -D], c = [s * X, H2 + 1.85, -D * 0.45]; s > 0 ? F.tri(a, b, c, W) : F.tri(b, a, c, W); } F.string([[-0.95, 2.95, 0.16], [0, 2.95, 0.16], [0.95, 2.95, 0.16]], 0.13, 0.12, [0.95, 0.35, 0.01], 0.06); F.string([[-X, H2 - 0.5, 1.5], [0, H2 - 0.5, 1.5], [X, H2 - 0.5, 1.5]], 0.4, 0.12); for (const s of [-1, 1]) { F.bx(s * 1.35 - 0.12, s * 1.35 + 0.12, 1.3, 1.65, 0, 0.2, T, 'k'); F.spark(s * 1.35, 1.75, 0.12, 0.06, DIYA); } F.flag(X - 0.4, 0.4, H2, 3.4, 0.7); glowAt(F, ctx, 0, 2.4, 3.2, [84, 52, 26], 12); block(F, ctx, -X, X, -D, 0.1); }
-function postoffice(g, l, ctx) { // Deccan Gymkhana post office, 1923: rubble stone, shuttered windows, tin roof with a carved gable
-  const F = frame(g, l, ctx), X = 7.2, D = 7, K = [0.24, 0.19, 0.145], P = [0.42, 0.19, 0.15], H = 7.1, lo = [-5.2, -2.6, 2.6, 5.2].map((u) => ({ u, s: 0.3, sp: 2.5, hw: 0.85, k: 'f' })), up = [-5.4, -2.8, 0, 2.8, 5.4].map((u) => ({ u, s: 4.7, sp: 6.0, hw: 0.55, k: 's' })), d = { u: 0, s: 0.1, sp: 2.5, hw: 0.7, k: 's' }; F.wall(-X, X, -1, H, { op: [...lo, d, ...up], t: K, course: 0.36, block: 0.8, vary: 0.5 }); for (const s of [-1, 1]) F.at(s * X, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2).wall(-D / 2, D / 2, -1, H, { t: K, course: 0.6, block: 1.6, vary: 0.5 }); F.at(0, 0, -D, PI).wall(-X, X, -1, H, { t: K, course: 0.9, block: 3 }); for (const q of up) { F.reveal(q, 0.2, TRIM); F.pane(q, -0.2, [0.32, 0.13, 0.09]); F.f(q.u - 0.02, q.u + 0.02, q.s, 6.1, -0.18, WOOD); F.band(q, 0.2, 0, 0.08, CREAMST, TRIM, 5); F.bx(q.u - 0.7, q.u + 0.7, 4.55, 4.7, 0, 0.16, TRIM, 'k'); } for (const q of lo) F.win(q, { glass: ctx.rnd() < 0.7 ? lit(1.6, 1.4, 1) : DARK, ring: 0, bars: 3 }); F.win(d, { glass: lit(1.4, 1.2, 0.8), ring: 0.2 });
-  F.bx(-X * 0.86, X * 0.86, 3.35, 4.2, 0.05, 0.16, [0.5, 0.02, 0.02], ''); F.txt('post', 0, 3.6, 0.18, 0.62, lit(1.7, 1.6, 1.4), { fit: 11 }); F.bx(-X, X, 3.0, 3.15, 0, 0.12, TRIM, 'k'); const e = H - 0.1, r = H + 2.5; F.tiles([-X - 0.6, e, 0.8], [X + 0.6, e, 0.8], [X - 2, r, -D / 2], [-X + 2, r, -D / 2], 6, P, 0.75); F.tiles([X + 0.6, e, -D - 0.6], [-X - 0.6, e, -D - 0.6], [-X + 2, r, -D / 2], [X - 2, r, -D / 2], 6, P, 0.75); F.tiles([X + 0.6, e, 0.8], [X + 0.6, e, -D - 0.6], [X - 2, r, -D / 2], [X - 2, r, -D / 2], 6, P, 0.75); F.tiles([-X - 0.6, e, -D - 0.6], [-X - 0.6, e, 0.8], [-X + 2, r, -D / 2], [-X + 2, r, -D / 2], 6, P, 0.75); F.bx(-X - 0.6, X + 0.6, e - 0.15, e + 0.01, 0.7, 0.82, WOOD, '');
-  { const f = F.at(0, 0, 0.55); f.poly([[-1.9, H - 0.1], [1.9, H - 0.1], [0, H + 2]], 0, mul(K, 1.2)); f.bar([-2.2, H - 0.35], [0, H + 2.05], 0.2, -0.1, 0.25, WOOD); f.bar([0, H + 2.05], [2.2, H - 0.35], 0.2, -0.1, 0.25, WOOD); f.rose(0, H + 0.65, 0.42, CREAMST); F.tiles([-2.3, H - 0.25, 0.75], [-2.3, H - 0.25, -1.8], [0, H + 2.25, -3], [0, H + 2.25, 0.75], 5, P, 0.75); F.tiles([2.3, H - 0.25, -1.8], [2.3, H - 0.25, 0.75], [0, H + 2.25, 0.75], [0, H + 2.25, -3], 5, P, 0.75); } glowAt(F, ctx, -3, 3, 3, [78, 53, 29], 13); glowAt(F, ctx, 3, 3, 3, [78, 53, 29], 13); block(F, ctx, -X, X, -D, 0.1); }
+function chowk(g, l, ctx) {
+  // Kalakar Katta at Goodluck Chowk: stepped stone seat, letters, old lamp, plants
+  const F = frame(g, l, ctx, l.dy ?? 0.02),
+    R = l.r ?? 3,
+    S = [0.24, 0.22, 0.2];
+  for (let i = 0; i < 16; i++) {
+    const a0 = (i / 16) * 2 * PI,
+      a1 = ((i + 1) / 16) * 2 * PI,
+      p = (a, r, v) => [Math.sin(a) * r, v, Math.cos(a) * r],
+      c = i % 2 ? BLACK : [0.85, 0.6, 0.03];
+    F.q(p(a0, R, -0.3), p(a1, R, -0.3), p(a1, R, 0.3), p(a0, R, 0.3), c);
+    F.q(p(a0, R, 0.3), p(a1, R, 0.3), p(a1, R - 0.3, 0.3), p(a0, R - 0.3, 0.3), c);
+  }
+  F.lathe(
+    0,
+    0,
+    [
+      [R - 0.3, 0.3],
+      [R - 0.3, 0.26],
+      [0, 0.26],
+    ],
+    16,
+    [0.07, 0.1, 0.04],
+  );
+  const k = R / 3;
+  F.bx(-1.7 * k, 1.7 * k, 0.2, 0.62, -0.9 * k, 0.9 * k, S);
+  F.bx(-1.4 * k, 1.4 * k, 0.62, 1.0, -0.9 * k, 0.35 * k, mul(S, 1.2));
+  F.bx(-1.6 * k, 1.6 * k, 1.0, 1.95, -0.9 * k, -0.6 * k, [0.4, 0.07, 0.05]);
+  F.bx(-1.68 * k, 1.68 * k, 1.95, 2.05, -0.95 * k, -0.55 * k, mul(S, 1.6), '');
+  F.txt('katta', 0, 1.34, -0.59 * k, 0.62, lit(1.9, 1.35, 0.55), { fit: 2.9 * k });
+  F.at(0, 0, -0.91 * k, PI).txt('good', 0, 1.34, 0, 0.62, lit(1.9, 1.35, 0.55), { fit: 2.9 * k });
+  for (let i = 0; i < 9; i++) {
+    const a = 1.9 + (i / 8) * 2.5,
+      r = R * 0.72,
+      u = Math.sin(a) * r,
+      w = Math.cos(a) * r;
+    for (let j = 0; j < 5; j++) {
+      const b = j * 1.26 + i,
+        q = 0.35 + ctx.rnd() * 0.2;
+      F.tri(
+        [u - 0.05, 0.26, w],
+        [u + 0.05, 0.26, w],
+        [u + Math.sin(b) * q, 0.75 + ctx.rnd() * 0.35, w + Math.cos(b) * q],
+        mul(GREEN, 1 + ctx.rnd() * 1.4),
+      );
+    }
+  }
+  F.lathe(
+    1.95 * k,
+    -0.5,
+    [
+      [0.18, 0.2],
+      [0.12, 0.8],
+      [0.06, 0.95],
+      [0.05, 3.7],
+      [0.1, 3.75],
+    ],
+    7,
+    BLACK,
+  );
+  F.tube(
+    [
+      [1.35 * k, 3.6, -0.5, 0.03],
+      [1.95 * k, 3.45, -0.5, 0.035],
+      [2.55 * k, 3.6, -0.5, 0.03],
+    ],
+    4,
+    BLACK,
+  );
+  for (const u of [1.35 * k, 1.95 * k, 2.55 * k]) {
+    const v = u === 1.95 * k ? 3.8 : 3.6;
+    F.lathe(
+      u,
+      -0.5,
+      [
+        [0.09, v],
+        [0.18, v + 0.3],
+      ],
+      6,
+      lit(6.5, 4.6, 2.4),
+    );
+    F.lathe(
+      u,
+      -0.5,
+      [
+        [0.21, v + 0.3],
+        [0.04, v + 0.45],
+        [0, v + 0.55],
+      ],
+      6,
+      BLACK,
+    );
+  }
+  glowAt(F, ctx, 1.4 * k, 3.4, 2.4, [84, 55, 29], 14);
+  postAt(F, ctx, 0, 0, R, 'island');
+}
+function wada(g, l, ctx) {
+  // old Peth townhouse front: stone foot, studded door, carved timber balcony, clay tiles. l.w width
+  const F = frame(g, l, ctx, 0.12),
+    X = (l.w ?? 11) / 2,
+    D = l.d ?? 7,
+    W = [0.6, 0.47, 0.32],
+    T = [0.13, 0.055, 0.03],
+    T2 = [0.2, 0.09, 0.045],
+    H1 = 3.5,
+    H2 = 6.5,
+    dr = { u: 0, s: 0.25, sp: 2.35, hw: 0.85, k: 's' },
+    lo = [-X * 0.66, X * 0.66].map((u) => ({ u, s: 1.2, sp: 2.3, hw: 0.5, k: 'p', pt: 0.7 })),
+    up = range(5, (i) => ({
+      u: lerp(-X * 0.78, X * 0.78, i / 4),
+      s: H1 + 0.85,
+      sp: H1 + 1.95,
+      hw: 0.5,
+      k: 'p',
+      pt: 0.75,
+    }));
+  F.wall(-X, X, -1, 1, { op: [dr], t: BASALT, course: 0.4, block: 0.9 });
+  F.wall(-X, X, 1, H2, { op: [dr, ...lo, ...up], t: W, course: 3, block: 20, vary: 0.05, joint: 0.8 });
+  for (const s of [-1, 1])
+    F.at(s * X, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2).wall(-D / 2, D / 2, -1, H2, {
+      t: W,
+      course: 3,
+      block: 20,
+      joint: 0.75,
+    });
+  F.at(0, 0, -D, PI).wall(-X, X, -1, H2, { t: W, course: 3, block: 20 });
+  for (const q of [...lo, ...up]) {
+    F.win(q, { glass: ctx.rnd() < 0.7 ? WARM : DARK, frame: T, stone: T2, ring: 0.16, bars: 2, d: 0.2 });
+    for (let i = -2; i <= 2; i++) F.f(q.u + i * 0.18 - 0.012, q.u + i * 0.18 + 0.012, q.s, q.sp, -0.1, T);
+  }
+  F.reveal(dr, 0.35, T2);
+  F.pane(dr, -0.35, T, T2);
+  F.band(dr, 0.28, 0, 0.12, T2, T, 6, 2.1);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 3; j++) F.spark(s * (0.16 + j * 0.26), 0.55 + i * 0.4, -0.32, 0.035, GOLD);
+  F.f(-0.02, 0.02, 0.25, 2.5, -0.33, BLACK);
+  F.f(0.14, 0.72, 0.35, 1.75, -0.335, mul(T, 0.7));
+  F.steps(-1.2, 1.2, -0.5, 0.25, 0, 0.75, 3, BASALT);
+  F.bx(-X, X, H1, H1 + 0.2, -0.1, 0.95, T2, '');
+  for (let i = 0; i <= 8; i++) {
+    const u = lerp(-X + 0.15, X - 0.15, i / 8);
+    F.bx(u - 0.08, u + 0.08, H1 + 0.2, H2 - 0.35, 0.7, 0.86, T, 'bt');
+    F.tube(
+      [
+        [u, H1 - 0.8, 0.05, 0.05],
+        [u, H1 - 0.45, 0.32, 0.09],
+        [u, H1 - 0.02, 0.85, 0.07],
+      ],
+      5,
+      T,
+    );
+    if (i % 2 === 0) F.bx(u - 0.12, u + 0.12, 0.1, H1, 0, 0.16, T, 'k');
+    if (i < 8) {
+      const v = lerp(-X + 0.15, X - 0.15, (i + 1) / 8),
+        m = (u + v) / 2;
+      F.rail(u + 0.08, v - 0.08, H1 + 0.2, 0.8, 0.78, T2, 0.13, 0.07);
+      const q = { u: m, s: H1 + 2.1, sp: H1 + 2.1, hw: (v - u) / 2 - 0.08, k: 'p', pt: 0.6 };
+      F.wall(u + 0.08, v - 0.08, H1 + 2.1, H2 - 0.35, { op: [q], t: T2, w: 0.78, course: 1, block: 9, vary: 0 });
+    }
+  }
+  F.bx(-X, X, H2 - 0.35, H2 - 0.15, 0.62, 0.92, T, '');
+  F.tiles(
+    [-X - 0.4, H2 - 0.45, 1.5],
+    [X + 0.4, H2 - 0.45, 1.5],
+    [X + 0.4, H2 + 1.9, -D * 0.45],
+    [-X - 0.4, H2 + 1.9, -D * 0.45],
+    10,
+  );
+  F.tiles(
+    [X + 0.4, H2 - 0.45, -D - 0.6],
+    [-X - 0.4, H2 - 0.45, -D - 0.6],
+    [-X - 0.4, H2 + 1.9, -D * 0.45],
+    [X + 0.4, H2 + 1.9, -D * 0.45],
+    8,
+  );
+  for (const s of [-1, 1]) {
+    const a = [s * X, H2, 0],
+      b = [s * X, H2, -D],
+      c = [s * X, H2 + 1.85, -D * 0.45];
+    s > 0 ? F.tri(a, b, c, W) : F.tri(b, a, c, W);
+  }
+  F.string(
+    [
+      [-0.95, 2.95, 0.16],
+      [0, 2.95, 0.16],
+      [0.95, 2.95, 0.16],
+    ],
+    0.13,
+    0.12,
+    [0.95, 0.35, 0.01],
+    0.06,
+  );
+  F.string(
+    [
+      [-X, H2 - 0.5, 1.5],
+      [0, H2 - 0.5, 1.5],
+      [X, H2 - 0.5, 1.5],
+    ],
+    0.4,
+    0.12,
+  );
+  for (const s of [-1, 1]) {
+    F.bx(s * 1.35 - 0.12, s * 1.35 + 0.12, 1.3, 1.65, 0, 0.2, T, 'k');
+    F.spark(s * 1.35, 1.75, 0.12, 0.06, DIYA);
+  }
+  F.flag(X - 0.4, 0.4, H2, 3.4, 0.7);
+  glowAt(F, ctx, 0, 2.4, 3.2, [84, 52, 26], 12);
+  block(F, ctx, -X, X, -D, 0.1);
+}
+function postoffice(g, l, ctx) {
+  // Deccan Gymkhana post office, 1923: rubble stone, shuttered windows, tin roof with a carved gable
+  const F = frame(g, l, ctx),
+    X = 7.2,
+    D = 7,
+    K = [0.24, 0.19, 0.145],
+    P = [0.42, 0.19, 0.15],
+    H = 7.1,
+    lo = [-5.2, -2.6, 2.6, 5.2].map((u) => ({ u, s: 0.3, sp: 2.5, hw: 0.85, k: 'f' })),
+    up = [-5.4, -2.8, 0, 2.8, 5.4].map((u) => ({ u, s: 4.7, sp: 6.0, hw: 0.55, k: 's' })),
+    d = { u: 0, s: 0.1, sp: 2.5, hw: 0.7, k: 's' };
+  F.wall(-X, X, -1, H, { op: [...lo, d, ...up], t: K, course: 0.36, block: 0.8, vary: 0.5 });
+  for (const s of [-1, 1])
+    F.at(s * X, 0, -D / 2, s < 0 ? PI / 2 : -PI / 2).wall(-D / 2, D / 2, -1, H, {
+      t: K,
+      course: 0.6,
+      block: 1.6,
+      vary: 0.5,
+    });
+  F.at(0, 0, -D, PI).wall(-X, X, -1, H, { t: K, course: 0.9, block: 3 });
+  for (const q of up) {
+    F.reveal(q, 0.2, TRIM);
+    F.pane(q, -0.2, [0.32, 0.13, 0.09]);
+    F.f(q.u - 0.02, q.u + 0.02, q.s, 6.1, -0.18, WOOD);
+    F.band(q, 0.2, 0, 0.08, CREAMST, TRIM, 5);
+    F.bx(q.u - 0.7, q.u + 0.7, 4.55, 4.7, 0, 0.16, TRIM, 'k');
+  }
+  for (const q of lo) F.win(q, { glass: ctx.rnd() < 0.7 ? lit(1.6, 1.4, 1) : DARK, ring: 0, bars: 3 });
+  F.win(d, { glass: lit(1.4, 1.2, 0.8), ring: 0.2 });
+  F.bx(-X * 0.86, X * 0.86, 3.35, 4.2, 0.05, 0.16, [0.5, 0.02, 0.02], '');
+  F.txt('post', 0, 3.6, 0.18, 0.62, lit(1.7, 1.6, 1.4), { fit: 11 });
+  F.bx(-X, X, 3.0, 3.15, 0, 0.12, TRIM, 'k');
+  const e = H - 0.1,
+    r = H + 2.5;
+  F.tiles([-X - 0.6, e, 0.8], [X + 0.6, e, 0.8], [X - 2, r, -D / 2], [-X + 2, r, -D / 2], 6, P, 0.75);
+  F.tiles([X + 0.6, e, -D - 0.6], [-X - 0.6, e, -D - 0.6], [-X + 2, r, -D / 2], [X - 2, r, -D / 2], 6, P, 0.75);
+  F.tiles([X + 0.6, e, 0.8], [X + 0.6, e, -D - 0.6], [X - 2, r, -D / 2], [X - 2, r, -D / 2], 6, P, 0.75);
+  F.tiles([-X - 0.6, e, -D - 0.6], [-X - 0.6, e, 0.8], [-X + 2, r, -D / 2], [-X + 2, r, -D / 2], 6, P, 0.75);
+  F.bx(-X - 0.6, X + 0.6, e - 0.15, e + 0.01, 0.7, 0.82, WOOD, '');
+  {
+    const f = F.at(0, 0, 0.55);
+    f.poly(
+      [
+        [-1.9, H - 0.1],
+        [1.9, H - 0.1],
+        [0, H + 2],
+      ],
+      0,
+      mul(K, 1.2),
+    );
+    f.bar([-2.2, H - 0.35], [0, H + 2.05], 0.2, -0.1, 0.25, WOOD);
+    f.bar([0, H + 2.05], [2.2, H - 0.35], 0.2, -0.1, 0.25, WOOD);
+    f.rose(0, H + 0.65, 0.42, CREAMST);
+    F.tiles([-2.3, H - 0.25, 0.75], [-2.3, H - 0.25, -1.8], [0, H + 2.25, -3], [0, H + 2.25, 0.75], 5, P, 0.75);
+    F.tiles([2.3, H - 0.25, -1.8], [2.3, H - 0.25, 0.75], [0, H + 2.25, 0.75], [0, H + 2.25, -3], 5, P, 0.75);
+  }
+  glowAt(F, ctx, -3, 3, 3, [78, 53, 29], 13);
+  glowAt(F, ctx, 3, 3, 3, [78, 53, 29], 13);
+  block(F, ctx, -X, X, -D, 0.1);
+}
 
-const KINDS = { balgandharva, fergusson, fcgate, statue, deccansign, temple, jmgate, shrine, tukaram, cave, pump, metro, station, bridge, zbridge, tanpura, skywalk, busstand, chowk, wada, postoffice, theka, hklane, garware, naav };
+const KINDS = {
+  balgandharva,
+  fergusson,
+  fcgate,
+  statue,
+  deccansign,
+  temple,
+  jmgate,
+  shrine,
+  tukaram,
+  cave,
+  pump,
+  metro,
+  station,
+  bridge,
+  zbridge,
+  tanpura,
+  skywalk,
+  busstand,
+  chowk,
+  wada,
+  postoffice,
+  theka,
+  hklane,
+  garware,
+  naav,
+};
 // the list below is the last word on where a landmark stands, so a correction here works before the map is built again
-export const LANDMARKS = Object.fromEntries(Object.entries(KINDS).map(([k, f]) => [k, (g, l, ctx) => f(g, { ...l, ...SITES.find((s) => s.k === k && Math.hypot(s.x - l.x, s.z - l.z) < 25) }, ctx)]));
-
+export const LANDMARKS = Object.fromEntries(
+  Object.entries(KINDS).map(([k, f]) => [
+    k,
+    (g, l, ctx) => f(g, { ...l, ...SITES.find((s) => s.k === k && Math.hypot(s.x - l.x, s.z - l.z) < 25) }, ctx),
+  ]),
+);
 // ===== statue mesh: sculpted as a distance field offline, 1.65k vertices, front = +w =====
 let statueCache = null;
 function statueMesh() {
-  if (statueCache) return statueCache; const B = Uint8Array.from(atob(STATUE), (c) => c.charCodeAt(0)), D = new DataView(B.buffer), nv = D.getUint16(0, true), nt = D.getUint16(2, true), S = 1.72, p = [], n = [], r = [], ix = []; let o = 4; for (let i = 0; i < nv * 3; i++, o += 2) p.push(((D.getUint16(o, true) / 65535) * 2.8 - 0.7) * S); for (let i = 0; i < nv * 3; i++, o++) n.push(D.getInt8(o) / 127); let hw = 0; for (let i = 0; i < nt * 3; i++) { let d = 0, s = 0, b; do { b = B[o++]; d |= (b & 127) << s; s += 7; } while (b & 128); const v = hw - d; if (d === 0) hw++; ix.push(v); }
-  for (let i = 0; i < nv; i++) r.push(p[i * 3 + 1] < 0.26 * S && p[i * 3] > 0.05 * S ? 1 : 0); const q = (l) => l.map((v) => v.map((k) => k * S));
-  return (statueCache = { p, n, r, i: ix, garland: [{ p: q([[-0.095, 1.5, 0.05], [-0.115, 1.38, 0.15], [-0.08, 1.2, 0.17], [-0.01, 1.06, 0.18], [0.07, 1.19, 0.17], [0.115, 1.38, 0.15], [0.095, 1.5, 0.05]]), r: 0.05, c: 0, n: 34 }, { p: q([[-0.075, 1.52, 0.05], [-0.075, 1.4, 0.155], [0, 1.27, 0.175], [0.08, 1.4, 0.155], [0.075, 1.52, 0.05]]), r: 0.042, c: 1, n: 24 }], blade: q([[-0.478, 0.93, 0.165], [-0.4, 0.8, 0.24], [-0.29, 0.63, 0.32], [-0.17, 0.47, 0.38], [-0.04, 0.34, 0.41]]), sheath: q([[0.29, 1.02, 0.25], [0.36, 0.92, 0.19], [0.54, 0.76, 0.02], [0.7, 0.66, -0.15], [0.84, 0.6, -0.3]]) });
+  if (statueCache) return statueCache;
+  const B = Uint8Array.from(atob(STATUE), (c) => c.charCodeAt(0)),
+    D = new DataView(B.buffer),
+    nv = D.getUint16(0, true),
+    nt = D.getUint16(2, true),
+    S = 1.72,
+    p = [],
+    n = [],
+    r = [],
+    ix = [];
+  let o = 4;
+  for (let i = 0; i < nv * 3; i++, o += 2) p.push(((D.getUint16(o, true) / 65535) * 2.8 - 0.7) * S);
+  for (let i = 0; i < nv * 3; i++, o++) n.push(D.getInt8(o) / 127);
+  let hw = 0;
+  for (let i = 0; i < nt * 3; i++) {
+    let d = 0,
+      s = 0,
+      b;
+    do {
+      b = B[o++];
+      d |= (b & 127) << s;
+      s += 7;
+    } while (b & 128);
+    const v = hw - d;
+    if (d === 0) hw++;
+    ix.push(v);
+  }
+  for (let i = 0; i < nv; i++) r.push(p[i * 3 + 1] < 0.26 * S && p[i * 3] > 0.05 * S ? 1 : 0);
+  const q = (l) => l.map((v) => v.map((k) => k * S));
+  return (statueCache = {
+    p,
+    n,
+    r,
+    i: ix,
+    garland: [
+      {
+        p: q([
+          [-0.095, 1.5, 0.05],
+          [-0.115, 1.38, 0.15],
+          [-0.08, 1.2, 0.17],
+          [-0.01, 1.06, 0.18],
+          [0.07, 1.19, 0.17],
+          [0.115, 1.38, 0.15],
+          [0.095, 1.5, 0.05],
+        ]),
+        r: 0.05,
+        c: 0,
+        n: 34,
+      },
+      {
+        p: q([
+          [-0.075, 1.52, 0.05],
+          [-0.075, 1.4, 0.155],
+          [0, 1.27, 0.175],
+          [0.08, 1.4, 0.155],
+          [0.075, 1.52, 0.05],
+        ]),
+        r: 0.042,
+        c: 1,
+        n: 24,
+      },
+    ],
+    blade: q([
+      [-0.478, 0.93, 0.165],
+      [-0.4, 0.8, 0.24],
+      [-0.29, 0.63, 0.32],
+      [-0.17, 0.47, 0.38],
+      [-0.04, 0.34, 0.41],
+    ]),
+    sheath: q([
+      [0.29, 1.02, 0.25],
+      [0.36, 0.92, 0.19],
+      [0.54, 0.76, 0.02],
+      [0.7, 0.66, -0.15],
+      [0.84, 0.6, -0.3],
+    ]),
+  });
 }
-
 // --- street shopping: the women's stalls on FC Road and in Hongkong Lane. v: 0 kurtis, 1 dupattas, 2 earrings and bangles, 3 bags, 4 footwear, 5 phone covers and sunglasses
-const SILK = [[0.62, 0.02, 0.09], [0.75, 0.2, 0.01], [0.02, 0.2, 0.3], [0.65, 0.42, 0.02], [0.28, 0.02, 0.3], [0.02, 0.26, 0.11], [0.72, 0.62, 0.5], [0.7, 0.08, 0.28], [0.05, 0.08, 0.38], [0.02, 0.35, 0.36], [0.4, 0.05, 0.03], [0.5, 0.5, 0.52]], TARP = [[0.02, 0.1, 0.42], [0.7, 0.18, 0.01], [0.03, 0.22, 0.12], [0.6, 0.45, 0.03], [0.35, 0.02, 0.05]], GILT = [0.8, 0.52, 0.12];
+const SILK = [
+    [0.62, 0.02, 0.09],
+    [0.75, 0.2, 0.01],
+    [0.02, 0.2, 0.3],
+    [0.65, 0.42, 0.02],
+    [0.28, 0.02, 0.3],
+    [0.02, 0.26, 0.11],
+    [0.72, 0.62, 0.5],
+    [0.7, 0.08, 0.28],
+    [0.05, 0.08, 0.38],
+    [0.02, 0.35, 0.36],
+    [0.4, 0.05, 0.03],
+    [0.5, 0.5, 0.52],
+  ],
+  TARP = [
+    [0.02, 0.1, 0.42],
+    [0.7, 0.18, 0.01],
+    [0.03, 0.22, 0.12],
+    [0.6, 0.45, 0.03],
+    [0.35, 0.02, 0.05],
+  ],
+  GILT = [0.8, 0.52, 0.12];
 function theka(g, l, ctx) {
-  const F = frame(g, l, ctx), r = ctx.rnd, W = 1.12, v = l.v ?? 0, pick = (A) => A[Math.floor(r() * A.length)], S = ctx.fine ? new Fr(ctx.fine, ...F.o, F.h, r) : F; // S: small things, drawn only near the car
-  const both = (u0, u1, v0, v1, w, t, t2 = t) => { F.f(u0, u1, v0, v1, w + 0.006, t, t2); F.q([u1, v0, w - 0.006], [u0, v0, w - 0.006], [u0, v1, w - 0.006], [u1, v1, w - 0.006], t, t2); };
+  const F = frame(g, l, ctx),
+    r = ctx.rnd,
+    W = 1.12,
+    v = l.v ?? 0,
+    pick = (A) => A[Math.floor(r() * A.length)],
+    S = ctx.fine ? new Fr(ctx.fine, ...F.o, F.h, r) : F; // S: small things, drawn only near the car
+  const both = (u0, u1, v0, v1, w, t, t2 = t) => {
+    F.f(u0, u1, v0, v1, w + 0.006, t, t2);
+    F.q([u1, v0, w - 0.006], [u0, v0, w - 0.006], [u0, v1, w - 0.006], [u1, v1, w - 0.006], t, t2);
+  };
   // bamboo, a sagging sheet of plastic, and bare bulbs on a wire
-  const top = pick(TARP), hi = 2.42, lo = 2.12; for (const s of [-1, 1]) for (const [w, h] of [[0.55, hi], [-0.5, lo]]) F.tube([[s * W, -0.2, w, 0.024], [s * (W + 0.02), h, w, 0.02]], 4, [0.3, 0.2, 0.09]); for (const [a, b] of [[-1, 0], [0, 1]]) { const y0 = a ? 0 : -0.09, y1 = b ? 0 : -0.09, A = [a * 1.3, hi + y0, 0.85], B = [b * 1.3, hi + y1, 0.85], C = [b * 1.3, lo + y1, -0.72], D = [a * 1.3, lo + y0, -0.72]; F.q(A, B, C, D, top, mul(top, 0.7)); F.q(B, A, D, C, mul(top, 0.5)); F.q([a * 1.3, hi + y0 - 0.2, 0.86], [b * 1.3, hi + y1 - 0.2, 0.86], B, A, mul(top, 1.3), top); }
-  F.tube([[-W, hi - 0.16, 0.5, 0.006], [0, hi - 0.24, 0.5, 0.006], [W, hi - 0.16, 0.5, 0.006]], 3, BLACK); const cool = v === 5 || (v === 2 && r() < 0.5); for (const u of [-0.62, 0.62]) F.ball(u, hi - 0.27, 0.5, 0.048, cool ? lit(7, 8.2, 9) : lit(12, 7.2, 2.6), 5, 1.2, 3); const d = l.d ?? 0.7; if (d) glowAt(F, ctx, 0, hi - 0.3, 0.75, (cool ? [24, 29, 33] : [40, 25, 12]).map((q) => q * d), 7); postAt(F, ctx, 0, 0, 1);
-  const table = (h, cloth, w0 = -0.42, w1 = 0.42) => { F.bx(-W + 0.05, W - 0.05, 0, h, w0, w1, mul(cloth, 0.55), 'b', cloth); };
-  if (v === 0) { // kurtis: a front row laid flat to the street, more on hangers behind, folded ones on the table
-    const kurti = (u, y, w, c, trim, len) => { const p = [[-0.13, 0], [-0.3, -0.07], [-0.42, -0.36], [-0.32, -0.41], [-0.22, -0.2], [-0.24, -len], [0.24, -len], [0.22, -0.2], [0.32, -0.41], [0.42, -0.36], [0.3, -0.07], [0.13, 0], [0, -0.17]].map(([a, b]) => [u + a, y + b]); F.poly([...p].reverse(), w, c); F.at(0, 0, w, PI).poly(p.map(([a, b]) => [-a, b]).slice(), 0.012, mul(c, 0.8)); S.f(u - 0.24, u + 0.24, y - len, y - len + 0.07, w + 0.006, trim); S.f(u - 0.035, u + 0.035, y - 0.52, y - 0.17, w + 0.006, trim); };
-    F.tube([[-W, 2.05, 0.46, 0.014], [W, 2.05, 0.46, 0.014]], 4, STEEL); for (let i = 0; i < 3; i++) { const c = pick(SILK); kurti(-0.76 + i * 0.76, 2.03, 0.46, c, r() < 0.6 ? GILT : pick(SILK), 0.98 + r() * 0.18); }
-    F.tube([[-W, 1.86, -0.42, 0.014], [W, 1.86, -0.42, 0.014]], 4, STEEL); for (let i = 0; i < 15; i++) { const u = -1 + i * 0.143, c = pick(SILK); F.bx(u - 0.03, u + 0.03, 0.8 + r() * 0.15, 1.8, -0.62, -0.2, mul(c, 0.7), 'tb', c); }
-    table(0.62, pick(SILK), -0.1, 0.42); for (let i = 0; i < 7; i++) { let y = 0.62; for (let k = 0, n = 2 + Math.floor(r() * 3); k < n; k++, y += 0.055) S.bx(-0.98 + i * 0.29, -0.74 + i * 0.29, y, y + 0.05, 0.02, 0.36, pick(SILK)); }
-  } else if (v === 1) { // dupattas: a curtain of them, dyed darker towards the end, with a gold border
-    for (const [w, y] of [[0.46, 2.06], [-0.44, 1.92]]) { F.tube([[-W, y, w, 0.014], [W, y, w, 0.014]], 4, STEEL); for (let i = 0; i < 13; i++) { const u = -1.06 + i * 0.165, c = pick(SILK), e = 0.55 + r() * 0.35, z = w + (i % 2) * 0.03; both(u, u + 0.15, e, y, z, mul(c, 0.55), mul(c, 1.25)); both(u, u + 0.15, e - 0.07, e, z, GILT); } } table(0.5, pick(SILK), -0.3, 0.3);
-  } else if (v === 2) { // earrings on black velvet, bangles by the dozen
-    table(0.74, [0.36, 0.015, 0.05]); for (let i = 0; i < 3; i++) { const b = F.at(-0.72 + i * 0.72, 0.76, 0.02), s = S.at(-0.72 + i * 0.72, 0.76, 0.02); b.q([-0.32, 0, 0.18], [0.32, 0, 0.18], [0.32, 1.02, -0.2], [-0.32, 1.02, -0.2], [0.012, 0.01, 0.016]); b.q([0.32, 0, 0.16], [-0.32, 0, 0.16], [-0.32, 1.02, -0.22], [0.32, 1.02, -0.22], [0.1, 0.07, 0.04]); for (let a = 0; a < 6; a++) for (let c = 0; c < 6; c++) { const u = -0.265 + a * 0.106, y = 0.09 + c * 0.16, w = 0.192 - (y / 1.02) * 0.38, z = 0.014 + r() * 0.012, t = r() < 0.5 ? lit(2.4, 1.5, 0.45) : r() < 0.5 ? lit(1.7, 1.8, 2) : pick([lit(1.8, 0.15, 0.3), lit(0.1, 1.2, 0.9), lit(0.3, 0.5, 2.2)]); s.q([u - z, y, w], [u, y - z * 1.9, w + 0.004], [u + z, y, w], [u, y + z * 1.5, w], t); } }
-    for (let i = 0; i < 8; i++) { const c = pick(SILK); S.lathe(-0.92 + i * 0.262, 0.32, range(5, (k) => [0.036, 0.75 + k * 0.039]), 5, range(4, (k) => (k % 2 ? GILT : mul(c, 1.3)))); }
-  } else if (v === 3) { // bags: three rows on hooks, totes in front
-    for (let k = 0; k < 2; k++) for (let i = 0; i < 6; i++) { const u = -0.92 + i * 0.368, y = 1.42 - k * 0.52, c = pick(SILK), w = 0.13 + r() * 0.03, q = 0.42 - k * 0.05; F.bx(u - w, u + w, y - 0.17, y + 0.12, q - 0.06, q + 0.06, mul(c, 0.8), 'b', c); for (const s of [-1, 1]) S.q([u + s * w * 0.6 - 0.012, y + 0.12, q], [u + s * w * 0.6 + 0.012, y + 0.12, q], [u + 0.012, y + 0.34, q], [u - 0.012, y + 0.34, q], mul(c, 0.5)); S.f(u - 0.04, u + 0.04, y - 0.01, y + 0.03, q + 0.066, GILT); }
-    F.bx(-W, W, 0.66, 1.92, -0.5, -0.46, [0.05, 0.05, 0.06], 'b'); table(0.55, [0.08, 0.08, 0.1], -0.3, 0.42); for (let i = 0; i < 5; i++) { const u = -0.84 + i * 0.42, c = pick(SILK); F.bx(u - 0.16, u + 0.16, 0.55, 0.83 + r() * 0.06, 0.08, 0.3, mul(c, 0.8), 'b', c); }
-  } else if (v === 4) { // footwear on a sloping board, a lone pair hung up as the sign
-    F.q([-W, 0.35, 0.62], [W, 0.35, 0.62], [W, 1.12, -0.42], [-W, 1.12, -0.42], [0.2, 0.13, 0.07]); F.q([W, 0.33, 0.62], [-W, 0.33, 0.62], [-W, 1.1, -0.44], [W, 1.1, -0.44], [0.1, 0.07, 0.04]); F.f(-W, W, 0, 0.35, 0.62, [0.25, 0.03, 0.05]);
-    for (let a = 0; a < 5; a++) for (let c = 0; c < 7; c++) { const k = a / 5 + 0.09, y = 0.36 + k * 0.77, w = 0.6 - k * 1.04, u = -0.96 + c * 0.32, t = r() < 0.45 ? [0.42, 0.19, 0.06] : pick(SILK); for (const s of [-0.058, 0.058]) S.bx(u + s - 0.04, u + s + 0.04, y, y + 0.05, w - 0.2, w, mul(t, 0.7), 'bk', t); }
-  } else { // phone covers and sunglasses on a lit white panel
-    table(0.7, [0.1, 0.1, 0.12]); F.bx(-W + 0.06, W - 0.06, 0.78, 1.98, -0.12, -0.06, lit(1.25, 1.35, 1.45), 'b'); for (let a = 0; a < 4; a++) for (let c = 0; c < 11; c++) { const u = -0.95 + c * 0.19, y = 0.86 + a * 0.28, t = pick(SILK); S.f(u - 0.052, u + 0.052, y, y + 0.21, -0.05, t, mul(t, 1.5)); S.f(u - 0.04, u - 0.012, y + 0.155, y + 0.19, -0.044, BLACK); } for (let c = 0; c < 9; c++) for (const s of [-0.045, 0.045]) S.lathe(-0.92 + c * 0.23 + s, 0.2, [[0.038, 0.71], [0.036, 0.725], [0, 0.73]], 6, [0.02, 0.02, 0.03]);
+  const top = pick(TARP),
+    hi = 2.42,
+    lo = 2.12;
+  for (const s of [-1, 1])
+    for (const [w, h] of [
+      [0.55, hi],
+      [-0.5, lo],
+    ])
+      F.tube(
+        [
+          [s * W, -0.2, w, 0.024],
+          [s * (W + 0.02), h, w, 0.02],
+        ],
+        4,
+        [0.3, 0.2, 0.09],
+      );
+  for (const [a, b] of [
+    [-1, 0],
+    [0, 1],
+  ]) {
+    const y0 = a ? 0 : -0.09,
+      y1 = b ? 0 : -0.09,
+      A = [a * 1.3, hi + y0, 0.85],
+      B = [b * 1.3, hi + y1, 0.85],
+      C = [b * 1.3, lo + y1, -0.72],
+      D = [a * 1.3, lo + y0, -0.72];
+    F.q(A, B, C, D, top, mul(top, 0.7));
+    F.q(B, A, D, C, mul(top, 0.5));
+    F.q([a * 1.3, hi + y0 - 0.2, 0.86], [b * 1.3, hi + y1 - 0.2, 0.86], B, A, mul(top, 1.3), top);
+  }
+  F.tube(
+    [
+      [-W, hi - 0.16, 0.5, 0.006],
+      [0, hi - 0.24, 0.5, 0.006],
+      [W, hi - 0.16, 0.5, 0.006],
+    ],
+    3,
+    BLACK,
+  );
+  const cool = v === 5 || (v === 2 && r() < 0.5);
+  for (const u of [-0.62, 0.62]) F.ball(u, hi - 0.27, 0.5, 0.048, cool ? lit(7, 8.2, 9) : lit(12, 7.2, 2.6), 5, 1.2, 3);
+  const d = l.d ?? 0.7;
+  if (d)
+    glowAt(
+      F,
+      ctx,
+      0,
+      hi - 0.3,
+      0.75,
+      (cool ? [24, 29, 33] : [40, 25, 12]).map((q) => q * d),
+      7,
+    );
+  postAt(F, ctx, 0, 0, 1);
+  const table = (h, cloth, w0 = -0.42, w1 = 0.42) => {
+    F.bx(-W + 0.05, W - 0.05, 0, h, w0, w1, mul(cloth, 0.55), 'b', cloth);
+  };
+  if (v === 0) {
+    // kurtis: a front row laid flat to the street, more on hangers behind, folded ones on the table
+    const kurti = (u, y, w, c, trim, len) => {
+      const p = [
+        [-0.13, 0],
+        [-0.3, -0.07],
+        [-0.42, -0.36],
+        [-0.32, -0.41],
+        [-0.22, -0.2],
+        [-0.24, -len],
+        [0.24, -len],
+        [0.22, -0.2],
+        [0.32, -0.41],
+        [0.42, -0.36],
+        [0.3, -0.07],
+        [0.13, 0],
+        [0, -0.17],
+      ].map(([a, b]) => [u + a, y + b]);
+      F.poly([...p].reverse(), w, c);
+      F.at(0, 0, w, PI).poly(p.map(([a, b]) => [-a, b]).slice(), 0.012, mul(c, 0.8));
+      S.f(u - 0.24, u + 0.24, y - len, y - len + 0.07, w + 0.006, trim);
+      S.f(u - 0.035, u + 0.035, y - 0.52, y - 0.17, w + 0.006, trim);
+    };
+    F.tube(
+      [
+        [-W, 2.05, 0.46, 0.014],
+        [W, 2.05, 0.46, 0.014],
+      ],
+      4,
+      STEEL,
+    );
+    for (let i = 0; i < 3; i++) {
+      const c = pick(SILK);
+      kurti(-0.76 + i * 0.76, 2.03, 0.46, c, r() < 0.6 ? GILT : pick(SILK), 0.98 + r() * 0.18);
+    }
+    F.tube(
+      [
+        [-W, 1.86, -0.42, 0.014],
+        [W, 1.86, -0.42, 0.014],
+      ],
+      4,
+      STEEL,
+    );
+    for (let i = 0; i < 15; i++) {
+      const u = -1 + i * 0.143,
+        c = pick(SILK);
+      F.bx(u - 0.03, u + 0.03, 0.8 + r() * 0.15, 1.8, -0.62, -0.2, mul(c, 0.7), 'tb', c);
+    }
+    table(0.62, pick(SILK), -0.1, 0.42);
+    for (let i = 0; i < 7; i++) {
+      let y = 0.62;
+      for (let k = 0, n = 2 + Math.floor(r() * 3); k < n; k++, y += 0.055)
+        S.bx(-0.98 + i * 0.29, -0.74 + i * 0.29, y, y + 0.05, 0.02, 0.36, pick(SILK));
+    }
+  } else if (v === 1) {
+    // dupattas: a curtain of them, dyed darker towards the end, with a gold border
+    for (const [w, y] of [
+      [0.46, 2.06],
+      [-0.44, 1.92],
+    ]) {
+      F.tube(
+        [
+          [-W, y, w, 0.014],
+          [W, y, w, 0.014],
+        ],
+        4,
+        STEEL,
+      );
+      for (let i = 0; i < 13; i++) {
+        const u = -1.06 + i * 0.165,
+          c = pick(SILK),
+          e = 0.55 + r() * 0.35,
+          z = w + (i % 2) * 0.03;
+        both(u, u + 0.15, e, y, z, mul(c, 0.55), mul(c, 1.25));
+        both(u, u + 0.15, e - 0.07, e, z, GILT);
+      }
+    }
+    table(0.5, pick(SILK), -0.3, 0.3);
+  } else if (v === 2) {
+    // earrings on black velvet, bangles by the dozen
+    table(0.74, [0.36, 0.015, 0.05]);
+    for (let i = 0; i < 3; i++) {
+      const b = F.at(-0.72 + i * 0.72, 0.76, 0.02),
+        s = S.at(-0.72 + i * 0.72, 0.76, 0.02);
+      b.q([-0.32, 0, 0.18], [0.32, 0, 0.18], [0.32, 1.02, -0.2], [-0.32, 1.02, -0.2], [0.012, 0.01, 0.016]);
+      b.q([0.32, 0, 0.16], [-0.32, 0, 0.16], [-0.32, 1.02, -0.22], [0.32, 1.02, -0.22], [0.1, 0.07, 0.04]);
+      for (let a = 0; a < 6; a++)
+        for (let c = 0; c < 6; c++) {
+          const u = -0.265 + a * 0.106,
+            y = 0.09 + c * 0.16,
+            w = 0.192 - (y / 1.02) * 0.38,
+            z = 0.014 + r() * 0.012,
+            t =
+              r() < 0.5
+                ? lit(2.4, 1.5, 0.45)
+                : r() < 0.5
+                  ? lit(1.7, 1.8, 2)
+                  : pick([lit(1.8, 0.15, 0.3), lit(0.1, 1.2, 0.9), lit(0.3, 0.5, 2.2)]);
+          s.q([u - z, y, w], [u, y - z * 1.9, w + 0.004], [u + z, y, w], [u, y + z * 1.5, w], t);
+        }
+    }
+    for (let i = 0; i < 8; i++) {
+      const c = pick(SILK);
+      S.lathe(
+        -0.92 + i * 0.262,
+        0.32,
+        range(5, (k) => [0.036, 0.75 + k * 0.039]),
+        5,
+        range(4, (k) => (k % 2 ? GILT : mul(c, 1.3))),
+      );
+    }
+  } else if (v === 3) {
+    // bags: three rows on hooks, totes in front
+    for (let k = 0; k < 2; k++)
+      for (let i = 0; i < 6; i++) {
+        const u = -0.92 + i * 0.368,
+          y = 1.42 - k * 0.52,
+          c = pick(SILK),
+          w = 0.13 + r() * 0.03,
+          q = 0.42 - k * 0.05;
+        F.bx(u - w, u + w, y - 0.17, y + 0.12, q - 0.06, q + 0.06, mul(c, 0.8), 'b', c);
+        for (const s of [-1, 1])
+          S.q(
+            [u + s * w * 0.6 - 0.012, y + 0.12, q],
+            [u + s * w * 0.6 + 0.012, y + 0.12, q],
+            [u + 0.012, y + 0.34, q],
+            [u - 0.012, y + 0.34, q],
+            mul(c, 0.5),
+          );
+        S.f(u - 0.04, u + 0.04, y - 0.01, y + 0.03, q + 0.066, GILT);
+      }
+    F.bx(-W, W, 0.66, 1.92, -0.5, -0.46, [0.05, 0.05, 0.06], 'b');
+    table(0.55, [0.08, 0.08, 0.1], -0.3, 0.42);
+    for (let i = 0; i < 5; i++) {
+      const u = -0.84 + i * 0.42,
+        c = pick(SILK);
+      F.bx(u - 0.16, u + 0.16, 0.55, 0.83 + r() * 0.06, 0.08, 0.3, mul(c, 0.8), 'b', c);
+    }
+  } else if (v === 4) {
+    // footwear on a sloping board, a lone pair hung up as the sign
+    F.q([-W, 0.35, 0.62], [W, 0.35, 0.62], [W, 1.12, -0.42], [-W, 1.12, -0.42], [0.2, 0.13, 0.07]);
+    F.q([W, 0.33, 0.62], [-W, 0.33, 0.62], [-W, 1.1, -0.44], [W, 1.1, -0.44], [0.1, 0.07, 0.04]);
+    F.f(-W, W, 0, 0.35, 0.62, [0.25, 0.03, 0.05]);
+    for (let a = 0; a < 5; a++)
+      for (let c = 0; c < 7; c++) {
+        const k = a / 5 + 0.09,
+          y = 0.36 + k * 0.77,
+          w = 0.6 - k * 1.04,
+          u = -0.96 + c * 0.32,
+          t = r() < 0.45 ? [0.42, 0.19, 0.06] : pick(SILK);
+        for (const s of [-0.058, 0.058])
+          S.bx(u + s - 0.04, u + s + 0.04, y, y + 0.05, w - 0.2, w, mul(t, 0.7), 'bk', t);
+      }
+  } else {
+    // phone covers and sunglasses on a lit white panel
+    table(0.7, [0.1, 0.1, 0.12]);
+    F.bx(-W + 0.06, W - 0.06, 0.78, 1.98, -0.12, -0.06, lit(1.25, 1.35, 1.45), 'b');
+    for (let a = 0; a < 4; a++)
+      for (let c = 0; c < 11; c++) {
+        const u = -0.95 + c * 0.19,
+          y = 0.86 + a * 0.28,
+          t = pick(SILK);
+        S.f(u - 0.052, u + 0.052, y, y + 0.21, -0.05, t, mul(t, 1.5));
+        S.f(u - 0.04, u - 0.012, y + 0.155, y + 0.19, -0.044, BLACK);
+      }
+    for (let c = 0; c < 9; c++)
+      for (const s of [-0.045, 0.045])
+        S.lathe(
+          -0.92 + c * 0.23 + s,
+          0.2,
+          [
+            [0.038, 0.71],
+            [0.036, 0.725],
+            [0, 0.73],
+          ],
+          6,
+          [0.02, 0.02, 0.03],
+        );
   }
   // the price, on a card
-  const [key, wide] = [['th4', 0.86], ['th1', 0.6], ['th3', 0.72], ['th5', 0.8], ['th5', 0.8], ['th2', 0.5]][r() < 0.6 ? v : Math.floor(r() * 6)], C = F.at((r() - 0.5) * 0.7, hi - 0.03, 0.89); C.bx(-wide / 2, wide / 2, -0.15, 0.17, 0, 0.012, r() < 0.5 ? [0.85, 0.62, 0.03] : [0.8, 0.78, 0.72], 'b'); new Fr(S.g, ...C.o, C.h, r).txt(key, 0, -0.07, 0.018, 0.22, [0.5, 0.01, 0.01], { fit: wide - 0.1 });
+  const [key, wide] = [
+      ['th4', 0.86],
+      ['th1', 0.6],
+      ['th3', 0.72],
+      ['th5', 0.8],
+      ['th5', 0.8],
+      ['th2', 0.5],
+    ][r() < 0.6 ? v : Math.floor(r() * 6)],
+    C = F.at((r() - 0.5) * 0.7, hi - 0.03, 0.89);
+  C.bx(-wide / 2, wide / 2, -0.15, 0.17, 0, 0.012, r() < 0.5 ? [0.85, 0.62, 0.03] : [0.8, 0.78, 0.72], 'b');
+  new Fr(S.g, ...C.o, C.h, r).txt(key, 0, -0.07, 0.018, 0.22, [0.5, 0.01, 0.01], { fit: wide - 0.1 });
 }
-function hklane(g, l, ctx) { // the way in: a lit board over the lane, and strings of bulbs along it
-  const F = frame(g, l, ctx), H = 3.5, W = 2.5; for (const s of [-1, 1]) { F.tube([[s * W, -0.3, 0, 0.06], [s * W, H + 1, 0, 0.05]], 7, STEEL); postAt(F, ctx, s * W, 0, 0.2); } for (const [w, t] of [[0.1, 0], [-0.1, PI]]) { const B = F.at(0, 0, w, t); B.bx(-W - 0.1, W + 0.1, H, H + 1.05, -0.05, 0, [0.2, 0.004, 0.02], 'bk'); B.bx(-W - 0.1, W + 0.1, H + 1.0, H + 1.06, 0, 0.03, lit(3.2, 1.9, 0.45), 'k'); B.bx(-W - 0.1, W + 0.1, H - 0.02, H + 0.04, 0, 0.03, lit(3.2, 1.9, 0.45), 'k'); B.txt('hkl', 0, H + 0.42, 0.02, 0.56, lit(1.9, 1.6, 0.9), { fit: 4.6 }); B.txt('hklE', 0, H + 0.13, 0.02, 0.24, lit(1.5, 1.35, 1.05), { fit: 4 }); }
-  glowAt(F, ctx, 0, H - 1, 1.8, [22, 12, 6], 8); const n = Math.floor((l.len ?? 0) / 1.1), dy = l.drop ?? 0; for (let i = 0; i <= n; i++) { const k = i / Math.max(1, n), s = i % 2 ? 1 : -1, w = -k * l.len, c = [lit(11, 6.4, 2.2), lit(10, 1.3, 0.8), lit(1.2, 7, 2.2), lit(1.6, 3.4, 10)][i % 4]; F.ball(s * 1.9 * (0.5 + 0.5 * Math.abs(Math.cos(i * 0.4))), 3.35 + dy * k - Math.abs(Math.sin(i * 0.52)) * 0.3, w, 0.05, c, 4, 1, 2); }
+function hklane(g, l, ctx) {
+  // the way in: a lit board over the lane, and strings of bulbs along it
+  const F = frame(g, l, ctx),
+    H = 3.5,
+    W = 2.5;
+  for (const s of [-1, 1]) {
+    F.tube(
+      [
+        [s * W, -0.3, 0, 0.06],
+        [s * W, H + 1, 0, 0.05],
+      ],
+      7,
+      STEEL,
+    );
+    postAt(F, ctx, s * W, 0, 0.2);
+  }
+  for (const [w, t] of [
+    [0.1, 0],
+    [-0.1, PI],
+  ]) {
+    const B = F.at(0, 0, w, t);
+    B.bx(-W - 0.1, W + 0.1, H, H + 1.05, -0.05, 0, [0.2, 0.004, 0.02], 'bk');
+    B.bx(-W - 0.1, W + 0.1, H + 1.0, H + 1.06, 0, 0.03, lit(3.2, 1.9, 0.45), 'k');
+    B.bx(-W - 0.1, W + 0.1, H - 0.02, H + 0.04, 0, 0.03, lit(3.2, 1.9, 0.45), 'k');
+    B.txt('hkl', 0, H + 0.42, 0.02, 0.56, lit(1.9, 1.6, 0.9), { fit: 4.6 });
+    B.txt('hklE', 0, H + 0.13, 0.02, 0.24, lit(1.5, 1.35, 1.05), { fit: 4 });
+  }
+  glowAt(F, ctx, 0, H - 1, 1.8, [22, 12, 6], 8);
+  const n = Math.floor((l.len ?? 0) / 1.1),
+    dy = l.drop ?? 0;
+  for (let i = 0; i <= n; i++) {
+    const k = i / Math.max(1, n),
+      s = i % 2 ? 1 : -1,
+      w = -k * l.len,
+      c = [lit(11, 6.4, 2.2), lit(10, 1.3, 0.8), lit(1.2, 7, 2.2), lit(1.6, 3.4, 10)][i % 4];
+    F.ball(
+      s * 1.9 * (0.5 + 0.5 * Math.abs(Math.cos(i * 0.4))),
+      3.35 + dy * k - Math.abs(Math.sin(i * 0.52)) * 0.3,
+      w,
+      0.05,
+      c,
+      4,
+      1,
+      2,
+    );
+  }
 }
-function garware(g, l, ctx) { // Garware Bridge at Deccan: the parapet on its open side, and the municipal plaque
-  const p = range(l.p.length / 2, (i) => [l.p[i * 2], l.p[i * 2 + 1]]), ST = [0.3, 0.27, 0.23]; let run = 0; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = Math.max(1, Math.round(L / 2.4)); ctx.collide.segment(a[0], a[1], b[0], b[1], 'wall'); for (let k = 0; k < n; k++, run++) { const x = a[0] + (b[0] - a[0]) * ((k + 0.5) / n), z = a[1] + (b[1] - a[1]) * ((k + 0.5) / n), y = ctx.y(x, z) + 0.15, h = L / n / 2; g.box([x, y - 0.6, z], [h + 0.02, 0.98, 0.14], t, { tone: ST }); g.box([x, y + 0.42, z], [h + 0.02, 0.055, 0.2], t, { tone: mul(ST, 1.6) }); g.box([x - t[0] * h, y + 0.1, z - t[1] * h], [0.17, 0.62, 0.21], t, { tone: mul(ST, 1.25) }); for (const v of [0.66, 0.86]) g.box([x, y + v, z], [h, 0.022, 0.022], t, { tone: STEEL }); for (const u of [-0.5, 0, 0.5]) g.box([x + t[0] * h * 2 * u, y + 0.68, z + t[1] * h * 2 * u], [0.022, 0.22, 0.022], t, { tone: STEEL }); } }
-  const F = frame(g, l, ctx), G = lit(0.95, 0.6, 0.18); F.bx(-1.75, 1.75, -0.5, 0.75, -0.32, 0.32, ST); F.bx(-1.6, 1.6, 0.75, 2.2, -0.2, 0.2, mul(ST, 1.2)); F.bx(-1.75, 1.75, 2.2, 2.34, -0.3, 0.3, mul(ST, 1.6), ''); for (const [w, t] of [[0.2, 0], [-0.2, PI]]) { const B = F.at(0, 0, w, t); B.bx(-1.48, 1.48, 0.86, 2.1, 0, 0.03, [0.016, 0.017, 0.02], 'k'); B.txt('pmc', 0, 1.79, 0.036, 0.19, G, { fit: 1.7 }); B.txt('garware', 0, 1.38, 0.036, 0.38, lit(1.3, 0.82, 0.24), { fit: 2.75 }); B.txt('g82', 0, 1.04, 0.036, 0.18, G, { fit: 1.6 }); } postAt(F, ctx, -1, 0, 0.6); postAt(F, ctx, 1, 0, 0.6); glowAt(F, ctx, 0, 2.6, 1.2, LAMP.map((c) => c * 0.06), 6);
+function garware(g, l, ctx) {
+  // Garware Bridge at Deccan: the parapet on its open side, and the municipal plaque
+  const p = range(l.p.length / 2, (i) => [l.p[i * 2], l.p[i * 2 + 1]]),
+    ST = [0.3, 0.27, 0.23];
+  let run = 0;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [a, b] = [p[i], p[i + 1]],
+      L = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L],
+      n = Math.max(1, Math.round(L / 2.4));
+    ctx.collide.segment(a[0], a[1], b[0], b[1], 'wall');
+    for (let k = 0; k < n; k++, run++) {
+      const x = a[0] + (b[0] - a[0]) * ((k + 0.5) / n),
+        z = a[1] + (b[1] - a[1]) * ((k + 0.5) / n),
+        y = ctx.y(x, z) + 0.15,
+        h = L / n / 2;
+      g.box([x, y - 0.6, z], [h + 0.02, 0.98, 0.14], t, { tone: ST });
+      g.box([x, y + 0.42, z], [h + 0.02, 0.055, 0.2], t, { tone: mul(ST, 1.6) });
+      g.box([x - t[0] * h, y + 0.1, z - t[1] * h], [0.17, 0.62, 0.21], t, { tone: mul(ST, 1.25) });
+      for (const v of [0.66, 0.86]) g.box([x, y + v, z], [h, 0.022, 0.022], t, { tone: STEEL });
+      for (const u of [-0.5, 0, 0.5])
+        g.box([x + t[0] * h * 2 * u, y + 0.68, z + t[1] * h * 2 * u], [0.022, 0.22, 0.022], t, { tone: STEEL });
+    }
+  }
+  const F = frame(g, l, ctx),
+    G = lit(0.95, 0.6, 0.18);
+  F.bx(-1.75, 1.75, -0.5, 0.75, -0.32, 0.32, ST);
+  F.bx(-1.6, 1.6, 0.75, 2.2, -0.2, 0.2, mul(ST, 1.2));
+  F.bx(-1.75, 1.75, 2.2, 2.34, -0.3, 0.3, mul(ST, 1.6), '');
+  for (const [w, t] of [
+    [0.2, 0],
+    [-0.2, PI],
+  ]) {
+    const B = F.at(0, 0, w, t);
+    B.bx(-1.48, 1.48, 0.86, 2.1, 0, 0.03, [0.016, 0.017, 0.02], 'k');
+    B.txt('pmc', 0, 1.79, 0.036, 0.19, G, { fit: 1.7 });
+    B.txt('garware', 0, 1.38, 0.036, 0.38, lit(1.3, 0.82, 0.24), { fit: 2.75 });
+    B.txt('g82', 0, 1.04, 0.036, 0.18, G, { fit: 1.6 });
+  }
+  postAt(F, ctx, -1, 0, 0.6);
+  postAt(F, ctx, 1, 0, 0.6);
+  glowAt(
+    F,
+    ctx,
+    0,
+    2.6,
+    1.2,
+    LAMP.map((c) => c * 0.06),
+    6,
+  );
 }
-function naav(g, l, ctx) { // the name board of a public place, real name, Marathi first. c: 0 municipal blue, 1 maroon, 2 police, 3 garden green, 4 post office red
-  const F = frame(g, l, ctx), W = l.w ?? 2.3, bg = [[0.01, 0.07, 0.3], [0.26, 0.012, 0.03], [0.02, 0.03, 0.16], [0.01, 0.12, 0.045], [0.5, 0.012, 0.01]][l.c ?? 0], T = l.c === 4 ? lit(1.5, 1.1, 0.2) : lit(1.25, 1.2, 1.1), y = 2.15; for (const s of [-1, 1]) { F.tube([[s * (W - 0.35), -0.3, -0.06, 0.055], [s * (W - 0.35), y + 1.2, -0.06, 0.05]], 6, STEEL); postAt(F, ctx, s * (W - 0.35), 0, 0.15); }
-  for (const [w, t] of [[0, 0], [-0.12, PI]]) { const B = F.at(0, 0, w, t); B.bx(-W, W, y, y + 1.18, -0.05, 0, bg, 'k'); for (const [a, b] of [[y + 0.05, y + 0.08], [y + 1.1, y + 1.13]]) B.f(-W + 0.06, W - 0.06, a, b, 0.006, T); B.txt(l.t, 0, y + 0.55, 0.012, 0.52, T, { fit: W * 2 - 0.35 }); B.txt(l.t + 'E', 0, y + 0.2, 0.012, 0.23, T, { fit: W * 2 - 0.4 }); }
-  for (const u of [-W * 0.5, W * 0.5]) { F.tube([[u, y + 1.2, -0.05, 0.018], [u, y + 1.42, 0.4, 0.018]], 4, STEEL); F.bx(u - 0.16, u + 0.16, y + 1.38, y + 1.42, 0.32, 0.46, lit(4, 3.7, 3), 't'); } glowAt(F, ctx, 0, y + 0.9, 1.1, [20, 18, 15], 7);
+function naav(g, l, ctx) {
+  // the name board of a public place, real name, Marathi first. c: 0 municipal blue, 1 maroon, 2 police, 3 garden green, 4 post office red
+  const F = frame(g, l, ctx),
+    W = l.w ?? 2.3,
+    bg = [
+      [0.01, 0.07, 0.3],
+      [0.26, 0.012, 0.03],
+      [0.02, 0.03, 0.16],
+      [0.01, 0.12, 0.045],
+      [0.5, 0.012, 0.01],
+    ][l.c ?? 0],
+    T = l.c === 4 ? lit(1.5, 1.1, 0.2) : lit(1.25, 1.2, 1.1),
+    y = 2.15;
+  for (const s of [-1, 1]) {
+    F.tube(
+      [
+        [s * (W - 0.35), -0.3, -0.06, 0.055],
+        [s * (W - 0.35), y + 1.2, -0.06, 0.05],
+      ],
+      6,
+      STEEL,
+    );
+    postAt(F, ctx, s * (W - 0.35), 0, 0.15);
+  }
+  for (const [w, t] of [
+    [0, 0],
+    [-0.12, PI],
+  ]) {
+    const B = F.at(0, 0, w, t);
+    B.bx(-W, W, y, y + 1.18, -0.05, 0, bg, 'k');
+    for (const [a, b] of [
+      [y + 0.05, y + 0.08],
+      [y + 1.1, y + 1.13],
+    ])
+      B.f(-W + 0.06, W - 0.06, a, b, 0.006, T);
+    B.txt(l.t, 0, y + 0.55, 0.012, 0.52, T, { fit: W * 2 - 0.35 });
+    B.txt(l.t + 'E', 0, y + 0.2, 0.012, 0.23, T, { fit: W * 2 - 0.4 });
+  }
+  for (const u of [-W * 0.5, W * 0.5]) {
+    F.tube(
+      [
+        [u, y + 1.2, -0.05, 0.018],
+        [u, y + 1.42, 0.4, 0.018],
+      ],
+      4,
+      STEEL,
+    );
+    F.bx(u - 0.16, u + 0.16, y + 1.38, y + 1.42, 0.32, 0.46, lit(4, 3.7, 3), 't');
+  }
+  glowAt(F, ctx, 0, y + 0.9, 1.1, [20, 18, 15], 7);
 }
-
 // ===== researched places. h = way the front faces, except: pump, metro, station = along the road or track, fcgate = along the road through it =====
 export const SITES = [
   { k: 'fergusson', x: -777.45, z: -262.5, h: -1.376 }, // OSM way 282003231, porch to the avenue (north)
@@ -468,7 +4810,9 @@ export const SITES = [
   {k: 'tanpura', x: 98.4, z: 126.4, h: 0, p: [209.8,181.8,185.4,165.6,130.6,142.4,61.6,108.1,-5.5,58.2]},
 ];
 // the map's own list wins; everything it does not have yet is added from SITES
-export function placeLandmarks(have = []) { return [...have, ...SITES.filter((s) => !have.some((l) => l.k === s.k && Math.hypot(l.x - s.x, l.z - s.z) < 25))]; }
+export function placeLandmarks(have = []) {
+  return [...have, ...SITES.filter((s) => !have.some((l) => l.k === s.k && Math.hypot(l.x - s.x, l.z - s.z) < 25))];
+}
 
 // ===== baked data: lettering outlines (Mukta, Yatra One, Rozha One; units 1/200 em) and the statue =====
 const LETTERS = {
