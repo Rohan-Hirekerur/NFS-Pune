@@ -1,6 +1,6 @@
 # Music
 
-Two tracks to begin with: one for the menus, one for driving. A second song for driving followed on the same day. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
+Two tracks to begin with: one for the menus, one for driving. A second song for driving followed on the same day, a third is a draft. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
 
 Rules for both: a licence that allows a public game (CC0, CC BY, or made by us), a line in `src/game/credits.js` and `CREDITS.md`, under 3 MB, and good after the twentieth time.
 
@@ -270,6 +270,130 @@ If the field is small:
 5. The best quality on offer, WAV before MP3, and the voice as a file of its own if the service gives one.
 
 The take: 137 seconds from the first shout to the last, so the whole song plays, and then the other one. By its loudness and spectrum, the parts begin within two seconds of the times given above. It was 3.6 dB louder than the tracks of the game and is now level with them.
+
+## 4. Driving, third song: "आवाज येतोय का?" (Am I audible?)
+
+**A draft of 23 December 2026, no take yet.** The user asked for "marathi with english buzz words. As for style, let's keep it as EDM with deep male voice and trance like drop. Less and spaced out lyrics would be nice and long portion of music", and for an outline "with modulations and all".
+
+| | |
+| --- | --- |
+| Feeling | Hypnotic, then enormous. The last meeting is over and the road is empty |
+| Idea | The words are those of a Pune office. "Can you hear me?", asked in every online meeting, is asked here into the silence before the drop, and the drop is the answer. At the very end the driver was on mute all along |
+| Tempo | 138 beats a minute, the usual pace of trance |
+| Notes | The flat second of the other songs. Each drop begins with a fall by half a step: the build holds the flat second, the drop lands on the root. F major in the breakdown has the same notes as the Bhairavi on A before it, and its C is the flat second of B minor, so the way into the higher key is prepared |
+| Pune in it | EDM was asked for this time. The tasha rolls where a snare would, dhols double the kick, and the tune is a sanai's, so that it does not become the "too western" of the first try |
+| Form | 98 bars, 2:50, of which 48 are the two drops. Gemini makes up to about three minutes, and a full song needs its Pro model |
+
+In the game: a song longer than 2:29 is packed at 128 instead of 160 kbit/s to stay under 3 MB (`fit.mjs` does it), and `tests/music.test.mjs` reckons with 160, so the test has to learn it.
+
+### Prompt and words, one message for Gemini
+
+```
+Create a full song with vocals, 2 minutes 50 seconds long, using exactly the lyrics at the end. Most of it is instrumental: nearly half of the song is two long drops with almost no words. Text in square brackets is direction for you: never sing or speak it. Words in round brackets are shouted by a crowd. Every line is heard exactly as written, in this order. Do not translate, do not turn the Marathi into Hindi, do not add or repeat words, and do not fill the gaps: the gaps belong to the music.
+
+STYLE
+Uplifting trance with the weight of festival EDM, from Pune, India, for a night street racing game: wet black road, neon, nobody else awake. 138 BPM, 4/4, the tempo never changes. Dark, dry and hypnotic in the verses, huge and euphoric in the drops.
+
+KEY AND TUNE
+Starts in A minor with a flat second, B flat (A Phrygian, raga Bhairavi). The signature tune is E, F, E, D, C, B flat, A: a long first note, then a fall with slides between the notes, the way a sanai plays. Muffled hints of it in the verse, in full only in the drops. Each key change is like changing gear: the music pulls, a moment of silence like a clutch, then everything one step higher.
+
+SOUNDS
+- Tight, punchy kick on every beat. Rolling trance bass in sixteenth notes between the kicks, pumping with them.
+- Drop lead: a wide wall of detuned saw synths, doubled by a real sanai (shehnai).
+- Sixteenth-note pluck arpeggio with a dotted eighth echo, wide in stereo.
+- A real dhol-tasha group: a tasha roll takes the place of the EDM snare roll in the builds, dhols double the kick in the drops, zanj cymbals take the place of crashes.
+- Warm analogue pads and low strings in the breakdown.
+- Risers that climb in steps, like an engine going through its gears, but played by a synth and in tune.
+
+VOICE
+One man with a very deep bass voice, close to the microphone, calm, half spoken, dry and slightly amused, never shouting. Natural Marathi accent from Pune, clear ळ, English words the way people say them in a Pune office. Short lines, long gaps. The last word of each line trails away in echo and long reverb.
+
+OUTLINE
+[0:00] Intro, 4 bars, A minor. A muffled kick as if from outside a club, a low A drone, the arpeggio far away. The voice comes through a bad phone line.
+[0:07] Verse 1, 12 bars, A minor. Full kick and rolling bass, dark and bare. One short line, then about three seconds of music alone, four times. The filter on the arpeggio opens a little with every line.
+[0:28] Build 1, 8 bars. The bass leaves, a low B flat is held underneath. Claps every beat, then twice as fast. The tasha begins with single strokes and speeds up into a roll. Three short questions, each with a dry answer. Then the title question, then one full bar of total silence.
+[0:42] Drop 1, 24 bars, A minor. B flat falls to A and everything lands at once, as the crowd shouts one word. Chords A minor, F, D minor, B flat, two bars each. Bars 1 to 8: the signature tune in full, kick and bass. Bars 9 to 16 (0:56): the dhol group joins, tasha fills answer the lead, the arpeggio plays a second tune an octave higher. Bars 17 to 24 (1:10): the lead stops, two deep words, only kick, bass and dhol for four bars, then the filter opens again, and in the last bar the kick is gone.
+[1:23] Breakdown, 16 bars, changes to F major. The same notes, but now it feels as if the sky opens. No drums. Warm pads, low strings, a lone sanai with long slides. Chords F, C, D minor, B flat. Four quiet lines, sung low and soft, with long gaps. The arpeggio returns halfway, like street lamps passing.
+[1:51] Build 2, 8 bars. The bass holds a low C all the way. The same questions and answers as in build 1, but larger: claps, tasha roll, riser in steps, wider and brighter with every bar. The title question, then one full bar of total silence.
+[2:05] Drop 2, 24 bars, changes to B minor with a flat second, one whole tone higher than drop 1. C falls to B on the first beat. The biggest moment of the song: saw lead and sanai together, full dhol-tasha group, strings, zanj. Chords B minor, G, E minor, C. Bars 9 to 16 (2:19): a new high answer to the tune above it. End of bar 16: half a bar of silence with two deep words. Bars 17 to 24 (2:33): changes to C sharp minor, another whole tone up, everything together, no more words. Chords C sharp minor, A, F sharp minor, D.
+[2:47] Outro, 2 bars. The music stops dead on C sharp, the echo dies away, and the voice on the bad phone line has the last word. No fade out.
+
+MIX
+Clean, wide and loud, light below 40 Hz. Voice clear in front. A real difference in size: small verse, silence, enormous drop.
+
+AVOID
+Constant singing, female vocals, rap, autotune, vocal chops, dubstep wobble, trap hi-hats, big-room festival clichés, generic Middle Eastern strings, sitar, tabla, flute, sirens, traffic noise.
+
+LYRICS
+
+[Intro - through a bad phone line]
+हॅलो? ... हॅलो?
+
+[Verse 1 - very deep, half spoken, three seconds of music after every line]
+मीटिंग संपली, लॅपटॉप बंद
+
+ऑफिस झोपलं, दिवे मंद
+
+कॅलेंडर रिकामं, रस्ता मोकळा
+
+रात्रीचा मूडच वेगळा
+
+[Build 1 - he asks, waits, and answers himself, deadpan]
+बॅटरी? ... फुल.
+डेडलाइन? ... उद्या.
+बॉस? ... म्यूट.
+आवाज येतोय का?
+
+[One bar of total silence]
+
+[Drop 1 - the crowd, once, on the first beat, then a long stretch of music alone]
+(येतोय!)
+
+[1:10 - the deep voice, alone]
+लॉग आऊट.
+
+[Breakdown - sung low and soft, long gaps]
+हिंजवडी मागे, चंद्र पुढे
+
+ट्रॅफिक संपलं, मन हे उडे
+
+स्क्रीन नाही, फक्त काच
+
+ओल्या रस्त्यावर लाइटचा नाच
+
+[Build 2 - he asks, waits, and answers himself]
+सिग्नल? ... ग्रीन.
+नेटवर्क? ... गेलं.
+स्पीड? ... विचारू नका.
+Am I audible? ... आवाज येतोय का?
+
+[One bar of total silence]
+
+[Drop 2 - the crowd, once, on the first beat, then a long stretch of music alone]
+(येतोय!)
+
+[2:33 - the deep voice, in the short silence before the last key change]
+गिअर बदल!
+
+[Outro - the music has stopped, through a bad phone line]
+हॅलो? ... तुम्ही म्यूटवर आहात.
+```
+
+### In English
+
+> Hello? ... Hello?
+>
+> The meeting is over, the laptop shut. The office is asleep, the lights are low. The calendar is empty, the road is clear. The night has a mood of its own.
+>
+> Battery? ... Full. Deadline? ... Tomorrow. Boss? ... On mute. Am I audible? *(You are!)* Log out.
+>
+> Hinjawadi behind me, the moon ahead. The traffic is over, the mind takes off. No screen, only the windscreen. On the wet road, the dance of the lights.
+>
+> Signal? ... Green. Network? ... Gone. Speed? ... Better not ask. Am I audible? *(You are!)* Change gear!
+>
+> Hello? ... You are on mute.
+
+Hinjawadi is where the software companies of Pune are.
 
 ## What was found (23 December 2026)
 
