@@ -190,13 +190,15 @@ export class Triggers {
   // Opens the browser's window. Must run inside a tap or a click.
   async ask() {
     if (!this.hid) return;
+    const asked = this.now();
     try {
       const list = await this.hid.requestDevice({
           filters: MODELS.map((productId) => ({ vendorId: SONY, productId })),
         }),
         d = this.pick(list);
       if (!d) {
-        if (!this.device) this.say('empty');
+        // Nobody closes a window that fast: an Android without access to such devices (seen with One UI 9.0) makes Chrome answer without showing one
+        if (!this.device) this.say(this.android && this.now() - asked < 300 ? 'phone' : 'empty');
         return;
       }
       if (d !== this.device) this.drop('ask');
@@ -305,8 +307,10 @@ export class Triggers {
         : 'Not possible in this version of the game. The browser allows it only for the game from its web address.',
       ask: 'Not connected yet. Pair the controller or plug it in, press Connect, and choose it in the window that opens.',
       empty: this.android
-        ? 'No controller was chosen. Was the list empty? It needs Android 17, and Chrome switched on in the Android settings under Apps, Special app access, HID devices.'
+        ? 'No controller was chosen. If Chrome asks for access to HID devices, allow it, come back and press Connect again.'
         : 'No controller was chosen. Was the list empty? Then pair the controller or plug it in, and try again.',
+      phone:
+        'This phone does not let Chrome reach the triggers. An update of the phone may change that. Everything else on the controller works.',
       finger: 'The browser wants a finger, the mouse or a key for this. Press Connect again that way.',
       cable: 'Found over Bluetooth. On Windows it works by cable only, because the buttons would stop working.',
       strange: 'This controller was found, but it does not take messages for its triggers.',

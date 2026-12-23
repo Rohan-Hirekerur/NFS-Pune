@@ -66,6 +66,7 @@ async function rig({ d = device(), known = true, level = 'strong', ...more } = {
       },
       async requestDevice(o) {
         this.asked = o;
+        clock.t += this.takes ?? 0;
         if (this.error) throw this.error;
         return this.window;
       },
@@ -326,8 +327,13 @@ test('no device, no WebHID, a refusal: each says so, and nothing breaks', async 
   await r.T.ask();
   is(r, 'empty');
   r = await rig({ d: null, android: true });
+  r.hid.takes = 2000;
   await r.T.ask();
   is(r, 'empty');
+  r = await rig({ d: null, android: true }); // answered before anybody could have seen a window
+  r.hid.takes = 2;
+  await r.T.ask();
+  is(r, 'phone');
   r = await rig({ known: false });
   r.hid.error = Object.assign(new Error(), { name: 'SecurityError' });
   await r.T.ask();
@@ -336,7 +342,7 @@ test('no device, no WebHID, a refusal: each says so, and nothing breaks', async 
   assert.match([...said].at(-1), /NotAllowedError/);
   is(await rig({ windows: true }), 'cable');
   is(await rig({ d: { ...device(), collections: [] } }), 'strange');
-  assert.equal(said.size, 8);
+  assert.equal(said.size, 9);
   assert.equal((await rig({ windows: true, d: device({ bluetooth: false }) })).T.state, 'ready');
 });
 test('switched off, it does not even look for the controller', async () => {
