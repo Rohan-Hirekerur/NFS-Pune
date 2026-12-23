@@ -27,6 +27,8 @@ export class Input {
       KeyM: 'mute',
       KeyE: 'up',
       KeyQ: 'down',
+      Comma: 'before',
+      Period: 'next',
     };
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey) return;
@@ -102,7 +104,7 @@ export class Input {
       if (x) {
         steer = x;
         analog = true;
-      } else steer = steer || (p.held(B.right) ? 1 : 0) - (p.held(B.left) ? 1 : 0);
+      }
       thr = Math.max(thr, p.value(B.r2));
       br = Math.max(br, p.value(B.l2));
       if (p.held(B.square)) hb = 1;

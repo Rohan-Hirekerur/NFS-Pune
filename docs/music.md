@@ -436,6 +436,7 @@ Here "cover" or "remix" is right, with as much influence of the attached sound a
 
 ## Putting a track into the game
 
+- The player changes songs with D-pad left and right, two buttons at the top of the touch screen, or , and . on the keyboard (`skip`). The name of a song that begins stands beside the round map for three seconds.
 - Several songs under one name, as for driving, take turns: each plays to its end, and the game opens with the one that follows the song heard last. A new song goes to the front of its list.
 - `src/game/music.js` lists the tracks: file, seconds of an opening that is heard only once (`intro`, may be missing), seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3.5 MB each.
 - `node tools/music/build.mjs` renders the track of the menus (`street.mjs menu-long`), fits it for the game and prints its line for `TRACKS`, `node tools/music/street.mjs drive out.wav` a draft. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.

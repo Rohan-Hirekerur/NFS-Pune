@@ -6,7 +6,12 @@ const PADS = [
     ['brake', 'Brake'],
     ['gas', 'Go'],
   ],
-  REACH = 58;
+  REACH = 58,
+  // the two buttons for the music, which look the way they do on every player
+  SONGS = [
+    ['before', 'Song before', 'M6 5v14M19 5v14L8.500 12z'],
+    ['next', 'Next song', 'M18 5v14M5 5v14l10.500-7z'],
+  ];
 // Swings the camera round the car: one screen width is a full turn, up and down is limited
 export const turn = (l, dx, dy) => {
   l.yaw = Math.atan2(Math.sin(l.yaw + dx * 6.28), Math.cos(l.yaw + dx * 6.28));
@@ -18,7 +23,7 @@ export class Touch {
     this.look = { yaw: 0, pitch: 0, held: false };
     this.fingers = new Map();
     const t = document.createElement('template');
-    t.innerHTML = `<section class="touch" hidden><div class="stick" hidden><i></i></div><div class="hint">Slide to steer</div><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}">${n}</div>`).join('')}</div><div class="levers" hidden><div class="lever" data-g="up" role="button" aria-label="Gear up">+</div><div class="lever" data-g="down" role="button" aria-label="Gear down">−</div></div><nav>${[
+    t.innerHTML = `<section class="touch" hidden><div class="stick" hidden><i></i></div><div class="hint">Slide to steer</div><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}">${n}</div>`).join('')}</div><div class="levers" hidden><div class="lever" data-g="up" role="button" aria-label="Gear up">+</div><div class="lever" data-g="down" role="button" aria-label="Gear down">−</div></div><div class="tracks">${SONGS.map(([k, n, d]) => `<div class="track" data-g="${k}" role="button" aria-label="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></div>`).join('')}</div><nav>${[
       ['camera', 'Camera'],
       ['reset', 'Reset'],
       ['pause', 'Pause'],
@@ -40,8 +45,8 @@ export class Touch {
     el.addEventListener('pointerdown', (e) => {
       if (e.target.closest('nav')) return;
       e.preventDefault();
-      // a gear goes in as the finger lands, and that finger does not steer
-      const lever = e.target.closest('.lever');
+      // a gear goes in as the finger lands, and that finger does not steer. The same for a song: a tap beside a resting thumb is no click
+      const lever = e.target.closest('.lever,.track');
       if (lever) {
         lever.classList.add('on');
         return onAction(lever.dataset.g);
@@ -83,7 +88,7 @@ export class Touch {
     });
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'])
       el.addEventListener(n, (e) => {
-        e.target.closest('.lever')?.classList.remove('on');
+        e.target.closest('.lever,.track')?.classList.remove('on');
         if (this.fingers.delete(e.pointerId)) this.read();
       });
   }
@@ -133,7 +138,7 @@ export class Touch {
   show(on) {
     this.el.hidden = !on;
     if (!on) {
-      for (const l of this.levers.children) l.classList.remove('on');
+      for (const l of this.el.querySelectorAll('.lever,.track')) l.classList.remove('on');
       this.fingers.clear();
       this.read();
     }

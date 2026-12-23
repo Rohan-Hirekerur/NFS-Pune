@@ -25,4 +25,5 @@ paths:
 - **Music does not pass through the compressor of the engine,** which would make it pump. A page that nobody sees is silent.
 - **The triggers of a PS5 controller must never stay stiff.** `src/game/trigger.js` lets go in menus, on pause, in the garage, and when the page is hidden, closed or loses the controller. Whoever adds a screen or another way to stop driving keeps that true.
 - **A message to the triggers may cut a running shake short,** so `again` in `pad.js` plays the rest of it. Send only the two trigger bits, and only when something changed.
+- **D-pad left and right change the song and never steer** (user, 23 Dec 2026). On the touch screen two buttons at the top in the middle do it. Like the gears, they work as the finger lands: a tap beside a resting thumb is not a click.
 - **L1 and R1 are the gears and nothing else** (user, 23 Dec 2026), □ is the handbrake and ○ drifts. The touch screen has one button for both and sends both.

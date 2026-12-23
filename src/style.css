@@ -1662,6 +1662,46 @@ kbd path {
 .hud.draft .plate {
   top: calc(var(--t) + 74px);
 }
+/* the song that begins, above the round map, or below it where the map is at the top */
+.song {
+  position: absolute;
+  left: 3vw;
+  bottom: calc(4vh + min(220px, 27vh) + 22px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 18px 7px 12px;
+  border-left: 3px solid var(--lime);
+  background: var(--glass);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-14px);
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1),
+    opacity 0.2s;
+}
+.song.show {
+  opacity: 1;
+  transform: none;
+}
+.song svg {
+  width: 22px;
+  fill: var(--lime);
+}
+.song p {
+  display: grid;
+  margin: 0;
+}
+.song span {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.song b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
 .tip {
   position: absolute;
   left: 50%;
@@ -1797,6 +1837,34 @@ kbd path {
   background: rgba(141, 255, 79, 0.5);
   box-shadow: inset 0 0 0 3px var(--lime);
 }
+/* the music, at the top in the middle. Name boards hang below it. */
+.tracks {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+}
+.track {
+  width: 56px;
+  height: 44px;
+  display: grid;
+  place-content: center;
+  background: var(--glass);
+}
+.track svg {
+  width: 24px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.track.on {
+  background: var(--lime);
+  color: #0a1204;
+}
 .stick {
   position: absolute;
   left: 0;
@@ -1911,6 +1979,29 @@ kbd path {
 }
 .is-touch .hud.draft .plate {
   top: 56px;
+}
+.is-touch:not(.pad-on) .plate,
+.is-touch:not(.pad-on) .works {
+  top: 60px;
+}
+.is-touch:not(.pad-on) .hud.draft .plate {
+  top: 108px;
+}
+.is-touch .song {
+  left: calc(var(--l) + 4px);
+  top: calc(var(--t) + clamp(112px, 33vh, 136px) + 14px);
+  bottom: auto;
+  gap: 9px;
+  padding: 4px 13px 5px 9px;
+}
+.is-touch .song svg {
+  width: 17px;
+}
+.is-touch .song span {
+  font-size: 16px;
+}
+.is-touch .song b {
+  font-size: 12px;
 }
 .pad-on .touch {
   opacity: 0;
@@ -2209,6 +2300,7 @@ kbd path {
 @media (prefers-reduced-motion: reduce) {
   .msg,
   .plate,
+  .song,
   .slide,
   .tile,
   .figures i b {
@@ -2221,7 +2313,8 @@ kbd path {
     animation: none;
   }
   .msg,
-  .plate {
+  .plate,
+  .song {
     transform: none;
   }
   .plate {

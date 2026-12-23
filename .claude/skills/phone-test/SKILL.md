@@ -32,7 +32,7 @@ The tools start and stop the dev server themselves. Views, and everything else t
 - **Flicker shows between frames, not in one picture.** Step the game by small amounts and compare consecutive pictures.
 - **To see what a computer draws,** add `touch=0&gfx=full` or `gfx=ultra`. Too slow to drive on the phone, but right for pictures.
 - **Two built versions at one address get mixed up:** the phone keeps the first one offline. Give test copies a `sw.js` that removes itself.
-- **A controller can be plugged in by the tool:** `go:pad:cross 1500 r2=1 lx=0.4`. The first press only wakes it.
+- **A controller can be plugged in by the tool:** `go:pad:cross 1500 r2=1 lx=0.4`. The first press only wakes it. When a real controller is connected to the phone, the game listens to that one: let the page see only the made-up one, `const g = navigator.getGamepads.bind(navigator); navigator.getGamepads = () => g().filter((p) => p?.index === 1)`.
 
 ## Afterwards
 

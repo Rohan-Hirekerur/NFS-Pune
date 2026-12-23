@@ -181,7 +181,7 @@ test('songs take turns: each to its end, once, and a new game begins with the on
             { file: 'c', loop: 30, gain: 1 },
           ],
         });
-      m.follow('drive', last, (f) => known.push(f));
+      m.follow('drive', last, (song, fresh) => known.push(song.file + (fresh ? '' : ' goes on')));
       m.tune({ menu: 0.5, drive: 0.5 });
       m.start(c);
       m.play('drive');
@@ -214,9 +214,60 @@ test('songs take turns: each to its end, once, and a new game begins with the on
   await tick();
   assert.deepEqual(c.log.at(-1), ['b', LAP], 'and round again, from the beginning');
   assert.equal(asked.filter((f) => f === 'b').length, 2, 'a song that is over does not stay in memory');
-  assert.deepEqual([...new Set(known)], ['b', 'c']);
+  assert.deepEqual(known, ['b', 'b goes on', 'c', 'b'], 'and the game is told, so that it can show the name');
   assert.deepEqual(heard((await open('b')).c), ['c']);
   assert.deepEqual(heard((await open('gone long ago')).c), ['b']);
+});
+test('the player skips to the next song and back, also faster than a song can be unpacked', async (t) => {
+  fake(t);
+  const tick = async () => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    },
+    c = sound(),
+    m = new Music({
+      drive: ['a', 'b', 'c'].map((file) => ({ file, loop: 20, gain: 1 })),
+      menu: { file: 'm', loop: 9, gain: 1 },
+    }),
+    unpacked = () => m.songs.drive.filter((s) => s.buffer).map((s) => s.file);
+  m.tune({ menu: 0.5, drive: 0.5 });
+  m.start(c);
+  m.play('drive');
+  await tick();
+  c.currentTime = 7;
+  assert.equal(m.skip('drive').file, 'b', 'its name is known at once');
+  assert.deepEqual(heard(c), [], 'the last one stops at once');
+  await tick();
+  assert.deepEqual(heard(c), ['b']);
+  assert.equal(m.skip('drive', -1).file, 'a');
+  await tick();
+  assert.deepEqual(c.log.at(-1), ['a', LAP], 'from its beginning, not from where it was left');
+  assert.equal(m.skip('drive', -1).file, 'c', 'round the other way');
+  m.skip('drive');
+  m.skip('drive');
+  await tick();
+  assert.deepEqual(heard(c), ['b'], 'only the last one asked for is heard');
+  assert.deepEqual(unpacked(), ['b'], 'and only that one stays in memory');
+  m.skip('drive');
+  m.skip('drive', -1);
+  await tick();
+  assert.deepEqual(heard(c), ['b'], 'there and back');
+  assert.equal(m.skip('menu').file, 'm', 'a track that is alone goes on');
+});
+test('a song that is wanted while it is being unpacked is heard as soon as it is ready', async (t) => {
+  fake(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tick = async () => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    },
+    c = sound(),
+    m = new Music({ menu: { file: 'm', loop: 9, gain: 1 }, drive: { file: 'a', loop: 20, gain: 1 } });
+  m.tune({ menu: 0.5, drive: 0.5 });
+  m.start(c);
+  await tick();
+  t.mock.timers.tick(2600); // now the driving song is fetched ahead of time
+  m.play('drive');
+  await tick();
+  assert.deepEqual(heard(c), ['a']);
 });
 test('a missing file leaves the game silent instead of broken', async (t) => {
   fake(t);

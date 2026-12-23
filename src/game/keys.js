@@ -19,6 +19,7 @@ export const PAD = [
   ['L1', 'LB', 'Gear down, with the manual gearbox'],
   [TRIANGLE, 'Y', 'Change camera'],
   ['Create', 'Back', 'City map'],
+  ['D-pad ← →', 'D-pad ← →', 'Song before, next song'],
   ['D-pad ↑', 'D-pad ↑', 'Back on the road'],
   ['D-pad ↓', 'D-pad ↓', 'Handling of the car'],
   ['Options', 'Start', 'Pause'],
@@ -37,6 +38,7 @@ export const KEYS = [
   ['Tab', 'City map'],
   ['H', 'Handling of the car'],
   ['R', 'Back on the road'],
+  [', and .', 'Song before, next song'],
   ['M', 'Sound on and off'],
   ['Esc', 'Pause'],
 ];
@@ -46,6 +48,7 @@ export const THUMBS = [
   ['Drift', 'Lasts as long as you hold it. With the left thumb fully over, a slow car turns round'],
   ['+ and −', 'Gear up and down, with the manual gearbox'],
   ['Above the pedals', 'Drag to look around'],
+  ['Top centre', 'Song before, next song'],
   ['Round map', 'Tap for the city map'],
 ];
 const kbd = (k) => `<kbd>${k}</kbd>`;

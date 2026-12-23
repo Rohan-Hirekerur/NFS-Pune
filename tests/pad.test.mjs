@@ -82,8 +82,9 @@ test('steering is fine in the middle, full at the end, and a worn stick does not
   assert.equal(run(r, 0.1).steer, -1);
   r.g.axes[0] = 0;
   assert.equal(run(r, 1).steer, 0);
+  // left and right on the cross change the song, so they must not touch the wheel
   press(r.g, B.right);
-  assert.equal(run(r, 1).steer, 1);
+  assert.equal(run(r, 1).steer, 0);
 });
 test('the right stick turns the view smoothly and it comes back', () => {
   const r = rig();
@@ -275,10 +276,11 @@ test('the gear buttons on the screen work as the finger lands, and leave the ste
     part = (o = {}) => ({ style: {}, classList: list(), hidden: false, firstElementChild: { style: {} }, ...o }),
     lever = (g) => {
       const l = part({ dataset: { g } });
-      l.closest = (s) => (s === '.lever' ? l : null);
+      l.closest = (s) => (s === '.lever,.track' ? l : null);
       return l;
     },
     up = lever('up'),
+    song = lever('next'),
     down = lever('down'),
     parts = { '.stick': part(), '.hint': part(), '.levers': part({ hidden: true, children: [up, down] }) },
     el = part({ querySelector: (s) => parts[s], querySelectorAll: () => [], addEventListener: (n, f) => (on[n] = f) });
@@ -315,4 +317,8 @@ test('the gear buttons on the screen work as the finger lands, and leave the ste
   assert.ok(touch.state.steer === steer && !up.classList.all.has('on'));
   at('pointerdown', 3, down, 240);
   assert.deepEqual(got, ['up', 'down']);
+  assert.ok(html.includes('data-g="before"') && html.includes('data-g="next"'));
+  at('pointerdown', 4, song, 400);
+  assert.deepEqual(got, ['up', 'down', 'next']);
+  assert.ok(touch.state.steer === steer && touch.fingers.size === 1);
 });

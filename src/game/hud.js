@@ -35,7 +35,7 @@ export class Hud {
       return `<line x1="${100 + c * 78}" y1="${100 + s * 78}" x2="${100 + c * 88}" y2="${100 + s * 88}" class="${i > 6 ? 'red' : ''}"/><text x="${100 + c * 66}" y="${104 + s * 66}">${i}</text>`;
     }).join('');
     this.hud = $(
-      `<section class="hud" hidden><p class="works" hidden><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b></b></p><div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
+      `<section class="hud" hidden><p class="works" hidden><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b></b></p><div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="song" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500l11-2.500v13.500h-2V7.500L11 9v9.500H9zM3 18.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0zM12 15.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0z"/></svg><p><span lang="mr"></span><b></b></p></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
     );
     this.mini = $('<button class="mini" hidden aria-label="Open the map"><canvas></canvas></button>');
     this.mini.onclick = map;
@@ -45,6 +45,7 @@ export class Hud {
       plate: q('.plate'),
       mr: q('.plate span'),
       en: q('.plate b'),
+      song: q('.song'),
       slide: q('.slide'),
       angle: q('.slide b'),
       nos: q('.nos'),
@@ -100,6 +101,15 @@ export class Hud {
       e.plate.classList.remove('show');
       this.pt = setTimeout(put, 170);
     } else put();
+  }
+  // the name of the song that begins, beside the round map
+  song({ mr, en }) {
+    const e = this.el.song;
+    e.querySelector('span').textContent = mr;
+    e.querySelector('b').textContent = en;
+    e.classList.add('show');
+    clearTimeout(this.st);
+    this.st = setTimeout(() => e.classList.remove('show'), 3200);
   }
   set(k, v, f) {
     if (this.last[k] !== v) {

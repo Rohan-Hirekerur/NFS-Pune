@@ -170,7 +170,10 @@ async function boot() {
       pad.quiet = !choices.shake;
       triggers.use(choices.triggers);
     };
-  audio.music.follow('drive', choices.song, (song) => song !== choices.song && choices.set({ song }));
+  audio.music.follow('drive', choices.song, (song, fresh) => {
+    if (song.file !== choices.song) choices.set({ song: song.file });
+    if (fresh) hud.song(song);
+  });
   tune();
   const settings = new Settings({
     choices,
@@ -539,6 +542,12 @@ async function boot() {
       if (S.view !== 'drive') return;
       if (a === 'pause' || (a === 'blur' && !Q.has('hold') && !Q.has('report'))) menus.start('pause');
       if (a === 'up' || a === 'down') input.change(a === 'up' ? 1 : -1);
+      if (a === 'next' || a === 'before')
+        hud.song(
+          choices.sound && choices.driveMusic
+            ? audio.music.skip('drive', a === 'next' ? 1 : -1)
+            : { mr: 'संगीत बंद आहे', en: 'Music is off, see Settings' },
+        );
       if (a === 'camera') set('camera', CAMERAS[(choices.view + 1) % CAMERAS.length][0]);
       if (a === 'reset') {
         sim.respawn();
@@ -580,6 +589,8 @@ async function boot() {
     else {
       if (pad.hit(B.triangle)) onAction('camera');
       if (pad.hit(B.up)) onAction('reset');
+      if (pad.hit(B.left)) onAction('before');
+      if (pad.hit(B.right)) onAction('next');
     }
   };
   // Leaving full screen or the game stops the car. Holding Escape does it on a computer, a swipe on a phone.

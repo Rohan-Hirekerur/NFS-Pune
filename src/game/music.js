@@ -12,7 +12,7 @@ export const LAP = 0.25,
     ],
   };
 const EDGE = 0.1,
-  next = (list, i) => list[(i + 1) % list.length];
+  beside = (list, i, way = 1) => list[(i + way + list.length) % list.length];
 export class Music {
   constructor(tracks = TRACKS) {
     this.want = 'menu';
@@ -25,10 +25,10 @@ export class Music {
     this.tracks = Object.fromEntries(Object.entries(this.songs).map(([k, l]) => [k, l[0]])); // the one of each whose turn it is
   }
   // Begins with the song that follows this file, the one heard last time, or a short drive would always bring the same one.
-  // heard(file): called when one of several songs starts. Before the first sound
+  // heard(song, fresh): called when one of several songs starts, fresh when it does so from its beginning. Before the first sound
   follow(name, file, heard) {
     const l = this.songs[name];
-    this.tracks[name] = next(
+    this.tracks[name] = beside(
       l,
       l.findIndex((t) => t.file === file),
     );
@@ -86,16 +86,21 @@ export class Music {
         return r.arrayBuffer();
       })
       .then((b) => this.c.decodeAudioData(b))
-      .then((b) => (t.buffer = b))
-      .catch(() => null));
+      .then((b) => {
+        if (!Object.values(this.tracks).includes(t)) return (t.sound = null); // the player has gone on to another song
+        t.buffer = b;
+        this.turn();
+      })
+      .catch(() => (t.sound = null)));
   }
   begin(name, t) {
     if (!t.buffer) {
       if (!t.sound)
-        this.load(t).then((b) => {
-          if (!b) return;
-          this.turn();
-          for (const other of Object.values(this.tracks)) if (!other.sound) setTimeout(() => this.load(other), 2500);
+        this.load(t).then(() => {
+          if (t.buffer)
+            setTimeout(() => {
+              for (const other of Object.values(this.tracks)) this.load(other);
+            }, 2500);
         });
       return;
     }
@@ -112,18 +117,32 @@ export class Music {
     if (s.loop) s.start(0, t.at);
     else {
       s.start(0, t.at, LAP + t.loop - t.at);
-      s.onended = () => t.source === s && this.over(name, t);
-      this.heard?.(t.file);
+      s.onended = () => t.source === s && this.skip(name);
+      this.heard?.(t, t.at === LAP);
     }
     t.since = c.currentTime;
   }
-  // A song has come to its end: the next one, after the breath it takes to unpack it. Unpacked, a song takes 50 MB or more, so this one is let go.
-  over(name, t) {
-    this.end(t);
+  // To the next song, or with way -1 to the one before, always from its beginning: at the end of a song, or when the player asks for it.
+  // Unpacked, a song takes 50 MB or more, so the last one is let go. The new one follows after the breath it takes to unpack it. Returns it.
+  skip(name, way = 1) {
+    const l = this.songs[name],
+      t = this.tracks[name],
+      { source, out } = t;
+    if (l.length < 2) return t;
+    if (source) {
+      const now = this.c.currentTime;
+      clearTimeout(t.stop);
+      t.source = null;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setTargetAtTime(0, now, 0.04);
+      source.onended = () => out.disconnect();
+      source.stop(now + 0.3);
+    }
     t.at = LAP;
-    t.buffer = t.sound = null;
-    this.tracks[name] = next(this.songs[name], this.songs[name].indexOf(t));
+    if (t.buffer) t.buffer = t.sound = null;
+    this.tracks[name] = beside(l, l.indexOf(t), way);
     this.turn();
+    return this.tracks[name];
   }
   end(t) {
     if (!t.source) return;

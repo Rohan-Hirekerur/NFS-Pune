@@ -69,7 +69,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | --- | --- | --- | --- |
 | Accelerate / brake and reverse | W / S or arrows | R2 / L2 | RT / LT |
 | Rev the engine, standing still | W and S together | R2 and L2 together | RT and LT together |
-| Steer | A D or arrows | Left stick or D-pad | The same |
+| Steer | A D or arrows | Left stick | Left stick |
 | Nitrous | Shift or N | ✕ | A |
 | Drift, as long as you hold it | F or J | ○ | B |
 | Handbrake | Space | □ | X |
@@ -79,12 +79,13 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | City map | Tab | Create | Back |
 | Handling of the car | H | D-pad down | D-pad down |
 | Reset to the road | R | D-pad up | D-pad up |
+| Song before / next song | , / . | D-pad left / right | D-pad left / right |
 | Drive or pause | Esc | Options | Start |
 | Sound | M | In the settings | In the settings |
 
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
-On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. Slides refill nitrous.
+On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two buttons at the top in the middle change the song. Slides refill nitrous.
 
 ## Two ways to drive
 
