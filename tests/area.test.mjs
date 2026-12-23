@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { writeTodo, readTodo } from '../tools/area/todo.mjs';
-import { bridges, naming, roadNames, publicPlaces } from '../tools/area/auto.mjs';
+import { bridges, naming, roadNames, publicPlaces, profile, RAIL } from '../tools/area/auto.mjs';
+import { Ground } from '../src/world/city/tile.js';
 import { keyPlaces } from '../tools/area/known.mjs';
 import { s2token } from '../tools/area/sources.mjs';
 import { KIND, SIGNS, signFor } from '../tools/city/brands.mjs';
@@ -144,4 +145,32 @@ test('every kind of shop on a map gets a board, also under a name that nobody kn
       assert.equal(s?.cat, cat, `${kind} hangs up ${s?.en}`);
     }
   assert.equal(SIGNS[signFor('Coop Society', 'bank', 0.3)].en, 'MUTHA CO-OP BANK LTD.');
+});
+
+test('a metro track keeps its height over hills, lies level in a station and never climbs more than a train can', () => {
+  const step = 13.5,
+    line = Array.from({ length: 60 }, (_, i) => [i * step, 0]),
+    // a slope of 5 percent with a hump on it
+    hill = (x) => Math.min(20, Math.max(0, (x - 200) * 0.05)) + 3 * Math.exp(-(((x - 520) / 30) ** 2)),
+    top = profile(line, [400], hill),
+    over = line.map(([x], i) => top[i] - hill(x)),
+    hall = line.flatMap(([x], i) => (Math.abs(x - 400) <= RAIL.half ? [i] : []));
+  assert.ok(Math.min(...over) > RAIL.track - 0.6, `as low as ${Math.min(...over)}`);
+  for (const i of hall) assert.ok(over[i] > RAIL.station - 0.01 && Math.abs(top[i] - top[hall[0]]) < 0.02);
+  for (let i = 1; i < top.length; i++) assert.ok(Math.abs(top[i] - top[i - 1]) / step < RAIL.slope + 0.005);
+});
+test('a bus fits under every metro station that was built from the map', () => {
+  for (const { id, map } of JSON.parse(fs.readFileSync(new URL('../public/areas/index.json', import.meta.url)))) {
+    const at = (e) => new URL(`../public/${map}.${e}`, import.meta.url),
+      m = JSON.parse(fs.readFileSync(at('json'))),
+      b = fs.readFileSync(at('bin')),
+      G = new Ground(m, b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    for (const l of m.landmarks.filter((q) => q.k === 'station' && q.auto))
+      for (let u = -66; u <= 66; u += 6)
+        for (const w of [-10, 0, 10]) {
+          const x = l.x + Math.cos(l.h) * u - Math.sin(l.h) * w,
+            z = l.z + Math.sin(l.h) * u + Math.cos(l.h) * w;
+          assert.ok(l.top - 7.5 - G.y(x, z) > 6, `${id}, ${l.en}: ${l.top - 7.5 - G.y(x, z)} m at ${u}`);
+        }
+  }
 });

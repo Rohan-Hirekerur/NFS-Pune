@@ -210,7 +210,7 @@ const tangent = (p, i) => {
 const AUTO = A.auto,
   NAMED = AUTO ? Auto.roadNames(ways) : new Map(),
   SPAN = AUTO ? Auto.bridges(ways, pts) : { flat: new Set(), high: [] },
-  LINE = AUTO ? Auto.metro(ways, nodesT, nodes, pts, inScene) : { sites: [], stations: [] },
+  LINE = AUTO ? Auto.metro(ways, nodesT, nodes, pts, inScene, ground) : { sites: [], stations: [] },
   nameFor = (n) => A.names[n] ?? ROADS[n] ?? NAMED.get(n) ?? [n, n];
 
 // --- clipper, in millimetres

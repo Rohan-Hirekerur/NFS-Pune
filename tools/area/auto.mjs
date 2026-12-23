@@ -156,8 +156,49 @@ export function dividers({ edges, tangent, segNear, dist, metro }) {
   return out;
 }
 
+// How high the track lies, for each point of a line: over the highest ground nearby, level through the stations, and never steeper than a train can climb.
+// halts: [[metres along the line], ...]. Real stations hang their hall under the track, so they need the most room.
+export const RAIL = { track: 12.5, station: 14.5, half: 66, slope: 0.035 };
+export function profile(line, halts, ground) {
+  const { track, station, half, slope } = RAIL,
+    s = [0];
+  for (let i = 1; i < line.length; i++) s.push(s[i - 1] + dist(line[i], line[i - 1]));
+  // the highest ground under the full width of the track, or of a station, half a step before and after
+  const top = line.map((p, i) => {
+      const a = line[Math.max(0, i - 1)],
+        b = line[Math.min(line.length - 1, i + 1)],
+        l = dist(a, b) || 1,
+        [tx, tz] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      let g = -Infinity;
+      for (const u of [-8, 0, 8])
+        for (const w of [-11, -5, 0, 5, 11]) g = Math.max(g, ground(p[0] + tx * u - tz * w, p[1] + tz * u + tx * w));
+      return g;
+    }),
+    need = top.map((g) => g + track),
+    // every point the building stands over
+    level = halts.map((h) => s.flatMap((d, i) => (Math.abs(d - h) < half + 7 ? [i] : [])));
+  for (const l of level) for (const i of l) need[i] = Math.max(need[i], top[i] + station);
+  let h = need;
+  for (let n = 0; n < 20; n++) {
+    h = need.map((_, i) => need.reduce((m, v, j) => Math.max(m, v - slope * Math.abs(s[i] - s[j])), -Infinity));
+    let same = true;
+    for (const l of level) {
+      const m = Math.max(...l.map((i) => h[i]));
+      for (const i of l) {
+        if (m - h[i] > 0.01) same = false;
+        need[i] = m;
+      }
+    }
+    if (same) break;
+  }
+  // no sharp edges where a slope begins, but a station stays level
+  const flat = new Set(level.flat());
+  return h.map((v, i) =>
+    flat.has(i) ? v : [0.12, 0.23, 0.3, 0.23, 0.12].reduce((t, w, k) => t + w * (h[i + k - 2] ?? v), 0),
+  );
+}
 // The metro: the line in the middle of its two tracks, cut into pieces as the model wants them, and its stations
-export function metro(ways, nodesT, nodes, pts, inScene) {
+export function metro(ways, nodesT, nodes, pts, inScene, ground) {
   const T = ways
     .filter(
       (w) =>
@@ -221,7 +262,43 @@ export function metro(ways, nodesT, nodes, pts, inScene) {
     if (run.length > 2) out.push(run);
     mid.push(...out);
   }
-  for (const m of mid)
+  const all = nodesT
+      .filter(
+        (e) =>
+          e.tags.railway === 'station' &&
+          (e.tags.station === 'subway' ||
+            e.tags.subway === 'yes' ||
+            /metro/i.test(`${e.tags.network} ${e.tags.operator} ${e.tags.name}`)),
+      )
+      .map((e) => {
+        const q = nodes.get(e.id),
+          m = mid.map((l) => [near(l, ...q), l]).sort((a, b) => a[0][0] - b[0][0])[0];
+        if (!m || m[0][0] > 60) return null;
+        const c = m[0][1],
+          i = m[1].reduce((b, v, j) => (dist(v, c) < dist(m[1][b], c) ? j : b), 0),
+          a = m[1][Math.max(0, i - 2)],
+          b = m[1][Math.min(m[1].length - 1, i + 2)],
+          [mr, en] = naming(e.tags);
+        return {
+          line: m[1],
+          k: 'station',
+          x: R(c[0]),
+          z: R(c[1]),
+          h: Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 1000) / 1000,
+          n: mr || en,
+          en,
+          auto: 1,
+        };
+      })
+      .filter((s) => s && inScene(s.x, s.z)),
+    // the two platforms of one station are two points on the map
+    stations = all.filter((s, i) => all.findIndex((q) => dist([q.x, q.z], [s.x, s.z]) < 90) === i);
+  for (const m of mid) {
+    const run = m.reduce((s, q, i) => [...s, i ? s[i - 1] + dist(q, m[i - 1]) : 0], []),
+      own = stations.filter((s) => s.line === m),
+      halts = own.map((s) => run[m.reduce((b, q, i) => (dist(q, [s.x, s.z]) < dist(m[b], [s.x, s.z]) ? i : b), 0)]),
+      top = profile(m, halts, ground);
+    own.forEach((s, i) => (s.top = R(top[run.indexOf(halts[i])])));
     for (let i = 0; i + 1 < m.length; i += 8) {
       const p = m.slice(i, i + 9);
       if (p.length < 2) continue;
@@ -234,42 +311,14 @@ export function metro(ways, nodesT, nodes, pts, inScene) {
         z: R(c[1]),
         h: Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 1000) / 1000,
         p: p.flat().map(R),
+        top: top.slice(i, i + 9).map((v) => Math.round(v * 100) / 100),
         pier: p.filter((_, j) => j % 2 && (i + j) * 1 >= 0).map((q) => q.map(R)),
         auto: 1,
       });
     }
-  const stations = nodesT
-    .filter(
-      (e) =>
-        e.tags.railway === 'station' &&
-        (e.tags.station === 'subway' ||
-          e.tags.subway === 'yes' ||
-          /metro/i.test(`${e.tags.network} ${e.tags.operator} ${e.tags.name}`)),
-    )
-    .map((e) => {
-      const q = nodes.get(e.id),
-        m = mid.map((l) => [near(l, ...q), l]).sort((a, b) => a[0][0] - b[0][0])[0];
-      if (!m || m[0][0] > 60) return null;
-      const c = m[0][1],
-        i = m[1].reduce((b, v, j) => (dist(v, c) < dist(m[1][b], c) ? j : b), 0),
-        a = m[1][Math.max(0, i - 2)],
-        b = m[1][Math.min(m[1].length - 1, i + 2)],
-        [mr, en] = naming(e.tags);
-      return {
-        k: 'station',
-        x: R(c[0]),
-        z: R(c[1]),
-        h: Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 1000) / 1000,
-        n: mr || en,
-        en,
-        auto: 1,
-      };
-    })
-    .filter((s) => s && inScene(s.x, s.z));
-  return {
-    sites: [...sites, ...stations.filter((s, i) => stations.findIndex((q) => dist([q.x, q.z], [s.x, s.z]) < 90) === i)],
-    stations,
-  };
+  }
+  for (const s of all) delete s.line;
+  return { sites: [...sites, ...stations], stations: all };
 }
 
 // Public places that may carry their real name on a board. Private businesses never do. [test, colour of the board (see naav in tools/landmarks/parts/f.js), importance]

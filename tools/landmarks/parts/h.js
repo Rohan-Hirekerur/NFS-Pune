@@ -346,9 +346,8 @@ const metroBoard = (F, n, u, v, w, W, H, k = 1) => {
   F.txt(n + 'E', c, v - H * 0.32, w + 0.04, H * 0.27, t, { fit: (W - H) * 0.86 });
 };
 function stationPlain(g, l, ctx) {
-  const d = deckY(ctx, l.x, l.z),
+  const d = l.top ?? deckY(ctx, l.x, l.z),
     F = new Fr(g, l.x, d, l.z, l.h - PI / 2, ctx.rnd),
-    gy = ctx.y(l.x, l.z) - d,
     X = 66,
     CRM = [0.55, 0.4, 0.17],
     BL = [0.36, 0.34, 0.3],
@@ -453,6 +452,7 @@ function stationPlain(g, l, ctx) {
   F.q([-X + 1, -6.75, -10.6], [X - 1, -6.75, -10.6], [X - 1, -6.75, 10.6], [-X + 1, -6.75, 10.6], [0.2, 0.18, 0.15]);
   const beam = (u) => F.bx(u - 0.8, u + 0.8, -7.5, -6.7, -10.2, 10.2, CRM, 't'),
     leg = (u, w, a, b) => {
+      const gy = ground(F, ctx, u, w); // the building is level, the street is not
       F.bx(u - a, u + a, gy - 1.5, -7.4, w - b, w + b, CRM, 'tb');
       F.bx(u - a - 0.04, u + a + 0.04, gy - 1.5, gy + 1.5, w - b - 0.04, w + b + 0.04, BLACK, 'tb');
       postAt(F, ctx, u, w, 1.15, 'pier');

@@ -16,19 +16,20 @@ const along = (P) => {
         a = P[i - 1],
         b = P[i],
         l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return { x: lerp(a[0], b[0], k), z: lerp(a[1], b[1], k), tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l };
+      return { x: lerp(a[0], b[0], k), z: lerp(a[1], b[1], k), tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l, i, k };
     },
   };
 };
 function metro(g, l, ctx) {
-  // l.p polyline of the middle of the two tracks, l.pier [[x, z], ...] optional
+  // l.p polyline of the middle of the two tracks, l.pier [[x, z], ...] optional, l.top height of the track at each point of l.p (tools/area/auto.mjs), or it follows the ground
   const W = world(g, ctx),
     P = pairs(l.p),
     A = along(P),
+    rail = (q) => (l.top ? lerp(l.top[q.i - 1], l.top[q.i], q.k) : deckY(ctx, q.x, q.z)),
     n = Math.max(2, Math.round(A.L / 9)),
     pts = range(n + 1, (i) => {
       const q = A.at((A.L * i) / n);
-      return [q.x, deckY(ctx, q.x, q.z), q.z];
+      return [q.x, rail(q), q.z];
     }),
     C = MET;
   W.sweep(
@@ -93,7 +94,7 @@ function metro(g, l, ctx) {
       if (!q || e < q.e) q = { ...c, e };
     }
     const y0 = ctx.y(x, z),
-      y1 = deckY(ctx, x, z) - 2.1,
+      y1 = (l.top ? rail(q) : deckY(ctx, x, z)) - 2.1,
       f = new Fr(g, x, y0, z, Math.atan2(q.tz, q.tx), ctx.rnd),
       h = y1 - y0,
       // where the map leaves no room for a divider, the pillar stands on the footpath and an arm reaches under the track

@@ -3183,19 +3183,20 @@ const along = (P) => {
         a = P[i - 1],
         b = P[i],
         l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return { x: lerp(a[0], b[0], k), z: lerp(a[1], b[1], k), tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l };
+      return { x: lerp(a[0], b[0], k), z: lerp(a[1], b[1], k), tx: (b[0] - a[0]) / l, tz: (b[1] - a[1]) / l, i, k };
     },
   };
 };
 function metro(g, l, ctx) {
-  // l.p polyline of the middle of the two tracks, l.pier [[x, z], ...] optional
+  // l.p polyline of the middle of the two tracks, l.pier [[x, z], ...] optional, l.top height of the track at each point of l.p (tools/area/auto.mjs), or it follows the ground
   const W = world(g, ctx),
     P = pairs(l.p),
     A = along(P),
+    rail = (q) => (l.top ? lerp(l.top[q.i - 1], l.top[q.i], q.k) : deckY(ctx, q.x, q.z)),
     n = Math.max(2, Math.round(A.L / 9)),
     pts = range(n + 1, (i) => {
       const q = A.at((A.L * i) / n);
-      return [q.x, deckY(ctx, q.x, q.z), q.z];
+      return [q.x, rail(q), q.z];
     }),
     C = MET;
   W.sweep(
@@ -3260,7 +3261,7 @@ function metro(g, l, ctx) {
       if (!q || e < q.e) q = { ...c, e };
     }
     const y0 = ctx.y(x, z),
-      y1 = deckY(ctx, x, z) - 2.1,
+      y1 = (l.top ? rail(q) : deckY(ctx, x, z)) - 2.1,
       f = new Fr(g, x, y0, z, Math.atan2(q.tz, q.tx), ctx.rnd),
       h = y1 - y0,
       // where the map leaves no room for a divider, the pillar stands on the footpath and an arm reaches under the track
@@ -6054,9 +6055,8 @@ const metroBoard = (F, n, u, v, w, W, H, k = 1) => {
   F.txt(n + 'E', c, v - H * 0.32, w + 0.04, H * 0.27, t, { fit: (W - H) * 0.86 });
 };
 function stationPlain(g, l, ctx) {
-  const d = deckY(ctx, l.x, l.z),
+  const d = l.top ?? deckY(ctx, l.x, l.z),
     F = new Fr(g, l.x, d, l.z, l.h - PI / 2, ctx.rnd),
-    gy = ctx.y(l.x, l.z) - d,
     X = 66,
     CRM = [0.55, 0.4, 0.17],
     BL = [0.36, 0.34, 0.3],
@@ -6161,6 +6161,7 @@ function stationPlain(g, l, ctx) {
   F.q([-X + 1, -6.75, -10.6], [X - 1, -6.75, -10.6], [X - 1, -6.75, 10.6], [-X + 1, -6.75, 10.6], [0.2, 0.18, 0.15]);
   const beam = (u) => F.bx(u - 0.8, u + 0.8, -7.5, -6.7, -10.2, 10.2, CRM, 't'),
     leg = (u, w, a, b) => {
+      const gy = ground(F, ctx, u, w); // the building is level, the street is not
       F.bx(u - a, u + a, gy - 1.5, -7.4, w - b, w + b, CRM, 'tb');
       F.bx(u - a - 0.04, u + a + 0.04, gy - 1.5, gy + 1.5, w - b - 0.04, w + b + 0.04, BLACK, 'tb');
       postAt(F, ctx, u, w, 1.15, 'pier');
