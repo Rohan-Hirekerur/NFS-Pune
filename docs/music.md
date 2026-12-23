@@ -1,6 +1,6 @@
 # Music
 
-Two tracks to begin with: one for the menus, one for driving. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
+Two tracks to begin with: one for the menus, one for driving. A second song for driving is a draft. What each should be is written down here first, so that every take, found or generated, is judged against the same thing.
 
 Rules for both: a licence that allows a public game (CC0, CC BY, or made by us), a line in `src/game/credits.js` and `CREDITS.md`, under 3 MB, and good after the twentieth time.
 
@@ -131,6 +131,141 @@ What made the first one sound western, so that it does not come back: dhol mostl
 > Turn it down. It is one o'clock.
 
 "No parking. There never was", the deaf signal, "Pune is not going anywhere" and "you should have left yesterday" are the notices from the title screen.
+
+## 3. Driving, second song: "डिपर मार" (Flash your lights)
+
+**A draft of 23 December 2026, not yet agreed.** The user asked for "another soundtrack for the game (drive time). Keep it street style, can be a marathi, english or hindi or any combination of these".
+
+| | |
+| --- | --- |
+| Where | While driving, taking turns with "एक ते चार बंद" |
+| Feeling | Cheeky and swaggering. You are stuck behind a truck at midnight, and then you are not |
+| Idea | Indian trucks say "Horn OK Please" and "Use dipper at night" on the back. The city is asleep, so this driver asks for the second: no horn, please, flash your lights. The verses are made of what trucks, tempos and rickshaws have painted on them. The joke: the tune is played by a truck's horn |
+| Languages | Hindi for the trucks, Marathi for the city, English for the painted signs, all three in the chorus |
+| Tempo | 108 beats a minute, a bouncing folk beat. Different on purpose from the straight house kick of the first song |
+| Notes | D minor with a flat second (Bhairavi), which kept the first song from sounding western |
+| Sounds | Halgi (the dry, sharp frame drum of Maharashtra) and dholki under the verses, the full dhol-tasha group in the chorus, deep round bass, claps, zanj, short brass. The lead is a truck's musical air horn |
+| Voice | A young man who grins while he raps, close to the microphone. A truck's helper shouts the first lines, the way every truck in India is guided backwards. Friends on the footpath answer |
+| Not | Swearing, politics, any real singer's voice. No "OK Tata", which is a brand. No siren, and no horn that could be taken for the traffic of the game: it plays in tune and on the beat |
+| Form | 62 bars, about 2:18, which stays under 3 MB |
+
+### Words
+
+```
+[Intro - 0:00 - a truck's helper shouts, tasha gets faster and faster, everything stops after the last word]
+येऊ दे... येऊ दे...
+येऊ दे, येऊ दे, येऊ दे, येऊ दे!
+थांब, थांब, थांब... बास!
+
+[Verse 1 - 0:09 - Hindi rap, one line per bar]
+आगे है ट्रक, पीछे लिखी शायरी
+पढ़ते-पढ़ते भर गई मेरी डायरी
+"बुरी नज़र वाले, तेरा मुँह काला"
+मैंने भी नींबू-मिर्ची का हार डाला
+"जगह मिलने पर साइड दी जाएगी"
+भाई, वो जगह किस जनम में आएगी?
+तेरह मेरा सात, यही गिनती प्यार की
+पाँचवें गियर में धड़कन सुन कार की
+
+[Pre-Chorus - 0:27 - rapper calls, crowd answers in brackets]
+डावीकडे घे! (घे! घे!)
+उजवीकडे घे! (घे! घे!)
+ब्रेक नको रे! (नको! नको!)
+सोड, सोड, सोड... (बास!)
+
+[Chorus - 0:36 - rapper calls, everyone shouts the brackets, one line per bar]
+हॉर्न नको, प्लीज! (डिपर मार!)
+झोपलंय शहर! (डिपर मार!)
+साइड दे, भावा! (डिपर मार!)
+रात है अपनी! (डिपर मार!)
+हॉर्न नको, प्लीज! (डिपर मार!)
+रस्ता मोकळा! (डिपर मार!)
+थांबू नको रे! (डिपर मार!)
+रात है अपनी! (डिपर मार!)
+
+[Instrumental - 0:53 - air horn riff over dhol-tasha, no voice]
+
+[Verse 2 - 1:02 - Marathi rap, one line per bar]
+रिक्षाच्या मागे "आईचा आशीर्वाद"
+मीटर म्हटलं की सुरू होतो वाद
+"पाहा पण प्रेमाने", म्हणतो टेम्पोवाला
+पाहिलं प्रेमाने, तरी आडवा आला
+ओल्या रस्त्यावर मागचं चाक नाचतं
+पुढचं मात्र माझं सगळं ऐकतं
+"घरी वाट पाहतात, सावकाश जा"
+सांग त्यांना, टाका सकाळचा चहा
+
+[Pre-Chorus - 1:20 - rapper calls, crowd answers in brackets]
+डावीकडे घे! (घे! घे!)
+उजवीकडे घे! (घे! घे!)
+ब्रेक नको रे! (नको! नको!)
+सोड, सोड, सोड... (बास!)
+
+[Chorus - 1:29 - rapper calls, everyone shouts the brackets, one line per bar]
+हॉर्न नको, प्लीज! (डिपर मार!)
+झोपलंय शहर! (डिपर मार!)
+साइड दे, भावा! (डिपर मार!)
+रात है अपनी! (डिपर मार!)
+हॉर्न नको, प्लीज! (डिपर मार!)
+रस्ता मोकळा! (डिपर मार!)
+थांबू नको रे! (डिपर मार!)
+रात है अपनी! (डिपर मार!)
+
+[Bridge - 1:47 - half time, deadpan English, one hit of the drums on each number]
+Keep your distance, read the sign
+No hurry, boss, the night is mine
+High beam, low beam: one! two! three!
+Horn? (Not OK!) ...Please.
+
+[Final Chorus - 1:56 - everyone, air horn riff on top, one line per bar]
+हॉर्न नको, प्लीज! (डिपर मार!)
+झोपलंय शहर! (डिपर मार!)
+साइड दे, भावा! (डिपर मार!)
+रात है अपनी! (डिपर मार!)
+हॉर्न नको, प्लीज! (डिपर मार!)
+तेरह मेरा सात! (डिपर मार!)
+चहा टाक, आई! (डिपर मार!)
+रात है अपनी! (डिपर मार!)
+
+[Outro - 2:13 - music stops, one long truck horn, then the whole crowd, annoyed]
+(अरे! हॉर्न नको म्हटलं ना!)
+```
+
+### In English
+
+> Come on back... come on back... keep coming, keep coming! Stop, stop, stop... enough!
+>
+> A truck ahead with poetry on its back, I have read so much of it that my diary is full. "You with the evil eye, may your face turn black": I have hung up my lemon and chillies too. "You will be let past when there is room": brother, in which lifetime will that be? Thirteen, mine, seven, that is how love is counted. In fifth gear, listen to the heartbeat of the car.
+>
+> Take it left! *(Take it! Take it!)* Take it right! *(Take it! Take it!)* No brakes now! *(No! No!)* Let go, let go, let go... *(Enough!)*
+>
+> No horn, please! *(Flash your lights!)* The city is asleep! Let me past, brother! The night is ours! The road is clear! Don't stop now!
+>
+> On the back of the rickshaw, "Mother's blessing". Say the word "meter" and the argument begins. "Look, but with love", says the tempo driver. I looked with love, and he still cut across me. On the wet road the rear wheel dances, but the front one does everything I say. "They are waiting at home, go slowly": tell them to put the morning tea on.
+>
+> Final chorus, new lines: Thirteen, mine, seven! Put the tea on, mother!
+>
+> Hey! We said no horn, didn't we!
+
+"तेरह मेरा सात" is an old truck pun: "13 मेरा 7", read aloud, sounds like "तेरा मेरा साथ", you and me together. "Side will be given when there is room", "Look, but with love" and the evil eye are what trucks really say. The rear wheel that dances while the front one obeys is the drift as the user described it.
+
+### Prompt
+
+> Street rap from Maharashtra, India, for a night street racing game. 108 BPM, 4/4, D minor with a flat second (Bhairavi). A bouncing, swaggering folk groove, not a straight house kick: raw halgi (dry, sharp frame drum played with sticks) and dholki under the verses, a full real dhol-tasha procession group joins in the chorus. Deep round bass that follows the dhol, claps, zanj cymbals, short dark brass hits. The lead riff is played by the musical air horn of an Indian truck: a few cheeky notes, easy to hum, in tune and on the beat. Lead: a young man from Pune, close to the microphone, crisp and quick, dry humour, grinning, never angry. Verse 1 in Hindi, verse 2 in Marathi with a clear ळ, bridge in deadpan Indian English. Crowd: a group of friends on the footpath shouting the words in brackets, the same way every time. The chorus is a chant that sticks after one listen. Sing only the given words. No autotune, no long sung notes, no EDM build-up, no trap hi-hats, no sitar, no tabla, no flute, no siren, no traffic noise. Punchy, clean mix, vocals in front of the drums. Starts at once, no fade out.
+
+If the field is small:
+
+> Marathi and Hindi street rap, 108 BPM, D minor with a flat second. Bouncing folk groove: raw halgi and dholki, full dhol-tasha group in the chorus, deep round bass, claps, short brass hits. Lead riff on a truck's musical air horn. Dry, grinning young male rapper, close to the microphone. Friends shout the words in brackets. Chant chorus. No autotune, no EDM, no trap hi-hats, no sitar, no siren, no fade out.
+
+### Making it
+
+1. The words go into the field for lyrics, the prompt into the one for the style. With a single field: the prompt first, then "Lyrics:" and the words. There is no track of ours to attach this time, the generator makes the music.
+2. Only a service from the table below whose free songs may be used in a public game. ACE-Step lists Hindi but not Marathi, so there the first verse is the easier one.
+3. Three or four takes with the same prompt before changing it, then one change at a time. If the drums sound like a machine, attach `tools/music/thane-b.mp3` (the real group, CC0) as a reference for the sound, not for the tempo.
+4. Listen for: "डिपर मार" clear and the same every time; everything silent for a moment after "बास!"; ळ in सकाळचा, सगळं and मोकळा; the Marathi verse not turned into Hindi; a horn that is a tune and not traffic.
+5. The best quality on offer, WAV before MP3, and the voice as a file of its own if the service gives one.
+
+In the game: the player in `src/game/music.js` knows one track for driving, so two songs that take turns need a small change there.
 
 ## What was found (23 December 2026)
 
