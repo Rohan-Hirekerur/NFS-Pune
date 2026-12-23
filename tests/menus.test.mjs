@@ -152,6 +152,14 @@ test('every screen has its hints, for keys and for both kinds of controller', ()
   assert.ok(table('touch').length > 100);
 });
 
+test('no screen lends its looks to a tile of the main menu', () => {
+  const css = fs.readFileSync(new URL('../src/style.css', import.meta.url), 'utf8'),
+    menus = fs.readFileSync(new URL('../src/game/menus.js', import.meta.url), 'utf8'),
+    tiles = [...menus.matchAll(/\$\{tile\('(\w+)'/g)].map((m) => m[1]);
+  assert.equal(tiles.length, 4);
+  // a tile carries its name as a class, and so does the screen behind it: a rule for `.garage` alone would reach both
+  for (const t of tiles) assert.doesNotMatch(css, new RegExp(`(^|[,}\\n])\\s*\\.${t}(:\\w+)?\\s*[,{]`), t);
+});
 test('the notices on the title are in both languages and short enough', () => {
   assert.ok(NOTICES.length >= 5);
   for (const [mr, en] of NOTICES) {

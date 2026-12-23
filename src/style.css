@@ -618,7 +618,7 @@ kbd path {
 }
 
 /* settings */
-.settings {
+.screen.settings {
   background: rgba(5, 7, 11, 0.9);
 }
 .page {
@@ -834,12 +834,12 @@ kbd path {
 }
 
 /* garage: the car in the middle, its choices in the corners */
-.garage {
+.screen.garage {
   touch-action: none;
   cursor: grab;
   background: linear-gradient(0deg, rgba(4, 5, 9, 0.72), rgba(4, 5, 9, 0) 34%);
 }
-.garage:active {
+.screen.garage:active {
   cursor: grabbing;
 }
 .who {
