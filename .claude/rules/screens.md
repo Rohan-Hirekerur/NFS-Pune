@@ -24,4 +24,4 @@ paths:
 - **Music does not pass through the compressor of the engine,** which would make it pump. A page that nobody sees is silent.
 - **The triggers of a PS5 controller must never stay stiff.** `src/game/trigger.js` lets go in menus, on pause, in the garage, and when the page is hidden, closed or loses the controller. Whoever adds a screen or another way to stop driving keeps that true.
 - **A message to the triggers may cut a running shake short,** so `again` in `pad.js` plays the rest of it. Send only the two trigger bits, and only when something changed.
-- **L1 and R1 mean something else with the manual gearbox** (`manual` in `input.js`). A new button for the car needs a look at both.
+- **L1 and R1 are the gears and nothing else** (user, 23 Dec 2026), □ is the handbrake and ○ drifts. The touch screen has one button for both and sends both.

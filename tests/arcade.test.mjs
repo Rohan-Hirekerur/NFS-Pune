@@ -113,7 +113,7 @@ test('a tap on the handbrake starts a drift that swings out quickly but smoothly
 });
 test('throttle and a steady wheel hold it, the wheel sets the angle, and it keeps its speed', () => {
   for (const c of CARS) {
-    const angles = [0.15, 0.3, 0.5, 0.75, 1].map((s) => slide(make(c), 90, s, 4).at(-1));
+    const angles = [0.25, 0.4, 0.55, 0.75, 1].map((s) => slide(make(c), 90, s, 4).at(-1));
     rising(angles, `${c.id} angles`, 2);
     within(angles[0], 12, 22, `${c.id} least`);
     within(angles.at(-1), 38, 55, `${c.id} most`);
@@ -184,18 +184,117 @@ test('a drift can be driven round a bend of 40 m and round a street corner', () 
       assert.ok(end < 8.9, `${c.id}, ${radius} m: never straight again`);
     }
 });
-test('steering over throws the car into a drift the other way', () => {
+test('with the Drift button held, steering over throws the car into a drift the other way', () => {
   for (const c of CARS) {
     const p = make(c);
-    slide(p, 80, 0.8, 1.5);
+    slide(p, 80, 0.8, 1.5, { drift: 1 });
     const was = slip(p),
       l = [];
-    run(p, 1.1, pedals({ steer: -0.8, throttle: 1 }), (s, q) => void l.push(slip(q)));
+    run(p, 1.1, pedals({ steer: -0.8, throttle: 1, drift: 1 }), (s, q) => void l.push(slip(q)));
     assert.ok(was > 25 && l.at(-1) < -25, `${c.id}: ${was} to ${l.at(-1)}`);
     // one move: always further over, never stopping in the middle
     const cross = l.findIndex((a) => a < -20);
     l.slice(6, cross).forEach((a, i) => i && assert.ok(a < l[5 + i] - 0.5, `${c.id} stops at ${a}`));
     assert.ok(cross / 60 < 0.85, `${c.id}: ${cross / 60} s`);
+  }
+});
+test('without the button, steering against it only ends it, however hard and at any throttle', () => {
+  for (const c of CARS)
+    for (const v of [60, 80, 120])
+      for (const steer of [-0.3, -0.6, -1])
+        for (const throttle of [0.3, 1]) {
+          const p = make(c);
+          slide(p, v, 0.7, 2);
+          const side = Math.sign(slip(p)),
+            // somebody who sees that it is straight a sixth of a second late
+            seen = [];
+          let done = false;
+          const a = back(p, (s, q) => {
+            seen.push(slip(q) * side);
+            done ||= (seen.at(-10) ?? 99) < 8;
+            return pedals({ steer: done ? 0 : steer, throttle });
+          });
+          within(a.at, 0.3, 0.75, `${c.id} at ${v}, ${steer}, straight after`);
+          assert.ok(a.over < 3, `${c.id} at ${v}, ${steer}: ${a.over} past the middle`);
+        }
+});
+test('the Drift button: the car drifts as long as it is held, and not a moment longer', () => {
+  for (const c of CARS)
+    for (const v of [60, 80, 120])
+      for (const side of [1, -1]) {
+        const p = rolling(make(c), v),
+          l = [];
+        run(
+          p,
+          4,
+          // into the bend, then a straight wheel, then a little against it: always sideways, and never as far as with the wheel turned
+          (s) => pedals({ steer: side * (s < 1.5 ? 0.8 : s < 2.7 ? 0 : -0.15), throttle: 1, drift: 1 }),
+          (s, q) => void l.push(slip(q) * side),
+        );
+        const [wide, straight, against] = [85, 158, 235].map((i) => l[i]);
+        assert.ok(
+          wide > straight + 12 && straight > against + 2 && against > 4,
+          `${c.id} at ${v}: ${wide} ${straight} ${against}`,
+        );
+        // let go of the button alone: hands and foot stay as they are
+        for (const o of [
+          { steer: 0.7 * side, throttle: 1 },
+          { steer: 0, throttle: 1 },
+          { steer: -0.6 * side, throttle: 1 },
+          { steer: 0.7 * side },
+        ]) {
+          const q = rolling(make(c), v);
+          run(q, 1.6, pedals({ steer: side * 0.7, throttle: 1, drift: 1 }));
+          assert.ok(slip(q) * side > 20);
+          let t = 0,
+            over = 0;
+          run(q, 1.2, pedals(o), (s, w) => {
+            over = Math.max(over, -slip(w) * side);
+            if (Math.abs(slip(w)) > 6) t = s + 1 / 60;
+          });
+          assert.ok(t < 0.5 && over < 6, `${c.id} at ${v}, ${JSON.stringify(o)}: ${t} s, ${over} past the middle`);
+        }
+        // on and off again with a straight wheel does nothing at all
+        const calm = rolling(make(c), v);
+        run(calm, 1, pedals({ throttle: 1, drift: 1 }));
+        assert.ok(Math.abs(slip(calm)) < 1);
+      }
+});
+test('in a drift the front wheels lead and the rear ones spin', () => {
+  const course = (q) => Math.atan2(q.vr + q.k.a * q.r, q.vf) + q.h;
+  for (const c of CARS) {
+    const p = rolling(make(c), 80);
+    run(p, 0.5, pedals({ steer: 0.6, throttle: 0.6 }));
+    const rear = (q) => Math.atan2(q.vr - q.k.b * q.r, q.vf) + q.h,
+      from = [course(p), rear(p)],
+      nose = [0];
+    let tail = 0;
+    // the front axle goes on evenly round its bend, without a jump and without a halt, while the tail swings out behind it
+    run(p, 0.5, pedals({ steer: 0.6, throttle: 1, drift: 1 }), (s, q) => {
+      nose.push((course(q) - from[0]) * DEG);
+      tail = Math.min(tail, (rear(q) - from[1]) * DEG);
+    });
+    for (let i = 6; i < nose.length; i++)
+      within(nose[i] - nose[i - 6], 0.8, 3.6, `${c.id}: front axle in a tenth of a second`);
+    assert.ok(tail < -3, `${c.id}: the tail swings ${tail}`);
+    assert.ok(p.turns[1] > p.turns[0] * 1.25, 'the rear wheels spin');
+    const at = (steer) => {
+      const q = rolling(make(c), 80);
+      run(q, 1.5, pedals({ steer: 0.6, throttle: 1, drift: 1 }));
+      const began = course(q);
+      run(q, 1, pedals({ steer, throttle: 1, drift: 1 }));
+      return (course(q) - began) * DEG;
+    };
+    rising([-0.4, 0, 0.5, 1].map(at), `${c.id}: the hands bend the way it goes`, 4);
+    // less throttle, less angle, without losing it
+    const angle = (throttle) => {
+      const q = rolling(make(c), 90);
+      run(q, 2, (s) => pedals({ steer: 0.7, throttle: s < 1 ? 1 : throttle, drift: 1 }));
+      return slip(q);
+    };
+    rising([0.3, 0.55, 1].map(angle), `${c.id}: the foot adds to the angle`, 1.5);
+    run(p, 0.2, pedals({ handbrake: 1 }));
+    assert.equal(p.turns[1], 0, 'the lever holds them');
   }
 });
 test('comes back when the wheel is let go, when the throttle is lifted, and when it gets slow', () => {
@@ -236,14 +335,14 @@ test('the Drift button of the touch screen, which brings the throttle along, tur
   for (const c of CARS)
     for (const steer of [1, -1]) {
       const p = rolling(make(c), 38);
-      run(p, 1.3, pedals({ steer, handbrake: 1, throttle: 1 }));
+      run(p, 1.3, pedals({ steer, handbrake: 1, drift: 1, throttle: 1 }));
       within(turned(p) * steer, 150, 200, `${c.id} at 38`);
       const q = rolling(make(c), 80);
       let most = 0;
       run(
         q,
         9,
-        pedals({ steer, handbrake: 1, throttle: 1 }),
+        pedals({ steer, handbrake: 1, drift: 1, throttle: 1 }),
         (t, w) => void (most = Math.max(most, Math.abs(slip(w)))),
       );
       assert.ok(most < 75, `${c.id} thrown round out of a long drift: ${most}`);
@@ -267,6 +366,7 @@ test('nothing spins the car while stability control is on', () => {
               brake: rnd() < 0.15 ? 1 : 0,
               steer: Math.max(-1, Math.min(1, rnd() * 3 - 1.5)),
               handbrake: rnd() < 0.2 ? 1 : 0,
+              drift: rnd() < 0.2 ? 1 : 0,
               nitro: rnd() < 0.3 ? 1 : 0,
             });
           // a handbrake turn is asked for: lever, wheel, and no throttle or very slow
@@ -450,6 +550,7 @@ test('left mirrors right in everything', () => {
             throttle: k % 5 ? 1 : 0,
             brake: k % 11 === 6 ? 1 : 0,
             handbrake: k % 9 === 1 ? 1 : 0,
+            drift: k % 8 === 2 || k % 8 === 3 ? 1 : 0,
             nitro: k % 13 === 4 ? 1 : 0,
           });
         });

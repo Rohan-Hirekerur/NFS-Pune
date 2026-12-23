@@ -49,9 +49,9 @@ export const CONTROLS = [
     only: 'arcade',
     name: 'A drift starts with',
     options: [
-      ['handbrake', 'Handbrake', 'Only the handbrake breaks the grip'],
-      ['brake', 'Brake tap', 'Tap the brake while turning. The handbrake still works'],
-      ['gas', 'Gas tap', 'Let go and press again while turning. The handbrake still works'],
+      ['handbrake', 'Buttons', 'Only the drift button and the handbrake break the grip'],
+      ['brake', 'Brake tap', 'Tap the brake while turning. The two buttons still work'],
+      ['gas', 'Gas tap', 'Let go and press again while turning. The two buttons still work'],
       ['both', 'Either', 'A tap on the brake or on the gas while turning'],
     ],
   },

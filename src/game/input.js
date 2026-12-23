@@ -5,6 +5,7 @@ const KEYS = {
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
   handbrake: ['Space'],
+  drift: ['KeyF', 'KeyJ'] /* beside the arrows, and beside W A S D */,
   nitro: ['ShiftLeft', 'ShiftRight', 'KeyN'],
 };
 import { turn } from './touch.js';
@@ -14,7 +15,7 @@ export class Input {
     this.touch = touch;
     this.pad = pad;
     this.down = new Set();
-    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, shift: 0 };
+    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: 0, drift: 0, nitro: 0, shift: 0 };
     this.manual = false;
     this.wish = 0; // gears asked for since the last picture, up is positive
     this.eye = { yaw: 0, pitch: 0 };
@@ -72,15 +73,14 @@ export class Input {
     }
     return l;
   }
-  // L1 and R1 change gear when the player does that by hand
   lookBack() {
-    return this.down.has('KeyB') || (!this.manual && this.pad.held(B.l1)) || this.pad.held(B.r3);
+    return this.down.has('KeyB') || this.pad.held(B.r3);
   }
   // One press of a key or of a button on the screen: 1 is a gear up, -1 a gear down
   change(way) {
     if (this.manual) this.wish += way;
   }
-  // manual: the player changes gear, so some buttons mean something else
+  // manual: the player changes gear
   update(dt, manual = false) {
     this.manual = manual;
     this.touch?.gears(manual);
@@ -93,6 +93,7 @@ export class Input {
       thr = on('throttle'),
       br = on('brake'),
       hb = on('handbrake'),
+      dr = on('drift'),
       no = on('nitro'),
       analog = false;
     const p = this.pad;
@@ -104,7 +105,8 @@ export class Input {
       } else steer = steer || (p.held(B.right) ? 1 : 0) - (p.held(B.left) ? 1 : 0);
       thr = Math.max(thr, p.value(B.r2));
       br = Math.max(br, p.value(B.l2));
-      if (p.held(B.circle) || (!manual && p.held(B.r1)) || p.held(B.square)) hb = 1;
+      if (p.held(B.square)) hb = 1;
+      if (p.held(B.circle)) dr = 1;
       if (p.hit(B.r1)) this.change(1);
       if (p.hit(B.l1)) this.change(-1);
       if (p.held(B.cross)) no = 1;
@@ -114,6 +116,7 @@ export class Input {
       thr = Math.max(thr, t.throttle);
       br = Math.max(br, t.brake);
       hb = Math.max(hb, t.handbrake);
+      dr = Math.max(dr, t.drift);
       no = Math.max(no, t.nitro);
       if (t.steer || !steer) {
         s.steer += (t.steer - s.steer) * Math.min(1, dt * 16);
@@ -132,6 +135,7 @@ export class Input {
     ease('throttle', thr, 7, 9);
     ease('brake', br, 7, 12);
     s.handbrake = hb;
+    s.drift = dr;
     s.nitro = no;
     s.shift = manual ? this.wish : 0;
     this.wish = 0;

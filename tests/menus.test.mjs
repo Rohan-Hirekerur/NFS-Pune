@@ -155,17 +155,14 @@ test('the gearbox is a choice of each car, and the figures in the garage stay th
       assert.deepEqual(figures(car, mode, setting(car, { gearbox: 'manual' })), figures(car, mode, setting(car)));
 });
 
-test('the controls page tells what changes gear, and what those buttons do with an automatic', () => {
-  for (const [kind, up, down] of [
-    ['sony', 'R1', 'L1'],
-    ['other', 'RB', 'LB'],
+test('the controls page tells what changes gear, what drifts and what pulls the handbrake', () => {
+  for (const [kind, l] of [
+    ['sony', { R1: 'Gear up', L1: 'Gear down' }],
+    ['other', { RB: 'Gear up', LB: 'Gear down', B: 'Drift', X: 'Handbrake' }],
+    ['keys', { E: 'Gear up', Q: 'Gear down', 'F or J': 'Drift', Space: 'Handbrake' }],
   ])
-    for (const [key, does] of [
-      [up, 'Automatic: handbrake. Manual: gear up'],
-      [down, 'Automatic: look back. Manual: gear down'],
-    ])
-      assert.ok(table(kind).includes(`<kbd>${key}</kbd><span>${does}</span>`), key);
-  for (const k of ['E', 'Q']) assert.match(table('keys'), new RegExp(`<kbd>${k}</kbd><span>Gear`));
+    for (const [key, does] of Object.entries(l)) assert.ok(table(kind).includes(`<kbd>${key}</kbd><span>${does}`), key);
+  assert.match(table('sony'), /aria-label="Circle".*?<span>Drift.*?aria-label="Square".*?<span>Handbrake/s);
   assert.match(table('touch'), /Gear up and down/);
 });
 

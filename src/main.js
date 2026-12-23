@@ -465,7 +465,7 @@ async function boot() {
     player.body.rotation.set(P.sway.roll, 0, P.sway.pitch);
     for (const w of Object.values(player.hubs)) {
       if (w.front) w.steer.rotation.y = -P.steer;
-      w.spin.rotation.z -= (P.vf / P.k.wheelR) * dt;
+      w.spin.rotation.z -= (P.turns[w.front ? 0 : 1] / P.k.wheelR) * dt;
     }
     refl.target.position.set(P.x, c.y - c.lift, P.z);
     refl.target.quaternion.setFromUnitVectors(Z, tilt.set(-slope.x, 1, -slope.z).normalize());

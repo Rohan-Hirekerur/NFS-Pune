@@ -129,7 +129,7 @@ export function step(car, dt, input) {
     R = k.wheelR,
     sp = Math.abs(vf),
     v = Math.hypot(vf, vr),
-    hb = input.handbrake ? 1 : 0;
+    hb = input.handbrake || input.drift ? 1 : 0;
   // The automatic goes into reverse after the car has stood on the brake for a moment, and back when the throttle is pressed.
   q.rest = v < 0.5 && input.brake > 0.1 ? q.rest + dt : 0;
   if (q.rest > 0.15 && input.throttle < 0.1) q.back = true;
@@ -333,6 +333,8 @@ export function step(car, dt, input) {
   car.slipR = v > 1 ? Math.atan2(vr - k.b * r, Math.max(sp, 1)) : 0;
   const fast = Math.max(k.rear < 1 ? (w[0] + w[1]) / 2 : 0, (w[2] + w[3]) / 2) * R;
   car.wheelspin += (clamp(((fast - v) / Math.max(v, 3) - 0.1) / 0.9, 0, 2) - car.wheelspin) * late;
+  car.turns[0] = ((w[0] + w[1]) / 2) * R;
+  car.turns[1] = ((w[2] + w[3]) / 2) * R;
   const tell = ease(dt, 10);
   q.tc += ((asked > 0 ? clamp(held / (0.08 * m.W * R) - 0.05, 0, 1) : 0) - q.tc) * tell;
   q.abs += ((pressed > 0 ? clamp((released / pressed) * 5 - 0.1, 0, 1) : 0) - q.abs) * tell;

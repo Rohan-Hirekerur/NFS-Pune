@@ -71,8 +71,9 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Rev the engine, standing still | W and S together | R2 and L2 together | RT and LT together |
 | Steer | A D or arrows | Left stick or D-pad | The same |
 | Nitrous | Shift or N | ✕ | A |
-| Drift (handbrake) | Space | ○, □ or R1 | B, X or RB |
-| Look around / look back | Drag the mouse / B | Right stick / L1 or R3 | Right stick / LB or RS |
+| Drift, as long as you hold it | F or J | ○ | B |
+| Handbrake | Space | □ | X |
+| Look around / look back | Drag the mouse / B | Right stick / R3 | Right stick / RS |
 | Gear up / down, with the manual gearbox | E / Q | R1 / L1 | RB / LB |
 | Camera | C | △ | Y |
 | City map | Tab | Create | Back |
@@ -83,13 +84,13 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
-On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. Slides refill nitrous.
+On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. Slides refill nitrous.
 
 ## Two ways to drive
 
 Settings, Game, **Driving** chooses between them, for free roam.
 
-- **Arcade** grips hard and forgives. A drift begins with the handbrake or, if you like, with a tap on the brake or the accelerator while turning. The wheel then sets the angle, the accelerator holds it, and most of the speed stays.
+- **Arcade** grips hard and forgives. In a drift the front wheels lead and the rear ones spin. Hold the drift button and turn: the wheel sets the angle and the line, the accelerator adds to the angle, a straight wheel keeps the car a little sideways, and steering well over throws it into a drift the other way. Let go and it grips again in less than half a second. A pull on the handbrake or, if you like, a tap on the brake or the accelerator while turning starts a drift too. That one lives on the accelerator, and ends when you straighten the wheel or steer against it. Most of the speed stays.
 - **Realistic** has four wheels, each with its own load and slip, on wet asphalt. Braking makes the tail light, power has to be metered, and a slide costs speed. The lamps TC, ABS and ESC on the dial light up while a helper is at work.
 
 The gearbox is an automatic in both unless you choose the manual one, and it watches how you drive: under hard brakes it changes down early, one gear after the other, it keeps the gear when you lift off for a moment, and a floored accelerator takes it straight to the right one.

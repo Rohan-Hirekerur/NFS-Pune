@@ -77,6 +77,7 @@ export class CarPhysics {
       slipR: 0,
       impact: 0,
       wheelspin: 0,
+      turns: [0, 0] /* how fast the front and the rear wheels turn, in metres per second at the tread */,
       offroad: 0,
       skid: [0, 0] /* how much the front and the rear tyres slide, 0 to 1: marks, smoke, noise */,
       sway: { roll: 0, pitch: 0, rollV: 0, pitchV: 0 } /* the body on its springs, radians: right side down, nose up */,

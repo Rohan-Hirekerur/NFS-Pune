@@ -14,7 +14,7 @@ export const turn = (l, dx, dy) => {
 };
 export class Touch {
   constructor(root, onAction) {
-    this.state = { steer: 0, throttle: 0, brake: 0, handbrake: 0, nitro: 0, active: false };
+    this.state = { steer: 0, throttle: 0, brake: 0, handbrake: 0, drift: 0, nitro: 0, active: false };
     this.look = { yaw: 0, pitch: 0, held: false };
     this.fingers = new Map();
     const t = document.createElement('template');
@@ -113,7 +113,8 @@ export class Touch {
       } else if (f.pad) on.add(f.pad);
     s.steer = steer;
     s.nitro = on.has('nitro') ? 1 : 0;
-    s.handbrake = on.has('drift') ? 1 : 0;
+    // one button for both: the driving model tells from the speed which one is meant
+    s.handbrake = s.drift = on.has('drift') ? 1 : 0;
     s.brake = on.has('brake') ? 1 : 0;
     s.throttle = on.has('gas') || on.has('nitro') || on.has('drift') ? 1 : 0;
     s.active = this.fingers.size > 0;

@@ -50,18 +50,23 @@ test('triggers are progressive, and each button does its job', () => {
   press(r.g, B.l2, 0.7);
   s = run(r, 1);
   assert.ok(Math.abs(s.brake - 0.7) < 0.01 && s.throttle < 0.01);
-  for (const b of [B.circle, B.square, B.r1]) {
+  for (const [b, does] of [
+    [B.circle, 'drift'],
+    [B.square, 'handbrake'],
+  ]) {
     press(r.g, b);
-    assert.equal(run(r, 0.1).handbrake, 1);
+    s = run(r, 0.1);
+    assert.deepEqual([s.drift, s.handbrake], does === 'drift' ? [1, 0] : [0, 1]);
     press(r.g, b, 0);
-    assert.equal(run(r, 0.1).handbrake, 0);
+    s = run(r, 0.1);
+    assert.deepEqual([s.drift, s.handbrake], [0, 0]);
   }
   press(r.g, B.cross);
   assert.equal(run(r, 0.1).nitro, 1);
   press(r.g, B.cross, 0);
   assert.equal(run(r, 0.1).nitro, 0);
   assert.equal(r.input.lookBack(), false);
-  press(r.g, B.l1);
+  press(r.g, B.r3);
   r.p.poll();
   assert.equal(r.input.lookBack(), true);
 });
@@ -204,32 +209,45 @@ test('L1 and R1 change gear with the manual gearbox, once for each press, and do
   ]) {
     press(r.g, b);
     assert.deepEqual(gears(r, true, 4), [way, 0, 0, 0]);
-    assert.equal(r.input.state.handbrake, 0);
+    assert.equal(r.input.state.handbrake + r.input.state.drift, 0);
     assert.equal(r.input.lookBack(), false);
     press(r.g, b, 0);
     assert.deepEqual(gears(r, true, 2), [0, 0]);
-  }
-  // drifting and looking back have their other buttons
-  for (const b of [B.circle, B.square]) {
-    press(r.g, b);
-    gears(r, true);
-    assert.equal(r.input.state.handbrake, 1);
-    press(r.g, b, 0);
   }
   press(r.g, B.r3);
   gears(r, true);
   assert.equal(r.input.lookBack(), true);
 });
-test('with an automatic they stay what they were, and no gear is asked for', () => {
+test('with an automatic they do nothing, so that a thumb looking for a gear pulls no handbrake', () => {
   const r = rig();
   press(r.g, B.r1);
   press(r.g, B.l1);
   r.input.change(1);
   assert.deepEqual(gears(r, false, 3), [0, 0, 0]);
-  assert.equal(r.input.state.handbrake, 1);
-  assert.equal(r.input.lookBack(), true);
+  assert.equal(r.input.state.handbrake + r.input.state.drift, 0);
+  assert.equal(r.input.lookBack(), false);
   // nothing is left over for later
   assert.deepEqual(gears(r, true, 2), [0, 0]);
+});
+test('Space is the handbrake, F and J drift: one beside the arrows, one beside W A S D', () => {
+  heard.keydown = [];
+  heard.keyup = [];
+  globalThis.document ??= {}; // asked which button has the focus
+  const p = new Pad(() => []),
+    input = new Input(() => {}, null, p),
+    key = (on, code) => heard[on].forEach((f) => f({ code, preventDefault() {} }));
+  for (const [code, want] of [
+    ['Space', [0, 1]],
+    ['KeyF', [1, 0]],
+    ['KeyJ', [1, 0]],
+  ]) {
+    key('keydown', code);
+    let s = input.update(1 / 60);
+    assert.deepEqual([s.drift, s.handbrake], want, code);
+    key('keyup', code);
+    s = input.update(1 / 60);
+    assert.deepEqual([s.drift, s.handbrake], [0, 0], code);
+  }
 });
 test('E is a gear up and Q a gear down, however long they are held', () => {
   heard.keydown = [];
