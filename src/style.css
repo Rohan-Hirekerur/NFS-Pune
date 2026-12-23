@@ -1482,14 +1482,14 @@ kbd path {
   font-style: italic;
 }
 .speed b {
-  font-size: 56px;
+  font-size: min(56px, 8.2vh);
   line-height: 0.85;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   display: block;
 }
 .speed small {
-  font-size: 17px;
+  font-size: min(17px, 2.5vh);
   color: var(--dim);
 }
 .gear {
@@ -1498,7 +1498,7 @@ kbd path {
   right: 0;
   text-align: center;
   top: 57%;
-  font-size: 36px;
+  font-size: min(36px, 5.3vh);
   font-weight: 800;
   font-style: italic;
   color: var(--lime);
