@@ -16,8 +16,8 @@ Finished work, oldest first, with the measurements behind it. What is still to d
 - Women's shopping stalls: Hongkong Lane (real, in the map data) and clusters on FC Road (placed by rule). Model `theka` in `tools/landmarks/parts/f.js`.
 - Real names on 14 public places (`public` in `areas/deccan/area.json`).
 - Look around: drag above the pedals, drag with the mouse, or the right stick.
-- Seen on the phone, installed there, and in the one-file version (22 Dec 2026). Waiting for the user's review.
-- PS5 controller, and any other standard one (22 Dec 2026): driving, menus, map, credits, vibration, and a pause when it disconnects. `src/game/pad.js`. Tested on the phone with a made-up controller; waiting for the user to try the real one over Bluetooth.
+- Seen on the phone, installed there, and in the one-file version (22 Dec 2026). The user: "This is the perfect direction."
+- PS5 controller, and any other standard one (22 Dec 2026): driving, menus, map, credits, vibration, and a pause when it disconnects. `src/game/pad.js`. Tested on the phone with a made-up controller. The user has driven with a real one since, and changed the layout (#39).
 - No hiss while accelerating (user's request); only nitrous hisses, and since 23 Dec 2026 the turbo for a moment at gear changes.
 - Rain drops on the paint and glass of the player's car: `rained` in `src/vehicle/car.js`. No measurable cost.
 - **No flicker on the car** (22 Dec 2026, user's report). Same cause as on the road: detail finer than a pixel (a drop, the crease of a panel) threw a bright lamp from pixel to pixel, and the glow made a large blot of every spark. Now each reflection is as wide and as dim as it is on average within its pixel (`spread`, `duller`), and a drop is a lens only from close by; from farther away it has a fixed bright and dark side. Flicker of the body at 75 km/h, against a finely sampled picture of the same moment: 434 before, 55 now at Goodluck Chowk, 210 and 48 on JM Road, per thousand pixels.

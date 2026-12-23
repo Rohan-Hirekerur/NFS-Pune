@@ -25,6 +25,8 @@ The tools start and stop the dev server themselves. Views, and everything else t
 
 ## Traps
 
+- **"Last touched 0 s ago" is always said while a controller is connected** to the phone, also when nobody plays. Then ask, or look whether the tab in front is being driven.
+- **A `js:` view only says something with `return`.**
 - **Name the area** in the query (`area=deccan`). Without it, the game opens in the area played last.
 - **The game starts behind the title,** where nothing is drawn. In `js:` views call `G.menus.start('home')` or `G.drive()` first, unless the title is what you test.
 - **While pictures are taken the game stands still.** Move it on with `await G.step(1, 1 / 30)`.

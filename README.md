@@ -41,7 +41,7 @@ The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not s
 ### One file for a tablet or another computer
 
 ```sh
-npm run file    # builds, then writes release/Pune-Underground.html (about 80 MB)
+npm run file    # builds, then writes release/Pune-Underground.html (about 90 MB)
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 npm run release -- --experimental "What to try"    # the same as a pre-release: the link below stays on the last good version
 ```
@@ -86,6 +86,8 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two buttons at the top in the middle change the song. Slides refill nitrous.
+
+While you drive, three songs take turns. The name of a song stands beside the round map when it begins, and the game opens with the one that follows the song you heard last.
 
 ## Two ways to drive
 
@@ -135,6 +137,7 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 | `src/world/garage.js` | The garage itself, built like a square of the city, 600 m beyond the edge of the map |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
 | `tools/music/build.mjs`, `fit.mjs` | Renders the game's own music into `public/music/`, or fits any other recording for it (both need ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |
+| `src/game/music.js` | The music: a track for the menus, and the songs for driving, which take turns and can be skipped |
 | `src/game/audio.js`, `roar.js`, `squeal.js` | All sounds: the engine and the tyres of the car from recordings, the rest computed |
 | `tools/sound/build.mjs`, `listen.mjs` | Cuts recordings of engines and tyres into loops for `public/sound/` (needs ffmpeg), and records a few scenes as the game plays them, to measure them. Which recording speaks for which car: `cast.mjs` |
 | `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
@@ -181,9 +184,9 @@ node tools/phonebench.mjs                               # what each part of the 
 
 `git commit` refuses code that `npm run check` has not passed (`.githooks/pre-commit`, switched on by `npm install`). [Claude Code](https://claude.com/claude-code) finds its working instructions in `CLAUDE.md`, `.claude/rules/`, `.claude/skills/` and `.claude/agents/`.
 
-## What is planned
-
 `npm run copy -- <name>` makes a working copy of the project in a few seconds, with the downloads that git leaves out. It is for several changes at the same time, above all by Claude's agents, see `tools/copy.mjs`.
+
+## What is planned
 
 Wishes, faults and plans are [issues](https://github.com/Rohan-Hirekerur/Pune-Underground/issues). `npm run board` lists them by column and moves them, see `tools/board.mjs`. What was built and measured so far: [docs/history.md](docs/history.md).
 
