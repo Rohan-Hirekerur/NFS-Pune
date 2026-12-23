@@ -1,36 +1,20 @@
 // What a picture costs, on an Android phone over USB: processor time to prepare it, and graphics time for the picture itself, the mirror and the rest.
 // Draws the same still pictures again and again as fast as they go, so clock speed, traffic and heat matter much less than in tools/phonerun.mjs.
-// Usage: node tools/phonebench.mjs [variants.json] [query] [screenshot-prefix]      Needs the dev server. ROUNDS=6
+// Usage: node tools/phonebench.mjs [variants.json] [query] [screenshot-prefix]      ROUNDS=6
 // variants.json: [["name", "code that turns it on", "code that turns it off"], ...]. They run in turn within one page, a few frames each, which is the only fair way
 // to compare: two page loads differ by more than most savings. Without it, the picture is measured without each of its parts, one after the other.
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { adb, sh, state, obstacle, heat, server } from './phone-usb.mjs';
 const [file = '', qs = 'area=deccan', shot] = process.argv.slice(2),
-  LOCAL = decodeURIComponent(new URL('../.tools/platform-tools/adb', import.meta.url).pathname),
-  ADB = process.env.ADB ?? (fs.existsSync(LOCAL) ? LOCAL : 'adb'),
-  adb = (...a) => execFileSync(ADB, a, { encoding: 'utf8', timeout: 15000 }).trim(),
-  sh = (c) => {
-    try {
-      return adb('shell', c);
-    } catch {
-      return '';
-    }
-  },
   sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const heat = () => {
-  const t = sh('dumpsys battery | grep temperature').match(/\d+/)?.[0],
-    s = sh('dumpsys thermalservice | grep -m1 "Thermal Status"').match(/\d+/)?.[0];
-  return `battery ${t / 10} C, thermal status ${s} (0 = cool)`;
-};
-if (!/Awake/.test(sh('dumpsys power | grep mWakefulness='))) {
-  console.log('The phone screen is off. Unlock it and try again.');
+const phone = state(),
+  why = obstacle(phone);
+if (why) {
+  console.log(`Not now: ${why}.`);
   process.exit(1);
 }
-if (/true/.test(sh('dumpsys window | grep -m1 -oE "(mDreamingLockscreen|isKeyguardShowing)=(true|false)"'))) {
-  console.log('The phone is locked. Unlock it and try again.');
-  process.exit(1);
-}
-console.log('before:', heat());
+console.log('before:', heat(phone));
+await server();
 adb('reverse', 'tcp:5199', 'tcp:5199');
 adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
 let id;

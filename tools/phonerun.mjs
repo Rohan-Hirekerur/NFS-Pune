@@ -1,36 +1,20 @@
-// Runs the game on an Android phone over USB and reports real frame timings. Needs the dev server, and USB debugging allowed on the phone.
+// Runs the game on an Android phone over USB and reports real frame timings. Needs USB debugging allowed on the phone.
 // Opens one new Chrome tab, talks only to that tab, and closes it at the end. Hard limit 170 s.
 // Args: "query,query,..." [screenshot-prefix] [place,place,...]. Each query is loaded in turn and driven for 6 s from each place. ADB=path to adb.
 // MINUTES=3 keeps driving afterwards and prints a line every 30 s, to see whether heat slows the phone down.
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { adb, sh, state, obstacle, heat, server } from './phone-usb.mjs';
 const [qs = '', shot, at = 'goodluck,fcroad,balgandharva,deccan'] = process.argv.slice(2),
   places = at.split(','),
-  LOCAL = decodeURIComponent(new URL('../.tools/platform-tools/adb', import.meta.url).pathname),
-  ADB = process.env.ADB ?? (fs.existsSync(LOCAL) ? LOCAL : 'adb'),
-  adb = (...a) => execFileSync(ADB, a, { encoding: 'utf8', timeout: 15000 }).trim(),
-  sh = (c) => {
-    try {
-      return adb('shell', c);
-    } catch {
-      return '';
-    }
-  },
   sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const heat = () => {
-  const t = sh('dumpsys battery | grep temperature').match(/\d+/)?.[0],
-    s = sh('dumpsys thermalservice | grep -m1 "Thermal Status"').match(/\d+/)?.[0];
-  return `battery ${t / 10} C, thermal status ${s} (0 = cool)`;
-};
-if (!/Awake/.test(sh('dumpsys power | grep mWakefulness='))) {
-  console.log('The phone screen is off. Unlock it and try again.');
+const phone = state(),
+  why = obstacle(phone);
+if (why) {
+  console.log(`Not now: ${why}.`);
   process.exit(1);
 }
-if (/true/.test(sh('dumpsys window | grep -m1 -oE "(mDreamingLockscreen|isKeyguardShowing)=(true|false)"'))) {
-  console.log('The phone is locked. Unlock it and try again.');
-  process.exit(1);
-}
-console.log('before:', heat());
+console.log('before:', heat(phone));
+await server();
 adb('reverse', 'tcp:5199', 'tcp:5199');
 adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
 let id;

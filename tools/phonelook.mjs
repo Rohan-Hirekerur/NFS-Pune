@@ -1,26 +1,25 @@
-// Takes pictures of the running game on an Android phone over USB. Needs the dev server (npm run dev). One tab, closed at the end.
+// Takes pictures of the running game on an Android phone over USB. One tab, closed at the end.
 // node tools/phonelook.mjs <out prefix> <query or /path> <views>
-// views, separated by ; (or @@ when the code itself contains ;):  name:menu | name:x,z,heading[,height[,pitch]] | name:drive,<seconds> | name:js:<code> | name:tap:<x,y> or name:tap:<css selector> (a real touch, which may start full screen and sound; WINDOW=1 begins outside full screen) | name:pad:<buttons> (a made-up PS5 controller, see phone-controller.mjs; example: go:pad:cross 1500 r2=1 lx=0.4 3000 r2=0 lx=0)
-import { execFileSync } from 'node:child_process';
+// views, separated by ;      name:menu | name:x,z,heading[,height[,pitch]] | name:drive,<seconds> | name:js:<code>
+//   name:tap:<x,y> or name:tap:<css selector>    a real touch, which may start full screen and sound. WINDOW=1 begins outside full screen
+//   name:pad:<buttons>                           a made-up PS5 controller, see phone-controller.mjs: go:pad:cross 1500 r2=1 lx=0.4 3000 r2=0 lx=0
+// Anything longer than a line goes into a file, given as @file: each view starts on a line of its own with @@, and its code may go on below it.
+// While pictures are taken the game stands still. In js views, G.step(1, 1 / 30) moves it on by one step. MAX=<seconds> allows more time than 150 s.
 import fs from 'node:fs';
 import os from 'node:os';
 import { controller } from './phone-controller.mjs';
+import { ADB, adb, sh, state, server } from './phone-usb.mjs';
 const HERE = decodeURIComponent(new URL('.', import.meta.url).pathname),
-  LOCAL = HERE + '../.tools/platform-tools/adb',
-  ADB = process.env.ADB ?? (fs.existsSync(LOCAL) ? LOCAL : 'adb'),
   LOCK = os.tmpdir() + '/pune-phone.lock',
-  [out, query = '', views = 'menu:menu'] = process.argv.slice(2),
+  [out, query = '', given = 'menu:menu'] = process.argv.slice(2),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   T0 = Date.now(),
   log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(1), ...a);
-const adb = (...a) => execFileSync(ADB, a, { encoding: 'utf8', timeout: 15000 }).trim(),
-  sh = (c) => {
-    try {
-      return adb('shell', c);
-    } catch {
-      return '';
-    }
-  };
+// A ; also stands inside code, so it separates views only where the next one begins
+const views = (/^@[^@]/.test(given) ? fs.readFileSync(given.slice(1), 'utf8') : given)
+  .split(/@@|;(?=\s*[\w-]+:(?:js:|tap:|pad:|menu\b|drive\b|-?[\d.]+,))/)
+  .map((v) => v.trim())
+  .filter(Boolean);
 for (;;) {
   try {
     fs.mkdirSync(LOCK);
@@ -65,15 +64,19 @@ setTimeout(
   },
   1000 * (process.env.MAX ?? 150),
 );
-if (!/Awake/.test(sh('dumpsys power | grep mWakefulness='))) {
+if (!state().awake) {
   sh('input keyevent KEYCODE_WAKEUP');
   await sleep(1200);
 }
-if (/deviceLocked=1/.test(sh('dumpsys trust | grep -m1 deviceLocked'))) {
-  log('PHONE LOCKED');
-  await done(2);
+{
+  const s = state();
+  if (!s.connected || s.locked) {
+    log(s.connected ? 'PHONE LOCKED' : 'NO PHONE');
+    await done(2);
+  }
 }
 try {
+  await server();
   adb('reverse', 'tcp:5199', 'tcp:5199');
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
   sh(
@@ -162,9 +165,9 @@ try {
     await ev(
       `await Promise.race([document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation.lock('landscape')).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);await new Promise(r=>setTimeout(r,900))`,
     ); // the phone sometimes never answers about turning sideways
-  if (!other && !/tap:|pad:/.test(views)) await ev(`G.menus.start('home')`); // nothing is drawn behind the title
+  if (!other && !views.some((v) => /^[\w-]+:(tap|pad):/.test(v))) await ev(`G.menus.start('home')`); // nothing is drawn behind the title
   const PILOT = fs.readFileSync(HERE + 'phone-pilot.js', 'utf8');
-  for (const v of views.split(views.includes('@@') ? '@@' : ';').filter(Boolean)) {
+  for (const v of views) {
     const i = v.indexOf(':'),
       name = v.slice(0, i),
       at = v.slice(i + 1);

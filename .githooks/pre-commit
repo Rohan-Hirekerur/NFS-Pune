@@ -1,0 +1,4 @@
+#!/bin/sh
+# Code is committed only after `npm run check` has passed on it. Notes alone need no check.
+# Switched on by `npm install`, or with: git config core.hooksPath .githooks
+exec node "$(git rev-parse --show-toplevel)/tools/stamp.mjs"

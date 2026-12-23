@@ -10,12 +10,15 @@
     "map": "node tools/build-city.mjs && node tools/area/index.mjs",
     "test": "node --test tests/*.test.mjs",
     "check": "node tools/check.mjs",
+    "code": "node tools/code.mjs",
     "area": "node tools/area.mjs",
     "board": "node tools/board.mjs",
     "phone": "npm run build && node tools/phone.mjs",
+    "phone:state": "node tools/phone-usb.mjs",
     "phone:install": "npm run build && node tools/install-phone.mjs",
     "file": "npm run build && node tools/single-file.mjs",
-    "release": "node tools/release.mjs"
+    "release": "node tools/release.mjs",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "three": "^0.187.0"

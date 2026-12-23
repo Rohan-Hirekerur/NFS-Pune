@@ -1,13 +1,15 @@
-// Everything worth checking before a commit, in one go and with a short answer: tests, build, then speed and pictures on the phone.
+// Everything worth checking before a commit, in one go and with a short answer: layout of the changed files, tests, build, then speed and pictures on the phone.
 // npm run check                    the phone is used only if it is connected and has been left alone for a minute
 // npm run check -- --now           uses the phone even if someone touched it just now
 // npm run check -- --no-phone      tests and build only (a few seconds)
 // npm run check -- --area=<id>     drives a draft area instead (see tools/area.mjs)
+// A commit that contains code is refused until this has passed (.githooks/pre-commit).
 // The last result is kept in data/check/, and the next one is compared with it. Pictures: data/check/phone.jpg
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
+import { obstacle, state } from './phone-usb.mjs';
+import { keep, stamp } from './stamp.mjs';
 const ROOT = path.join(import.meta.dirname, '..'),
   OUT = path.join(ROOT, 'data/check'),
   args = process.argv.slice(2),
@@ -31,7 +33,20 @@ const lines = [],
   },
   num = (s, re) => Number(re.exec(s)?.[1] ?? NaN);
 
-const [tests, build] = await Promise.all([run('npm', ['test']), run('npm', ['run', 'build'])]);
+// Lays out what has changed since the last commit. It reads every line for that, so it finds broken syntax too.
+{
+  const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean),
+    files = [...git('diff', '--name-only', '--diff-filter=d', 'HEAD'), ...git('ls-files', '-o', '--exclude-standard')];
+  if (files.length) {
+    const r = await run('npx', ['prettier', '--write', '--ignore-unknown', ...files]),
+      done = r.out.split('\n').filter((l) => / \d+ms$/.test(l)).length,
+      errors = r.out.split('\n').filter((l) => /error/i.test(l));
+    say(r.code === 0, 'layout', r.code ? errors.slice(0, 4).join(' | ') : `${done} files laid out again`);
+    if (r.code) process.exit(1);
+  }
+}
+const code = stamp(),
+  [tests, build] = await Promise.all([run('npm', ['test']), run('npm', ['run', 'build'])]);
 {
   const pass = num(tests.out, /pass (\d+)/),
     fail = num(tests.out, /fail (\d+)/),
@@ -50,54 +65,15 @@ const [tests, build] = await Promise.all([run('npm', ['test']), run('npm', ['run
 }
 
 // --- the phone
-const LOCAL = path.join(ROOT, '.tools/platform-tools/adb'),
-  ADB = process.env.ADB ?? (fs.existsSync(LOCAL) ? LOCAL : 'adb'),
-  sh = (c) => {
-    try {
-      return execFileSync(ADB, ['shell', c], { encoding: 'utf8', timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch {
-      return '';
-    }
-  };
-const busy = () => {
-    if (has('--no-phone')) return 'not asked for';
-    const p = sh('dumpsys power | grep -E "mWakefulness=|lastUserActivityTime="');
-    if (!p) return 'no phone connected';
-    if (!/mWakefulness=Awake/.test(p)) return 'the phone is asleep. Unlock it and try again';
-    if (/isKeyguardShowing=true/.test(sh('dumpsys window | grep -m1 isKeyguardShowing')))
-      return 'the phone is locked. Unlock it and try again';
-    const s = num(p, /\((\d+) ms/) / 1000;
-    return s < 60 && !has('--now')
-      ? `someone used the phone ${Math.round(s)} s ago (a connected controller counts too). Wait a minute, or add --now`
-      : '';
-  },
-  why = busy();
+const phone = has('--no-phone') ? null : state(),
+  why = !phone
+    ? 'not asked for'
+    : obstacle(phone) ||
+      (phone.idle < 60 && !has('--now')
+        ? `someone used the phone ${Math.round(phone.idle)} s ago (a connected controller counts too). Wait a minute, or add --now`
+        : '');
 if (why) say(null, 'phone', why);
 else {
-  const open = await new Promise((r) => {
-      const s = net.connect(5199, 'localhost', () => {
-        s.destroy();
-        r(true);
-      });
-      s.on('error', () => r(false));
-    }),
-    vite = open
-      ? null
-      : spawn('npx', ['vite', '--port', '5199', '--strictPort'], { cwd: ROOT, stdio: 'ignore', detached: true });
-  process.on('exit', () => {
-    try {
-      if (vite) process.kill(-vite.pid);
-    } catch {
-      /* already gone */
-    }
-  });
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch('http://localhost:5199/')).ok) break;
-    } catch {
-      await new Promise((r) => setTimeout(r, 250));
-    }
-  }
   const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/areas/index.json'))),
     part = area ? list.find((a) => a.id === area) : list[0];
   if (!part) {
@@ -157,5 +133,6 @@ else {
     }
   }
 }
+if (!lines.includes(false)) keep(code);
 console.log(`${lines.includes(false) ? 'NOT READY' : 'READY'} after ${Math.round((Date.now() - t0) / 1000)} s`);
 process.exit(lines.includes(false) ? 1 : 0);
