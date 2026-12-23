@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 const ROOT = path.join(import.meta.dirname, '..'),
   // Without the heights, the map builder guesses the floors of nearly every house. The installed packages must be real: Vite does not follow links out of the folder.
-  EXTRA = ['node_modules', 'data/models', 'data/areas', 'data/raw/heights.bin'],
+  EXTRA = ['node_modules', '.tools', 'data/models', 'data/areas', 'data/raw/heights.bin'],
   args = process.argv.slice(2),
   name = args.find((a) => !a.startsWith('--')),
   has = (f) => args.includes(`--${f}`),
