@@ -12,5 +12,12 @@ description: Add or replace a song or sound track in the game - brief, lyrics, l
 3. **Several takes, equal loudness, one page.** Put them on a private page where the user can play them side by side, with neutral letters instead of opinions. Let them choose.
 4. **Fit the chosen one:** `node tools/music/fit.mjs <recording> <name> --loop=<bars>x<tempo>` cuts the loop, sets the loudness, packs it into `public/music/` and prints the line for `TRACKS` in `src/game/music.js`. Without `--loop`, the whole song repeats. Our own tracks: `node tools/music/build.mjs`.
 5. **Credits:** `CREDITS.md` and `src/game/credits.js`, also for our own.
-6. **In the game,** on the phone: `npm test` checks loop and size. Let the user judge the level against the engine while driving; `gain` in `TRACKS` moves it.
+6. **In the game,** on the phone: `npm test` checks loop and size. Let the user judge the level against the engine while driving; `gain` in `TRACKS` moves it. `intro` there is an opening that is heard only once.
 7. Skill `finish-change`.
+
+## Traps
+
+- **Look at a picture of the frequencies before naming an instrument.** By loudness alone, a bell passed for a tasha.
+- **Do not cut a recording into beats.** A tasha is one long roll and sounds chopped. Stretch a whole passage gently to the tempo.
+- **Drums that belong together come from the same passage.** A pattern of our own under a recorded tasha was heard at once as out of step.
+- **A generator may build the music anew** instead of singing over ours. Then the tempo cannot be relied on: fit it without `--loop`.

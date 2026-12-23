@@ -6,7 +6,7 @@ Finished work, oldest first, with the measurements behind it. What is still to d
 
 1. JM Road slice: 600 m, sprint and drift events (22 Dec 2026).
 2. Phone version: touch controls, Full graphics at 60 fps on the S26 (22 Dec 2026).
-3. Open world (checkpoint on the phone 22 Dec 2026, waiting for the user's review): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, about 850 shops with lit interiors, about 700 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
+3. Open world (checkpoint on the phone 22 Dec 2026; the user: "This is the perfect direction"): JM Road, FC Road, Deccan, Shivajinagar, Apte Road, Ghole Road and the lanes between, about 18 km of road. Real terrain, nine signal junctions, traffic, four petrol pumps, about 20 landmarks, about 850 shops with lit interiors, about 700 people, Marathi road boards, a second car (Dakkhan 88), a start menu with nine places, a city map, and offline play on the phone.
 
 ## After the checkpoint of 22 December 2026
 
@@ -46,7 +46,7 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Sliding refills nitrous again. That was lost when the open world replaced the first version.
 - **Music** (23 Dec 2026, user's request: a subtle track for the menus, an upbeat street rap for driving, volumes in the settings). Briefs, lyrics, what was found and which generators may be used: `docs/music.md`.
   - Two tracks take turns with a short fade, and each goes on where it stopped (`src/game/music.js`). They do not pass through the compressor of the engine, which would make them pump. A page that nobody sees is silent.
-  - Both are our own so far, computed by `tools/music/`. The driving song is still without its words.
+  - The first two were computed by `tools/music/`, the driving song without words. Both have been replaced, see below.
   - Starts 0.4 s after the first tap on the phone.
   - The user liked neither track: the menu one was calm where the game is street, the driving one too western. New drafts at 124 beats a minute with a real dhol-tasha group from Thane (`tools/music/street.mjs`, `real.mjs`). People do not play to a grid, so the beats are found and the recording is stretched to fit. A tally of each instrument between 300 and 6000 Hz showed what no loudness figure did: the synths covered the drums by 14 dB.
   - Of four drafts the user chose the house beat for driving and its quiet twin for the menus, "much better", but the tasha sounded "cut off and choppy" and the low end heavy. Three causes. The recording was cut into beats and glued together, and a tasha is one long roll. Every second bar came from a passage with a weak tasha. The bass played at 34 to 44 Hz. Now the group plays on without a cut, stretched gently (`passage` in `real.mjs`), and the bass stays above 65 Hz. Moments in which the high notes drop out: 6.9 % before and 1.0 % now in the verses.
