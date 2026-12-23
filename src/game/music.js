@@ -1,9 +1,10 @@
 // The music: one track for the menus, one for driving. Each goes on where it stopped, so a short pause does not start the song again.
 // loop: seconds that repeat, as bars × beats × 60 / tempo, or the length of a whole song. A file holds LAP more on both sides, taken from the other end of the loop, so the seam is silent even though every decoder puts a different bit of silence in front of an MP3.
+// intro: seconds that are heard only once, before the part that repeats. For the menus that is a tasha alone, and the dhol that comes in
 // gain: how loud the track is next to the engine when its volume is at 100%
 export const LAP = 0.25,
   TRACKS = {
-    menu: { file: '/music/after-rain.mp3', loop: (40 * 4 * 60) / 72, gain: 1.1, mr: 'पावसानंतर', en: 'After the rain' },
+    menu: { file: '/music/katta.mp3', intro: 19.3548, loop: 85.1613, gain: 1.1, mr: 'कट्टा', en: 'The hangout' },
     drive: {
       file: '/music/one-to-four.mp3',
       loop: 139.4308,
@@ -55,7 +56,8 @@ export class Music {
       if (goal > 0 && !t.source) this.begin(name, t);
       if (!t.source) continue;
       t.out.gain.cancelScheduledValues(c.currentTime);
-      t.out.gain.setTargetAtTime(goal, c.currentTime, goal > 0 ? 0.35 : 0.16);
+      // an opening starts with its first stroke, not with a fade
+      t.out.gain.setTargetAtTime(goal, c.currentTime, goal === 0 ? 0.16 : t.intro && t.at === LAP ? 0.004 : 0.35);
       clearTimeout(t.stop);
       t.stop = goal > 0 ? 0 : setTimeout(() => this.end(t), 1100);
     }
@@ -87,8 +89,8 @@ export class Music {
     t.out.gain.value = 0;
     s.buffer = t.buffer;
     s.loop = true;
-    s.loopStart = EDGE;
-    s.loopEnd = EDGE + t.loop;
+    s.loopStart = EDGE + (t.intro ?? 0);
+    s.loopEnd = s.loopStart + t.loop;
     s.connect(t.out);
     t.out.connect(c.destination);
     s.start(0, t.at);
@@ -96,7 +98,9 @@ export class Music {
   }
   end(t) {
     if (!t.source) return;
-    t.at = EDGE + ((t.at - EDGE + this.c.currentTime - t.since) % t.loop);
+    const head = EDGE + (t.intro ?? 0),
+      at = t.at + this.c.currentTime - t.since;
+    t.at = at < head ? at : head + ((at - head) % t.loop);
     t.source.stop();
     t.source.disconnect();
     t.out.disconnect();

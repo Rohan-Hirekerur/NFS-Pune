@@ -19,8 +19,9 @@ function sound() {
         gain: {
           value: 0,
           cancelScheduledValues() {},
-          setTargetAtTime(v) {
+          setTargetAtTime(v, _, speed) {
             this.goal = v;
+            this.speed = speed;
           },
         },
         connect(to) {
@@ -88,6 +89,37 @@ test('one track at a time, and each goes on where it stopped', async (t) => {
   assert.deepEqual(heard(c), ['a']);
   assert.ok(Math.abs(c.log.at(-1)[1] - (LAP + 3)) < 1e-6, 'goes on after 13 seconds of a loop of 10');
 });
+test('an opening is heard once, from its first stroke, and never again', async (t) => {
+  fake(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tick = async () => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    },
+    c = sound(),
+    m = new Music({ menu: { file: 'a', intro: 6, loop: 10, gain: 1 }, drive: { file: 'b', loop: 20, gain: 1 } });
+  m.start(c);
+  m.tune({ menu: 0.5, drive: 0.5 });
+  await tick();
+  const [first] = c.playing;
+  assert.deepEqual(c.log[0], ['a', LAP]);
+  assert.ok(first.g.gain.speed < 0.02, 'no fade over the first stroke');
+  assert.ok(first.loopStart > 6 && Math.abs(first.loopEnd - first.loopStart - 10) < 1e-9);
+  const away = async (from, to) => {
+    c.currentTime = from;
+    m.play('drive');
+    t.mock.timers.tick(1200);
+    c.currentTime = to;
+    m.play('menu');
+    await tick();
+    return c.log.filter((l) => l[0] === 'a').at(-1)[1];
+  };
+  await tick();
+  assert.ok(Math.abs((await away(4, 5)) - (LAP + 4)) < 1e-6, 'left during the opening: goes on there');
+  // 4 seconds in, then 15 more: 19 seconds, which is 3 into the second round
+  const at = await away(20, 21);
+  assert.ok(Math.abs(at - (LAP + 9)) < 1e-6 && at > 6, `goes on in the part that repeats, not at ${at}`);
+  assert.ok([...c.playing].find((s) => s.buffer.from === 'a').g.gain.speed > 0.1, 'and fades in');
+});
 test('volume zero stops a track, and setting the driving music lets it be heard for a moment', async (t) => {
   fake(t);
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -122,10 +154,11 @@ test('the tracks are there, small enough, and their files hold the loop with som
   for (const t of Object.values(TRACKS)) {
     const b = fs.readFileSync(path.join(root, 'public', t.file));
     assert.ok(b.length < 3e6, `${t.file} is ${b.length} bytes`);
-    const seconds = (b.length * 8) / (t.file.includes('rain') ? 128e3 : 160e3);
+    const seconds = (b.length * 8) / 160e3,
+      played = (t.intro ?? 0) + t.loop;
     assert.ok(
-      seconds > t.loop + LAP * 2 - 0.05 && seconds < t.loop + LAP * 2 + 0.2,
-      `${t.file}: ${seconds} s for a loop of ${t.loop}`,
+      seconds > played + LAP * 2 - 0.05 && seconds < played + LAP * 2 + 0.2,
+      `${t.file}: ${seconds} s for ${played}`,
     );
   }
 });
