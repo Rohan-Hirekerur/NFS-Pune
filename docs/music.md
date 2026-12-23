@@ -137,11 +137,11 @@ What made the first one sound western, so that it does not come back: dhol mostl
 
 **Menu music with an open licence:** all by Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0. *Hidden Wonders* (santoor, tanpura, strings, 75 beats a minute) is closest to the brief, then *Jalandhar* and *Vadodora Chill Mix*. *Naraina* could stand in for the driving song.
 
-**Real dhol-tasha:** [a street performance in Thane](https://freesound.org/s/712286/), almost seven minutes, by prospekt42, CC0. The only good one found: a wedding recording was distorted, one from Holi too faint. Two passages of 20 seconds are kept in `tools/music/`, cut from the listening copy of the site; the full WAV needs a free account.
+**Real dhol-tasha:** [a street performance in Thane](https://freesound.org/s/712286/), almost seven minutes, by prospekt42, CC0. The only good one found: a wedding recording was distorted, one from Holi too faint. Two passages are kept in `tools/music/`, cut from the listening copy of the site; the full WAV needs a free account. `thane-b.mp3` is the song's backbone, 48 seconds in which both drums repeat one phrase at 118 to 122 beats a minute: seven bars of the beat (DHA-dha, dha, DHA-dha-dha), a stop, the tasha alone, a pickup. Elsewhere in the recording the tasha rolls just as well, but the two drums do not repeat anything together. `thane-a.mp3` gives single strokes.
 
 **In the game now:** still the first two tracks, "पावसानंतर" and a beat for "एक ते चार बंद" at 98 beats a minute, until the user has chosen.
 
-**Drafts, 23 December 2026,** on [a private page](https://claude.ai/artifact/WY7FYviJzC4SMDopH11vJ7), from `tools/music/street.mjs`. Of the first four the user liked the house beat (A) and its menu twin (C). Second round: the tasha without cuts, a lighter low end, four bars that belong to the tasha alone. `street.mjs beat` renders the driving song without the computed crowd, to give to a generator.
+**Drafts, 23 December 2026,** on [a private page](https://claude.ai/artifact/WY7FYviJzC4SMDopH11vJ7), from `tools/music/street.mjs`. Of the first four the user liked the house beat (A) and its menu twin (C). Second round: the tasha without cuts, a lighter low end, four bars that belong to the tasha alone. The user liked it, but dhol and tasha were "out of sync in a sense". Third round: both drums from the same recording, in their own phrase, and everything else follows their timing. `street.mjs beat` renders the driving song without the computed crowd, to give to a generator.
 
 **The voice,** agreed with the user: first a take from acemusic.ai (below). If that does not work, the user tries a paid service. Its terms must allow use in a public game.
 

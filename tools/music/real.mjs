@@ -48,6 +48,37 @@ export const beats = (x, bpm) => {
   for (; at >= 0; at = from[at]) list.unshift((at * HOP) / RATE - 0.012);
   return list.filter((t) => t > 0);
 };
+// How late the canes are at each beat, in seconds, against beats at the times `at`. A tasha marks every half beat, so this looks for that pulse in the three beats around, which no single stroke can upset
+const late = (x, at) => {
+  const { o } = attacks(high(x.slice(), 2200)),
+    a = new Float64Array(at.length),
+    b = new Float64Array(at.length);
+  for (let k = 0; k + 1 < at.length; k++) {
+    const T = at[k + 1] - at[k];
+    for (let i = Math.ceil((at[k] * RATE) / HOP); i < (at[k + 1] * RATE) / HOP; i++) {
+      // the attack lies two steps before the step that shows it
+      const t = (((i - 2) * HOP) / RATE - at[k]) / T;
+      a[k] += (o[i] ?? 0) * Math.cos(4 * Math.PI * t);
+      b[k] += (o[i] ?? 0) * Math.sin(4 * Math.PI * t);
+    }
+  }
+  return at.map((_, k) => {
+    let c = 0,
+      d = 0;
+    for (let j = -3; j <= 2; j++) {
+      const w = Math.exp(-(((j + 0.5) / 1.7) ** 2));
+      c += w * (a[k + j] ?? 0);
+      d += w * (b[k + j] ?? 0);
+    }
+    return (Math.atan2(d, c) / (4 * Math.PI)) * ((at[k + 1] ?? at[k] * 2 - at[k - 1]) - at[k]);
+  });
+};
+// The same for a passage that has been fitted to a tempo: how far the group still is from an even count. Everything else in the song follows this, so that it is played together and not next to each other
+export const feel = (x, to, count, lead = 0.06) =>
+  late(
+    x,
+    Array.from({ length: count + 1 }, (_, k) => lead + (k * 60) / to),
+  );
 // A passage played on without a cut, stretched so gently that its beats fall on the tempo `to`. A tasha is one long roll: cut into beats and glued together, it sounds chopped.
 // It copies the recording as it is and only now and then, where two places sound alike, steps a few milliseconds ahead or back.
 // Starts at the first full bar from beat `first` of the recording and holds `count` beats, with `lead` seconds more on both sides to fade in
@@ -73,8 +104,9 @@ export const passage = (name, bpm, to, first, count, lead = 0.06) => {
     T = 60 / to,
     WIN = 2048,
     HOP2 = WIN / 2,
-    REACH = 660, // 15 ms: nobody hears a player that far beside the beat
+    REACH = 620, // 14 ms, and the rest of the song follows that too, see feel()
     out = new Float32Array(Math.ceil((count * T + 2 * lead) * RATE));
+  for (let again = 0; again < 3; again++) late(x, at).forEach((v, k) => (at[k] += v));
   if (first + count >= at.length) throw Error(`${name}: only ${at.length} beats`);
   // the bar begins where the big drums are strongest
   const skin = low(low(x.slice(), 170), 170),
@@ -100,7 +132,7 @@ export const passage = (name, bpm, to, first, count, lead = 0.06) => {
       from = next;
       if (Math.abs(goal - next) > REACH) {
         let top = -Infinity;
-        for (let c = goal - 500; c <= goal + 500; c += 2) {
+        for (let c = goal - 330; c <= goal + 330; c += 2) {
           let v = 0,
             e = 1e-6;
           for (let i = 0; i < HOP2; i += 3) {
@@ -108,7 +140,7 @@ export const passage = (name, bpm, to, first, count, lead = 0.06) => {
             v += y * (x[next + i] ?? 0);
             e += y * y;
           }
-          v = (v / Math.sqrt(e)) * (1 - 0.35 * (Math.abs(c - goal) / 500) ** 2);
+          v = (v / Math.sqrt(e)) * (1 - 0.35 * (Math.abs(c - goal) / 330) ** 2);
           if (v > top) {
             top = v;
             from = c;
@@ -121,6 +153,19 @@ export const passage = (name, bpm, to, first, count, lead = 0.06) => {
       out[o + i] += (x[from + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / WIN));
   }
   return Object.assign(out, { steps });
+};
+// The strokes of the big drums in a passage: [seconds from its first beat, loudness 0 to 1]
+export const played = (x, lead = 0.06) => {
+  const { e, o } = attacks(low(low(x.slice(), 170), 170)),
+    list = [];
+  for (let i = 8; i < o.length - 12; i++)
+    if (o[i] > 0.22 && o[i] === Math.max(...o.slice(i - 8, i + 9))) {
+      const v = Math.sqrt(e.slice(i, i + 10).reduce((a, b) => a + b, 0));
+      if (!list.length || i - list.at(-1)[0] > 16) list.push([i, v]);
+      else if (v > list.at(-1)[1]) list[list.length - 1] = [i, v];
+    }
+  const loud = list.map((l) => l[1]).sort((a, b) => a - b)[Math.floor(list.length * 0.9)];
+  return list.map(([i, v]) => [(i * HOP) / RATE - 0.01 - lead, Math.min(1, v / loud)]);
 };
 // Single strokes of the big drums: the ones that stand out most from what sounds before them
 export const strokes = (name, count, seconds = 0.26) => {
