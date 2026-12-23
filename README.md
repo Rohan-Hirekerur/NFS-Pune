@@ -155,7 +155,7 @@ MINUTES=3 node tools/phonerun.mjs                       # a longer drive, to see
 node tools/phonebench.mjs                               # what each part of the picture costs, or your own variants (see the top of the file)
 ```
 
-`git commit` refuses code that `npm run check` has not passed (`.githooks/pre-commit`, switched on by `npm install`). [Claude Code](https://claude.com/claude-code) finds its working instructions in `CLAUDE.md`, `.claude/rules/` and `.claude/skills/`.
+`git commit` refuses code that `npm run check` has not passed (`.githooks/pre-commit`, switched on by `npm install`). [Claude Code](https://claude.com/claude-code) finds its working instructions in `CLAUDE.md`, `.claude/rules/`, `.claude/skills/` and `.claude/agents/`.
 
 ## What is planned
 

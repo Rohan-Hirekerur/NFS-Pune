@@ -55,3 +55,8 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - `.githooks/pre-commit` refuses code that `npm run check` has not passed.
   - The traps of one part of the code moved from `CLAUDE.md` to `.claude/rules/`, recurring work into `.claude/skills/`. `tests/notes.test.mjs` finds notes that name something that is gone.
   - Left out: a script for modelling landmarks and one for writing signs. Both are judgement for the most part, so they are skills.
+- **Smaller models for smaller work** (23 Dec 2026, asked for by the user). Three agents in `.claude/agents/`, each with its model and level of thinking; the rule for choosing is in `CLAUDE.md`. Tried on real work before it was written down:
+  - `scout` on Haiku, asked for everything that takes part in drawing fewer pixels on a hot phone: thresholds, times, callers and settings all right, at low and at medium thinking. Both added about two wrong side remarks ("only one rules file exists"). More thinking did not help, so it runs on low, and "not found" is checked. The same tokens on Opus cost about 35 times as much at list price.
+  - `builder` on Sonnet at medium wrote the test for these definitions, right the first time. Half the price of Opus.
+  - An agent with its own short definition starts with 4,800 tokens, the general one with 33,000. That is why there are definitions, and not only a table.
+  - New definitions are found by a new session, not by one that was already open when the folder was made.

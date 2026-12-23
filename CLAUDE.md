@@ -51,6 +51,25 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - **When something is built,** say `(#5)` in the commit, move the card (`npm run board -- 5 "To try"`), and write what was learned into `docs/history.md`. The user closes it, or says that it is good.
 - What the user prefers stays in this file. What is easy to get wrong in one part of the code goes into `.claude/rules/`.
 
+## Who does the work: the model, and how much it thinks
+
+The user, 23 Dec 2026: "Depending on nature of task, the agents can be given a smaller or larger model with thinking levels adjusted." The session itself runs on Opus with extra high thinking. Hand on what needs less, without asking. The agents are in `.claude/agents/`:
+
+| Work | Agent | Model, thinking |
+| --- | --- | --- |
+| Find something in the code, read long logs, history or data | `scout` | Haiku, low |
+| Search the web: places, photos, licences, free models, documentation | `researcher` | Sonnet, medium |
+| A change that can be described completely: a tool, a test, a tidy-up over many files, credits | `builder` | Sonnet, medium |
+| Hard work that stands alone: a shader, driving physics, a landmark, a fault nobody has explained | `builder`, called with `model: opus`, `effort: high` | Opus, high |
+| Plans, how it looks and feels, Marathi and humour, the phone, review, commits, every word to the user | the session | as the user set it |
+
+- **Only when it saves something:** the agent reads much and returns little, or works while the session does something else. Not for what takes a few calls, and not for what needs this conversation, because an agent starts from nothing. A fork costs as much as the session.
+- **The task says:** the wish, the files, what is known already, and how to tell that it is right.
+- **Check before using it.** Open the places it names, run the test, look at the picture. "Not found" from an agent is a hint, not a fact.
+- **Weak result:** more thinking first, then the larger model, not the same again. When it happens twice for one kind of work, change the definition.
+- **Fable and `max` only when the user asks for them.**
+- **No two agents in the same files,** and heavy jobs take turns.
+
 ## Where the rest is written down
 
 - **`npm run code`** lists every code file with what it is for; `npm run code -- <word>` shows what is inside the files with that word in their path, with line numbers. Look there before searching. Search with `rg`: it skips generated files (`.ignore`), whose lines are up to a million characters long.

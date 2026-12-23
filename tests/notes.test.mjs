@@ -1,4 +1,4 @@
-// The notes that people and Claude work from: everything they name must exist, and rules and skills must be found when they are needed.
+// The notes that people and Claude work from: everything they name must exist, and rules, skills and agents must be found when they are needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -10,10 +10,14 @@ const ROOT = path.join(import.meta.dirname, '..'),
   list = (dir) => fs.readdirSync(path.join(ROOT, dir)),
   rules = list('.claude/rules').map((f) => `.claude/rules/${f}`),
   skills = list('.claude/skills').filter((f) => !f.startsWith('.')),
+  agents = list('.claude/agents')
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => f.slice(0, -3)),
   notes = [
     ...['CLAUDE.md', 'README.md', 'areas/README.md', 'docs/music.md'],
     ...rules,
     ...skills.map((s) => `.claude/skills/${s}/SKILL.md`),
+    ...agents.map((a) => `.claude/agents/${a}.md`),
   ],
   // the lines between --- at the top of a file
   head = (f) => /^---\n([\s\S]+?)\n---\n/.exec(read(f))?.[1] ?? '';
@@ -56,6 +60,22 @@ test('every skill has its name and says when to use it, and CLAUDE.md lists them
     assert.ok(!/: /.test(about), `${s}: a colon with a space ends the description early`);
     assert.ok(main.includes(`\`${s}\``), `CLAUDE.md lists ${s}`);
   }
+});
+
+test('every agent has its name, use, model and effort, and CLAUDE.md names them all', () => {
+  const main = read('CLAUDE.md');
+  for (const a of agents) {
+    const h = head(`.claude/agents/${a}.md`),
+      about = /^description: (.+)$/m.exec(h)?.[1] ?? '';
+    assert.equal(/^name: (.+)$/m.exec(h)?.[1], a);
+    assert.ok(about.length > 80 && about.length < 1000 && /\bUse (it|when)/.test(about), `${a}: what it does and when`);
+    assert.ok(!/: /.test(about), `${a}: a colon with a space ends the description early`);
+    // without a model it runs on the session's most expensive one, without an effort it loses the session's level
+    assert.match(h, /^model: (haiku|sonnet|opus)$/m, `${a}: which model`);
+    assert.match(h, /^effort: (low|medium|high|xhigh)$/m, `${a}: which effort`);
+  }
+  // after the loop, so that a name missing here hides no fault in a definition
+  for (const a of agents) assert.ok(main.includes(`\`${a}\``), `CLAUDE.md names ${a}`);
 });
 
 test('landmarks.js is what its parts make', () => {

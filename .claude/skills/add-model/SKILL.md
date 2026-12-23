@@ -6,7 +6,7 @@ argument-hint: "[thing]"
 
 # A free 3D model as a prop
 
-1. **Find two to four candidates.** Licence CC0 or CC BY only, checked on the model's own page. Not NC, ND or "editorial". Models that are copied from a game or show a maker's name need those parts removed, or another model. Things with character (a cart, a rickshaw, a car) are the user's choice: show them pictures. The rest is yours.
+1. **Find two to four candidates,** or let `researcher` do it. Licence CC0 or CC BY only, checked on the model's own page. Not NC, ND or "editorial". Models that are copied from a game or show a maker's name need those parts removed, or another model. Things with character (a cart, a rickshaw, a car) are the user's choice: show them pictures. The rest is yours.
 2. **Source and kind** in `specs()` of `tools/build-models.mjs`: one line in `SOURCES`, one entry in `KINDS`. Start from the entry most like it; it says how to clean, repaint, scale and simplify. No logos, no real number plates.
 3. **Build only this one:** `node tools/build-models.mjs <name>`. If it stops after its time limit, run it again to continue. Sources stay in `data/models/`, not in git.
 4. **Credits, in the same commit:** the table in `CREDITS.md` and `CREDITS` in `src/game/credits.js`, with author, licence and what was changed. The licences require it.
