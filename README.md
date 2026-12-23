@@ -152,6 +152,10 @@ MINUTES=3 node tools/phonerun.mjs                       # a longer drive, to see
 node tools/phonebench.mjs                               # what each part of the picture costs, or your own variants (see the top of the file)
 ```
 
+## What is planned
+
+Wishes, faults and plans are [issues](https://github.com/Rohan-Hirekerur/Pune-Underground/issues). `npm run board` lists them by column and moves them, see `tools/board.mjs`. What was built and measured so far: [docs/history.md](docs/history.md).
+
 ## Credits
 
 See [CREDITS.md](CREDITS.md). The credits in the game's settings (About) must stay: the map and car licences require them.

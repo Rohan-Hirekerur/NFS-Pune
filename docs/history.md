@@ -1,6 +1,6 @@
 # What has been built, and what was learned
 
-Finished work, oldest first, with the measurements behind it. What is still to do is on the board: see `CLAUDE.md`. Add to this file when something lands that a later change should know about.
+Finished work, oldest first, with the measurements behind it. What is still to do is on [the board](https://github.com/users/Rohan-Hirekerur/projects/1). Add to this file when something lands that a later change should know about.
 
 ## Milestones
 

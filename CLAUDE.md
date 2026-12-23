@@ -39,19 +39,12 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 
 **Playable now:** the open world of Deccan and Shivajinagar on phone, tablet and computer, a first draft of Kothrud under clouds, two cars, a garage, and offline play. What was built when, with the measurements behind it: `docs/history.md`. Read it before changing reflections, graphics speed or the menus.
 
-**Next, in this order** (agreed 22 Dec 2026)
-1. Driving feel and handling (suggested, not yet confirmed), or real reflections on the car, then better wheels and lamps on both cars.
-2. Refine Kothrud together from `areas/kothrud/todo.md`, then set `"ready": true`. First come the **sanity tests that every new area must pass before it is opened** (user, 23 Dec 2026). They are for cases like these two: the gate of Hongkong Lane stood in the middle of JM Road, and in Kothrud the user could drive through a flyover, because it joined the road underneath. So at least: nothing solid on a drivable road, and roads that cross at different heights are never joined or in each other's way. `tests/world.test.mjs` already checks gates, stalls and solid things, but only on today's map; run such tests on every area. General rules only, no area by name.
+**Open work is on GitHub, not in this file** (user, 23 Dec 2026): [the board](https://github.com/users/Rohan-Hirekerur/projects/1), made of the [issues](https://github.com/Rohan-Hirekerur/Pune-Underground/issues) of the repository. Columns: Ideas (not agreed), On hold, Later, Next (in order), In progress, To try (built, the user has not tried it yet), Done.
 
-**Planned, in the user's order:** race rules, rivals and scoring (the first version's rules are kept in `src/game/race.js`); car damage and finer detail; a larger map, outwards from the current area. Before one can drive from one area into the next, the game has to unload streets, and must not load all files at once. Every area adds about 6 MB.
-
-**Later:** baked soft shadows and shop light on footpaths, then light drizzle, and headlight shadows last (the most expensive); bridges you can drive over (Sambhaji Bridge, Bhide Bridge and Balgandharva Bridge are in the map data but outside the driving area); the curved Art Deco corner building Shivdarshan at FC Road and JM Road (photos on Wikimedia Commons).
-
-**On hold (user, 22 Dec 2026): GitHub Pages** at https://rohan-hirekerur.github.io/Pune-Underground/. Host the normal build, not the one-file version, so that it installs and updates itself. The game asks for its files from the root (`/map/…`, `/areas/…`, `/art/…`, `/sw.js`, the manifest) and has to work under `/Pune-Underground/`. The user must set Settings, Pages, Source to GitHub Actions.
-
-**Before a public release:** ask a Marathi reader to check spellings, above all the road names in `MR` in `src/game/names.js`, the notices in `src/game/title.js` and the words in the menus.
-
-**Ideas not yet agreed:** more weather and times of day, Ganesh festival lights, a photo mode, car tuning, a radio.
+- **Start of a session:** `npm run board` lists the columns. Read the issue that is worked on: `.tools/gh/bin/gh issue view 5`. `gh` is GitHub's own tool, in `.tools/` (not in git); the login is described in `tools/board.mjs`.
+- **A new wish, idea or fault** becomes an issue: `npm run board -- new Later city "Title" "Text"`. Labels: driving, graphics, city, menus, races, release, bug. The user's own words matter: quote them. Issues are public, so nothing private, and never the name of the racing series.
+- **When something is built,** say `(#5)` in the commit, move the card (`npm run board -- 5 "To try"`), and write what was learned into `docs/history.md`. The user closes it, or says that it is good.
+- What the user prefers, and what is easy to get wrong, stays in this file.
 
 ## Things that are easy to get wrong
 
