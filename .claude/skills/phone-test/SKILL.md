@@ -19,6 +19,7 @@ If it is asleep, locked or not connected, say so and go on with work that does n
 | Is A cheaper than B? | `node tools/phonebench.mjs variants.json` |
 | Does heat slow it down? | `MINUTES=3 node tools/phonerun.mjs "area=deccan"` |
 | Do the streets arrive in time at top speed, does memory grow? | `FLY=82 LAPS=2 node tools/phonerun.mjs "area=kothrud" "" vanaz` |
+| The same across several parts of the city, with a route of its own | `FLY=82 WAY=way.json node tools/phonerun.mjs "area=deccan" "" goodluck` (`route` in `tests/route.mjs` makes the points) |
 | The user wants to try it | `npm run phone:install` |
 
 The tools start and stop the dev server themselves. Views, and everything else they accept, are described at the top of each file. Put code longer than a line into a file and pass `@file`. Write pictures into the scratchpad, join several with `tools/sheet.mjs`, then open the sheet with Read.

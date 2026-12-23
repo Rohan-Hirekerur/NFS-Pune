@@ -9,12 +9,13 @@ const own = (art) => (k, s, w, h) =>
   k.T(s.mr, [212, 18, 576, 88], { f: s.fm, fx: k.sticker(s.fg), a: 'l' }) +
   k.T(s.en, [212, 118, 420, 34], { f: s.fe, fx: k.sticker(s.eng ?? s.fg), a: 'l', ls: 0.03 }) +
   k.tag(s.j, 212, 163, 574, 24, s.jc ?? s.fg, 'mukta8', 'l');
+// Letters that light up (acp with light letters, slat, stone without metal) drown in their own glow at night, so the Marathi name is painted, outlined or golden here.
 export const BOARDS = [
   // --- where people queue
   // Katakirr Misal. कटकट is a nuisance.
   shop('katkat', 'misal', 'कटकट मिसळ', 'KATKAT MISAL', 'flex', 'A', '#f7b500', '#a8101c', '#3a0a00', 'chilli', 'baloo8', 'anton', 'तिखट कमी करा म्हणू नका. कटकट होते.', { of: /^Kata ?kir/i, over: 'surali', bg2: '#ffd84a', edge: '#ffffff' }),
   // Bhadait Misal: white brush letters on orange red. भाडोत्री is hired, rented.
-  shop('bhadotri', 'misal', 'भाडोत्री मिसळ', 'BHADOTRI MISAL', 'acp', 'C', '#d8402a', '#ffffff', '#ffd9a0', '', 'amita', 'jost6', 'जागा भाड्याची. चव स्वतःची.', { of: /^Bhadait/i, over: 'khabar' }),
+  shop('bhadotri', 'misal', 'भाडोत्री मिसळ', 'BHADOTRI MISAL', 'flex', 'C', '#d8402a', '#ffffff', '#ffd9a0', '', 'amita', 'jost6', 'जागा भाड्याची. चव स्वतःची.', { of: /^Bhadait/i, over: 'khabar', edge: '#7a1408' }),
   // Hotel Amruteshwar. उशीर is delay.
   shop('amrutushir', 'restaurant', 'हॉटेल अमृतउशीर', 'HOTEL AMRUTUSHIR', 'tin', 'A', '#0a5a3a', '#fff3c4', '#ffd21a', 'clock', 'rozha', 'play', 'अमृत आहे. फक्त उशीर होईल.', { of: /^(Hotel )?Amruteshwar$/i, over: 'ambapoli' }),
   // Yolkshire, where everything is made of eggs. बलक is the yolk.
@@ -41,7 +42,7 @@ export const BOARDS = [
   }),
   // --- something sweet
   // Ribbons & Balloons. "फुगणे" is what a balloon does, and somebody who sulks.
-  shop('ribini', 'bakery', 'रिबिनी आणि फुगे', 'RIBINI & PHUGE CAKE SHOP', 'acp', 'A', '#ff5a9d', '#ffffff', '#ffe14d', 'gift', 'baloo8', 'fredoka', 'फुगे आम्ही फुगवतो. तुम्ही फुगू नका.', { of: /^Ribbons/i, over: 'pairadise' }),
+  shop('ribini', 'bakery', 'रिबिनी आणि फुगे', 'RIBINI & PHUGE CAKE SHOP', 'flex', 'A', '#ff5a9d', '#ffffff', '#ffe14d', 'gift', 'baloo8', 'fredoka', 'फुगे आम्ही फुगवतो. तुम्ही फुगू नका.', { of: /^Ribbons/i, over: 'pairadise', edge: '#a3154f' }),
   // Birdy's Cake Shop. चिऊ and काऊ, sparrow and crow, are the first story every child here hears.
   shop('chimni', 'bakery', 'चिऊताईचा केक', "CHIUTAI'S CAKE SHOP", 'acp', 'A', '#fff0d2', '#8a2b1a', '#e0762a', '', 'baloo8', 'fredoka', 'दार उघडं आहे. काऊ, तू पण ये.', {
     of: /^Birdy/i,
@@ -81,7 +82,7 @@ export const BOARDS = [
       k.tag(s.j, 212, 161, 420, 26, s.fg, 'mukta8', 'l'),
   }),
   // Rajmal Lakhichand
-  shop('lakhapati', 'jewel', 'राजमाल लखपती ज्वेलर्स', 'RAJMAAL LAKHAPATI JEWELLERS', 'stone', 'A', '#4a0d16', '#f0cf82', '#ffffff', 'crown', 'yatra', 'cinzel', 'आत या लखपती. बाहेर जा सजून.', { of: /^Rajmal/i, over: 'SAMAAN NITE' }),
+  shop('lakhapati', 'jewel', 'राजमाल लखपती ज्वेलर्स', 'RAJMAAL LAKHAPATI JEWELLERS', 'stone', 'A', '#4a0d16', '#f0cf82', '#ffffff', 'crown', 'yatra', 'cinzel', 'आत या लखपती. बाहेर जा सजून.', { of: /^Rajmal/i, over: 'SAMAAN NITE', metal: 'gold' }),
   // Kalyan Jewellers. Kalyan is also the junction where every train to Mumbai stops.
   shop('kalyanjn', 'jewel', 'कल्याण जंक्शन ज्वेलर्स', 'KALYAN JN. JEWELLERS', 'acp', 'A', '#7a0d1e', '#f4d68a', '#ffffff', '', 'rozha', 'cinzel', 'पुढील स्थानक: लग्न.', {
     of: /^Kalyan Jew/i,
@@ -92,15 +93,15 @@ export const BOARDS = [
   }),
   // --- clothes and the house
   // Jaihind Collections, suits. सूट is a suit, and a discount.
-  shop('jaiho', 'clothes', 'जय हो कलेक्शन', 'JAI HO COLLECTION · SUITS', 'acp', 'B', '#101114', '#f0b429', '#ffffff', '', 'baloo8', 'cinzel', 'सूट आहे. किमतीत नाही.', { of: /^Jaihind/i, over: 'mforwoman' }),
+  shop('jaiho', 'clothes', 'जय हो कलेक्शन', 'JAI HO COLLECTION · SUITS', 'stone', 'B', '#101114', '#f0b429', '#ffffff', '', 'baloo8', 'cinzel', 'सूट आहे. किमतीत नाही.', { of: /^Jaihind/i, over: 'mforwoman', metal: 'gold' }),
   // Manyavar, sherwanis. माननीय: the Honourable.
   shop('mananiya', 'clothes', 'माननीय', 'MANANIYA · SHERWANI', 'wood', 'B', '#5b0f1a', '#ecc87a', '#ffffff', 'turban', 'yatra', 'cinzel', 'नवरदेवाचं ऐकलं जाईल. शेवटचं.', { of: /^Manyavar/i, over: 'smallforall' }),
   // D'Decor. पडदा is a curtain.
-  shop('padada', 'clothes', "डी'पडदा", "D'PADADA CURTAINS", 'acp', 'C', '#17181c', '#ffffff', '#e0a0b0', '', 'gotu', 'play', 'पडदा लावा. समोरचे बघतात.', { of: /^D.?Decor/i, over: 'pasara' }),
+  shop('padada', 'clothes', "डी'पडदा", "D'PADADA CURTAINS", 'stone', 'C', '#17181c', '#ffffff', '#e0a0b0', '', 'gotu', 'play', 'पडदा लावा. समोरचे बघतात.', { of: /^D.?Decor/i, over: 'pasara', metal: 'steel' }),
   // Cotton Cottage
-  shop('kutir', 'clothes', 'सुती कुटीर', 'COTTON KUTIR', 'slat', 'A', '#2f5a34', '#fff3d4', '#ffd76a', 'leaf', 'tillana', 'play', 'इस्त्री तुमची तुम्ही करायची.', { of: /^Cotton Cottage/i, over: 'jugaadio' }),
+  shop('kutir', 'clothes', 'सुती कुटीर', 'COTTON KUTIR', 'tin', 'A', '#2f5a34', '#fff3d4', '#ffd76a', 'leaf', 'tillana', 'play', 'इस्त्री तुमची तुम्ही करायची.', { of: /^Cotton Cottage/i, over: 'jugaadio' }),
   // Tata Motors: what one says when leaving
-  shop('byebye', 'bikes', 'बाय-बाय मोटर्स', 'BYE-BYE MOTORS', 'acp', 'E', '#1b3f8a', '#ffffff', '#9fd0ff', 'wheel', 'baloo8', 'mont8', 'गाडी घ्या. घरच्यांना हात हलवा.', { of: /^Tata Motors/i, over: 'MADHYANTAR TALKIES' }),
+  shop('byebye', 'bikes', 'बाय-बाय मोटर्स', 'BYE-BYE MOTORS', 'flex', 'E', '#1b3f8a', '#ffffff', '#9fd0ff', 'wheel', 'baloo8', 'mont8', 'गाडी घ्या. घरच्यांना हात हलवा.', { of: /^Tata Motors/i, over: 'MADHYANTAR TALKIES', edge: '#0a1f52' }),
   // Domino's, the same raven as in Kothrud
   { ...KOTHRUD.find((b) => b.id === 'domkavla'), over: 'PIZZA KAKA' },
   // --- jokes of the neighbourhood

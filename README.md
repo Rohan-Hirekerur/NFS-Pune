@@ -1,6 +1,6 @@
 # Pune Underground
 
-Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them, with a first draft of Kothrud. Built with Three.js on WebGPU, and tuned on a Samsung S26.
+Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them, and on down Karve Road to Kothrud, both as first drafts. Built with Three.js on WebGPU, and tuned on a Samsung S26.
 
 ## Run it
 
@@ -113,7 +113,7 @@ The first tap, click or key on the title fills the screen and turns the sound on
 
 Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
 
-The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Going to another part takes about two seconds in the dark. Parts that touch are opened while you drive, long before you reach them, so the streets simply go on. So far no two parts touch: Karve Road between Deccan and Kothrud comes next. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
+The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Going to another part takes about two seconds in the dark. Parts that touch are opened while you drive, long before you reach them, so the streets simply go on: from Goodluck Chowk down Karve Road to Karve Putala it is 3.8 km without a stop. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
 
 There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. The figures in the garage are measured with the driving model, so they are true for this game.
 
@@ -121,7 +121,7 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 
 - **From map data:** the course of every road and lane, building footprints, mapped trees, traffic signal positions, petrol pumps, the metro line and stations, and the type and position of mapped shops.
 - **From measurements:** the terrain, and most building heights (a satellite-derived estimate).
-- **Modelled from reference photos:** Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks, in Kothrud the Yashwantrao Chavan theatre, the bus stand, the Karve statue and the gate of Mrutyunjayeshwar, and others in `src/world/city/landmarks.js`.
+- **Modelled from reference photos:** Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks, in Kothrud the Yashwantrao Chavan theatre, the bus stand, the Karve statue and the gate of Mrutyunjayeshwar, on Karve Road the flyovers, the stations with the film strip and the copper panels, Dashabhuja Mandir, Vimlabai Garware Prashala and St. Crispin's, and others in `src/world/city/landmarks.js`.
 - **Invented:** façade details, shop names, adverts, extra kerbside trees, parked vehicles and road markings. Real shops are replaced by made-up ones of the same kind. Road widths are estimates. Some road directions are simplified.
 
 ## How it fits together
