@@ -2,7 +2,7 @@
 // Light: fewer lights, plainer paint and thinner trees, for older phones and warm laptops. Full: everything. Ultra, on computers only: Full, drawn larger than the screen and scaled down, which is as sharp as it gets.
 // Every device draws in the same way, so what looks right on the phone looks right on a computer. Only the number of pixels differs.
 import { kept, keep, reopen } from './keep.js';
-const Q = new URLSearchParams(location.search);
+const Q = new URLSearchParams(globalThis.location?.search);
 export const TOUCH = Q.get('touch') !== '0' /* lets a phone stand in for a computer in tests */ && (Q.has('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches));
 const adapter = Q.has('gl') ? null : await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
 export const GPU = adapter && !adapter.info?.isFallbackAdapter ? [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description].filter(Boolean).join(' ') : '';

@@ -1,0 +1,14 @@
+// What every key, button and thumb does: one list for the Controls page, the hints at the foot of the menus, and the reminder on the first drive.
+const shape = (d, n) => `<svg viewBox="0 0 12 12" role="img" aria-label="${n}"><path d="${d}"/></svg>`;
+const CROSS = shape('M2 2l8 8M10 2l-8 8', 'Cross'), CIRCLE = shape('M6 1.300a4.700 4.700 0 1 0 .01 0z', 'Circle'), TRIANGLE = shape('M6 1.500l5 8.700H1z', 'Triangle'), SQUARE = shape('M1.800 1.800h8.400v8.400H1.800z', 'Square');
+// [on PlayStation, on other controllers, what it does]
+export const PAD = [['L stick', 'L stick', 'Steer'], ['R2', 'RT', 'Accelerate'], ['L2', 'LT', 'Brake, reverse'], [CIRCLE, 'B', 'Handbrake, to drift'], [CROSS, 'A', 'Nitrous'], ['R stick', 'R stick', 'Look around'], ['L1', 'LB', 'Look back'], [TRIANGLE, 'Y', 'Change camera'], ['Create', 'Back', 'City map'], ['D-pad ↑', 'D-pad ↑', 'Back on the road'], ['Options', 'Start', 'Pause']];
+export const KEYS = [['W A S D', 'Drive and steer, or the arrows'], ['Space', 'Handbrake, to drift'], ['Shift', 'Nitrous'], ['Drag', 'Look around, with the mouse'], ['B', 'Look back'], ['C', 'Change camera'], ['Tab', 'City map'], ['R', 'Back on the road'], ['M', 'Sound on and off'], ['Esc', 'Pause']];
+export const THUMBS = [['Left thumb', 'Slide to steer, from wherever it lands'], ['Right thumb', 'Go, Brake, Drift, Nitro. It slides from one to the next'], ['Above the pedals', 'Drag to look around'], ['Round map', 'Tap for the city map']];
+const kbd = (k) => `<kbd>${k}</kbd>`;
+// kind: 'sony', 'other', 'keys' or 'touch'
+export const table = (kind) => (kind === 'touch' ? THUMBS : kind === 'keys' ? KEYS : PAD.map(([a, b, t]) => [kind === 'sony' ? a : b, t])).map(([k, t]) => `<div>${kbd(k)}<span>${t}</span></div>`).join('');
+export const reminder = (kind) => (kind === 'touch' ? '' : (kind === 'keys' ? [['W A S D', 'drive'], ['Space', 'drift'], ['Shift', 'nitrous'], ['Tab', 'map'], ['Esc', 'pause']] : [[0, 'steer', 'L stick', 'L stick'], [0, 'go', 'R2', 'RT'], [0, 'brake', 'L2', 'LT'], [0, 'drift', CIRCLE, 'B'], [0, 'nitrous', CROSS, 'A']].map(([, t, a, b]) => [kind === 'sony' ? a : b, t])).map(([k, t]) => `<span>${kbd(k)} ${t}</span>`).join(' '));
+// Hints in the menus: what each screen offers, by name
+const HINTS = { choose: [CROSS, 'A', 'Enter', 'Choose'], back: [CIRCLE, 'B', 'Esc', 'Back'], tabs: ['L1 R1', 'LB RB', 'Q E', 'Tabs'], cars: ['L1 R1', 'LB RB', 'Q E', 'Car'], areas: ['L1 R1', 'LB RB', 'Q E', 'Part of the city'], zoom: ['L2 R2', 'LT RT', '+ −', 'Zoom'], me: [TRIANGLE, 'Y', '', 'My car'], turn: ['R stick', 'R stick', 'Drag', 'Look around'], map: ['Create', 'Back', '', 'City map'] };
+export const hints = (names, kind) => names.map((n) => HINTS[n]).map((h) => [h[{ sony: 0, other: 1, keys: 2 }[kind]], h[3]]).filter(([k]) => k).map(([k, t]) => `<span>${kbd(k)} ${t}</span>`).join(' ');

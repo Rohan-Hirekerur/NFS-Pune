@@ -72,6 +72,11 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
   - Lamps, neon, signals and the lamps of vehicles draw long streaks worked out from where each light is (`src/render/streaks.js`), instead of from a picture of it. The mirror still shows walls, shops and puddles, with lights only up to `CAP`. The lights are found in the triangles of the city (`src/world/city/emitters.js`), so nothing is listed by hand.
   - What bends and blurs the mirror no longer follows the grain of the asphalt, only slopes as broad as a hand.
   - Sudden changes of the reflections alone while creeping, per thousand pixels: at Goodluck Chowk 6.1 before, 0.5 now, as a computer draws it; on the phone 3.4 and 0.5. Brightness and colour of the road are the same. Costs 0.2 ms of graphics and about 0.3 ms of processor time per picture.
+- [x] **New menus** (23 Dec 2026, user's request: a simple main screen, a flow like the street racers of the early 2000s, settings on a page of their own with tabs, a garage, a less crowded map, full screen from the start). One rule holds everywhere: the main menu, the car and pause are the three starting points, the city map, the garage and the settings open on top of any of them, and Back goes one step up.
+  - Title: a picture and a rude notice. The first tap fills the screen and turns the sound on, because browsers allow neither without one.
+  - City map: parts of the city as tabs, one card for the chosen place instead of a list, and a tap on any street starts there.
+  - Garage: a real room, 600 m beyond the map, with both cars, their measured figures and the paint.
+  - Sliding refills nitrous again. That was lost when the open world replaced the first version.
 - **Graphics, next steps the user liked** (asked for 1 to 3 on 22 Dec 2026; drops from step 3 are done). Do them with the heat work, one at a time:
   1. Compressed textures: done, see above.
   2. Real reflections on the car: small surround pictures taken along the roads at load and blended while driving, instead of one fixed night sky.
@@ -91,13 +96,11 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - Car damage and finer detail.
 - A larger map, outwards from the current area. Drafts come from `npm run area` (done 22 Dec 2026, tried on Kothrud and Swargate; 60 fps in Kothrud on the phone). They share origin, height and grid with today's map. Still to do before one can drive from one area into the next: the game never unloads streets, and the files are loaded all at once. Every area adds about 6 MB to the game and to the one-file version.
 
-- **A new way to move around the map in the menus** (user, 22 Dec 2026: "we may also need new way of map traversal from UI, just keep it noted for later"). Ask what they have in mind before designing it. Today: drag, pinch or zoom buttons, and a list of places by area; every new area makes that list longer.
-
 **Ideas not yet agreed**
 - More weather and times of day, Ganesh festival lights, a photo mode, car tuning, a radio.
 
 **Before a public release**
-- Ask a Marathi reader to check spellings, above all the road names in `MR` in `src/game/hud.js`.
+- Ask a Marathi reader to check spellings, above all the road names in `MR` in `src/game/names.js`, the notices in `src/game/title.js` and the words in the menus.
 
 ## Things that are easy to get wrong
 
@@ -116,11 +119,14 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - **Shapes can be checked without a phone:** `node tools/preview.mjs out.png "x,z,heading,height"` draws flat colours in two seconds, with no browser or graphics chip. It finds things that float, are buried or face the wrong way. It says nothing about light or speed.
 - **See it before calling it done:** `tools/phonelook.mjs` takes pictures on the phone, `tools/phonerun.mjs` measures speed there. Ask first if the user may be playing.
 - **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
-- **Controller buttons must be read on every frame, in every screen.** If the page stops asking, Android takes circle as "back" and leaves the game. New buttons and choices in the menus need nothing extra: `PadMenu` finds them by where they are on the screen.
-- **Controllers can be tested without one:** `tools/phonelook.mjs` accepts `name:pad:cross 1500 r2=1 lx=0.4` and plugs a made-up PS5 controller into the phone. Choosing Light or Full in the menu reloads the page.
+- **Controller buttons must be read on every frame, in every screen.** If the page stops asking, Android takes circle as "back" and leaves the game. New buttons and choices in the menus need nothing extra: `src/game/menus.js` finds them by where they are on the screen, for keys and for the controller.
+- **Controllers can be tested without one:** `tools/phonelook.mjs` accepts `name:pad:cross 1500 r2=1 lx=0.4` and plugs a made-up PS5 controller into the phone. The first press only wakes it. Another graphics level reloads the page, and so does another part of the city: `baton` in `src/keep.js` carries over what the player was doing.
 - **To see on the phone what a computer draws,** add `touch=0&gfx=full` or `gfx=ultra` to the address. Too slow to drive there, but right for pictures.
 - **Words that shaders reserve cannot name an attribute,** and the two languages reserve different ones: `from` breaks WebGPU, `half` breaks WebGL and turns the road green. Look at `gl` in the query too after adding one.
 - **Never shift the mirror image by the full normal map, and never scatter samples with noise.** Both flicker as soon as the car moves. Compare consecutive frames, not single pictures.
+- **Full screen and sound start only inside a tap, a click or a button press,** and asking for full screen uses that tap up. Buttons that need the tap for something else, such as installing, carry `data-raw`.
+- **Changing how many lights shine compiles every material again.** Only the chosen car's headlamps are lit, also in the garage (`dress` in `src/main.js`).
+- **Tests on the phone start behind the title,** where nothing is drawn: call `G.menus.start('home')` or `G.drive()` first.
 - **Compare speed at the same temperature.** A warm phone alone costs 10 fps, and it also changes its clock speed with the load, so milliseconds from two page loads say little. Use `node tools/phonebench.mjs variants.json`: it switches between variants within one page.
 - **Two built versions at one address get mixed up:** the phone keeps the first one offline and shows it again. Give the test copies a `sw.js` that removes itself.
 - **`src/render/still.js` materials must not hold values that change over time**, unless they are in `renderGroup`. The traffic signals are the exception and are left out.

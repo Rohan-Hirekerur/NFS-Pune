@@ -16,8 +16,9 @@ export class Ground {
 // smaller vertices: colours as square roots in a byte each, the fourth byte is glow
 const i8 = (a) => { const n = a.length / 3, o = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[i * 4 + k] = Math.max(-127, Math.min(127, Math.round(a[i * 3 + k] * 127))); return o; };
 const b = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255)), col = (a) => { const n = a.length / 3, o = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { let r = a[i * 3], g = a[i * 3 + 1], c = a[i * 3 + 2], e = 0; if (r >= GLOW / 2) { r -= GLOW; g -= GLOW; c -= GLOW; const m = Math.max(r, g, c, 0.1); e = Math.max(1, Math.min(255, Math.round((m / 24) * 255))); r /= m; g /= m; c /= m; } o[i * 4] = b(r); o[i * 4 + 1] = b(g); o[i * 4 + 2] = b(c); o[i * 4 + 3] = e; } return o; };
+export { col, u8 };
 const u8 = (a) => Uint8Array.from(a, (v) => Math.max(0, Math.min(255, Math.round(v * 255)))), index = (a, n) => (n < 65536 ? Uint16Array.from(a) : Uint32Array.from(a));
-const pack = (mat, g, extra = {}) => ({ mat, p: Float32Array.from(g.pos), n: i8(g.nor), i: index(g.idx, g.n), ...extra });
+export const pack = (mat, g, extra = {}) => ({ mat, p: Float32Array.from(g.pos), n: i8(g.nor), i: index(g.idx, g.n), ...extra });
 
 const BULBS = [[9, 5.4, 1.8], [9, 5.4, 1.8], [9, 1.2, 0.5], [1.2, 3.2, 9], [9, 6.6, 3.4], [1.4, 7, 2.2]];
 // where the strings of lights hang: every 27 m from Goodluck Chowk to the college gate

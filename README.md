@@ -49,7 +49,7 @@ Download [the newest release](https://github.com/Rohan-Hirekerur/Pune-Undergroun
 
 ### Graphics levels
 
-The menu offers **Full** and **Light**, and on computers also **Ultra**. Computers and strong phones start on Full, other phones on Light. Every level smooths edges in the same way (4x multisampling), so a phone shows what a computer will show. Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
+The settings offer **Full** and **Light**, and on computers also **Ultra**. Another level needs a restart, which brings you back to the same spot. Computers and strong phones start on Full, other phones on Light. Every level smooths edges in the same way (4x multisampling), so a phone shows what a computer will show. Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
 
 | Level | Picture drawn |
 | --- | --- |
@@ -75,15 +75,26 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | City map | Tab | Create | Back |
 | Reset to the road | R | D-pad up | D-pad up |
 | Drive or pause | Esc | Options | Start |
-| Sound | M | In the pause menu | In the pause menu |
+| Sound | M | In the settings | In the settings |
 
-Connect a controller over Bluetooth or USB before or during the game, and press any button. In the menus, the D-pad or left stick moves, ✕ chooses and ○ goes back. On the city map, up and down go through the places, the right stick moves the map, R2 and L2 zoom, and ✕ jumps there. The controller shakes in crashes, slides and with nitrous. If it disconnects while you drive, the game pauses.
+Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. If it disconnects while you drive, the game pauses.
 
-On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. Tap the small map to open the city map, then pick a place to jump there. Slides refill nitrous.
+On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. Tap the small map to open the city map. Slides refill nitrous.
+
+## Screens
+
+The first tap, click or key on the title fills the screen and turns the sound on. Browsers allow neither before that. The main menu has four ways on, and three of them are the same in the pause menu:
+
+- **Drive** starts where the car stands.
+- **City map** has the parts of the city as tabs, and one card for the chosen place. Go through the places with the arrows, or tap any street to start right there.
+- **Garage** is a room of its own: both cars, their figures, and the paint. Drag to walk around the car.
+- **Settings** has tabs for display, game, sound, controls and about, where the credits are.
+
+Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
 
 The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Only one part of the city is loaded at a time, so going to another one loads the game again. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
 
-There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe.
+There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. The figures in the garage are measured with the driving model, so they are true for this game.
 
 ## What is real and what is not
 
@@ -100,6 +111,9 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe.
 | `areas/`, `tools/area.mjs`, `tools/area/` | Settings and to-do list of each part of the city, and the script that drafts a new one: see [areas/README.md](areas/README.md) |
 | `public/areas/` | The drafts as the game loads them, and `index.json`: every part of the city, finished or not, for the menu and the city map. Written by the script |
 | `src/areas.js`, `src/keep.js`, `src/game/clouds.js` | Which part of the city opens, choices that outlive a reload, and the clouds on the city map (`tools/build-clouds.mjs` paints them) |
+| `src/game/menus.js` | The screens, the way between them, and moving about with keys or a controller. Each screen has its own file: `title.js`, `atlas.js` (city map), `bay.js` (garage), `settings.js` |
+| `src/game/choices.js`, `src/screen.js` | What the player chose, kept on the device, and full screen |
+| `src/world/garage.js` | The garage itself, built like a square of the city, 600 m beyond the edge of the map |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
 | `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
 | `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
@@ -112,6 +126,7 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe.
 | `src/game/city.js` | Traffic, signals, lanes, contact and road names, with no graphics code |
 | `src/game/race.js` | Race rules and drift scoring from the first version. Not used in free roam, kept for later |
 | `src/render/` | Reflections, bloom, speed blur, grading, effects and the baked street lighting |
+| `src/game/hud.js`, `streetmap.js`, `names.js` | The driving display, the streets of both maps, and the Marathi names |
 | `src/quality.js` | Chooses Ultra, Full or Light, and WebGPU or WebGL 2 |
 | `src/offline.js`, `public/sw.js` | Store the whole game on the device, and update it |
 
@@ -139,4 +154,4 @@ node tools/phonebench.mjs                               # what each part of the 
 
 ## Credits
 
-See [CREDITS.md](CREDITS.md). The credits in the game's menu must stay: the map and car licences require them.
+See [CREDITS.md](CREDITS.md). The credits in the game's settings (About) must stay: the map and car licences require them.

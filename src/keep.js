@@ -7,3 +7,5 @@ export const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* c
 export const reopen = (options = {}) => { if (FILE) return location.reload(); const u = new URL(location.href); for (const [k, v] of Object.entries(options)) v === null ? u.searchParams.delete(k) : u.searchParams.set(k, v); if (u.href === location.href) location.reload(); else location.replace(u); };
 // What the player chose in the menu: place, area, car, paints, traffic
 export const garage = { get: () => { try { return JSON.parse(kept('garage')) ?? {}; } catch { return {}; } }, set: (v) => keep('garage', JSON.stringify({ ...garage.get(), ...v })) };
+// A note to the game that opens after the page is loaded again: where the player was going, read once
+export const baton = { pass: (o) => keep('next', JSON.stringify(o)), take: () => { const v = kept('next'); if (!v) return null; keep('next', ''); try { return JSON.parse(v); } catch { return null; } } };

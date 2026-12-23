@@ -1,6 +1,6 @@
 # Credits and licences
 
-The game's menu has a Credits panel with the map, car and model credits. It must stay: the map, car and CC BY model licences require it. If a model is added or dropped, change `CREDITS` in `src/game/hud.js` and this file.
+The game shows the map, car and model credits under Settings, About. They must stay: the map, car and CC BY model licences require it. If a model is added or dropped, change `CREDITS` in `src/game/credits.js` and this file.
 
 ## Map and ground
 

@@ -12,7 +12,7 @@ export function nearest(a, boxes, dx, dy) {
   boxes.forEach((b, i) => {
     const bx = b.x + b.w / 2, by = b.y + b.h / 2, ahead = (bx - cx) * dx + (by - cy) * dy; if (b === a || ahead < 4) return;
     const gap = Math.max(0, dx ? (dx > 0 ? b.x - a.x - a.w : a.x - b.x - b.w) : dy > 0 ? b.y - a.y - a.h : a.y - b.y - b.h), side = dx ? Math.max(0, b.y - a.y - a.h, a.y - b.y - b.h) : Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w), off = Math.abs(dx ? by - cy : bx - cx);
-    if (gap === 0 && side > 0) return; /* beside it, not ahead of it */ const s = gap + side * 2.5 + off * 0.3; if (s < low) { low = s; best = i; }
+    if (gap === 0 && side > 0) return; /* beside it, not ahead of it */ const s = gap + side * 2.5 + off * 0.3 + (dx && side > 0 ? 1e5 : 0); /* sideways, whatever is in the same row comes first */ if (s < low) { low = s; best = i; }
   });
   return best;
 }
@@ -39,25 +39,5 @@ export class Pad {
     if (d !== this.dir) { this.dir = d; this.next = FIRST; return d; } if (d && (this.next -= dt) <= 0) { this.next = NEXT; return d; } return '';
   }
   // strong and weak are the two motors, 0 to 1. A stronger shake is not cut short by a weaker one.
-  shake(strong, weak, ms, now = performance.now()) { const v = Math.max(strong, weak); if (!this.used || (now < this.until && v < this.power)) return; this.until = now + ms * 0.8; this.power = v; try { this.raw?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) })?.catch?.(() => {}); } catch { /* this controller cannot shake */ } }
-}
-
-// Moves through the menus with a controller. Works on whatever the page shows, so new buttons need nothing here.
-const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, box = (e) => { const r = (e.closest('label') ?? e).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
-export class PadMenu {
-  constructor(hud, pad, act) { this.hud = hud; this.pad = pad; this.act = act; }
-  items(root) { return [...root.querySelectorAll('button:not(:disabled):not([tabindex="-1"]),input:not(:disabled),summary')].filter((e) => (e.closest('label') ?? e).getClientRects().length); }
-  move(root, d) { const l = this.items(root), at = document.activeElement, from = l.includes(at) ? at : null; if (!from) return this.focus(root.querySelector('.go:not(:disabled),.first,:checked') ?? l[0]); const boxes = l.map(box), i = nearest(boxes[l.indexOf(from)], boxes, ...DIR[d]); if (i >= 0) this.focus(l[i]); }
-  focus(e) { e?.focus({ preventScroll: true }); (e?.closest('label') ?? e)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }
-  update(dt, view) {
-    const p = this.pad, h = this.hud, map = !h.full.hidden, root = map ? h.full : view === 'pause' ? h.pause : h.menu, d = p.step(dt), ok = p.hit(B.cross), back = p.hit(B.circle), rx = curve(p.axis(2), 1.3), ry = curve(p.axis(3), 1.3), credits = !map && view === 'menu' && h.credits.open;
-    if (map) { // moving through the list shows the place at once; cross goes there
-      if (d === 'up' || d === 'down') h.stepPick(d === 'down' ? 1 : -1); if (rx || ry) h.pan(rx * dt * 900, ry * dt * 900); const z = p.value(B.r2) - p.value(B.l2); if (Math.abs(z) > 0.06) h.zoom(Math.exp(z * dt * 1.9));
-      if (ok && h.V.pick) this.leave(() => h.jump(h.V.pick)); else if (p.hit(B.triangle)) h.glide(h.at.x, h.at.z); else if (back || p.hit(B.create) || p.hit(B.options)) this.leave(() => h.closeMap()); return;
-    }
-    if (credits) { if (ry) h.credits.lastElementChild.scrollTop += ry * dt * 1100; if (back || ok) { h.credits.open = false; this.focus(h.credits.firstElementChild); } return; }
-    if (view === 'pause') { if (back || p.hit(B.options)) return this.leave(() => this.act('pause')); if (p.hit(B.create)) return h.openMap(); } else if (p.hit(B.options) && !h.go.disabled) return this.leave(() => h.go.click());
-    if (d) this.move(root, d); else if (ok) { const at = document.activeElement; if (this.items(root).includes(at)) this.leave(() => at.click()); else this.move(root, 'down'); }
-  }
-  leave(f) { this.pad.spend(); f(); }
+  shake(strong, weak, ms, now = performance.now()) { const v = Math.max(strong, weak); if (!this.used || this.quiet || (now < this.until && v < this.power)) return; this.until = now + ms * 0.8; this.power = v; try { this.raw?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) })?.catch?.(() => {}); } catch { /* this controller cannot shake */ } }
 }

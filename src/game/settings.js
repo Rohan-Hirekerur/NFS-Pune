@@ -1,0 +1,38 @@
+// The settings page. Each kind of setting has its own tab, and every choice works at once, except graphics, which need a restart.
+import { $ } from './dom.js';
+import { TRAFFIC, CAMERAS } from './choices.js';
+import { table } from './keys.js';
+import { LEVEL, WEBGL, TOUCH, GPU } from '../quality.js';
+import { screenful } from '../screen.js';
+import { CREDITS, SOURCES, credit } from './credits.js';
+export const LEVELS = [...(TOUCH ? [] : [['ultra', 'Ultra', 'Drawn larger than the screen, then scaled down. For gaming laptops']]), ['full', 'Full', TOUCH ? 'Everything, for strong phones and tablets' : 'Everything, in every pixel of the screen'], ['light', 'Light', 'Fewer lights and thinner trees, for older phones and warm laptops']];
+const TABS = [['display', 'चित्र', 'Display'], ['game', 'खेळ', 'Game'], ['sound', 'आवाज', 'Sound'], ['controls', 'नियंत्रण', 'Controls'], ['about', 'माहिती', 'About']];
+const ONOFF = [[true, 'On', ''], [false, 'Off', '']];
+const pick = (name, list, now, off = () => false) => `<div class="pick" role="group">${list.map(([k, n]) => `<button data-set="${name}" data-v="${k}" aria-pressed="${k === now}" ${off(k) ? 'disabled' : ''}>${n}</button>`).join('')}</div>`;
+const row = (name, title, text, control) => `<div class="row" data-row="${name}"><div><h3>${title}</h3><p>${text}</p></div>${control}</div>`;
+export class Settings {
+  // set(name, value): a choice was made. restart(level): draw at another level, which opens the game again.
+  constructor({ choices, set, restart }) {
+    this.c = choices; this.set = set; this.restart = restart; this.level = LEVEL; this.at = 'display'; this.hints = ['choose', 'tabs', 'back']; const c = choices, about = (list, v) => list.find((q) => q[0] === v)?.at(-1) ?? '';
+    const pages = {
+      display: () => row('gfx', 'Graphics', about(LEVELS, this.level), pick('gfx', LEVELS, this.level, (k) => WEBGL && k !== 'light')) + `<div class="restart" ${this.level === LEVEL ? 'hidden' : ''}><p>The game opens again at the spot where you are.</p><button class="go" data-do="restart">Restart with ${LEVELS.find((q) => q[0] === this.level)[1]} graphics</button></div>` + (WEBGL ? '<p class="fine">This browser has no WebGPU, which Full graphics need. A current version of Chrome has it.</p>' : '') + (TOUCH || !screenful.can || screenful.installed ? '' : row('full', 'Full screen', 'Press Esc to pause, hold it to leave full screen', pick('full', ONOFF, screenful.on))) + row('camera', 'Camera', about(CAMERAS, c.camera), pick('camera', CAMERAS, c.camera)),
+      game: () => row('traffic', 'Traffic', about(TRAFFIC, c.traffic), pick('traffic', TRAFFIC, c.traffic)) + row('shake', 'Vibration', TOUCH ? 'The phone and the controller shake when you hit something' : 'The controller shakes when you hit something, slide or use nitrous', pick('shake', ONOFF, c.shake)),
+      sound: () => row('sound', 'Sound', 'Engine, tyres, horns and the city', pick('sound', ONOFF, c.sound)) + row('volume', 'Volume', 'Of the whole game', `<div class="pick steps" role="group"><button data-set="volume" data-v="-" aria-label="Quieter" ${c.volume <= 0.1 ? 'disabled' : ''}>−</button><output>${Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.round(c.volume * 10) ? 'on' : ''}"></i>`).join('')}<b>${Math.round(c.volume * 100)}%</b></output><button data-set="volume" data-v="+" aria-label="Louder" ${c.volume >= 1 ? 'disabled' : ''}>+</button></div>`),
+      controls: () => (TOUCH ? ['touch', 'pad'] : ['keys', 'pad']).map((k) => `<div class="sheet"><h3>${{ touch: 'Thumbs', keys: 'Keyboard and mouse', pad: `Controller${this.kind ? '' : '. Plug one in, or pair it over Bluetooth'}` }[k]}</h3><div class="keys" tabindex="0">${table(k === 'pad' ? this.kind || 'sony' : k)}</div></div>`).join(''),
+      about: () => `<p class="offline" role="status" hidden><i></i><span></span><button data-raw hidden></button></p><div class="credits" tabindex="0"><h3>Who made what</h3>${SOURCES}<ul></ul><p class="fine">${[GPU || 'Unknown graphics chip', WEBGL ? 'WebGL 2' : 'WebGPU', `${innerWidth} × ${innerHeight}`].join(', ')}</p></div>`,
+    };
+    this.pages = pages; this.el = $(`<section class="screen settings" aria-label="Settings" hidden><header class="top"><button class="back" data-back><i></i>Back</button><div class="tabs" role="group" aria-label="Kinds of settings">${TABS.map(([k, mr, en]) => `<button data-tab="${k}" aria-pressed="false"><span lang="mr">${mr}</span><b>${en}</b></button>`).join('')}</div></header><div class="page"></div></section>`); this.page = this.el.querySelector('.page');
+    this.el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.tab) this.show(b.dataset.tab); else if (b.dataset.do === 'restart') { b.disabled = true; b.textContent = 'Restarting…'; this.restart(this.level); } else if (b.dataset.set) this.choose(b.dataset.set, b.dataset.v); });
+  }
+  choose(name, v) { if (name === 'gfx') this.level = v; else this.set(name, v === 'true' ? true : v === 'false' ? false : name === 'volume' ? Math.round(Math.max(0.1, Math.min(1, this.c.volume + (v === '+' ? 0.1 : -0.1))) * 10) / 10 : v); this.fill(`[data-set="${name}"][data-v="${v}"]`); }
+  show(tab = this.at, focus = false) { this.at = tab; for (const b of this.el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === tab; b.setAttribute('aria-pressed', on); if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); } this.fill(); this.page.scrollTop = 0; if (focus) (this.page.querySelector('[aria-pressed=true],.keys,.credits') ?? this.el.querySelector(`[data-tab=${tab}]`)).focus({ preventScroll: true }); }
+  // Draws the page again and keeps the focus on the same button
+  fill(keep) { this.page.innerHTML = this.pages[this.at](); this.page.dataset.page = this.at; if (this.at === 'about') { this.page.querySelector('ul').replaceChildren(...CREDITS.map(credit)); this.offline(); } if (keep) { const b = this.page.querySelector(keep); (b?.disabled ? b.parentElement.querySelector('button:not(:disabled)') : b)?.focus({ preventScroll: true }); } }
+  // something changed from elsewhere, such as M for the sound
+  refresh() { const d = document.activeElement?.dataset ?? {}; this.fill(d.set && `[data-set="${d.set}"][data-v="${d.v}"]`); }
+  enter() { this.level = LEVEL; this.el.hidden = false; this.show(this.at); } leave() { this.el.hidden = true; }
+  tab(n) { const i = TABS.findIndex((t) => t[0] === this.at); this.show(TABS[(i + n + TABS.length) % TABS.length][0], true); }
+  stick(x, y, dt) { if (y) this.page.scrollTop += y * dt * 1100; }
+  // state: what src/offline.js reported last, in words
+  offline(state = this.off) { this.off = state; const p = this.page.querySelector('.offline'); if (!p || !state) return; const b = p.querySelector('button'); p.hidden = !state.text && !state.act; p.dataset.state = state.kind; p.querySelector('i').hidden = !state.text; p.querySelector('span').textContent = state.text; b.hidden = !state.act; b.textContent = state.label ?? ''; b.onclick = state.act ?? null; }
+}

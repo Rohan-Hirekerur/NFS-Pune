@@ -18,8 +18,12 @@ export class CityWorld {
   // Resolves when everything within r metres is standing
   async ready(x, z, r, onProgress) { const s = this.map.tile, need = this.map.tiles.map((t, k) => [t, k]).filter(([t]) => CityWorld.near(t, x, z, s) <= r).map((q) => q[1]), left = () => need.filter((k) => !this.tiles.has(k)).length; for (;;) { while (this.waiting.length) this._add(this.waiting.shift()); const n = left(); onProgress?.(1 - n / need.length); if (!n) break; if (this.failed) throw new Error(this.failed); await new Promise((ok) => setTimeout(ok, 16)); } this.at[0] = 1e9; }
   _add(t) {
-    const src = this.map.tiles[t.index], s = this.map.tile, meshes = []; for (const m of t.meshes) { const o = new THREE.Mesh(this._geo(m), this.mats[m.mat]); o.name = m.mat; o.matrixAutoUpdate = false; o.static = m.mat !== 'sig'; o.layers.set(MIRRORED.has(m.mat) ? 0 : 1); if (m.mat === 'haze') o.renderOrder = 2; if (m.mat === 'shade') o.renderOrder = 1; this.group.add(o); meshes.push(o); }
-    for (const c of t.collide) c.length === 5 ? this.colliders.segment(...c) : this.colliders.post(...c); this.props?.addStatic(t.props, t.key); this.trees.add(t.trees); this.streaks.add(t.glow, src.x, src.z, s); this.tiles.set(t.index, { x: src.x, z: src.z, s, meshes }); this.at[0] = 1e9;
+    const src = this.map.tiles[t.index]; for (const c of t.collide) c.length === 5 ? this.colliders.segment(...c) : this.colliders.post(...c); this.trees.add(t.trees); this.stand(t.index, t, src.x, src.z, this.map.tile);
+  }
+  // Puts up one square: meshes, props and the lights that draw streaks. The garage is one too, far outside the map.
+  stand(key, t, x, z, s) {
+    const meshes = []; for (const m of t.meshes) { const o = new THREE.Mesh(this._geo(m), this.mats[m.mat]); o.name = m.mat; o.matrixAutoUpdate = false; o.static = m.mat !== 'sig'; o.layers.set(MIRRORED.has(m.mat) ? 0 : 1); if (m.mat === 'haze') o.renderOrder = 2; if (m.mat === 'shade') o.renderOrder = 1; this.group.add(o); meshes.push(o); }
+    this.props?.addStatic(t.props, t.key ?? key); this.streaks.add(t.glow, x, z, s); this.tiles.set(key, { x, z, s, meshes }); this.at[0] = 1e9;
   }
   _geo(m) { const g = new THREE.BufferGeometry(); for (const [k, [name, n, norm]] of Object.entries(ATTR)) if (m[k]) g.setAttribute(name, new THREE.BufferAttribute(m[k], n, !!norm)); g.setIndex(new THREE.BufferAttribute(m.i, 1)); g.computeBoundingSphere(); return g; }
   // One tiny piece of every material, so all shaders can be compiled before the first drive
