@@ -42,6 +42,10 @@ async function node() {
         if (t.startsWith(d)) await get(j.include[i].url, t);
       }
       await get(j.url, f);
+    } else if (s.page) {
+      // Sketchfab hands it out only after a login, so it is fetched by hand
+      const f = path.join(dir, k + '.glb');
+      if (!fs.existsSync(f)) throw new Error(`Download ${s.page} as GLB and put it at ${f}`);
     } else await get(s.font, path.join(dir, k + '.ttf'));
   const todo = kinds.filter((k) => all || only.includes(k) || !fs.existsSync(path.join(cache, k + '.json'))),
     layers = Object.keys(LAYERS).filter(
@@ -1383,7 +1387,7 @@ function specs() {
       amby: S('a84ef7126b2b43adb7b4b28a4d42e5fb', '000-028'),
       fiat: S('1fc5596cd7124e4ebb2e23b1d4439fc6', '000-019'),
       retro: S('eea2763894544966b76463b0923266c0', '000-036'),
-      sedan: S('7fd6e15785fa4aa9bfd6e31eb7c97ba6', '000-107'),
+      sedan: { page: 'https://sketchfab.com/3d-models/honda-city-2017-75671276d4da476294202a5dc050a99e' },
       hatch: S('055ff8a21b8d4d279debca089e2fafcd', '000-125'),
       nano: S('b40695a12723449dbdc5976700c8f1b6', '000-045'),
       truck: S('3be03b6a43aa41898c9ca806b8787052', '000-149'),
@@ -1699,7 +1703,29 @@ function specs() {
     signs: { fill: '#ffffff', draw: drawSigns, q: 0.92 },
     lights: { slots: [{ src: 'retro', mat: 'headlights' }] },
     chassis: { slots: [{ src: 'retro', mat: 'bottom_v2' }] },
-    parts: { slots: [{ src: 'sedan', mat: 'solar_bottom' }] },
+    // the wheels carry the maker's sign in the middle
+    sedan: {
+      slots: [
+        { src: 'sedan', mat: 'Lamp_1Material', rect: Q[0] },
+        {
+          src: 'sedan',
+          mat: 'ban_Material',
+          rect: Q[1],
+          draw: (g, w, h) => {
+            g.fillStyle = '#77797d';
+            for (const [x, y] of [
+              [0.742, 0.242],
+              [0.247, 0.747],
+              [0.75, 0.75],
+            ]) {
+              g.beginPath();
+              g.arc(x * w, y * h, 0.034 * w, 0, 7);
+              g.fill();
+            }
+          },
+        },
+      ],
+    },
     tyres: {
       slots: [
         { src: 'retro', mat: 'tier_1t', rect: Q[0] },
@@ -2308,37 +2334,39 @@ function specs() {
     },
     sedan: {
       src: 'sedan',
-      yaw: 180,
-      len: 4.4,
+      yaw: 90,
+      len: 4.44,
       near: 6800,
       far: 1250,
       wheels: {
-        hub: gray(0.5, 0.35, 0.5),
+        hub: gray(0.42, 0.35, 0.5),
         at: [
-          [-1.295, 0.71, 0.302, 0.106],
-          [1.44, 0.71, 0.304, 0.106],
+          [-1.322, 0.72, 0.32, 0.095],
+          [1.308, 0.72, 0.32, 0.095],
         ],
       },
-      drop: /headlight_left_solar_glass|stoplights_solar_glass/,
+      drop: /^(shadow|license|rearEmblem|frontLampGlass|grilleEmblem)/,
       look(t) {
         switch (t.mat) {
-          case 'solar_body':
+          case 'Body':
             return PAINT;
-          case 'solar_glass':
+          case 'Kaca':
             return GLASS;
-          case 'solar_glass_rim':
-          case 'solar_void':
-          case '07_-_Default':
-            return BLACK;
-          case 'solar_tier':
-            return { l: 'tyres/0', r: 0.9 };
-          case 'solar_headlights':
-            return { l: 'lights', r: 0.15, g: t.x > 1 ? (lens(t) === 1 ? 1 : 0) : lens(t) === 2 ? 2 : 0 };
+          case 'Chrome':
+            return { ...CHROME, c: hex('#a9acb0') };
+          case 'ban_Material':
+            return { l: 'sedan/1', r: 0.6 };
+          case 'Lamp_1Material': {
+            const [r, g] = t.col(),
+              head = t.v < 0.21 && t.u > 0.4,
+              tail = t.v > 0.74 && r > g * 2.5;
+            return { l: 'sedan/0', r: head || tail ? 0.12 : 0.45, g: head && r > 0.25 ? 1 : tail ? 2 : 0 };
+          }
           default:
-            return { l: 'parts', r: 0.4 };
+            return BLACK;
         }
       },
-      add: (g, sh) => plates(g, sh, 0.45, 0.72),
+      add: (g, sh) => plates(g, sh, 0.5, 0.86),
     },
     hatch: {
       src: 'hatch',
