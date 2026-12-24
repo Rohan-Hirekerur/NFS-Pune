@@ -173,9 +173,10 @@ The draft has streets with dividers, houses, shops, signals, traffic, bus stops,
 ## Checks
 
 ```sh
-npm run check                                           # everything below in one go, with a short answer: tests, build, then speed and pictures on the phone
+npm run check                                           # everything below in one go, with a short answer: tests, build, a short drive in Chrome, then speed and pictures on the phone
 npm run code                                            # what every code file is for; add a word to see inside the files with it in their path
 npm run phone:state                                     # is the phone connected, awake, unlocked and cool
+node tools/drive.mjs                                    # starts the built game in a Chrome without a window and drives in every part of the city: does it run at all
 npm test                                                # driving model, traffic, signals, and every kind of city square
 node tools/phonerun.mjs "" "" goodluck,fcroad,deccan    # frame rate at several places on an Android phone over USB (needs adb)
 node tools/phonelook.mjs shot "" "gate:-562,-225,3.6,2;d:drive,6"   # pictures from the phone: shot-gate.jpg and shot-d.jpg

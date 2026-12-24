@@ -1,13 +1,14 @@
-// Everything worth checking before a commit, in one go and with a short answer: layout of the changed files, tests, build, then speed and pictures on the phone.
+// Everything worth checking before a commit, in one go and with a short answer: layout of the changed files, tests, build, a short drive in a Chrome without a window, then speed and pictures on the phone.
 // npm run check                    the phone is used only if it is connected and has been left alone for a minute
 // npm run check -- --now           uses the phone even if someone touched it just now
-// npm run check -- --no-phone      tests and build only (a few seconds)
+// npm run check -- --no-phone      everything but the phone (a minute)
 // npm run check -- --area=<id>     drives a draft area instead (see tools/area.mjs)
 // A commit that contains code is refused until this has passed (.githooks/pre-commit).
 // The last result is kept in data/check/, and the next one is compared with it. Pictures: data/check/phone.jpg
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { drive } from './drive.mjs';
 import { obstacle, state } from './phone-usb.mjs';
 import { keep, stamp } from './stamp.mjs';
 const ROOT = path.join(import.meta.dirname, '..'),
@@ -62,6 +63,10 @@ const code = stamp(),
 {
   const m = /offline list: (\d+) files, ([\d.]+ MB), version (\w+)/.exec(build.out);
   say(build.code === 0 && !!m, 'build', m ? `${m[2]} in ${m[1]} files, version ${m[3]}` : build.out.trim().slice(-400));
+  if (build.code === 0) {
+    const r = await drive();
+    say(r.ok, 'drive', r.text);
+  }
 }
 
 // --- the phone

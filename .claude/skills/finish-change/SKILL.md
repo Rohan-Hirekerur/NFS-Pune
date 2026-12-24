@@ -12,7 +12,7 @@ description: Bring a finished piece of work home in this project - check, notes,
    - `.claude/rules/`: a trap that belongs to one part of the code;
    - `.claude/skills/`: a step that was wrong or missing;
    - `README.md` and `CREDITS.md` with `src/game/credits.js`, if commands or sources changed.
-3. **`npm run check`.** It lays out the changed files, tests, builds, and drives on the phone when it is free. `git commit` refuses code that has not passed. If the phone was skipped, say so in the report.
+3. **`npm run check`.** It lays out the changed files, tests, builds, drives a few metres in every part of the city in a Chrome without a window, and drives on the phone when it is free. `git commit` refuses code that has not passed. If the phone was skipped, say so in the report.
    When it fails only because of another session's unfinished files in the same folder, leave them alone and do not go around the hook. Commit from a clean clone:
    - `git diff --binary HEAD -- <my files> > <scratchpad>/mine.patch` (new files are not in it, copy them over), then `git clone -c core.hooksPath=.githooks . <scratchpad>/clean` with the name and address of step 7, and `cp -Rc node_modules <scratchpad>/clean/`;
    - there `git apply`, `npm run check -- --no-phone`, commit;

@@ -1,0 +1,91 @@
+// Starts the built game in a Chrome without a window, drives a few metres in every part of the city and opens the garage. Tells whether it runs, not how it looks or how fast it is:
+// that is for the phone. The tests never start the game as a whole, and once let a version pass that stopped at the first metre.
+// npm run build && node tools/drive.mjs      about a quarter of a minute. `npm run check` does it before every commit
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+const ROOT = path.join(import.meta.dirname, '..'),
+  PORT = 5231,
+  LIMIT = 90; // seconds
+// Gives { ok, text }. ok is null when there is no Chrome here
+export async function drive() {
+  let browser, over;
+  const faults = [],
+    server = spawn(
+      process.execPath,
+      ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'],
+      { cwd: ROOT, stdio: 'ignore' },
+    );
+  try {
+    browser = await chromium.launch({
+      channel: 'chrome',
+      args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'],
+    });
+  } catch {
+    server.kill();
+    return { ok: null, text: 'no Chrome on this computer' };
+  }
+  try {
+    const late = new Promise((_, no) => {
+        over = setTimeout(() => no(Error(`not done after ${LIMIT} s`)), LIMIT * 1000);
+      }),
+      page = await browser.newPage({ viewport: { width: 900, height: 420 } });
+    page.on('pageerror', (e) => faults.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && faults.push(m.text()));
+    const been = await Promise.race([late, tour(page)]);
+    return {
+      ok: !faults.length,
+      text: faults.length ? [...new Set(faults)].slice(0, 3).join(' | ').slice(0, 500) : been,
+    };
+  } catch (e) {
+    return { ok: false, text: [...new Set([...faults, e.message])].slice(0, 3).join(' | ').slice(0, 500) };
+  } finally {
+    clearTimeout(over);
+    await browser.close().catch(() => {});
+    server.kill();
+  }
+}
+async function tour(page) {
+  const at = `http://localhost:${PORT}/`;
+  for (let i = 0; ; i++)
+    try {
+      await page.goto(`${at}?hold=1&area=deccan`);
+      break;
+    } catch (e) {
+      if (i > 20) throw e;
+      await new Promise((r) => setTimeout(r, 250)); // the server is still starting
+    }
+  await page.waitForFunction(() => window.G?.ready || document.querySelector('.halt'), null, { timeout: 0 });
+  const halt = await page.evaluate(() => document.querySelector('.halt small')?.textContent);
+  if (halt) throw Error(halt);
+  const parts = await page.evaluate(async () => (await (await fetch('/areas/index.json')).json()).map((a) => a.id)),
+    been = [];
+  for (const id of parts) {
+    const m = await page.evaluate(async (id) => {
+      const { G } = window,
+        area = G.around.areas.find((a) => a.id === id);
+      await G.travel(area.places[0].id, 0, area);
+      G.autopilot = () => ({ throttle: 1, brake: 0, steer: 0, handbrake: 0, nitro: 0 });
+      G.menus.start('drive');
+      const from = G.car.root.position.clone();
+      for (let i = 0; i < 12; i++) await G.step(5, 1 / 30);
+      return G.car.root.position.distanceTo(from);
+    }, id);
+    if (!(m > 1)) throw Error(`the car does not move in ${id}`);
+    been.push(`${Math.round(m)} m in ${id}`);
+  }
+  await page.evaluate(async () => {
+    window.G.menus.go('garage');
+    for (let i = 0; i < 10; i++) {
+      await window.G.step(2, 1 / 30);
+      await new Promise((r) => setTimeout(r, 60)); // the way there leads through the dark
+    }
+    if (!window.G.S.room) throw Error('the garage does not open');
+  });
+  return `${been.join(', ')}, and into the garage`;
+}
+if (process.argv[1] === import.meta.filename) {
+  const r = await drive();
+  console.log(r.ok ? `ok: ${r.text}` : r.ok === null ? `skipped: ${r.text}` : `FAIL: ${r.text}`);
+  process.exit(r.ok === false ? 1 : 0);
+}
