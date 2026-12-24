@@ -679,8 +679,59 @@ kbd path {
   justify-content: space-between;
   gap: 10px 30px;
   min-height: 84px;
-  padding: 12px 4px;
+  padding: 12px 24px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+/* the line that keys and controller are on */
+.row,
+.offline,
+.stock {
+  scroll-margin: 90px 0;
+}
+.page:focus,
+.desk:focus,
+.row:focus,
+.pad-on .row:focus {
+  outline: none;
+}
+.row:focus-visible,
+.pad-on .row:focus {
+  border-bottom-color: transparent;
+  background: linear-gradient(90deg, rgba(120, 220, 50, 0.26), rgba(120, 220, 50, 0.1));
+  box-shadow:
+    inset 5px 0 var(--lime),
+    inset 0 0 0 1px rgba(150, 240, 80, 0.35);
+}
+.row:focus-visible p,
+.pad-on .row:focus p {
+  color: var(--ink);
+}
+.row:focus-visible .pick::before,
+.row:focus-visible .pick::after,
+.pad-on .row:focus .pick::before,
+.pad-on .row:focus .pick::after {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: calc(50% - 5px);
+  width: 9px;
+  height: 9px;
+  border: solid var(--lime);
+  border-width: 0 0 3px 3px;
+  transform: rotate(45deg);
+}
+.row:focus-visible .pick::after,
+.pad-on .row:focus .pick::after {
+  left: auto;
+  right: -16px;
+  transform: rotate(225deg);
+}
+.row:focus-visible .go,
+.row:focus-visible .tuning,
+.pad-on .row:focus .go,
+.pad-on .row:focus .tuning {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
 }
 .row > div:first-child {
   min-width: 0;
@@ -705,6 +756,7 @@ kbd path {
   flex: none;
   display: flex;
   gap: 5px;
+  position: relative;
 }
 .pick button {
   min-width: 84px;
@@ -762,22 +814,16 @@ kbd path {
   font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
-.restart {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 20px;
-  padding: 12px 4px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-.restart p {
-  font-size: 16px;
-  color: var(--dim);
-}
-.restart .go {
+.row .go,
+.row .tuning {
+  flex: none;
+  margin: 0;
   min-height: 50px;
   padding: 4px 24px;
-  font-size: 20px;
+  font-size: 19px;
+}
+.row.more {
+  min-height: 0;
 }
 [data-page='controls'] {
   display: grid;
@@ -809,12 +855,6 @@ kbd path {
 .keys span {
   color: #ccd2db;
   line-height: 1.25;
-}
-.keys:focus-visible,
-.pad-on .keys:focus,
-.credits:focus-visible,
-.pad-on .credits:focus {
-  outline: none;
 }
 .offline {
   display: flex;
@@ -1082,7 +1122,7 @@ kbd path {
   padding: 4px 13px;
 }
 .setup .knob {
-  position: static;
+  position: relative;
 }
 .setup .knob output {
   gap: 3px;
@@ -2234,7 +2274,7 @@ kbd path {
   }
   .row {
     min-height: 66px;
-    padding: 7px 4px;
+    padding: 7px 22px;
   }
   .row h3 {
     font-size: 19px;
@@ -2251,15 +2291,10 @@ kbd path {
   .steps button {
     min-width: 50px;
   }
-  .restart {
-    padding: 8px 4px;
-  }
-  .restart p {
-    font-size: 14px;
-  }
-  .restart .go {
+  .row .go,
+  .row .tuning {
     min-height: 44px;
-    font-size: 18px;
+    font-size: 17px;
   }
   .keys div {
     min-height: 31px;
@@ -2366,8 +2401,7 @@ kbd path {
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .row,
-  .restart {
+  .row {
     flex-wrap: wrap;
   }
   [data-page='controls'] {

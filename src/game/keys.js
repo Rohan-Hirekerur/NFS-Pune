@@ -91,6 +91,7 @@ export const reminder = (kind) =>
 // Hints in the menus: what each screen offers, by name
 const HINTS = {
   choose: [CROSS, 'A', 'Enter', 'Choose'],
+  change: ['← →', '← →', '← →', 'Change'],
   back: [CIRCLE, 'B', 'Esc', 'Back'],
   tabs: ['L1 R1', 'LB RB', 'Q E', 'Tabs'],
   cars: ['L1 R1', 'LB RB', 'Q E', 'Car'],

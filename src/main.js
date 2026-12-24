@@ -579,7 +579,7 @@ async function boot() {
   const onAction = (a) => {
       if (a === 'mute') {
         set('sound', !choices.sound);
-        if (menus.top === 'settings') settings.refresh();
+        if (menus.top === 'settings') settings.fill();
         return;
       }
       if (S.view !== 'drive') return;
@@ -644,7 +644,7 @@ async function boot() {
     if (TOUCH) document.addEventListener('visibilitychange', () => document.hidden && away());
     document.addEventListener('visibilitychange', () => audio.hide(document.hidden));
     document.addEventListener('fullscreenchange', () => {
-      if (menus.top === 'settings' && settings.at === 'display') settings.fill('[data-set=full][aria-pressed=true]');
+      if (menus.top === 'settings' && settings.at === 'display') settings.fill();
       if (!screenful.on) away();
     });
   }
