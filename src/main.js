@@ -720,8 +720,8 @@ async function boot() {
   // One that is not loaded yet is opened first, and those that are far from it are closed.
   let trip = 0;
   async function travel(to, dip = 260, area = here) {
-    const n = ++trip,
-      p = typeof to === 'string' ? area.places.find((q) => q.id === to) : to;
+    const n = ++trip;
+    let p = typeof to === 'string' ? area.places.find((q) => q.id === to) : to;
     S.fade = 0;
     S.away = true;
     around.at = { here: area, x: p.x, z: p.z };
@@ -738,6 +738,8 @@ async function boot() {
     }
     if (n !== trip) return;
     if (area !== here) arrive(area);
+    // a spot of the player's own was picked without the ground of its part: now that it is there, put the car right
+    if (p.id === 'street') p = { ...p, ...ground.nearestRoadPoint(p.x, p.z, p.h) };
     ground.road(p.x, p.z, under);
     S.dusk = sight.jump(under.imp, here.ready ? 1 : DUSK);
     sim.place(p.x, p.z, p.h);

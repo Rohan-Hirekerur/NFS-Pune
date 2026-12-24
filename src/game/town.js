@@ -9,6 +9,11 @@ export class Town {
   constructor(net) {
     this.net = net;
     this.parts = []; // those that give way first
+    // the streets that lead somewhere when all of the city is there: a pin can go on any of them, loaded or not
+    if (net.dirs) {
+      net.reach();
+      for (const d of net.dirs) d.pin = d.live;
+    }
   }
   // area: its line in public/areas/index.json. json, bin: its map, or what the builder made of them
   add(area, json, bin) {
@@ -111,6 +116,23 @@ export class Town {
   nearestRoadPoint(x, z, h = null, min = 0, up = false) {
     return safePoint(this, x, z, h, min, up);
   }
+  // The nearest spot of any street of the city, also of a part that is not loaded, from the network of the whole city: { x, z, h, area (its id), name }.
+  // Walls and parked things are only known once the part is there: nearestRoadPoint then puts the car right.
+  spot(x, z) {
+    let D = null,
+      best = 1e9;
+    for (const d of this.net.dirs) {
+      if (!d.pin || d.up) continue;
+      for (let i = 0; i < d.n; i++) {
+        const q = Math.hypot(d.x[i] - x, d.z[i] - z);
+        if (q >= best) continue;
+        best = q;
+        D = d;
+      }
+    }
+    const p = safePoint({ net: { dirs: [{ ...D, live: true }] }, height: () => 0 }, x, z);
+    return { x: p.x, z: p.z, h: p.h, area: D.area, name: D.name };
+  }
 }
 
 // ---------------------------------------------------------------- the streets of the whole city, worked out beforehand
@@ -122,6 +144,7 @@ export function packNet(net) {
   const F = [],
     sigs = [...new Set(net.dirs.map((d) => d.stop?.sig).filter(Boolean))],
     areas = [...new Set(net.dirs.map((d) => d.area))],
+    names = [...new Set(net.dirs.map((d) => d.name?.join('|')).filter(Boolean))],
     put = (a) => {
       for (const v of a) F.push(v);
     };
@@ -149,10 +172,14 @@ export function packNet(net) {
       n4(d.t1),
       n4(d.wait),
       d.stop ? [sigs.indexOf(d.stop.sig), d.stop.k, n4(d.stop.line)] : 0,
+      names.indexOf(d.name?.join('|')),
       d.turns.flatMap((t) => [t.d.i, n4(t.turn), n4(t.like)]),
     ];
   });
-  return { json: { v: 1, areas, sigs: sigs.map((s) => [s.app.length, s.off]), dirs }, bin: Float32Array.from(F) };
+  return {
+    json: { v: 1, areas, names: names.map((n) => n.split('|')), sigs: sigs.map((s) => [s.app.length, s.off]), dirs },
+    bin: Float32Array.from(F),
+  };
 }
 export function openNet(json, buf) {
   if (ArrayBuffer.isView(buf)) buf = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength); // Node hands over a Buffer
@@ -163,12 +190,13 @@ export function openNet(json, buf) {
     flip = (a) => a.map((v) => -v).reverse();
   let o = 0;
   const take = (n) => F.subarray(o, (o += n));
-  json.dirs.forEach(([area, id, f, imp, hw, n, L, a, b, t0, t1, wait, stop], i) => {
+  json.dirs.forEach(([area, id, f, imp, hw, n, L, a, b, t0, t1, wait, stop, name], i) => {
     const one = !!(f & 1),
       tight = !!(f & 8),
       d = {
         i,
         area: json.areas[area],
+        name: json.names?.[name] ?? null,
         id,
         one,
         shut: !!(f & 2),

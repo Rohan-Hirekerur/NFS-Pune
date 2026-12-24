@@ -1,13 +1,15 @@
 // The city map, where the player chooses where to drive. Streets at the bottom, clouds over them, names and pins on top.
-// Every part of the city has a tab with its places. A tap on any street of the part that is loaded works as well.
+// Every part of the city has a tab with its places. A tap on any street of the city works as well, loaded or not.
 import { $, clamp, calm, both, FONT } from './dom.js';
 import { Clouds, levelOf, COVERED } from './clouds.js';
 import { bounds, KINDS } from './streetmap.js';
 import { marathi } from './names.js';
+import { within } from './survey.js';
 import { garage as store } from '../keep.js';
 import { nearest } from './pad.js';
 const ARROW = 'M10 0L-7.500 6.800L-3.500 0L-7.500 -6.800Z',
   WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const called = (n) => (n ? { mr: marathi(n), en: n[1] } : { mr: 'गल्ली', en: 'A lane without a name' });
 const works = (a) => (a.ready ? '' : '<i class="works-mark" title="Still being built"></i>');
 export const far = (m) => (m < 950 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 export class Atlas {
@@ -172,28 +174,36 @@ export class Atlas {
     else this.later();
   }
   street(x, z) {
-    const n = this.ground.road(x, z)?.name;
-    return n ? { mr: marathi(n), en: n[1] } : { mr: 'गल्ली', en: 'A lane without a name' };
+    return called(this.ground.road(x, z)?.name);
   }
-  // A tap on the map: the nearest street there, or the nearest place in a part of the city that is not loaded
+  // The part to open for a spot: the one whose street it is. A street may run past the edge of its own part, then it is the oldest one that reaches there
+  whose({ x, z, area }) {
+    const own = this.areas.find((a) => a.id === area),
+      on = this.areas.filter((a) => within(a.play, x, z)).sort((a, b) => a.rank - b.rank);
+    return on.includes(own) ? own : (on[0] ?? own);
+  }
+  // A tap on the map: the nearest street there. Far from any street of a part that is not loaded: the nearest place of its list
   touch(x, z) {
-    if (this.ground.inPlay(x, z)) {
-      const p = this.ground.nearestRoadPoint(x, z),
-        d = Math.hypot(p.x - x, p.z - z);
-      if (d < Math.max(30, 34 / this.V.s))
+    const on = this.ground.inPlay(x, z);
+    if (on || this.areas.some((a) => !this.ground.has(a.id) && within(a.play, x, z))) {
+      const p = this.ground.spot(x, z),
+        there = this.ground.has(p.area);
+      if (Math.hypot(p.x - x, p.z - z) < Math.max(30, 34 / this.V.s)) {
         this.pick(
           {
             id: 'street',
-            ...this.street(p.x, p.z),
+            ...(there ? this.street(p.x, p.z) : called(p.name)),
             line: 'A spot of your own',
             x: p.x,
             z: p.z,
             h: p.h,
-            area: this.ground.part(p.x, p.z).area,
+            area: there ? this.ground.part(p.x, p.z).area : this.whose(p),
           },
           false,
         );
-      return;
+        return;
+      }
+      if (on) return;
     }
     const a = this.areas.find((q) => {
       const b = bounds(q.play);
