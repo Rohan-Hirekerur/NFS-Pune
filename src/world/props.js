@@ -149,6 +149,7 @@ class Pool {
     this.group.matrixAutoUpdate = false;
     this.chunks = new Map();
     this.cells = [];
+    this.nearby = [];
     this.last = null;
     this.view = { fx: 1, fz: 0, c: 0, s: 1 };
     this.index = new Map(props.kinds.map((k, i) => [k, i]));
@@ -305,20 +306,15 @@ class Pool {
       v.c = Math.cos(a);
       v.s = Math.sin(a);
       for (const k of this.kind) for (const L of k.lods) L.n = 0;
-      const O = this.cells;
-      for (const c of O) c.at = (c.x - cx) ** 2 + (c.z - cz) ** 2;
-      for (let i = 1; i < O.length; i++) {
-        const c = O[i];
-        let j = i - 1;
-        while (j >= 0 && O[j].at > c.at) {
-          O[j + 1] = O[j];
-          j--;
-        }
-        O[j + 1] = c;
-      } // nearest first, so a full pool drops the farthest
+      // only what is near gets sorted: of the 2,000 cells around the car hardly a tenth is, and this runs again with every square of the city that arrives
+      const O = this.nearby;
+      O.length = 0;
+      for (const c of this.cells) {
+        c.at = (c.x - cx) ** 2 + (c.z - cz) ** 2;
+        if (c.at <= (this.reach + c.r) ** 2 && this.sees(c.x - cx, c.z - cz, c.r + 21)) O.push(c);
+      }
+      O.sort((a, b) => a.at - b.at); // nearest first, so a full pool drops the farthest
       for (const c of O) {
-        if (c.at > (this.reach + c.r) ** 2) break;
-        if (!this.sees(c.x - cx, c.z - cz, c.r + 21)) continue;
         const d = c.d;
         for (let i = 0, o = 0; i < c.n; i++, o += F) {
           const k = d[o + 7],
