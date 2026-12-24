@@ -70,6 +70,16 @@ test('triggers are progressive, and each button does its job', () => {
   r.p.poll();
   assert.equal(r.input.lookBack(), true);
 });
+test('the car is told whether the brake is a trigger, or a key that knows only all or nothing', () => {
+  const r = rig();
+  press(r.g, B.l2, 1);
+  assert.equal(run(r, 0.1).blunt, false, 'a trigger, also when it is right down');
+  press(r.g, B.l2, 0.4);
+  r.input.down.add('KeyS');
+  assert.equal(run(r, 0.1).blunt, true, 'a key');
+  r.input.down.clear();
+  assert.equal(run(r, 0.1).blunt, false, 'the trigger again');
+});
 test('steering is fine in the middle, full at the end, and a worn stick does not pull', () => {
   assert.equal(curve(0.08), 0);
   assert.ok(curve(0.12) < 0.02);

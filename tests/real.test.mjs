@@ -362,6 +362,71 @@ test('real: locked wheels go straight on, ABS steers', () => {
     assert.ok(locked.r > 0.3, 'steers again as soon as the pedal is eased');
   }
 });
+test('real: without ABS the car turns under brakes, and only the last stretch of the pedal locks the wheels', () => {
+  const stands = (q) => Math.min(q.real.w[0], q.real.w[1]) * q.k.wheelR < 0.2 * q.vf;
+  for (const car of CARS)
+    for (const balance of [-5, 0, 5])
+      for (const kmh of [45, 60, 90]) {
+        // brakes in a straight line, then turns in with the foot where it is: how far it comes round in a second, and whether a front wheel stood
+        const into = (brake, more = {}, tune = {}) => {
+          const p = rolling(make(car, { ...BARE, balance, ...tune }), kmh);
+          let stood = 0;
+          run(
+            p,
+            1.4,
+            (s) => pedals({ brake, steer: s > 0.4 ? 1 : 0, ...more }),
+            (s, q) => void (stood += q.kmh > 12 && stands(q) ? 1 : 0),
+          );
+          return { h: p.h * DEG, stood };
+        };
+        const name = `${car.name} at ${kmh}, balance ${balance}`,
+          abs = into(0.85, {}, { abs: 'on' }).h;
+        for (const [brake, more] of [
+          [0.3, {}],
+          [0.5, { throttle: 0.2 }],
+          [0.7, {}],
+          [0.85, {}],
+          [1, { blunt: true }], // a key or a thumb, which know nothing but all of it
+        ]) {
+          const { h, stood } = into(brake, more);
+          assert.ok(h > abs * 0.75, `${name}, pedal ${brake}: ${h.toFixed(0)} degrees, with ABS ${abs.toFixed(0)}`);
+          assert.equal(stood, 0, `${name}, pedal ${brake}: a front wheel stood`);
+        }
+        const all = into(1);
+        assert.ok(Math.abs(all.h) < 5 && all.stood > 20, `${name}, all of it: ${all.h.toFixed(0)}`);
+      }
+  // a wheel that stands turns again when the foot gives way a little
+  for (const car of CARS) {
+    const p = rolling(make(car, BARE), 80);
+    run(p, 0.5, pedals({ brake: 1, steer: 1 }));
+    assert.ok(stands(p));
+    const t = run(p, 1, pedals({ brake: 0.8, steer: 1 }), (s, q) => q.real.w[0] * q.k.wheelR > 0.8 * q.vf);
+    assert.ok(t < 0.2, `${car.name} rolls again after ${t.toFixed(2)} s`);
+  }
+});
+test('real: a slide costs speed with the foot off the accelerator, more on the brake, and nothing extra with the foot down', () => {
+  // put across at 60 km/h by 30 degrees: how much slower after a second, in g
+  const slows = (car, hands) => {
+    const p = rolling(make(car, BARE), 60);
+    p.h = 30 / DEG;
+    p.vf = p.vx * Math.cos(p.h);
+    p.vr = -p.vx * Math.sin(p.h);
+    run(p, 1, pedals(hands));
+    return (60 - p.kmh) / 3.6 / G;
+  };
+  for (const car of CARS) {
+    const [down, off, lever, foot] = [{ throttle: 0.5 }, {}, { handbrake: 1 }, { brake: 0.5, throttle: 0.2 }].map((h) =>
+      slows(car, h),
+    );
+    assert.ok(down < 0.2, `${car.name}, foot down: ${down.toFixed(2)}`);
+    within(off, 0.4, 0.6, `${car.name}, feet off`);
+    within(lever, 0.5, 0.7, `${car.name}, handbrake`);
+    within(foot, 0.62, 0.85, `${car.name}, on the brake with a little gas`);
+    // and nothing of it in a clean bend
+    const p = rolling(make(car, BARE), 60);
+    run(p, 2, pedals({ steer: 1 }), (s, q) => assert.ok(q.real.scrub < 0.02, `${car.name} in a bend: ${q.real.scrub}`));
+  }
+});
 test('real: the helpers catch whatever the pedals do, and without them nothing breaks', () => {
   for (const car of CARS) {
     // reversing is no slide

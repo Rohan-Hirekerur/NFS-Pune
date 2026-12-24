@@ -254,3 +254,20 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Seen on the phone in Deccan at night, in WebGPU: the black hood shines under the street lamps and stands out by its yellow belt and lit windscreen frame. One red of the Nano was too light under sodium lamps and is deeper now.
   - The Honda City of 2008 that was chosen is left out. Its parts are named as in mods of a commercial game (`chassis_vlo`, `door_lf_ok`, `boot_ok`), and others in Portuguese, so more than one person made it, and its CC BY label cannot be trusted. Look at the names of the parts before building anything from Sketchfab: the page of the model says nothing of the kind.
   - `tests/city.test.mjs` failed at first, by the known fault that vehicles wedge into each other in a queue (#34). Counted over 14 different traffics of five minutes: 7 of 14 before the change and 7 of 14 after it, so the new car is not the cause, but the fault is more common than the "one in three" noted until now.
+- **Brakes that can be felt without ABS, and slides that slow the car** (24 Dec 2026; #58). The user in the Dakkhan, realistic, all helpers off: "I brake with slight accelerator and then go for the turn, but in this case instead of slowing down, the car keeps sliding on as if there's 0 friction".
+  - The friction was right for a wet road: locked wheels 0.74 g, 100 to 0 in 47 m with ABS and 51 m without. An E30 M3 needs 39.5 m on a dry road. What was wrong is that a trigger does not tell when a tyre is about to give way.
+  - Braking at 60 km/h and then steering fully, how far the Dakkhan comes round in a second:
+
+    | Brake | Before | Now | With ABS |
+    | --- | --- | --- | --- |
+    | 50 % | 17° | 25° | 28° |
+    | 70 % | 5° | 25° | 28° |
+    | 80 % | 1° | 25° | 28° |
+    | All of it | straight on | straight on | 28° |
+    | A key, or the button on the screen | straight on | 25° | 28° |
+
+  - With the trigger, the steering fades from 87 % on and the wheels lock at about 95 %. The controller shakes harder from about 90 %.
+  - Locked wheels used to hold again only below half the pedal, now within 0.1 s of easing it to 80 %.
+  - A slide of 30° at 60 km/h with the feet off slows the car by 0.47 g instead of 0.31, with the handbrake 0.57 instead of 0.40, with half the brake and a little gas 0.71 instead of 0.57. With half the accelerator it is 0.06 g as before, so drifts are what they were.
+  - With ABS and the other helpers on, every figure of `tools/handling.mjs` is the same to the last digit.
+  - Not done: about 10 % more grip, as on a drying road. It would shorten 100 to 0 from 47 to 43 m, but raise the speed in a corner of 10 m by only 2 km/h.

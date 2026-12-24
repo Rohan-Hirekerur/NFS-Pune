@@ -15,7 +15,7 @@ export class Input {
     this.touch = touch;
     this.pad = pad;
     this.down = new Set();
-    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: 0, drift: 0, nitro: 0, shift: 0 };
+    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: 0, drift: 0, nitro: 0, shift: 0, blunt: false };
     this.manual = false;
     this.wish = 0; // gears asked for since the last picture, up is positive
     this.eye = { yaw: 0, pitch: 0 };
@@ -134,6 +134,8 @@ export class Input {
         steer && Math.sign(steer) !== Math.sign(s.steer) ? 9 : 4.2,
         steer && Math.sign(steer) !== Math.sign(s.steer) ? 9 : steer ? 4.2 : 6.5,
       );
+    // the brake comes from something that is either on or off, not from a trigger
+    if (br > 0) s.blunt = br > (p.on ? p.value(B.l2) : 0);
     ease('throttle', thr, 7, 9);
     ease('brake', br, 7, 12);
     s.handbrake = hb;

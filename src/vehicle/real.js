@@ -68,7 +68,10 @@ const LONG = 0.1 /* slip along the wheel at which a tyre is at its best */,
   WHEEL = 1.1 /* inertia of one wheel */,
   ENGINE = 0.13 /* and of the engine, before the gears make it heavier */,
   FLOOR = 2 /* m/s: slower than this, slip is measured as if it were this fast, which keeps a standing car calm */,
-  MAXLOCK = 0.62;
+  MAXLOCK = 0.62,
+  EDGE = 0.87 /* without ABS: up to here on the pedal the foot holds the wheels short of locking */,
+  // what a slide slows the car by at least, as a share of its grip: feet off, with the handbrake, and on the brake
+  SCRUB = [0.55, 0.65, 0.82];
 const pull = (s) => (s < 1e-3 ? CB : Math.sin(C * Math.atan(B * s)) / s);
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
 export function prepare(k, tune) {
@@ -129,6 +132,7 @@ export function start(car) {
     esc: 0,
     tc: 0,
     abs: 0,
+    scrub: 0 /* what a slide costs on top of what the tyres do, as a share of the weight */,
     load: [0, 0, 0, 0],
     slip: [0, 0, 0, 0],
   };
@@ -159,7 +163,8 @@ export function step(car, dt, input) {
     standing = v < 0.4 && input.throttle < 0.02 && !reversing,
     // the throttle stops a car that rolls backwards before it drives off
     halt = vf < -0.5 && vf > -13 && Math.abs(vr) < -vf * 0.6 && input.throttle > 0.1,
-    foot = halt ? input.throttle : input.brake;
+    // A key and a thumb on glass cannot press a little less, so without ABS their brake ends where the wheels would lock
+    foot = halt ? input.throttle : input.blunt && !m.abs ? Math.min(input.brake, EDGE) : input.brake;
 
   // The hands. Full steer asks for the slip at which the front tyres are at their best plus a little, and for the angle of the bend itself.
   const mu = m.muF * (1 - 0.36 * car.offroad),
@@ -359,6 +364,16 @@ export function step(car, dt, input) {
         stopping = left;
       }
     }
+    // Without ABS a driver feels the wheels before they lock, and a trigger tells nothing of that. So the foot does it: the pedal gives what the tyre can
+    // take, however much of it the bend needs, and only its last stretch locks the wheel. A wheel that stands turns again when the pedal is eased a little.
+    if (!m.abs && sp > 1.5 && stopping > 0) {
+      const n = (f ? 1.05 : 0.8) - (f ? 0.2 : 0.55) * Math.min(1, Math.abs(ny)),
+        skids = Math.abs(w[i] * R - vx) / (ref * LONG),
+        most =
+          Math.max(0, grip * pull(Math.hypot(n, ny)) * n * R + Math.min(0, T)) *
+          (1 - 0.8 * clamp((skids - 1.4) / 1.5, 0, 1));
+      if (stopping > most) stopping = lerp(most, stopping, clamp((foot - EDGE) / (1 - EDGE), 0, 1));
+    }
     if (q.esc > 0.01 && i === outer) stopping = Math.max(stopping, q.esc * grip * pull(Math.hypot(2.2, ny)) * 2.2 * R);
     if (hb && !f) stopping += grip * R * 1.6;
     // The turning speed is solved for the end of the step, because at walking pace the tyre pulls on it far harder than a step is short.
@@ -395,6 +410,18 @@ export function step(car, dt, input) {
   const drag = m.drag * v + (k.roll * (1 + 5 * car.offroad)) / (v + 0.3);
   Fx -= drag * vf;
   Fy -= drag * vr;
+  // A tyre that rolls while the car slides at a shallow angle hardly slows it, which is true and feels like ice. So a slide scrubs off speed, unless the
+  // right foot keeps it going. It pulls against the way the car goes and turns nothing.
+  const astray = Math.abs(Math.atan2(vr - k.b * r, Math.max(sp, 1))),
+    lifts = clamp((0.3 - input.throttle) / 0.25, 0, 1),
+    across = led && !lets ? 0 : clamp(astray / k.wide - 1.2, 0, 1),
+    slides = across * across * (3 - 2 * across) * clamp((v - 3) / 3, 0, 1),
+    slows = -(Fx * vf + Fy * vr) / (Math.max(v, 1) * m.W),
+    lacks = (share) => clamp(share * mu - slows, 0, 0.4);
+  q.scrub +=
+    (slides * Math.max(lifts * lacks(SCRUB[hb]), Math.min(1, foot * 2) * lacks(SCRUB[2])) - q.scrub) * ease(dt, 15);
+  Fx -= (q.scrub * m.W * vf) / Math.max(v, 1);
+  Fy -= (q.scrub * m.W * vr) / Math.max(v, 1);
   // Rubber in the suspension and the give of the tyres calm the tail a little; four stiff discs would swing on after every turn of the wheel.
   if (v > 3) Mz -= k.inertia * 1.6 * Math.min(1, (v - 3) / 5) * (r - q.ay / v);
   q.ax = Fx / k.mass;
