@@ -423,6 +423,7 @@ const rways = ways.filter((w) => {
     g.tunnel === 'yes' ||
     g.area === 'yes' ||
     UP.has(w.id) ||
+    A.special.skip.includes(w.id) || // a drive or lane that nothing needs, where a model stands
     ((g.bridge === 'yes' || g.layer > 0) && !SPAN.flat.has(w.id))
   )
     return false;

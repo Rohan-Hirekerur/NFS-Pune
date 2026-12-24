@@ -1,6 +1,6 @@
 # Karve Road: what is left to do
 
-A first draft, built by `npm run area -- karve-road` on 23 December 2026 from OpenStreetMap (state of 2026-12-23). It has 27.95 km of road, 1210 buildings, 283 buildings with shops and 12 junctions with signals. 53 of 53 streets have a Marathi name, 77 road boards and 13 name boards of public places are up.
+A first draft, built by `npm run area -- karve-road` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 27.95 km of road, 1210 buildings, 283 buildings with shops and 12 junctions with signals. 53 of 53 streets have a Marathi name, 77 road boards and 13 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 

@@ -5414,7 +5414,7 @@ function natyagruha(g, l, ctx) {
       ctx.light((X[1] + X[2]) / 2, Y((X[1] + X[2]) / 2, z) + 3, z + 0.6, [70, 54, 32], 11);
     };
   gate([-3603.4, -3600.9, -3593.9, -3591.6], 2012.8);
-  gate([-3560.9, -3556.6, -3548.7, -3546.9], 2011.6);
+  gate([-3560.9, -3556.6, -3547.6, -3545.6], 2011.6); // wide enough for the drive as the map has it
   fence(
     [
       [-3628.4, 1924],
@@ -5438,7 +5438,7 @@ function natyagruha(g, l, ctx) {
   );
   fence(
     [
-      [-3546.7, 2011.9],
+      [-3545.4, 2011.9],
       [-3545.4, 2014.3],
       [-3541, 2014.4],
       [-3543.6, 1913.5],
@@ -6919,28 +6919,31 @@ function flyover(g, l, ctx) {
     const f = new Fr(g, x, topAt(q) - D, z, Math.atan2(q.tz, q.tx), ctx.rnd),
       off = (q.x - x) * f.U[0] + (q.z - z) * f.U[1],
       R = H - 1.2,
+      // a slim beam, so that 5 m stay free over the street on either side, and a deep head only on the pillar itself
+      a = Math.max(0.05, Math.min(0.7, f.o[1] - ctx.y(x, z) - 5.3)),
       out = [
-        [-1.2, -2.1],
-        [1.2, -2.1],
-        [off + R, -0.7],
-        [off + R, 0],
-        [off - R, 0],
-        [off - R, -0.7],
+        [-R, -a],
+        [R, -a],
+        [R, 0],
+        [-R, 0],
+      ].map(([u, v]) => [off + u, v]),
+      head = [
+        [-1.1, -2.1],
+        [1.1, -2.1],
+        [1.5, -a],
+        [-1.5, -a],
       ];
     for (const w of [1.05, -1.05]) {
       const b = f.at(0, 0, 0, w > 0 ? 0 : PI);
-      b.poly(w > 0 ? out : out.map(([u, v]) => [-u, v]).reverse(), 1.05, C);
+      for (const p of [out, head]) b.poly(w > 0 ? p : p.map(([u, v]) => [-u, v]).reverse(), 1.05, C);
     }
-    for (const s of [-1, 1]) {
-      const a = [
-        [s * 1.2, -2.1, 1.05],
-        [s * 1.2, -2.1, -1.05],
-        [off + s * R, -0.7, -1.05],
-        [off + s * R, -0.7, 1.05],
-      ];
-      f.q(...(s > 0 ? a : [a[1], a[0], a[3], a[2]]), mul(C, 0.6));
-      f.bx(off + s * 3.2 - 0.75, off + s * 3.2 + 0.75, -0.08, 0.02, 1.5, 1.72, COOL, 't');
-    }
+    const under = (u0, v0, u1, v1) =>
+      f.q([u0, v0, 1.05], [u0, v0, -1.05], [u1, v1, -1.05], [u1, v1, 1.05], mul(C, 0.6));
+    under(off - R, -a, off + R, -a);
+    under(-1.1, -2.1, 1.1, -2.1);
+    under(1.1, -2.1, 1.5, -a);
+    under(-1.5, -a, -1.1, -2.1);
+    for (const s of [-1, 1]) f.bx(off + s * 3.2 - 0.75, off + s * 3.2 + 0.75, -0.08, 0.02, 1.5, 1.72, COOL, 't');
   }
   // lamps on the steel one: blue posts with two lanterns, on the side away from the metro
   if (steel)
