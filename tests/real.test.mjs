@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/handling.mjs';
-import { CARS } from '../src/vehicle/cars.js';
+import { CARS, carById } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
   G = 9.81,
-  [GT, DAK, MAV] = CARS,
+  [GT, DAK, MAV] = ['concept', 'retro', 'maval'].map(carById),
   BARE = { traction: 'off', stability: 'off', abs: 'off' },
   make = (car, tune) => build(car, 'real', tune),
   figure = (name, car, tune) => TESTS[name](make(car, tune)),
@@ -144,7 +144,7 @@ test('real: the weight moves, and the line follows it', () => {
     };
     return bend(pedal) / bend(null);
   };
-  const lift = CARS.map((c) => tightens(c, {}));
+  const lift = [GT, DAK, MAV].map((c) => tightens(c, {}));
   assert.ok(lift[0] > 1.05, `lifting off: ${lift}`);
   assert.ok(lift[1] > lift[0], `more in the Dakkhan: ${lift}`);
   for (const car of CARS) {

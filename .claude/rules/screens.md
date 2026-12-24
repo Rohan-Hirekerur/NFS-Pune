@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/game/{menus,settings,atlas,bay,title,hud,pad,trigger,input,keys,touch,dom,choices,audio,music,roar,squeal,voices}.js"
+  - "src/game/{menus,settings,atlas,bay,title,hud,pad,trigger,input,keys,touch,signals,horn,dom,choices,audio,music,roar,squeal,voices}.js"
   - "tools/sound/*.mjs"
   - "src/style.css"
   - "src/{keep,offline,screen,main,start}.js"
@@ -28,4 +28,5 @@ paths:
 - **The triggers of a PS5 controller must never stay stiff.** `src/game/trigger.js` lets go in menus, on pause, in the garage, and when the page is hidden, closed or loses the controller. Whoever adds a screen or another way to stop driving keeps that true.
 - **A message to the triggers may cut a running shake short,** so `again` in `pad.js` plays the rest of it. Send only the two trigger bits, and only when something changed.
 - **D-pad left and right change the song and never steer** (user, 23 Dec 2026). On the touch screen two buttons at the top in the middle do it. Like the gears, they work as the finger lands: a tap beside a resting thumb is not a click.
+- **D-pad down is the horn, up the headlamps** (user, 24 Dec 2026): a short press flashes, a long one switches full beam on or off. So "Back on the road" is L3, held for 0.7 s, because that stick is also pressed by accident, and Handling is the touchpad. On the touch screen the two small buttons below the round map do it, and work for as long as the finger stays.
 - **L1 and R1 are the gears and nothing else** (user, 23 Dec 2026), □ is the handbrake and ○ drifts. The touch screen has one button for both and sends both.

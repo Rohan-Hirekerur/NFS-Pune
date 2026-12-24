@@ -19,6 +19,7 @@ const param = (value = 0) => ({
     connect(n) {
       this.to.push(n);
       if (n) n.from = this;
+      return n;
     },
     start() {},
     stop() {},
@@ -55,7 +56,7 @@ const { Audio } = await import('../src/game/audio.js'),
   { LIMIT, MARK, REDLINE, late, row } = await import('../src/game/roar.js'),
   { scream } = await import('../src/game/squeal.js'),
   { VOICES, TYRES } = await import('../src/game/voices.js'),
-  { CARS } = await import('../src/vehicle/cars.js'),
+  { CARS, carById } = await import('../src/vehicle/cars.js'),
   { CarPhysics } = await import('../src/vehicle/physics.js');
 const a = new Audio(),
   c = new Context();
@@ -223,7 +224,7 @@ test('the silence that a decoder puts in front is found', async () => {
 });
 // What the tyres say while the real driving model drives
 const heard = (list, mode) => {
-  const info = CARS[0],
+  const info = carById('concept'),
     p = new CarPhysics(info.spec, { mode, tune: info.tune }),
     top = { howl: 0, lock: 0, burn: 0 };
   for (const [s, o] of list)
@@ -249,7 +250,7 @@ test('full brakes are heard in the arcade mode', () => {
 });
 test('held on the brake, the engine revs freely', () => {
   for (const mode of ['arcade', 'real']) {
-    const p = new CarPhysics(CARS[0].spec, { mode });
+    const p = new CarPhysics(carById('concept').spec, { mode });
     let slow = 0;
     for (let i = 0; i < 90; i++) {
       p.update(1 / 60, { throttle: 1, brake: 1, steer: 0, handbrake: 0, nitro: 0 });

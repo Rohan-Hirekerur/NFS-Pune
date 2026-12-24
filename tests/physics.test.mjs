@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CarPhysics } from '../src/vehicle/physics.js';
-import { CARS } from '../src/vehicle/cars.js';
+import { CARS, carById } from '../src/vehicle/cars.js';
 import { revs, scale, changeUp } from '../src/vehicle/engine.js';
 import { Colliders } from '../src/world/colliders.js';
 import { Spine, HALF } from '../src/world/spine.js';
@@ -290,7 +290,7 @@ test('manual: one gear for each press, a press during a change waits, and nothin
 });
 test('manual: the pictures in a second do not matter to a press', () => {
   for (const hz of [30, 60, 120]) {
-    const c = manual('arcade', CARS[0], 80, 3);
+    const c = manual('arcade', carById('concept'), 80, 3);
     c.update(1 / hz, I({ shift: 1 }));
     for (let i = 0; i < hz; i++) c.update(1 / hz, I({ shift: 0 }));
     assert.equal(c.gear, 4, `${hz} pictures`);
@@ -357,7 +357,7 @@ test('manual: changes up in the middle of a drift', () => {
   }
 });
 test('manual: another way to drive keeps the gear, if it is there and the engine can take it', () => {
-  const [gt, dak] = CARS,
+  const [gt, dak] = ['concept', 'retro'].map(carById),
     c = manual('arcade', dak, 90, 6),
     tune = { gearbox: 'manual' };
   c.setup(dak.spec, { mode: 'real', tune });

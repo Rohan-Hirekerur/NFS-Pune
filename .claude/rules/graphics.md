@@ -25,7 +25,7 @@ What was tried and measured before is in `docs/history.md`. Read it before chang
 - **The road on a flyover brings its own distance to the kerb,** in `pk.w` (`road` in `src/world/city/tile.js`), because the table of kerbs knows only the street below. It uses the same material as every road. Paint on the street must keep `pk.w` at 0. Its lamps are baked in like the others, so they also light the street under the deck a little.
 - **The sky photo must not light the wet ground.** It contains street lamps of its own, which appear as white pools on the road. That is why the ground materials set their own `envNode`.
 - **Few materials.** Each new lit material adds to the first visit's wait. Reuse the ones in `src/world/city/materials.js`.
-- **Changing how many lights shine compiles every material again.** Only the chosen car's headlamps are lit, also in the garage (`dress` in `src/main.js`).
+- **Changing how many lights shine compiles every material again.** Only the chosen car's headlamps are lit, also in the garage (`dress` in `src/main.js`). Full beam is the same lights, stronger, wider and aimed higher (`shine`).
 - **Words that shaders reserve cannot name an attribute,** and the two languages reserve different ones: `from` breaks WebGPU, `half` breaks WebGL and turns the road green. Look at `gl` in the query too after adding one.
 - **Never shift the mirror image by the full normal map, and never scatter samples with noise.** Both flicker as soon as the car moves. Compare consecutive frames, not single pictures.
 - **`src/render/still.js` materials must not hold values that change over time**, unless they are in `renderGroup`. The traffic signals are the exception and are left out.

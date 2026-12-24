@@ -34,6 +34,7 @@ import { Sight } from './world/city/mood.js';
 import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
 import { loadCar, buildCar } from './vehicle/car.js';
+import { Dipper } from './game/signals.js';
 import { CARS, carById } from './vehicle/cars.js';
 import { changeUp } from './vehicle/engine.js';
 import { City } from './game/city.js';
@@ -340,6 +341,9 @@ async function boot() {
   city.request(home.x, home.z);
   const env = startWatch.wait('/env/night.hdr', new HDRLoader().loadAsync('/env/night.hdr')),
     HALO = LIGHT ? 400 : 210, // how strong a beam of headlamps is
+    // dipped, and full beam: how far it reaches, how high it points 24 m ahead, and half its width. Full beam is wide as well: the car itself hides from the player whatever is straight ahead, so what shows it are the walls, trees and people on both sides
+    BEAM = { far: 70, aim: -1.5, wide: LIGHT ? 0.43 : 0.4 },
+    FULL = { far: 170, aim: 0.7, wide: LIGHT ? 0.55 : 0.52 },
     cars = new Map(),
     built = [],
     model = (id) => {
@@ -355,9 +359,9 @@ async function boot() {
             c.root.visible = false;
             c.beams = [];
             for (const sd of LIGHT ? [0] : [-1, 1]) {
-              const l = new THREE.SpotLight(lamp.beam, HALO * lamp.power, 70, LIGHT ? 0.43 : 0.4, 0.75, 1.35);
+              const l = new THREE.SpotLight(lamp.beam, HALO * lamp.power, BEAM.far, BEAM.wide, 0.75, 1.35);
               l.position.set(at.x, at.y, sd * at.z);
-              l.target.position.set(24, -1.5, sd * 1.4);
+              l.target.position.set(24, BEAM.aim, sd * 1.4);
               l.visible = false;
               c.beams.push(l);
               c.root.add(l, l.target);
@@ -442,11 +446,45 @@ async function boot() {
     for (const c of built) {
       const on = c === player;
       c.root.visible = on || S.room;
-      for (const l of c.beams) {
-        l.visible = on;
-        l.intensity = HALO * c.info.lamp.power * (S.room ? 0.07 : 1);
-      }
+      for (const l of c.beams) l.visible = on;
+      shine(c, 0);
       if (S.room) park(c, on ? BAY.car : BAY.others[rest.indexOf(c.info)]);
+    }
+  }
+  // k: 0 dipped, 1 full beam. The same lights shine farther, higher and stronger: one light more would mean preparing every material again
+  function shine(c, k) {
+    const { lamp } = c.info,
+      mix = (what) => BEAM[what] + (FULL[what] - BEAM[what]) * k;
+    c.full = k;
+    for (const l of c.beams) {
+      l.intensity = HALO * lamp.power * (S.room ? 0.07 : 1 + (lamp.full - 1) * k);
+      l.distance = mix('far');
+      l.angle = mix('wide');
+      l.target.position.y = mix('aim');
+    }
+    c.lamps.head(1 + 0.9 * k);
+  }
+  // The horn and the headlamps, as the player's thumb wants them
+  function signals(dt) {
+    const drives = S.view === 'drive',
+      { info } = player,
+      { horn, dip } = input.state,
+      { times = 1, force = 1 } = info.dip ?? {};
+    audio.horn(drives && horn > 0, info.id);
+    if (drives && horn > 0 && !S.horn) sim.signal(false, force);
+    S.horn = drives && horn > 0;
+    if (S.view === 'menu') dipper.off();
+    const full = drives ? dipper.update(dt, dip > 0, times) : dipper.on;
+    if (drives && dipper.began) sim.signal(true, force);
+    if (drives && dipper.turned) {
+      if (pad.used) pad.shake(0, 0.35, 45);
+      else if (TOUCH && choices.shake) navigator.vibrate?.(14);
+    }
+    touch?.beam(dipper.on);
+    const want = full && !S.room ? 1 : 0;
+    if (player.full !== want) {
+      const k = player.full + (want - player.full) * (1 - Math.exp(-dt * info.lamp.quick));
+      shine(player, Math.abs(k - want) < 0.02 ? want : k);
     }
   }
   function park(c, b) {
@@ -562,7 +600,8 @@ async function boot() {
     },
     touch = TOUCH ? new Touch(document.getElementById('ui'), onAction) : null,
     input = new Input(onAction, touch, pad),
-    padMenu = new PadMenu(menus, pad);
+    padMenu = new PadMenu(menus, pad),
+    dipper = new Dipper();
   // the controller is in use from its first press until the screen, the mouse or a key is used
   const usePad = (on) => {
     pad.used = on;
@@ -590,10 +629,9 @@ async function boot() {
     if (S.view !== 'drive') padMenu.update(dt);
     else if (pad.hit(B.options)) menus.start('pause');
     else if (pad.hit(B.create)) menus.go('map');
-    else if (pad.hit(B.down)) menus.go('setup');
+    else if (pad.hit(B.touch)) menus.go('setup');
     else {
       if (pad.hit(B.triangle)) onAction('camera');
-      if (pad.hit(B.up)) onAction('reset');
       if (pad.hit(B.left)) onAction('before');
       if (pad.hit(B.right)) onAction('next');
     }
@@ -773,6 +811,7 @@ async function boot() {
       sim.update(dt, inp);
       signalTime.value = sim.time;
     }
+    signals(dt);
     pose(step);
     if (G.ready && !S.away) roam(dt);
     hud.at.x = P.x;
@@ -831,6 +870,7 @@ async function boot() {
         changeUp: changeUp(P),
         refused: P.refused,
         nitro: P.nitro,
+        full: dipper.on,
         boosting: P.boosting,
         driftAngle: P.speed > 5 ? wrap(Math.atan2(P.vz, P.vx) - P.h) : 0,
         time: sim.time,

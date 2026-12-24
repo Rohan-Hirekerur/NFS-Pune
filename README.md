@@ -41,7 +41,7 @@ The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not s
 ### One file for a tablet or another computer
 
 ```sh
-npm run file    # builds, then writes release/Pune-Underground.html (about 105 MB)
+npm run file    # builds, then writes release/Pune-Underground.html (about 114 MB)
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 npm run release -- --experimental "What to try"    # the same as a pre-release: the link below stays on the last good version
 ```
@@ -77,15 +77,17 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Gear up / down, with the manual gearbox | E / Q | R1 / L1 | RB / LB |
 | Camera | C | △ | Y |
 | City map | Tab | Create | Back |
-| Handling of the car | H | D-pad down | D-pad down |
-| Reset to the road | R | D-pad up | D-pad up |
+| Horn, as long as you hold it | H | D-pad down | D-pad down |
+| Flash the headlamps; hold for full beam on or off | L | D-pad up | D-pad up |
+| Handling of the car | G | Touchpad | In the pause menu |
+| Back on the road | R | Hold L3 | Hold LS |
 | Song before / next song | , / . | D-pad left / right | D-pad left / right |
 | Drive or pause | Esc | Options | Start |
 | Sound | M | In the settings | In the settings |
 
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
-On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two buttons at the top in the middle change the song. Slides refill nitrous.
+On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two small buttons below the map are the horn and the headlamps: tap to flash, hold for full beam. The two at the top in the middle change the song. Slides refill nitrous.
 
 While you drive, three songs take turns. The name of a song stands beside the round map when it begins, and the game opens with the one that follows the song you heard last.
 
@@ -115,7 +117,7 @@ Back, Esc, ○ and the phone's own Back button always go one step up. With a con
 
 The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Going to another part takes about two seconds in the dark. Parts that touch are opened while you drive, long before you reach them, so the streets simply go on: from Goodluck Chowk down Karve Road to Karve Putala it is 3.8 km without a stop. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
 
-There are three cars: the Sahyadri GT, the Dakkhan 88, a light 1980s coupe, and the Maval 4x4, tall and heavy, with a diesel and headlamps that nobody overlooks. The figures in the garage are measured with the driving model, so they are true for this game.
+There are three cars: the Maval 4x4, tall and heavy, with a diesel and headlamps that nobody overlooks, the Dakkhan 88, a light 1980s coupe, and the Sahyadri GT, wide and fast. A new player starts in the Maval. Honk or flash at the traffic ahead and some of it makes room, some of it honks back, and a bus stays where it is. The figures in the garage are measured with the driving model, so they are true for this game.
 
 ## What is real and what is not
 

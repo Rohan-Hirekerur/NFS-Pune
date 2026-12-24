@@ -85,6 +85,16 @@ test('choices survive a reload, and nonsense falls back to something that works'
   assert.equal(bad.shake, true);
 });
 
+test('a new player gets the Maval, and the Sahyadri comes last in the garage', () => {
+  assert.equal(new Choices(PLACES, store()).car, 'maval');
+  assert.deepEqual(
+    CARS.map((c) => c.id),
+    ['maval', 'retro', 'concept'],
+  );
+  // whoever has chosen a car keeps it
+  assert.equal(new Choices(PLACES, store({ car: 'concept' })).car, 'concept');
+});
+
 test('every car keeps its own handling, and nonsense falls back to how it was built', () => {
   const s = store(),
     c = new Choices(PLACES, s),

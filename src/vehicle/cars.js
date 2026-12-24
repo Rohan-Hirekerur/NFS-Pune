@@ -1,6 +1,6 @@
-// The cars a player can choose. `spec` overrides SPEC in physics.js, and what a car is like in one way of driving stands in arcade.js and real.js under its id;
+// The cars a player can choose, in the order of the garage. The first is the one a new player starts with (the Maval, user, 24 Dec 2026). `spec` overrides SPEC in physics.js, and what a car is like in one way of driving stands in arcade.js and real.js under its id;
 // `tune` is how it is set up when nobody has touched it (handling.js); `colours` are indices into the paint list, the first is the default;
-// `lights` is where the headlamp beams start (x forward, y up, ±z sideways, metres), `lamp` what shines there: colour and brightness of the lens, colour and strength of the beam; `eye` is where the bonnet camera sits (forward, up); `half` is half the car's length and width for spray, shadows and contacts.
+// `lights` is where the headlamp beams start (x forward, y up, ±z sideways, metres), `lamp` what shines there: colour and brightness of the lens, colour and strength of the beam, how many times stronger `full` beam is, and how quickly it is there; `dip` how it flashes; `eye` is where the bonnet camera sits (forward, up); `half` is half the car's length and width for spray, shadows and contacts.
 export const COLOURS = [
   ['Monsoon blue', 0x1d4dff],
   ['Kumkum red', 0xb80a12],
@@ -11,48 +11,6 @@ export const COLOURS = [
   ['Pearl white', 0xd9dde2],
 ];
 export const CARS = [
-  {
-    id: 'concept',
-    name: 'Sahyadri GT',
-    marathi: 'सह्याद्री',
-    year: 2026,
-    line: 'Wide, planted and fast',
-    spec: { id: 'concept' },
-    colours: [0],
-    lights: { x: 1.975, y: 0.68, z: 0.68 },
-    lamp: { lens: [0.75, 0.88, 1], glow: 14, beam: 0xdfeaff, power: 1 },
-    eye: [1.33, 1.05],
-    half: [2.25, 1],
-  },
-  {
-    id: 'retro',
-    name: 'Dakkhan 88',
-    marathi: 'दख्खन',
-    year: 1988,
-    line: 'Light, boxy, happiest sideways',
-    tune: { entry: 'brake', traction: 'sport' },
-    spec: {
-      id: 'retro',
-      mass: 1120,
-      inertia: 1440,
-      a: 1.24,
-      b: 1.35,
-      wheelR: 0.306,
-      peakTorque: 325,
-      final: 4.2,
-      brake: 11800,
-      drag: 0.74,
-      gripF: 1.4,
-      gripR: 1.43,
-      radius: 0.86,
-      axles: [1.3, 0, -1.3],
-    },
-    colours: [6],
-    lights: { x: 1.95, y: 0.58, z: 0.59 },
-    lamp: { lens: [1, 0.84, 0.6], glow: 14, beam: 0xffdfb0, power: 1 }, // older halogen lamps are yellower
-    eye: [0.9, 1.15],
-    half: [2.18, 0.86],
-  },
   {
     id: 'maval',
     name: 'Maval 4x4',
@@ -98,9 +56,52 @@ export const CARS = [
     },
     colours: [5],
     lights: { x: 2.05, y: 0.96, z: 0.465 },
-    lamp: { lens: [0.93, 0.97, 1.06], glow: 22, beam: 0xf3f7ff, power: 1.6 },
+    lamp: { lens: [0.93, 0.97, 1.06], glow: 16, beam: 0xf3f7ff, power: 1.6, full: 4.5, quick: 60 },
+    dip: { times: 2, force: 1.35 }, // one press flashes twice, and more of the others make room
     eye: [0.75, 1.62],
     half: [2.21, 0.94],
+  },
+  {
+    id: 'retro',
+    name: 'Dakkhan 88',
+    marathi: 'दख्खन',
+    year: 1988,
+    line: 'Light, boxy, happiest sideways',
+    tune: { entry: 'brake', traction: 'sport' },
+    spec: {
+      id: 'retro',
+      mass: 1120,
+      inertia: 1440,
+      a: 1.24,
+      b: 1.35,
+      wheelR: 0.306,
+      peakTorque: 325,
+      final: 4.2,
+      brake: 11800,
+      drag: 0.74,
+      gripF: 1.4,
+      gripR: 1.43,
+      radius: 0.86,
+      axles: [1.3, 0, -1.3],
+    },
+    colours: [6],
+    lights: { x: 1.95, y: 0.58, z: 0.59 },
+    lamp: { lens: [1, 0.84, 0.6], glow: 14, beam: 0xffdfb0, power: 1, full: 4.5, quick: 16 }, // older halogen lamps are yellower, and glow up and out
+    eye: [0.9, 1.15],
+    half: [2.18, 0.86],
+  },
+  {
+    id: 'concept',
+    name: 'Sahyadri GT',
+    marathi: 'सह्याद्री',
+    year: 2026,
+    line: 'Wide, planted and fast',
+    spec: { id: 'concept' },
+    colours: [0],
+    lights: { x: 1.975, y: 0.68, z: 0.68 },
+    lamp: { lens: [0.75, 0.88, 1], glow: 14, beam: 0xdfeaff, power: 1, full: 5, quick: 45 },
+    eye: [1.33, 1.05],
+    half: [2.25, 1],
   },
 ];
 export const carById = (id) => CARS.find((c) => c.id === id) ?? CARS[0];

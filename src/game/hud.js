@@ -29,7 +29,7 @@ export class Hud {
   }
   build(map) {
     this.hud = $(
-      `<section class="hud" hidden><p class="works" hidden><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b></b></p><div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="song" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500l11-2.500v13.500h-2V7.500L11 9v9.500H9zM3 18.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0zM12 15.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0z"/></svg><p><span lang="mr"></span><b></b></p></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path class="redzone"/><g></g><path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
+      `<section class="hud" hidden><p class="works" hidden><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b></b></p><div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="song" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500l11-2.500v13.500h-2V7.500L11 9v9.500H9zM3 18.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0zM12 15.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0z"/></svg><p><span lang="mr"></span><b></b></p></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path class="redzone"/><g></g><path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p><svg class="full" viewBox="0 0 24 24"><path d="M13 5.500c5.500 0 8.500 2.700 8.500 6.500s-3 6.500-8.500 6.500c-1.300-1.800-2-4-2-6.500s.700-4.700 2-6.500zM2.500 6.500h5.500M2.500 10.200h5M2.500 13.800h5M2.500 17.500h5.500"/></svg></div></section>`,
     );
     this.mini = $('<button class="mini" hidden aria-label="Open the map"><canvas></canvas></button>');
     this.mini.onclick = map;
@@ -46,6 +46,7 @@ export class Hud {
       needle: q('.needle'),
       speed: q('.speed b'),
       gear: q('.gear'),
+      full: q('.full'),
       aids: AIDS.map(([k]) => q(`[data-aid=${k}]`)),
       ticks: q('.dial g'),
       red: q('.redzone'),
@@ -145,6 +146,7 @@ export class Hud {
     this.set('no', s.refused > 0, (v) => e.gear.classList.toggle('no', v));
     this.set('n', Math.round(s.nitro * 100), (v) => (e.nos.style.strokeDasharray = `${v} 100`));
     this.set('b', !!s.boosting, (v) => e.nos.classList.toggle('on', v));
+    this.set('fb', !!s.full, (v) => e.full.classList.toggle('on', v));
     this.set(
       'r',
       Math.round(-A0 - ((A1 - A0) * clamp(s.rpm / 1000, 0, this.top)) / this.top),

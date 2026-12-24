@@ -206,6 +206,38 @@ test('sideways stays in the row, even when a button of another row is closer', (
   assert.equal(nearest(plus, l, 0, -1), 0);
 });
 
+test('the cross: down is the horn, up the headlamps, and neither does anything else', () => {
+  const asked = [],
+    r = rig();
+  r.input.onAction = (a) => asked.push(a);
+  for (const [b, does] of [
+    [B.down, 'horn'],
+    [B.up, 'dip'],
+  ]) {
+    press(r.g, b);
+    const s = run(r, 0.5);
+    assert.deepEqual([s.horn, s.dip], does === 'horn' ? [1, 0] : [0, 1]);
+    assert.equal(s.steer + s.throttle + s.brake + s.nitro + s.drift + s.handbrake, 0);
+    press(r.g, b, 0);
+    run(r, 0.1);
+    assert.deepEqual([r.input.state.horn, r.input.state.dip], [0, 0]);
+  }
+  assert.deepEqual(asked, []);
+});
+test('the left stick pressed in and held puts the car back on the road, once, and a short press does not', () => {
+  const asked = [],
+    r = rig();
+  r.input.onAction = (a) => asked.push(a);
+  press(r.g, B.l3);
+  run(r, 0.4);
+  press(r.g, B.l3, 0);
+  run(r, 0.1);
+  assert.deepEqual(asked, []);
+  press(r.g, B.l3);
+  run(r, 2);
+  assert.deepEqual(asked, ['reset']);
+});
+
 // One picture after another, with the gears asked for in each
 const gears = (r, manual, n = 1) =>
   Array.from({ length: n }, () => {
@@ -289,11 +321,22 @@ test('the gear buttons on the screen work as the finger lands, and leave the ste
       l.closest = (s) => (s === '.lever,.track' ? l : null);
       return l;
     },
+    sign = (k) => {
+      const l = part({ dataset: { k } });
+      l.classList.toggle = (n, v) => l.classList.all[v ? 'add' : 'delete'](n);
+      l.closest = (s) => (s === '.sign' ? l : null);
+      return l;
+    },
+    signs = [sign('horn'), sign('dip')],
     up = lever('up'),
     song = lever('next'),
     down = lever('down'),
     parts = { '.stick': part(), '.hint': part(), '.levers': part({ hidden: true, children: [up, down] }) },
-    el = part({ querySelector: (s) => parts[s], querySelectorAll: () => [], addEventListener: (n, f) => (on[n] = f) });
+    el = part({
+      querySelector: (s) => parts[s],
+      querySelectorAll: (s) => (s === '.sign' ? signs : []),
+      addEventListener: (n, f) => (on[n] = f),
+    });
   let html = '';
   globalThis.document = {
     createElement: () => ({
@@ -331,4 +374,18 @@ test('the gear buttons on the screen work as the finger lands, and leave the ste
   at('pointerdown', 4, song, 400);
   assert.deepEqual(got, ['up', 'down', 'next']);
   assert.ok(touch.state.steer === steer && touch.fingers.size === 1);
+  // the horn and the headlamps work for as long as the finger stays, wherever it slips to
+  assert.ok(html.includes('data-k="horn"') && html.includes('data-k="dip"'));
+  for (const [i, k] of ['horn', 'dip'].entries()) {
+    at('pointerdown', 5, signs[i], 40);
+    at('pointermove', 5, signs[i], 90);
+    assert.equal(touch.state[k], 1, k);
+    assert.equal(input.update(1 / 60)[k], 1, k);
+    assert.ok(signs[i].classList.all.has('on') && touch.state.steer === steer);
+    at('pointerup', 5, signs[i], 90);
+    assert.equal(touch.state[k], 0, k);
+    assert.ok(!signs[i].classList.all.has('on'));
+  }
+  touch.beam(true);
+  assert.ok(signs[1].classList.all.has('lit') && !signs[0].classList.all.has('lit'));
 });

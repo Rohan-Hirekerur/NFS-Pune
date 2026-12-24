@@ -366,6 +366,11 @@ export function buildCar(data, U, around, paint = {}) {
       });
     })
     .map((q) => ({ ...q, rgb: q.type === 2 ? uHead.value.toArray() : [1, 0.03, 0.02] }));
+  // how bright the headlamps are, 1 is dipped
+  lamps.head = (v) => {
+    uHead.value.set(...lens).multiplyScalar(glow * v);
+    for (const q of lamps) if (q.type === 2) uHead.value.toArray(q.rgb);
+  };
   lamps.glow = (v) => {
     for (const q of lamps)
       if (q.type !== 2) {

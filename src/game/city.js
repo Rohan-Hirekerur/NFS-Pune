@@ -980,6 +980,9 @@ export class City {
       honk: 0,
       cn: 99,
       blocked: 0,
+      give: 0, // seconds in which it makes room for the player behind it
+      reply: 0, // seconds until it honks back
+      heed: 0, // seconds in which it takes no more notice
       think: this.rnd(),
       rest: 0,
       cause: FREE,
@@ -1052,7 +1055,7 @@ export class City {
       t.latV = t.off = t.push = t.spin = t.spinV = 0;
       t.P.node = -1;
       t.v = this._pace(t, d) * 0.75;
-      t.stuck = t.wait = t.nudge = t.blocked = 0;
+      t.stuck = t.wait = t.nudge = t.blocked = t.give = t.reply = t.heed = 0;
       t.cause = t.root = FREE;
       t.lead = null;
       t.go = false;
@@ -1250,7 +1253,12 @@ export class City {
       NO[m++] = o;
     } // on the next or the last road, but alongside
     const pass = !d.one && t.blocked > 3 && ps < 1e9 && B.v < 0.6 ? pl + B.wide + t.wide + 0.45 : 1e9;
-    let n = L.length,
+    // the player behind it has honked or flashed: away from that line, and on a road with a single lane over to the kerb
+    const give = t.give > 0 && ps < t.s,
+      need = t.wide + B.wide + 0.3,
+      spots = L.length + (give ? 1 : 0),
+      kerb = Math.max(-d.hw + t.wide + 0.4, L[0] - 0.9);
+    let n = spots,
       best = -1e9,
       pick = t.want,
       now = -1e9;
@@ -1260,7 +1268,7 @@ export class City {
     )
       n++; // a car parked in a two-way road is passed on the other side when nothing is coming
     for (let i = 0; i < n; i++) {
-      const c = i < L.length ? L[i] : pass,
+      const c = i < L.length ? L[i] : i < spots ? kerb : pass,
         still = Math.abs(c - t.want) < 0.25,
         moving = Math.abs(c - t.lat) > 0.3,
         g = c > t.lat ? 1 : -1,
@@ -1298,7 +1306,8 @@ export class City {
         free -
         Math.abs(c - t.lat) * 0.7 -
         Math.abs(c - t.home) * (d.one && Math.abs(t.turn) > 0.35 ? 2.2 * clamp(1.4 - room / 60, 0.2, 1) : 0.25) -
-        (i >= L.length ? 2 : 0);
+        (i >= spots ? 2 : 0) -
+        (give ? 16 * Math.max(0, 1 - Math.abs(c - pl) / need) : 0);
       if (still) now = q;
       if (q > best) {
         best = q;
@@ -1309,7 +1318,35 @@ export class City {
       if (Math.abs(t.want - t.lat) > 0.3) t.want = t.lat;
       return;
     } // somebody is alongside: stay put
-    if (best > now + (bike ? 2.5 : 6) || now < -1e8) t.want = pick;
+    if (best > now + (give ? 2 : bike ? 2.5 : 6) || now < -1e8) t.want = pick;
+  }
+
+  _honk(t) {
+    this.events.push({ type: 'honk', x: t.x, z: t.z, v: t.k.big ? 1 : t.k.bike ? 0.5 : 0.75, kind: t.kind });
+  }
+  // The player honks, or flashes the headlamps. Some of those ahead make room, some honk back, and the rest take no notice, as everywhere in Pune. A bus hardly ever moves.
+  // force: how much this car impresses the others
+  signal(lamps, force = 1) {
+    const p = this.player.phys,
+      c = Math.cos(p.h),
+      s = Math.sin(p.h);
+    for (const t of this.traffic) {
+      if (!t.d || t.heed > 0 || Math.abs(t.y - this.player.y) > LEVEL) continue;
+      const dx = t.x - p.x,
+        dz = t.z - p.z,
+        ahead = dx * c + dz * s,
+        side = Math.abs(dz * c - dx * s);
+      // a horn is heard close by, on all sides; the lamps are seen farther off, in the mirror or by who comes the other way
+      if (lamps ? ahead < 3 || ahead > 55 || side > 4 + ahead * 0.1 : ahead < -8 || ahead > 30 || side > 9) continue;
+      t.heed = 2.5 + this.rnd() * 3;
+      const same = t.tx * c + t.tz * s > 0.6 && ahead > 0 && side < 4,
+        will = (t.k.big ? 0.12 : t.k.bike ? 0.7 : t.kind === 'auto' ? 0.4 : 0.6) * force,
+        q = this.rnd();
+      if (same && q < will && t.cause !== RED) {
+        t.give = 4;
+        t.think = Math.min(t.think, 0.15 + this.rnd() * 0.45); // a moment to look into the mirror
+      } else if (this.rnd() < (same ? 0.3 : 0.12)) t.reply = 0.35 + this.rnd() * 0.9;
+    }
   }
 
   // --- one vehicle, one step
@@ -1329,6 +1366,12 @@ export class City {
     };
     t.slant = k.bike ? clamp(0.7 - t.v * 0.07, 0.2, 0.7) : 0.2;
     if (t.nudge > 0) t.nudge -= dt;
+    if (t.heed > 0) t.heed -= dt;
+    if (t.give > 0) {
+      t.give -= dt;
+      vt *= 1.12;
+    }
+    if (t.reply > 0 && (t.reply -= dt) <= 0) this._honk(t);
     let line = 1e9;
     if (!t.seg) {
       if (d.stop) {
@@ -1544,7 +1587,7 @@ export class City {
       if (t.blocked > 1.5 && t.blocked > t.honk && this.horn <= 0) {
         this.horn = 0.8 + this.rnd() * 1.8;
         t.honk = t.blocked + 3 + this.rnd() * 6;
-        this.events.push({ type: 'honk', x: t.x, z: t.z, v: k.big ? 1 : k.bike ? 0.5 : 0.75, kind: t.kind });
+        this._honk(t);
       }
     } else if (cause !== PLAYER) {
       t.blocked = Math.max(0, t.blocked - dt);

@@ -20,8 +20,10 @@ export const PAD = [
   [TRIANGLE, 'Y', 'Change camera'],
   ['Create', 'Back', 'City map'],
   ['D-pad ← →', 'D-pad ← →', 'Song before, next song'],
-  ['D-pad ↑', 'D-pad ↑', 'Back on the road'],
-  ['D-pad ↓', 'D-pad ↓', 'Handling of the car'],
+  ['D-pad ↓', 'D-pad ↓', 'Horn, as long as you hold it'],
+  ['D-pad ↑', 'D-pad ↑', 'Flash the headlamps. Hold: full beam on or off'],
+  ['Hold L3', 'Hold LS', 'Back on the road'],
+  ['Touchpad', '', 'Handling of the car'],
   ['Options', 'Start', 'Pause'],
 ];
 export const KEYS = [
@@ -36,7 +38,9 @@ export const KEYS = [
   ['B', 'Look back'],
   ['C', 'Change camera'],
   ['Tab', 'City map'],
-  ['H', 'Handling of the car'],
+  ['H', 'Horn, as long as you hold it'],
+  ['L', 'Flash the headlamps. Hold: full beam on or off'],
+  ['G', 'Handling of the car'],
   ['R', 'Back on the road'],
   [', and .', 'Song before, next song'],
   ['M', 'Sound on and off'],
@@ -50,11 +54,17 @@ export const THUMBS = [
   ['Above the pedals', 'Drag to look around'],
   ['Top centre', 'Song before, next song'],
   ['Round map', 'Tap for the city map'],
+  ['Below the map', 'Horn. Headlamps: tap to flash, hold for full beam'],
 ];
 const kbd = (k) => `<kbd>${k}</kbd>`;
 // kind: 'sony', 'other', 'keys' or 'touch'
 export const table = (kind) =>
-  (kind === 'touch' ? THUMBS : kind === 'keys' ? KEYS : PAD.map(([a, b, t]) => [kind === 'sony' ? a : b, t]))
+  (kind === 'touch'
+    ? THUMBS
+    : kind === 'keys'
+      ? KEYS
+      : PAD.map(([a, b, t]) => [kind === 'sony' ? a : b, t]).filter(([k]) => k)
+  )
     .map(([k, t]) => `<div>${kbd(k)}<span>${t}</span></div>`)
     .join('');
 export const reminder = (kind) =>

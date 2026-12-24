@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/handling.mjs';
-import { CARS } from '../src/vehicle/cars.js';
+import { CARS, carById } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
-  [GT, DAK, MAV] = CARS,
+  [GT, DAK, MAV] = ['concept', 'retro', 'maval'].map(carById),
   make = (car, tune) => build(car, 'arcade', tune),
   figure = (name, car, tune) => TESTS[name](make(car, tune)),
   within = (v, a, b, what) => assert.ok(v >= a && v <= b, `${what}: ${v.toFixed(2)}, should be ${a} to ${b}`),

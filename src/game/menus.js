@@ -278,7 +278,7 @@ export class Menus {
       if (e.code === 'Tab') {
         take();
         if (!e.repeat) this.go('map');
-      } else if (e.code === 'KeyH') {
+      } else if (e.code === 'KeyG') {
         take();
         if (!e.repeat) this.go('setup');
       }

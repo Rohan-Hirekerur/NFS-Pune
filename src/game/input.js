@@ -7,15 +7,30 @@ const KEYS = {
   handbrake: ['Space'],
   drift: ['KeyF', 'KeyJ'] /* beside the arrows, and beside W A S D */,
   nitro: ['ShiftLeft', 'ShiftRight', 'KeyN'],
+  horn: ['KeyH'],
+  dip: ['KeyL'],
 };
 import { turn } from './touch.js';
 import { B, curve } from './pad.js';
+const SURE = 0.7; // seconds the left stick is held in until the car goes back on the road: who only steers hard must not be moved
 export class Input {
   constructor(onAction, touch, pad) {
     this.touch = touch;
     this.pad = pad;
     this.down = new Set();
-    this.state = { throttle: 0, brake: 0, steer: 0, handbrake: 0, drift: 0, nitro: 0, shift: 0, blunt: false };
+    this.state = {
+      throttle: 0,
+      brake: 0,
+      steer: 0,
+      handbrake: 0,
+      drift: 0,
+      nitro: 0,
+      horn: 0,
+      dip: 0,
+      shift: 0,
+      blunt: false,
+    };
+    this.stuck = 0;
     this.manual = false;
     this.wish = 0; // gears asked for since the last picture, up is positive
     this.eye = { yaw: 0, pitch: 0 };
@@ -97,6 +112,8 @@ export class Input {
       hb = on('handbrake'),
       dr = on('drift'),
       no = on('nitro'),
+      ho = on('horn'),
+      di = on('dip'),
       analog = false;
     const p = this.pad;
     if (p.on) {
@@ -112,7 +129,12 @@ export class Input {
       if (p.hit(B.r1)) this.change(1);
       if (p.hit(B.l1)) this.change(-1);
       if (p.held(B.cross)) no = 1;
+      if (p.held(B.down)) ho = 1;
+      if (p.held(B.up)) di = 1;
     }
+    const was = this.stuck;
+    this.stuck = p.on && p.held(B.l3) ? was + dt : 0;
+    if (was < SURE && this.stuck >= SURE) this.onAction('reset');
     const t = this.touch?.state;
     if (t?.active) {
       thr = Math.max(thr, t.throttle);
@@ -120,6 +142,8 @@ export class Input {
       hb = Math.max(hb, t.handbrake);
       dr = Math.max(dr, t.drift);
       no = Math.max(no, t.nitro);
+      ho = Math.max(ho, t.horn);
+      di = Math.max(di, t.dip);
       if (t.steer || !steer) {
         s.steer += (t.steer - s.steer) * Math.min(1, dt * 16);
         analog = true;
@@ -141,6 +165,8 @@ export class Input {
     s.handbrake = hb;
     s.drift = dr;
     s.nitro = no;
+    s.horn = ho;
+    s.dip = di;
     s.shift = manual ? this.wish : 0;
     this.wish = 0;
     return s;

@@ -1488,6 +1488,24 @@ kbd path {
 .aids .on {
   opacity: 1;
 }
+/* full beam is on: the blue lamp of every dashboard */
+.dial .full {
+  position: absolute;
+  left: 44%;
+  top: 33.5%;
+  width: 12%;
+  height: 12%;
+  opacity: 0;
+}
+.dial .full path {
+  stroke: #4c8dff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dial .full.on {
+  opacity: 1;
+}
 .needle {
   position: absolute;
   left: 50%;
@@ -1907,6 +1925,48 @@ kbd path {
   background: var(--lime);
   color: #0a1204;
 }
+/* horn and headlamps, small and below the round map */
+.signs {
+  position: absolute;
+  left: calc(var(--l) + 4px);
+  top: calc(var(--t) + clamp(112px, 33vh, 136px) + 13px);
+  width: clamp(112px, 33vh, 136px);
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+.sign {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  background: rgba(7, 9, 14, 0.42);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.38);
+}
+/* a thumb is larger than the button it aims at */
+.sign::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.sign svg {
+  width: 26px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sign.lit {
+  color: #7fb0ff;
+  box-shadow: inset 0 0 0 2px #4c8dff;
+}
+.sign.on {
+  background: rgba(141, 255, 79, 0.5);
+  box-shadow: inset 0 0 0 3px var(--lime);
+}
 .stick {
   position: absolute;
   left: 0;
@@ -2030,7 +2090,7 @@ kbd path {
   top: 108px;
 }
 .is-touch .song {
-  left: calc(var(--l) + 4px);
+  left: calc(var(--l) + clamp(112px, 33vh, 136px) + 20px);
   top: calc(var(--t) + clamp(112px, 33vh, 136px) + 14px);
   bottom: auto;
   gap: 9px;
@@ -2053,6 +2113,10 @@ kbd path {
   right: calc(var(--r) + 6px);
   bottom: 10px;
   width: min(210px, 48vh);
+}
+/* the buttons for horn and headlamps are hidden, so the song stands right below the map */
+.is-touch.pad-on .song {
+  left: calc(var(--l) + 4px);
 }
 .is-touch.pad-on .dial text {
   font-size: 14px;
@@ -2276,6 +2340,14 @@ kbd path {
     font-size: 15px;
     bottom: auto;
     top: 26%;
+  }
+}
+/* a phone with large type: the row of colours would lie over the button for the engine, so it becomes two */
+@media (max-height: 560px) and (max-width: 860px) and (orientation: landscape) {
+  .paint > div {
+    max-width: 184px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 }
 /* upright or narrow */

@@ -11,6 +11,19 @@ const PADS = [
   SONGS = [
     ['before', 'Song before', 'M6 5v14M19 5v14L8.500 12z'],
     ['next', 'Next song', 'M18 5v14M5 5v14l10.500-7z'],
+  ],
+  // horn and full beam, below the round map: they work for as long as a finger is on them
+  SIGNS = [
+    [
+      'horn',
+      'Horn',
+      '<path d="M2.500 8.600h8.500c4 0 6.500-1.800 9.500-4.600v13c-3-2.800-5.500-4.600-9.500-4.600H2.500z"/><path fill="none" d="M5 12.400v3.400a3.200 3.200 0 0 0 6.400 0v-3.400"/>',
+    ],
+    [
+      'dip',
+      'Headlamps: tap to flash, hold for full beam',
+      '<path d="M13 5.500c5.500 0 8.500 2.700 8.500 6.500s-3 6.500-8.500 6.500c-1.300-1.800-2-4-2-6.500s.700-4.700 2-6.500z"/><path fill="none" d="M2.500 6.500h5.500M2.500 10.200h5M2.500 13.800h5M2.500 17.500h5.500"/>',
+    ],
   ];
 // Swings the camera round the car: one screen width is a full turn, up and down is limited
 export const turn = (l, dx, dy) => {
@@ -19,11 +32,11 @@ export const turn = (l, dx, dy) => {
 };
 export class Touch {
   constructor(root, onAction) {
-    this.state = { steer: 0, throttle: 0, brake: 0, handbrake: 0, drift: 0, nitro: 0, active: false };
+    this.state = { steer: 0, throttle: 0, brake: 0, handbrake: 0, drift: 0, nitro: 0, horn: 0, dip: 0, active: false };
     this.look = { yaw: 0, pitch: 0, held: false };
     this.fingers = new Map();
     const t = document.createElement('template');
-    t.innerHTML = `<section class="touch" hidden><div class="stick" hidden><i></i></div><div class="hint">Slide to steer</div><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}">${n}</div>`).join('')}</div><div class="levers" hidden><div class="lever" data-g="up" role="button" aria-label="Gear up">+</div><div class="lever" data-g="down" role="button" aria-label="Gear down">−</div></div><div class="tracks">${SONGS.map(([k, n, d]) => `<div class="track" data-g="${k}" role="button" aria-label="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></div>`).join('')}</div><nav>${[
+    t.innerHTML = `<section class="touch" hidden><div class="stick" hidden><i></i></div><div class="hint">Slide to steer</div><div class="pads">${PADS.map(([k, n]) => `<div class="pad ${k}" data-k="${k}">${n}</div>`).join('')}</div><div class="levers" hidden><div class="lever" data-g="up" role="button" aria-label="Gear up">+</div><div class="lever" data-g="down" role="button" aria-label="Gear down">−</div></div><div class="tracks">${SONGS.map(([k, n, d]) => `<div class="track" data-g="${k}" role="button" aria-label="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></div>`).join('')}</div><div class="signs">${SIGNS.map(([k, n, d]) => `<div class="sign" data-k="${k}" role="button" aria-label="${n}"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg></div>`).join('')}</div><nav>${[
       ['camera', 'Camera'],
       ['reset', 'Reset'],
       ['pause', 'Pause'],
@@ -37,6 +50,7 @@ export class Touch {
     this.hint = el.querySelector('.hint');
     this.pads = [...el.querySelectorAll('.pad')];
     this.levers = el.querySelector('.levers');
+    this.signs = [...el.querySelectorAll('.sign')];
     el.addEventListener('click', (e) => {
       const a = e.target.dataset?.a;
       if (a) onAction(a);
@@ -50,6 +64,11 @@ export class Touch {
       if (lever) {
         lever.classList.add('on');
         return onAction(lever.dataset.g);
+      }
+      const sign = e.target.closest('.sign');
+      if (sign) {
+        this.fingers.set(e.pointerId, { sign: sign.dataset.k });
+        return this.read();
       }
       if (e.pointerType === 'mouse') el.setPointerCapture(e.pointerId);
       /* fingers already stay with what they first touched */ const left = e.clientX < innerWidth * 0.48;
@@ -67,7 +86,7 @@ export class Touch {
     });
     el.addEventListener('pointermove', (e) => {
       const f = this.fingers.get(e.pointerId);
-      if (!f) return;
+      if (!f || f.sign) return;
       if (f.x0 !== undefined) {
         f.x = e.clientX;
         if (Math.abs(f.x - f.x0) > REACH) f.x0 = f.x - Math.sign(f.x - f.x0) * REACH;
@@ -115,21 +134,27 @@ export class Touch {
         stick = f;
         const v = (f.x - f.x0) / REACH;
         steer = Math.sign(v) * Math.min(1, Math.abs(v)) ** 1.35;
-      } else if (f.pad) on.add(f.pad);
+      } else if (f.pad || f.sign) on.add(f.pad ?? f.sign);
     s.steer = steer;
     s.nitro = on.has('nitro') ? 1 : 0;
     // one button for both: the driving model tells from the speed which one is meant
     s.handbrake = s.drift = on.has('drift') ? 1 : 0;
     s.brake = on.has('brake') ? 1 : 0;
     s.throttle = on.has('gas') || on.has('nitro') || on.has('drift') ? 1 : 0;
+    s.horn = on.has('horn') ? 1 : 0;
+    s.dip = on.has('dip') ? 1 : 0;
     s.active = this.fingers.size > 0;
     this.look.held = [...this.fingers.values()].some((f) => f.look !== undefined);
-    for (const p of this.pads) p.classList.toggle('on', on.has(p.dataset.k));
+    for (const p of [...this.pads, ...this.signs]) p.classList.toggle('on', on.has(p.dataset.k));
     this.stick.hidden = !stick;
     if (stick) {
       this.stick.style.transform = `translate(${stick.x0}px,${stick.y0}px)`;
       this.knob.style.transform = `translate(${stick.x - stick.x0}px,0)`;
     }
+  }
+  // Full beam stays on: its button is lit blue, like the lamp in every dashboard
+  beam(on) {
+    this.signs[1]?.classList.toggle('lit', on);
   }
   // The two buttons for the gears, only for who changes them by hand
   gears(on) {

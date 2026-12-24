@@ -1,6 +1,6 @@
 // Records the car as the game plays it: the real driving model and the real sound code, driven through a few scenes in a browser without a window. Nothing of it is audible.
 // node tools/sound/listen.mjs <folder> [car=retro] [mode=real] [scene ...]      writes <folder>/<car>-<scene>.wav and prints how loud each part is
-// Scenes: pull (through the gears, then off the throttle), drift, burnout, spin (on the spot, held on the brake), donut (turning on the spot), brakes, bend (an ordinary one: the tyres must be silent), rev (standing on the brake), garage
+// Scenes: pull (through the gears, then off the throttle), drift, burnout, spin (on the spot, held on the brake), donut (turning on the spot), brakes, bend (an ordinary one: the tyres must be silent), rev (standing on the brake), horn (a tap, held, and at speed), garage
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -24,6 +24,7 @@ const SCENES = {
   spin: [[0.2, {}], [2.6, { brake: 1, throttle: 1 }], [0.5, {}]], // prettier-ignore
   donut: [[0.3, {}], [4, { throttle: 1, handbrake: 1, steer: 1 }], [0.5, {}]], // prettier-ignore
   rev: [[0.5, { brake: 1 }], [0.5, { brake: 1, throttle: 1 }], [0.6, { brake: 1 }], [1.6, { brake: 1, throttle: 1 }], [1.4, { brake: 1 }]], // prettier-ignore
+  horn: [[0.6, {}], [0.06, { horn: 1 }], [0.5, {}], [0.9, { horn: 1 }], [0.6, {}], [3, { throttle: 1 }], [0.8, { throttle: 1, horn: 1 }], [0.8, { throttle: 1 }]], // prettier-ignore
   garage: [[4.8, {}]],
 };
 fs.mkdirSync(out, { recursive: true });
@@ -46,7 +47,7 @@ try {
         let t = i / 60, k = 0;
         while (k < list.length - 1 && t > list[k][0]) t -= list[k++][0];
         const inp = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, ...list[k][1] };
-        if (name === 'garage') a.parade(); else { p.update(1 / 60, inp); a.update(p, true, inp.throttle); }
+        if (name === 'garage') a.parade(); else { p.update(1 / 60, inp); a.update(p, true, inp.throttle); a.horn(inp.horn > 0, J.car); }
         if (i % 6 === 0) log.push([i / 60, name === 'garage' ? (a.demo?.rpm ?? 0) : p.rpm, p.gear, Math.max(...p.skid), p.wheelspin, p.speed * 3.6]);
         c.resume();
       });

@@ -3,6 +3,7 @@
 import { Music } from './music.js';
 import { Roar, REDLINE } from './roar.js';
 import { Squeal } from './squeal.js';
+import { Horn } from './horn.js';
 import { VOICES, TYRES } from './voices.js';
 const CAR = 0.62; // engine and tyres next to everything else
 export class Audio {
@@ -67,6 +68,7 @@ export class Audio {
     this.squeal = new Squeal(c, mine, TYRES);
     this.roar = new Roar(c, mine, VOICES, buf, () => this.squeal.pops);
     this.roar.car(this.car);
+    this.hooter = new Horn(c, mine);
     this.scrub = noise('bandpass', 950, 1.2);
     this.wind = noise('lowpass', 500, 0.5);
     this.nos = noise('highpass', 2600, 0.8);
@@ -172,6 +174,10 @@ export class Audio {
     g.connect(this.mine);
     o.start(t);
     o.stop(t + 0.17);
+  }
+  // The player's own horn, for as long as the button is held
+  horn(on, id) {
+    this.hooter?.set(on && !this.muted, id);
   }
   // Pune's other language. Two notes a little apart; scooters are thin and high, buses deep.
   honk(kind, v) {
