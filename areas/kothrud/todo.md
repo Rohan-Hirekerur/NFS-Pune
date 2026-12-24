@@ -8,20 +8,31 @@ This list is what the script could not build, or had to guess. Tick what is done
 
 Check on the map which is wrong. A house that is in the way: `"clear": [["house", x, z, radius]]`. A road that really is narrow: `"widths": {"Road name": [half width, footpath, importance]}`:
 
-- [ ] **An unnamed road near Nanasaheb Dharmadhikari Path is squeezed to 5.4 m for 35 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-4537,1690,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50522&mlon=73.80332#map=19/18.50522/73.80332) · x -4537, z 1690 <!-- narrow-245646356-10224843184 -->
-- [ ] **An unnamed road near Mrutyunjay Society Road is squeezed to 4.4 m for 21 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3148,1507,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50687&mlon=73.81648#map=19/18.50687/73.81648) · x -3148, z 1507 <!-- narrow-2192940943-14197048847 -->
-- [ ] **An unnamed road near Mrutyunjay Society Road is squeezed to 5.9 m for 25 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3165,1430,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50757&mlon=73.81632#map=19/18.50757/73.81632) · x -3165, z 1430 <!-- narrow-14197048840-2192940966 -->
-- [ ] **An unnamed road near Mrutyunjay Society Road is squeezed to 5.4 m for 20 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3177,1377,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50805&mlon=73.81620#map=19/18.50805/73.81620) · x -3177, z 1377 <!-- narrow-2192940966-2192940990 -->
-- [ ] **An unnamed road near Vasant Divekar Path is squeezed to 4.0 m for 34 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3026,1224,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50943&mlon=73.81763#map=19/18.50943/73.81763) · x -3026, z 1224 <!-- narrow-2192941088-10230110397 -->
-- [ ] **An unnamed road near Pu. Bha. Bhave Path is squeezed to 5.7 m for 31 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-2948,1551,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50647&mlon=73.81837#map=19/18.50647/73.81837) · x -2948, z 1551 <!-- narrow-1110374633-1110374635 -->
-- [ ] **Rahul Gangavane Path is squeezed to 5.3 m for 30 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-5122,1711,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50503&mlon=73.79778#map=19/18.50503/73.79778) · x -5122, z 1711 <!-- narrow-2455119720-7620287980 -->
-- [ ] **DP Road is squeezed to 6.5 m for 24 m.** Houses on the map stand in the way, so the road became narrower than the usual 10 m. [in the game](http://localhost:5199/?area=kothrud&at=-4727,1999,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50242&mlon=73.80152#map=19/18.50242/73.80152) · x -4727, z 1999 <!-- narrow-12231626695-12454482908 -->
-- [ ] **An unnamed road near ARDE Road is squeezed to 5.9 m for 99 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-4528,1037,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51112&mlon=73.80340#map=19/18.51112/73.80340) · x -4528, z 1037 <!-- narrow-1224091267-1224091495 -->
+- [x] **An unnamed road near Nanasaheb Dharmadhikari Path is squeezed to 5.4 m for 35 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-4537,1690,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50522&mlon=73.80332#map=19/18.50522/73.80332) · x -4537, z 1690 <!-- narrow-245646356-10224843184 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
+- [x] **An unnamed road near Mrutyunjay Society Road is squeezed to 4.4 m for 21 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3148,1507,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50687&mlon=73.81648#map=19/18.50687/73.81648) · x -3148, z 1507 <!-- narrow-2192940943-14197048847 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
+- [x] **An unnamed road near Mrutyunjay Society Road is squeezed to 5.9 m for 25 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3165,1430,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50757&mlon=73.81632#map=19/18.50757/73.81632) · x -3165, z 1430 <!-- narrow-14197048840-2192940966 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
+- [x] **An unnamed road near Mrutyunjay Society Road is squeezed to 5.4 m for 20 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3177,1377,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50805&mlon=73.81620#map=19/18.50805/73.81620) · x -3177, z 1377 <!-- narrow-2192940966-2192940990 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
+- [x] **An unnamed road near Vasant Divekar Path is squeezed to 4.0 m for 34 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-3026,1224,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50943&mlon=73.81763#map=19/18.50943/73.81763) · x -3026, z 1224 <!-- narrow-2192941088-10230110397 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
+- [x] **An unnamed road near Pu. Bha. Bhave Path is squeezed to 5.7 m for 31 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-2948,1551,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50647&mlon=73.81837#map=19/18.50647/73.81837) · x -2948, z 1551 <!-- narrow-1110374633-1110374635 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
+- [x] **Rahul Gangavane Path is squeezed to 5.3 m for 30 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-5122,1711,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50503&mlon=73.79778#map=19/18.50503/73.79778) · x -5122, z 1711 <!-- narrow-2455119720-7620287980 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
+- [x] **DP Road is squeezed to 6.5 m for 24 m.** Houses on the map stand in the way, so the road became narrower than the usual 10 m. [in the game](http://localhost:5199/?area=kothrud&at=-4727,1999,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50242&mlon=73.80152#map=19/18.50242/73.80152) · x -4727, z 1999 <!-- narrow-12231626695-12454482908 -->
+  - One half of a road with a divider, one way. Stays.
+- [x] **An unnamed road near ARDE Road is squeezed to 5.9 m for 99 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-4528,1037,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51112&mlon=73.80340#map=19/18.51112/73.80340) · x -4528, z 1037 <!-- narrow-1224091267-1224091495 -->
+  - A lane with real houses close to it, wide enough to drive through. Stays.
 
 If the street is not that steep, add the opposite bump with `"rises"` (h may be negative):
 
-- [ ] **Steep: 15% on a lane near Rambaug Colony Road.** The ground follows the height data, which sees roofs and trees as well. [in the game](http://localhost:5199/?area=kothrud&at=-3676,867,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51266&mlon=73.81147#map=19/18.51266/73.81147) · x -3676, z 867 <!-- steep-7998931745-7998931744 -->
-- [ ] **Steep: 13% on a lane near ARDE Road.** The ground follows the height data, which sees roofs and trees as well. [in the game](http://localhost:5199/?area=kothrud&at=-4859,972,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51171&mlon=73.80027#map=19/18.51171/73.80027) · x -4859, z 972 <!-- steep-7210751159-2199397387 -->
+- [x] **Steep: 15% on a lane near Rambaug Colony Road.** The ground follows the height data, which sees roofs and trees as well. [in the game](http://localhost:5199/?area=kothrud&at=-3676,867,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51266&mlon=73.81147#map=19/18.51266/73.81147) · x -3676, z 867 <!-- steep-7998931745-7998931744 -->
+  - Smooth and even over 200 m, without a bump: the foot of the hill. Stays.
+- [x] **Steep: 13% on a lane near ARDE Road.** The ground follows the height data, which sees roofs and trees as well. [in the game](http://localhost:5199/?area=kothrud&at=-4859,972,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51171&mlon=73.80027#map=19/18.51171/73.80027) · x -4859, z 972 <!-- steep-7210751159-2199397387 -->
+  - Smooth and even over 200 m, without a bump: the foot of the hill. Stays.
 
 ## Places people would recognise
 
@@ -96,7 +107,8 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 ## Smaller things
 
-- [ ] **1 bus stop without a shelter.** No footpath wide enough was found next to them. [in the game](http://localhost:5199/?area=kothrud&at=-3472,2273,0) · [on the map](https://www.openstreetmap.org/?mlat=18.49994&mlon=73.81341#map=19/18.49994/73.81341) · x -3472, z 2273 <!-- bus-stops -->
+- [x] **1 bus stop without a shelter.** No footpath wide enough was found next to them. [in the game](http://localhost:5199/?area=kothrud&at=-3472,2273,0) · [on the map](https://www.openstreetmap.org/?mlat=18.49994&mlon=73.81341#map=19/18.49994/73.81341) · x -3472, z 2273 <!-- bus-stops -->
+  - The stand itself is there (`landmarks`), so the stop needs no shelter.
   - Fix: Kothrud Stand. Free a spot with `"clear"`.
 - [ ] **10 playgrounds and pitches are plain grass.** Grass and trees. <!-- pitches -->
   - Fix: Goal posts, nets and floodlights would be new small models.
