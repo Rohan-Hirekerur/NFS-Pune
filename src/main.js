@@ -650,7 +650,8 @@ async function boot() {
     });
   around.on.push(here);
   const DUSK = 0.9, // how bright a first draft is
-    sight = new Sight();
+    sight = new Sight(),
+    under = {}; // the road under the car, or the last one it was on
   S.dusk = here.ready ? 1 : DUSK;
   // Go somewhere else: dip to black, wait for its streets if they are still being built, and come back. to: a place, or its id. area: the part of the city it is in.
   // One that is not loaded yet is opened first, and those that are far from it are closed.
@@ -724,6 +725,7 @@ async function boot() {
   let seconds = 0,
     over = 0;
   function roam(dt) {
+    ground.road(P.x, P.z, under);
     S.dusk = sight.step(S.dusk, under.imp, here.ready ? 1 : DUSK, P.x, P.z, dt);
     const { area } = ground.part(P.x, P.z);
     over = area === here ? 0 : over + dt;

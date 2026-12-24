@@ -5,7 +5,7 @@ description: Bring a finished piece of work home in this project - check, notes,
 
 # Finish a change
 
-1. **See it.** Anything a player can notice is looked at on the phone first (skill `phone-test`).
+1. **See it.** Anything a player can notice is looked at on the phone first (skill `phone-test`). Work from an agent's copy is looked at again after it was brought here, before the commit: what was right in the copy may not fit what has changed since, also when git sees no conflict and all tests pass.
 2. **Notes, in the same commit:**
    - `docs/history.md`: what was built, what was measured, what was tried without gain;
    - `CLAUDE.md`: only a new wish or rule of the user, or a change of plan;
