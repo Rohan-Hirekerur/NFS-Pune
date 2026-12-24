@@ -34,8 +34,8 @@ All areas share one origin (JM Road at Sambhaji Park), one height above the sea 
    - businesses get an invented twin of the same kind in the same spot, with a name that makes a local smile;
    - habits and jokes become notices, signs or small scenes.
 3. **Refine:** work through the list, the most important first. Show pictures on the way, above all of signs and places.
-4. **Sanity tests,** then a drive on the phone at 60 fps.
-5. **Open it:** `"ready": true`. A test refuses this while the key places are not ticked.
+4. **Sanity checks** (`tools/area/sanity.mjs`), then a drive on the phone at 60 fps. `npm run area -- <id>` runs them and puts each fault on the to-do list: something solid on a road, roads of different heights joined, less than 4.5 m under a deck, beam or roof, and a start place or signal that no car can reach.
+5. **Open it:** `"ready": true`. A test and `npm run area` refuse this while there are faults, and a test while the key places are not ticked.
 
 **One rule:** the tools must not know any area by name. If something is special about one area, it goes into its `area.json`. If the script cannot do it, it goes on the to-do list.
 

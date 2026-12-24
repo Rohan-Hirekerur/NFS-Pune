@@ -3,6 +3,7 @@
 //   npm run area -- "Kothrud" --at=18.5074,73.8077 --size=1200     the middle (from any map) and the size in metres, if the default is not the part you want
 //   npm run area -- kothrud                   builds it again after a change in areas/kothrud/area.json. Add --download for fresh map data
 //   npm run area                              lists the areas, and brings the city map up to date after "ready" was changed in an area.json
+// A finished area has to pass the checks of tools/area/sanity.mjs, or both refuse.
 // The draft is part of the game at once, under thin clouds on the city map. `"ready": true` in its area.json takes the clouds away.
 // Afterwards: npm run dev and open http://localhost:5199/?area=kothrud, or npm run check -- --area=kothrud for pictures and speed on the phone.
 import fs from 'node:fs';
@@ -13,7 +14,8 @@ import * as From from './area/sources.mjs';
 import { publicPlaces } from './area/auto.mjs';
 import { known, keyPlaces } from './area/known.mjs';
 import { writeTodo } from './area/todo.mjs';
-import { writeIndex } from './area/index.mjs';
+import { makeIndex, writeIndex } from './area/index.mjs';
+import { readWorld, sanity, refusal, asFindings } from './area/sanity.mjs';
 const ROOT = path.join(import.meta.dirname, '..');
 process.chdir(ROOT);
 const args = process.argv.slice(2),
@@ -63,6 +65,13 @@ const stop = (t) => {
 };
 
 if (!name) {
+  const refused = makeIndex()
+    .filter((a) => a.ready)
+    .flatMap((a) => {
+      const faults = sanity(readWorld(a.id));
+      return faults.length ? [refusal(a.id, faults)] : [];
+    });
+  if (refused.length) stop(refused.join('\n'));
   writeIndex();
   for (const d of fs.readdirSync('areas', { withFileTypes: true })) {
     if (!d.isDirectory()) continue;
@@ -261,6 +270,10 @@ findings.push(...keyPlaces(fs.existsSync(`${D}known.json`) ? J(`${D}known.json`)
 const { tryout } = await import('./area/tryout.mjs');
 findings.push(...tryout(`${G}map`));
 step('traffic tried out');
+const faults = sanity(readWorld(id));
+findings.push(...asFindings(faults));
+if (cfg.ready && faults.length) stop(refusal(id, faults));
+step(`sanity checks: ${faults.length} faults`);
 const map = J(`${G}map.json`);
 {
   const r = await run('tools/preview.mjs', [
