@@ -1814,13 +1814,24 @@ kbd path {
   gap: 8px;
 }
 .touch nav button {
-  min-height: 44px;
-  padding: 0 14px;
+  width: 52px;
+  height: 44px;
+  padding: 0;
   border: 0;
+  display: grid;
+  place-content: center;
   background: var(--glass);
-  font-size: 15px;
-  font-style: italic;
-  font-weight: 700;
+}
+.touch nav svg {
+  width: 25px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.touch nav [data-a='pause'] svg {
+  stroke-width: 4;
 }
 .touch nav button:active {
   background: var(--lime);
