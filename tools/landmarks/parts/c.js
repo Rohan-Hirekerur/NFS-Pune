@@ -1162,7 +1162,7 @@ function shrine(g, l, ctx) {
   F.q([-a, H - 0.2, z1], [a, H - 0.2, z1], [a, H - 0.2, z0], [-a, H - 0.2, z0], mul(K, 0.7), undefined, [0, -1, 0]);
   F.q([-X, E, 0], [X, E, 0], [X, E, -D], [-X, E, -D], [0.3, 0.2, 0.17]);
   F.bx(-2.5, 2.5, E - 0.1, E + 0.62, 0.02, 0.1, [0.72, 0.68, 0.6], 'b');
-  F.txt(l.n ?? 'dny', 0, E + 0.14, 0.12, 0.46, R, { fit: 4.7 });
+  F.txt(l.n ?? 'dny', 0, E + 0.14, 0.12, 0.46, R[0] + R[1] * 2 < K[0] + K[1] * 2 ? R : mul(K, 0.6), { fit: 4.7 }); // the darker colour, on a light board
   const c = -D + 2.6,
     tier = (r, v0, v1, n, rr, t) => {
       F.lathe(
