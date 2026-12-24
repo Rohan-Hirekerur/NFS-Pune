@@ -46,6 +46,7 @@ If the street is not that steep, add the opposite bump with `"rises"` (h may be 
   - Fix: These are worth a model of their own, in tools/landmarks/parts, with their position in sites_hand.js there. Photos: Wikimedia Commons.
 - [ ] **The metro line was built from the map: 22 pieces and 2 stations.** 10 pillars had no room beside the tarmac and are missing. The usual blue-green shell, without what is special about the station: Vanaz, Anandnagar. The lifts are missing. [in the game](http://localhost:5199/?area=kothrud&at=-4855,1446,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50742&mlon=73.80030#map=19/18.50742/73.80030) · x -4855, z 1446 <!-- metro -->
   - Fix: Compare with photos. Entrances are placed with `metrogate` under `landmarks` in area.json: n is the Marathi name of the station, h the way out to the street, side where the road runs (1 right, -1 left).
+  - The boards on the platforms read वनाज and आनंद नगर, in the colours of the metro logo. Photos from 2022, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Vanaz_metro_station.jpg, https://commons.wikimedia.org/wiki/File:Anand_Nagar_(Pune)_metro_station.jpg
 - [ ] **Water is not drawn: 7 streams and ponds.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=kothrud&at=-5145,1609,0) · [on the map](https://www.openstreetmap.org/way/211087202) · x -5145, z 1609 <!-- water -->
   - Fix: Needs new work in the game: a ditch or a water surface, and railings on the small bridges.
 - [ ] **24 smaller places have nothing of their own yet.** Vrunda-Kerur garden, park (-4573, 1218), Ganesh Temple, temple (-3922, 1131), Ramkrishna Paramhansnagar Sarvajanik Ganeshotsav Mandal, temple (-4543, 1123), Bedekar Ganapati Mandir, temple (-3043, 994), Maruti Mandir, temple (-4257, 887), Datta Mandir, temple (-3717, 1689), Nilu Phule Udyan (निळू फुले उद्यान), park (-3554, 1716), D. V. Bal Udyan (दि. वि. बाळ उद्यान), park (-3253, 1009), Ekalavya Shikshan Sanstha, college (-5364, 1983), Sahyadri Hospital, hospital (-4271, 1437), Krishna Hospital, Pune, hospital (-3534, 1249), Vinayak Netralaya - Pune, hospital (-2989, 1096), Kulkarni Endo Surgery Institute and Reconstructive Urology Centre, hospital (-4572, 1185), Ambekar Hospital, hospital (-3036, 1669), Suyash Hospital, hospital (-3578, 2246), Rode Hospital, hospital (-3308, 1252) and 8 more. <!-- places-more -->
@@ -63,9 +64,11 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 - [ ] **Auditorium, theatre.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-3079,1796,0) · [on the map](https://www.openstreetmap.org/way/235117502) · x -3079, z 1796 <!-- place-way-235117502 -->
 - [ ] **Chhatrapati Shivaji Maharaj, memorial.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3464,2032,0) · [on the map](https://www.openstreetmap.org/way/218697382) · x -3464, z 2032 <!-- place-way-218697382 -->
+  - Looked up on 24 December 2026: on horseback, on the median of Balbhim Mokate Path (बलभीम मोकाटे पथ), on an oval base of about 21 x 6.5 m that lies east to west. No free photo was found: sword, pedestal and which way it faces are open.
 - [ ] **Metrocity Sports Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3153,1351,0) · [on the map](https://www.openstreetmap.org/way/1119771442) · x -3153, z 1351 <!-- place-way-1119771442 -->
 - [ ] **Metrocity Sports and Health Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3197,986,0) · [on the map](https://www.openstreetmap.org/way/235290387) · x -3197, z 986 <!-- place-way-235290387 -->
 - [ ] **Yashwantrao Chavan Art Gallery (यशवंतराव चव्हाण कलादालन), arts centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3586,1937,0) · [on the map](https://www.openstreetmap.org/node/2455119465) · x -3586, z 1937 <!-- place-node-2455119465 -->
+  - Perhaps the block with the orange frame to the left of the theatre. A guess from one photo of August 2025, which shows the changed front: https://commons.wikimedia.org/wiki/File:Altered_facade_of_Yashwantrao_Chavan_Natya_Gruha.jpg (CC BY 4.0)
 - [ ] **Anandnagar Badminton Hall, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3337,1292,0) · [on the map](https://www.openstreetmap.org/way/359938318) · x -3337, z 1292 <!-- place-way-359938318 -->
 - [ ] **Rajpath Society ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4712,1191,0) · [on the map](https://www.openstreetmap.org/way/259865842) · x -4712, z 1191 <!-- place-way-259865842 -->
 - [ ] **Shikshaknagar ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4719,1112,0) · [on the map](https://www.openstreetmap.org/way/259866051) · x -4719, z 1112 <!-- place-way-259866051 -->
@@ -106,6 +109,7 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 - [x] **An unnamed road near Rahul Gangavane Path is squeezed to 5.9 m for 19 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-5251,1615,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50589&mlon=73.79655#map=19/18.50589/73.79655) · x -5251, z 1615 <!-- narrow-4703535747-7990819034 -->
 - [x] **Gandhibhavan Marg is squeezed to 5.5 m for 20 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-4369,2105,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50146&mlon=73.80491#map=19/18.50146/73.80491) · x -4369, z 2105 <!-- narrow-2081066792-2088344876 -->
 - [x] **Maharshi Dhondo Keshav Karve (महर्षी धोंडो केशव कर्वे), memorial.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3298,2048,0) · [on the map](https://www.openstreetmap.org/node/2273608806) · x -3298, z 2048 <!-- place-node-2273608806 -->
+  - Faces about east on a photo of 2012, as ours does: https://commons.wikimedia.org/wiki/File:Dr_Dhondo_Keshav_Karve.jpg (CC BY-SA 3.0). Taken down about 2016 while the place was done up. Since 2019 a tree of cut iron stands over it, a kalpavriksha 17 feet high with 150 white lamps. Whether it is still there is open.
 - [x] **Yashwantrao Chavan Natyagruha (यशवंतराव चव्हाण नाट्यगृह), theatre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3581,1995,0) · [on the map](https://www.openstreetmap.org/way/198733121) · x -3581, z 1995 <!-- place-way-198733121 -->
 - [x] **Mrutyunjayeshwar Mandir (मृत्युंजयेश्वर मंदिर), temple.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-2983,2013,0) · [on the map](https://www.openstreetmap.org/way/215535658) · x -2983, z 2013 <!-- place-way-215535658 -->
 - [x] **3 streets have no Marathi name on the map.** They have no road board, and only the English name appears on screen. <!-- road-names -->
@@ -119,9 +123,15 @@ Only somebody from Kothrud can answer these. Asked on 23 December 2026:
 
 - The twins and their lines, and whether the colours are those of the real boards: Durgam (Hotel Durga), Durmil (Cafe Durga), Sujalam (Sujata), Maankari (Mankar).
 - Where Jagdamb Snacks, Zatka Misal and Katakirr stand, and which Shivtirth Vadapav is the real one. Which late stalls are missing, and where people really queue.
-- The Karve statue: which way it faces (guessed: east, towards the traffic from Deccan), and whether the canopy of 2019 is still there.
-- The Shivaji statue at Kothrud Stand: pose, pedestal, which way it faces. Nothing stands there yet.
-- Which Mhatoba temple people mean, where the Shaurya sculpture stands, and how the theatre looks today.
+- The Karve statue: whether the iron tree of 2019 still stands over it.
+- The Shivaji statue at Kothrud Stand, on horseback: sword or not, pedestal, which way it faces. A photo from the phone would answer all of it. Nothing stands there yet.
+- Which Mhatoba temple people mean: the one in the old village, or the first one on the hill behind. Where the Shaurya sculpture stands, and how the theatre looks today.
+
+Looked up on 24 December 2026:
+
+- The board of Hotel Durga is navy blue, with white letters on a pink-red scroll and "No Branch Else where" under it (photo of 2012, CC BY-SA 3.0: https://commons.wikimedia.org/wiki/File:Durga_Hotel_nCoffee-_Kothrud.jpg).
+- Names people use for corners: पौडफाटा, करिष्मा चौक, मयूर कॉलनी फाटा, कोकण एक्सप्रेस चौक, डहाणूकर कॉलनी चौक.
+- Nothing was found on the temple of Tuljabhavani, on Shantiban, on how the depot at Kumbre Park looks, or on the boards of the other places to eat.
 
 Left as it is, on purpose:
 
