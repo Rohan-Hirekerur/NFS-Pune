@@ -41,7 +41,7 @@ The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not s
 ### One file for a tablet or another computer
 
 ```sh
-npm run file    # builds, then writes release/Pune-Underground.html (about 114 MB)
+npm run file    # builds, then writes release/Pune-Underground.html (about 102 MB)
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 npm run release -- --experimental "What to try"    # the same as a pre-release: the link below stays on the last good version
 ```
