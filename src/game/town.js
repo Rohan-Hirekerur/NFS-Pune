@@ -46,21 +46,35 @@ export class Town {
     }
     return near;
   }
-  surface(x, z) {
+  // As in CityMap: y is how high the one who asks is, and without it the answer is about the street
+  deck(x, z, y) {
+    for (const m of this.parts) {
+      const q = m.deck(x, z, y);
+      if (q) return q;
+    }
+    return null;
+  }
+  surface(x, z, y) {
+    if (this.deck(x, z, y)) return 2;
     for (const m of this.parts) {
       const s = m.surface(x, z); // 0 outside its box
       if (s && s !== NEIGHBOUR) return s;
     }
     return 0;
   }
-  height(x, z) {
-    return this.part(x, z).height(x, z);
+  height(x, z, y) {
+    return this.deck(x, z, y)?.y ?? this.part(x, z).height(x, z);
   }
-  slope(x, z) {
-    return this.part(x, z).slope(x, z);
+  slope(x, z, y, e = 3) {
+    const q = this.deck(x, z, y);
+    if (q) return q.deck.slope(q, e);
+    return {
+      gx: (this.height(x + e, z) - this.height(x - e, z)) / (2 * e),
+      gz: (this.height(x, z + e) - this.height(x, z - e)) / (2 * e),
+    };
   }
-  lift(x, z) {
-    return this.surface(x, z) === 2 ? 0 : 0.15;
+  lift(x, z, y) {
+    return this.surface(x, z, y) === 2 ? 0 : 0.15;
   }
   // The edge of what can be driven, over all parts: inside two of them the one that reaches farther counts, so where they overlap there is no edge
   wall(x, z, out = {}) {
@@ -78,8 +92,13 @@ export class Town {
     return this.parts.some((m) => m.inPlay(x, z));
   }
   // As in CityMap. A road that ends at the seam and the one that goes on from there are both looked at.
-  road(x, z, out = {}) {
+  road(x, z, out = {}, y = undefined) {
     let best = 1e9;
+    for (const m of this.parts)
+      if (m.deck(x, z, y)) {
+        out.area = m.area.id;
+        return m.road(x, z, out, y);
+      }
     for (const m of this.parts) {
       const r = m.road(x, z, R);
       if (!r || r.deep >= best) continue;
@@ -89,8 +108,8 @@ export class Town {
     }
     return best < 1e9 ? out : null;
   }
-  nearestRoadPoint(x, z, h = null, min = 0) {
-    return safePoint(this, x, z, h, min);
+  nearestRoadPoint(x, z, h = null, min = 0, up = false) {
+    return safePoint(this, x, z, h, min, up);
   }
 }
 
@@ -119,7 +138,7 @@ export function packNet(net) {
     return [
       areas.indexOf(d.area),
       d.id,
-      (d.one ? 1 : 0) | (d.shut ? 2 : 0) | (d.slim ? 4 : 0) | (d.tight ? 8 : 0) | (twin ? 16 : 0),
+      (d.one ? 1 : 0) | (d.shut ? 2 : 0) | (d.slim ? 4 : 0) | (d.tight ? 8 : 0) | (twin ? 16 : 0) | (d.up ? 32 : 0),
       d.imp,
       d.hw,
       d.n,
@@ -154,6 +173,7 @@ export function openNet(json, buf) {
         one,
         shut: !!(f & 2),
         slim: !!(f & 4),
+        up: !!(f & 32),
         tight,
         imp,
         hw,

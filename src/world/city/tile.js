@@ -2,7 +2,7 @@
 import earcut from 'earcut';
 import { GeoCore, rng } from '../geo-core.js';
 import { LANDMARKS, addLetters } from './landmarks.js';
-import { moods, WINDOWS } from './mood.js';
+import { moods, MAIN, WINDOWS } from './mood.js';
 export const KERB = 0.15,
   GLOW = 64,
   FL = 3.2,
@@ -243,7 +243,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
           nn = G.n(px, pz);
         M.pos.push(px, y(px, pz) + (kind === 2 && (k === 0 || k === seg) ? 0.012 : lift), pz);
         M.nor.push(nn[0] * 127, nn[1] * 127, nn[2] * 127, 0);
-        M.pk.push((s + 1) * 127.5, (k / seg) * 255, kind + 1, Math.min(255, Math.abs(Math.sin(i * 12.9)) * 255));
+        M.pk.push((s + 1) * 127.5, (k / seg) * 255, kind + 1, 0);
         M.n++;
       }
     for (let k = 0; k < seg; k++) {
@@ -927,12 +927,9 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
 
   // --- lamps: Pune's blue posts on the main roads, older plain ones in the lanes
   const mood = moods(map, G);
-  for (const lamp of t.lamp) {
-    const [x, z, tx, tz, reach, kind] = lamp,
-      { level, head, haze: air } = mood.get(lamp),
-      g = y(x, z) + KERB,
-      H = kind >= 2 ? 5.6 : 7.8,
-      c = kind >= 2 ? [0.3, 0.3, 0.29] : BLUE,
+  // g: where it stands, H: how tall it is
+  const lantern = (x, z, tx, tz, reach, kind, { level, head, haze: air }, g, H) => {
+    const c = kind >= 2 ? [0.3, 0.3, 0.29] : BLUE,
       ex = x + tx * (reach + 0.6),
       ez = z + tz * (reach + 0.6);
     D.tube(
@@ -953,10 +950,9 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       5,
       { tone: c },
     );
-    if (kind < 2) D.box([x, g + 0.55, z], [0.16, 0.55, 0.16], [tz, -tx], { tone: [0.03, 0.17, 0.27] });
+    if (kind < 2 && H > 5) D.box([x, g + 0.55, z], [0.16, 0.55, 0.16], [tz, -tx], { tone: [0.03, 0.17, 0.27] });
     S.box([ex, g + H - 0.08, ez], [0.34, 0.045, 0.16], [tx, tz], { tone: level ? glow(...head) : [0.05, 0.05, 0.055] });
-    post(x, z, 0.16, 'lamp');
-    if (!level) continue;
+    if (!level) return;
     // the cone of light in the haze: its colour is a whole number on top of u, and a thinner one begins lower in the fade (hazeMaterial)
     const w = kind >= 2 ? 2.4 : 3.6,
       v = air[1] ** (1 / 2.2),
@@ -972,6 +968,11 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
         uv,
       );
     }
+  };
+  for (const lamp of t.lamp) {
+    const [x, z, , , , kind] = lamp;
+    lantern(...lamp, mood.get(lamp), y(x, z) + KERB, kind >= 2 ? 5.6 : 7.8);
+    post(x, z, 0.16, 'lamp');
   }
 
   // --- sagging cable bundles between the poles of the lanes
@@ -1170,15 +1171,45 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
   }
 
   // --- landmarks
+  // up: the road of a flyover. A quarter of pk.w says that the kerb is not the one of the street below, and the rest how far it is
+  const up = { n: 0, pos: [], nor: [], pk: [], idx: [] },
+    road = (q, kind = 0) => {
+      for (const { p, n, edge } of q) {
+        up.pos.push(...p);
+        up.nor.push(...n.map((v) => Math.round(v * 127)), 0);
+        up.pk.push(0, 0, kind, 64 + Math.round((Math.max(0, Math.min(7.97, edge)) / 7.97) * 191));
+      }
+      // seen from above
+      const [a, b, c] = q.map((v) => v.p),
+        turn = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) < 0;
+      for (const [i, j, k] of [
+        [0, 1, 2],
+        [0, 2, 3],
+      ])
+        up.idx.push(up.n + i, up.n + (turn ? j : k), up.n + (turn ? k : j));
+      up.n += 4;
+    };
   for (const l of map.landmarks)
     if (Math.floor((l.x - map.box.x0) / map.tile) === t.i && Math.floor((l.z - map.box.z0) / map.tile) === t.j)
       landmark(l.k === 'theka' ? D : S, l, {
         y,
         fine: F,
         collide: { segment: seg, post },
+        road,
+        lamp: (x, g, z, tx, tz, reach, H) => lantern(x, z, tx, tz, reach, 0, MAIN, g, H),
         board: (key, cx, cy, cz, w, h, hd, g) => put(key, cx, cy, cz, w, h, hd, g ?? 0.8),
         prop: (kind, x, z, h, s = 1, hue = 0.5, yy = null) => props.push([kind, x, yy ?? y(x, z) + KERB, z, h, s, hue]),
       });
+
+  if (up.n)
+    out.push({
+      mat: 'road',
+      ball: ball(up.pos),
+      p: Float32Array.from(up.pos),
+      n: Int8Array.from(up.nor),
+      pk: Uint8Array.from(up.pk),
+      i: index(up.idx, up.n),
+    });
 
   // --- things from the shared prop pack
   for (const [kind, x, z, h, s, hue] of t.prop) props.push([kind, x, y(x, z) + KERB, z, h, s, hue]);
@@ -1238,6 +1269,8 @@ const none = () => {},
       side: l.side ?? 1,
       rnd: rng(Math.abs(Math.round(l.x * 3 + l.z)) + 1),
       light: none,
+      lamp: none,
+      road: none,
       collide: { segment: none, post: none },
       board: none,
       prop: none,
@@ -1267,6 +1300,8 @@ export function cityLights(map, G) {
     landmark(new Nothing({ tone: 3 }), l, {
       y: (x, z) => G.y(x, z),
       light: (x, y, z, c, range = 14) => L.push({ x, y, z, r: c[0], g: c[1], b: c[2], range, decay: 1.7 }),
+      lamp: (x, g, z, tx, tz, reach, H) =>
+        add(x + tx * (reach + 0.6), g + H - 0.5, z + tz * (reach + 0.6), ...MAIN.light, 0.62, 21, 1.8),
     });
   for (const [x, z, , , , k] of strings(map)) {
     const c = BULBS[k % 6];

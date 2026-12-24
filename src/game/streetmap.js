@@ -149,7 +149,8 @@ export class StreetMap {
     const out = [],
       by = new Map();
     for (const r of map.roads)
-      if (r.n >= 0) {
+      // a flyover has the same line as the street below, whose name is written there already
+      if (r.n >= 0 && !r.up) {
         if (!by.has(r.n)) by.set(r.n, []);
         by.get(r.n).push({ c: r.c, p: Array.from({ length: r.p.length / 2 }, (_, i) => [r.p[i * 2], r.p[i * 2 + 1]]) });
       }

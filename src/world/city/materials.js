@@ -105,7 +105,13 @@ export function groundMaterials(refl, edgeTex, streaks) {
       gut = float(0),
       smoothTar = float(0);
     if (road) {
-      const e = texture(edgeTex, xz.sub(vec2(GRID.x0, GRID.z0)).div(WINDOW)).r.mul(7.97);
+      // on a flyover the kerb of the street below does not count: the road brings the distance to its own (`road` in tile.js)
+      const own = attribute('pk', 'vec4').w.mul(255),
+        e = mix(
+          texture(edgeTex, xz.sub(vec2(GRID.x0, GRID.z0)).div(WINDOW)).r.mul(7.97),
+          own.sub(64).div(191).mul(7.97),
+          step(40, own),
+        );
       gut = smoothstep(1.5, 0.15, e);
       base = base.mul(
         mix(vec3(1), vec3(0.62, 0.55, 0.46), smoothstep(1.3, 0.1, e.add(noise2(xz.mul(0.8)).mul(0.5))).mul(0.75)),

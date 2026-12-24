@@ -1,7 +1,7 @@
 ---
 paths:
   - "src/vehicle/{physics,engine,arcade,real,handling,figures,cars}.js"
-  - "src/game/setup.js"
+  - "src/game/{setup,deck,city,town}.js"
   - "tools/handling.mjs"
   - "tests/{physics,arcade,real,streets}.test.mjs"
 ---
@@ -20,4 +20,6 @@ paths:
 - **A drift turns about the front axle,** not about the middle of the car: whatever `r` gains, `vr` at the middle gives way by the distance to the axle. Look at the path of both axles, not only at the angle.
 - **In the realistic model the button is a driver** (`q.dir`, `q.out` in `real.js`): it works out the turning force that the angle asks for and gives the front wheels no more than they can hold. How fast the rear wheels may spin bends the way the car goes: wheels that spin a lot push it straight on. The same driver catches the car when the button is let go, and with stability control on also when somebody straightens the wheel in a slide.
 - **What is seen and heard comes from `car.skid`** (front, rear, 0 to 1), not from slip angles, which mean something else in each model. `car.turns` is how fast the front and the rear wheels turn; the drawn wheels follow it.
+- **Who asks for the ground says how high they are** (`src/game/deck.js`): `height`, `slope`, `surface`, `road` and `deck` take `y` as the last value. Without it the answer is about the street, `UP` asks for the flyover. A forgotten `y` shows only on a flyover: the car or the camera drops through it, or a car below is lifted up. `tests/flyover.test.mjs` drives over and under all of them.
+- **Vehicles on two levels must not see each other.** Every new check of distance between vehicles needs the height too (`LEVEL` in `src/game/city.js`), and walls are asked for with `world.up`.
 - **How it feels is for the user to judge.** Numbers show delay, wobble and spins, not whether it is fun.

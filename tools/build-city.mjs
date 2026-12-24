@@ -11,7 +11,7 @@ import * as Auto from './area/auto.mjs';
 import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, gameDir, ROOT } from './area/world.mjs';
 import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
 import { neighbours, leaveSeam, toEdge } from './area/seam.mjs';
-import { flyovers, groundUnder, makeRoom } from './area/flyover.mjs';
+import { flyovers, groundUnder, makeRoom, lanesOver, addLanes } from './area/flyover.mjs';
 import { UPSTAIRS } from '../src/world/city/tile.js';
 import { NEIGHBOUR } from '../src/world/city/grid.js';
 import {
@@ -216,7 +216,7 @@ const tangent = (p, i) => {
 // --- what the map data can tell by itself. Today's area was worked out by hand instead ("auto": false)
 const AUTO = A.auto,
   NAMED = AUTO ? Auto.roadNames(ways) : new Map(),
-  FLY = flyovers(A.flyovers, ground), // the ones that are drawn, to drive under
+  FLY = flyovers(A.flyovers, ground), // to drive over and under
   UP = new Set(A.flyovers.flatMap((f) => f.ways)),
   onRamp = (x, z) => FLY.some((f) => f.ramps.some((r) => inside(r, x, z))),
   SPAN = AUTO ? Auto.bridges(ways, pts) : { flat: new Set(), high: [] },
@@ -523,6 +523,13 @@ const dividers = AUTO
   : [];
 const crossing = OLD.streets(edges); // where a street runs on from an older part, its line and width come from there
 edges = crossing.edges;
+const OVER = lanesOver(FLY, {
+  ways,
+  nodes,
+  edges,
+  pillars: LINE.sites.flatMap((q) => q.pier ?? []),
+  stations: LINE.sites.filter((q) => q.k === 'station'),
+});
 const strip = (e, extra) => {
   const out = [],
     disc = (q, r) =>
@@ -553,19 +560,20 @@ const strip = (e, extra) => {
   }
   return out;
 };
-const solid = [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.ramps.map(ccw))].map((p) => toC(p)),
-  R0 = op(
-    U,
-    edges.flatMap((e) => strip(e, 0)),
-  ),
+const solid = [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.core.map(ccw))].map((p) => toC(p)),
+  R0 = op(U, [
+    ...edges.flatMap((e) => strip(e, 0)),
+    ...FLY.flatMap((f) => [...f.mouths.flatMap((m) => strip(m, 0)), ...f.tar.map((p) => toC(ccw(p)))]),
+  ]),
   Rf = grow(grow(R0, 4.2), -4.2), // closing rounds every inside corner like a real kerb
   inset = grow(solid, 0.7),
   // a divider ends a little before an older part that has none
   plain = OLD.old.filter((o) => !o.dividers).flatMap((o) => o.scene.map((r) => toC(ccw(r)))),
-  whole = dividers.length
+  islets = [...dividers, ...FLY.flatMap((f) => f.noses)],
+  whole = islets.length
     ? op(
         U,
-        dividers.flatMap((d) => strip(d, 0)),
+        islets.flatMap((d) => strip(d, 0)),
       )
     : [],
   split = whole.length && plain.length ? op(D, whole, grow(plain, 6)) : whole;
@@ -594,7 +602,8 @@ const EDGING = 1.3,
     );
   }),
   ends = cut ? grow(grow(op(I, grow(gardens, EDGING), op(D, op(U, [...R0, ...Rf]), cut)), -0.1), 0.1) : [];
-const Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split, ...ends]), SCENE)),
+const beside = FLY.flatMap((f) => f.sides.map((p) => toC(ccw(p)))),
+  Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split, ...ends, ...beside]), SCENE)),
   R = cut ? tidyUp(op(D, Rall, cut)) : Rall;
 // paved ground that is not a footpath, and lanes for walking only
 const inFore = (x, z) => A.paved.some((q) => inside(q.p, x, z)),
@@ -2004,7 +2013,7 @@ for (let i = 0; i < surface.length;) {
   rle.push(surface[i], n);
   i += n;
 }
-const names = [...new Set(edges.map((e) => e.name).filter(Boolean))],
+const names = [...new Set([...edges, ...OVER].map((e) => e.name).filter(Boolean))],
   missing = names.filter((n) => !ROADS[n]);
 const chowks = AUTO
   ? [
@@ -2057,6 +2066,17 @@ const letters = fs.existsSync(raw(`${dataDir(ID)}letters.json`))
     ? JSON.parse(fs.readFileSync(raw(`${dataDir(ID)}letters.json`)))
     : undefined,
   draft = AUTO ? { id: ID, title: A.title, places, letters, boardNames: keys.map(nameFor) } : {};
+const roads = edges.map((e) => ({
+    n: names.indexOf(e.name),
+    c: e.c[2],
+    w: r2(e.hw[Math.floor(e.hw.length / 2)]),
+    p: resample(e.p, 9)
+      .flat()
+      .map((v) => Math.round(v * 10) / 10),
+  })),
+  graph = { nodes: 0, edges: [...gEdges], sig: { ...sigEdge } };
+addLanes(OVER, { edges, roads, graph, number: nid, line: resample, name: (n) => names.indexOf(n) });
+graph.nodes = jn.size;
 const map = {
   v: 2,
   ...draft,
@@ -2072,15 +2092,9 @@ const map = {
   surface: put(Uint16Array.from(rle)),
   play: PLAY,
   names: names.map(nameFor),
-  roads: edges.map((e) => ({
-    n: names.indexOf(e.name),
-    c: e.c[2],
-    w: r2(e.hw[Math.floor(e.hw.length / 2)]),
-    p: resample(e.p, 9)
-      .flat()
-      .map((v) => Math.round(v * 10) / 10),
-  })),
-  graph: { nodes: jn.size, edges: gEdges, sig: sigEdge },
+  roads,
+  graph,
+  decks: FLY.length ? FLY.map((f) => ({ n: names.indexOf(f.lanes[0].name), ...f.deck })) : undefined,
   signals,
   bars,
   landmarks: landmarks.map((l) => ({ ...l, x: r2(l.x), z: r2(l.z), h: r2(l.h), y: r2(ground(l.x, l.z)) })),

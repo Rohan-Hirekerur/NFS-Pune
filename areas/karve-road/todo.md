@@ -7,7 +7,7 @@ This list is what the script could not build, or had to guess. Tick what is done
 ## Streets: wrong or missing
 
 - [x] **Flyover left out: Chavan Bridge, 396 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-530,930,0) · [on the map](https://www.openstreetmap.org/way/23016238) · x -530, z 930 <!-- flyover-23016238 -->
-  - Fix: If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. To drive under it: `"flyovers"`, see areas/README.md. A bridge you can drive over and under needs new work in the game.
+  - Fix: If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. To drive over and under it: `"flyovers"`, see areas/README.md.
   - Left out on purpose: it leads over the river, where the city ends for now.
 
 Usually a missing link in the map data, or a road that only joins outside the area. Move the edge (`"play"`) to include the link or to leave the piece out:

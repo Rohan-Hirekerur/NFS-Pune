@@ -38,7 +38,7 @@ export function tryout(file, secs = 45) {
       if (k % 15) continue;
       for (const t of c.traffic) {
         if (!t.d) continue;
-        const s = map.surface(t.x, t.z);
+        const s = map.surface(t.x, t.z, t.y);
         if (s === NEIGHBOUR) continue; // its streets end here only because the older part is not loaded
         if (s === 3) note('wall', t.x, t.z, t.kind);
         else if (s !== 2 && !t.seg) note('kerb', t.x, t.z, t.kind);

@@ -326,11 +326,10 @@ async function boot() {
   const props = await startWatch.wait('/props/', loadProps()),
     pool = props.pool({ scene, max: LIGHT ? 110 : 170, near: LIGHT ? 26 : 40, far: LIGHT ? 150 : 210 }),
     refl = makeReflection(scene, camera),
-    streaks = new Streaks(ground.surface.bind(ground)),
-    surround = new Surround(
-      ground.surface.bind(ground),
-      LIGHT ? { size: 64, most: 60, near: false } : { size: 96, most: 120 },
-    ),
+    // for the lights, which may shine across a flyover while the car is on it
+    seen = (x, z) => ground.surface(x, z, G.sim?.player.y),
+    streaks = new Streaks(seen),
+    surround = new Surround(seen, LIGHT ? { size: 64, most: 60, near: false } : { size: 96, most: 120 }),
     city = new CityWorld({ scene, builder, refl, streaks, surround, lamps: street, colliders, props: pool });
   city.add(here, map);
   for (const k of pool.kind) k.lods[1].m.layers.set(1); // distant vehicles are left out of the puddles
@@ -508,10 +507,7 @@ async function boot() {
     }
     const c = sim.player,
       k = dt ? Math.min(1, dt * 7) : 1,
-      e = 5,
-      h = ground.height.bind(ground),
-      gx = (h(P.x + e, P.z) - h(P.x - e, P.z)) / (2 * e),
-      gz = (h(P.x, P.z + e) - h(P.x, P.z - e)) / (2 * e),
+      { gx, gz } = ground.slope(P.x, P.z, c.y, 5),
       ch = Math.cos(P.h),
       sh = Math.sin(P.h);
     slope.x += (gx - slope.x) * k;
@@ -533,11 +529,11 @@ async function boot() {
   };
   // the camera never goes into a building, behind a compound wall or under a hill
   const clear = (x, z) => {
-      let ok = ground.surface(x, z) !== 3;
-      if (ok)
-        colliders.query(x, z, 0.4, (nx, nz, d, o) => {
-          if (o.tag === 'building' || o.tag === 'wall') ok = false;
-        });
+      let ok = ground.surface(x, z, sim.player.y) !== 3;
+      const wall = (nx, nz, d, o) => {
+        if (o.tag === 'building' || o.tag === 'wall') ok = false;
+      };
+      if (ok) colliders.query(x, z, 0.4, wall, sim.world.up);
       return ok;
     },
     boom = (dx, dz, D) => {
@@ -759,7 +755,7 @@ async function boot() {
   let seconds = 0,
     over = 0;
   function roam(dt) {
-    ground.road(P.x, P.z, under);
+    ground.road(P.x, P.z, under, sim.player.y);
     S.dusk = sight.step(S.dusk, under.imp, here.ready ? 1 : DUSK, P.x, P.z, dt);
     const { area } = ground.part(P.x, P.z);
     over = area === here ? 0 : over + dt;
@@ -878,7 +874,7 @@ async function boot() {
         const an = P.h + 0.72 + Math.sin(S.menuT * 0.16) * 0.42,
           wide = camera.aspect > 1.1 ? 1.5 : 0;
         camera.position.set(P.x + Math.cos(an) * 6.1, 0, P.z + Math.sin(an) * 6.1);
-        camera.position.y = Math.max(y + 1.05, ground.height(camera.position.x, camera.position.z) + 0.6);
+        camera.position.y = Math.max(y + 1.05, ground.height(camera.position.x, camera.position.z, y) + 0.6);
         look.set(P.x + Math.sin(an) * -wide, y + 0.75, P.z - Math.cos(an) * -wide);
         camera.lookAt(look);
         fov(46);
@@ -910,7 +906,7 @@ async function boot() {
           x,
           Math.max(
             y + H + Math.max(0, V.pitch) * 3.2 * S.boom + Math.min(0, V.pitch) * 1.4 + (1 - S.boom) * 0.8,
-            ground.height(x, z) + 0.55 + (S.cam === 2 ? 0 : 0.35),
+            ground.height(x, z, y) + 0.55 + (S.cam === 2 ? 0 : 0.35),
           ) + ry,
           z,
         );

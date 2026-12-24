@@ -1,6 +1,8 @@
-// ===== flyovers over a road one drives on (tools/area/flyover.mjs). World frame: u = x, w = z =====
-// l.p, l.top: middle line and the height of the road up there; l.half: half its width; l.solid: [n, m] = ramps on earth up to point n and from point m on;
-// l.piers: metres along where its own pillars stand; l.arms: pillars of the metro that carry it; l.signs: [[lettering, metres along, side, size]]; l.foot, l.end: here it begins or ends
+// ===== flyovers to drive over and under (tools/area/flyover.mjs). World frame: u = x, w = z =====
+// l.p, l.top, l.tilt: middle line, height of the road up there, and how much it climbs for each metre to the right; l.half: half its width;
+// l.solid: [n, m] = ramps on earth up to point n and from point m on; l.piers: metres along where its own pillars stand; l.arms: pillars of the metro that carry it;
+// l.posts: those that come up through the road; l.signs: [[lettering, metres along, side, size]]; l.foot, l.end: here it begins or ends;
+// l.ways: 1 for a lane that runs along the line, -1 for one that comes back; l.board: the two lines over the way up
 function flyover(g, l, ctx) {
   const W = world(g, ctx),
     P = pairs(l.p),
@@ -9,25 +11,54 @@ function flyover(g, l, ctx) {
     END = (A.L * N) / (P.length - 1),
     H = l.half,
     pts = P.map(([x, z], i) => [x, l.top[i], z]),
-    topAt = (q) => lerp(l.top[q.i - 1], l.top[q.i], q.k),
+    tilt = l.tilt ?? P.map(() => 0),
+    topAt = (q, o = 0) => lerp(l.top[q.i - 1] + tilt[q.i - 1] * o, l.top[q.i] + tilt[q.i] * o, q.k),
+    // a cross-section along the deck, as Fr.sweep does it, but it leans with the road
+    along3 = P.map((_, i) => {
+      const a = P[Math.max(0, i - 1)],
+        b = P[Math.min(P.length - 1, i + 1)],
+        m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [(b[0] - a[0]) / m, (b[1] - a[1]) / m];
+    }),
+    spot = (i, o, v = 0) => [P[i][0] - along3[i][1] * o, l.top[i] + tilt[i] * o + v, P[i][1] + along3[i][0] * o],
+    run = (sec, t, close = false) => {
+      for (let i = 0; i + 1 < P.length; i++)
+        for (let k = 0; k < (close ? sec.length : sec.length - 1); k++) {
+          const [a, b] = [sec[k], sec[(k + 1) % sec.length]];
+          W.q(
+            spot(i, ...a),
+            spot(i, ...b),
+            spot(i + 1, ...b),
+            spot(i + 1, ...a),
+            Array.isArray(t[0]) ? t[k % t.length] : t,
+          );
+        }
+    },
     // a frame on its side, facing outwards. s: 1 right of the line, -1 left
     face = (d, s, o = H) => {
       const q = A.at(d);
-      return new Fr(g, q.x - q.tz * o * s, topAt(q), q.z + q.tx * o * s, Math.atan2(q.tx * s, -q.tz * s), ctx.rnd);
+      return new Fr(
+        g,
+        q.x - q.tz * o * s,
+        topAt(q, o * s),
+        q.z + q.tx * o * s,
+        Math.atan2(q.tx * s, -q.tz * s),
+        ctx.rnd,
+      );
     },
     steel = l.own,
     C = steel ? [0.27, 0.3, 0.34] : [0.5, 0.45, 0.36], // grey paint, or pale concrete
     TAR = [0.045, 0.047, 0.052],
-    LINE = [0.62, 0.61, 0.56],
-    D = steel ? 1.75 : 1.5;
-  // the road up there with its walls
-  W.sweep(
-    pts,
+    D = steel ? 1.75 : 1.5,
+    IN = H - 0.42, // the foot of the wall at each side
+    MID = H > 6 ? 0.4 : 0; // half the divider
+  // the road up there with its walls. The tarmac itself lies on top of it
+  run(
     [
       [-H, 0.95],
       [-H + 0.3, 0.95],
-      [-H + 0.42, 0],
-      [H - 0.42, 0],
+      [-H + 0.42, -0.05],
+      [H - 0.42, -0.05],
       [H - 0.3, 0.95],
       [H, 0.95],
       [H, -0.35],
@@ -66,19 +97,43 @@ function flyover(g, l, ctx) {
     ],
     true,
   );
-  const stripe = (o, w, v = 0.02, t = LINE) =>
-    W.sweep(
-      pts,
-      [
-        [o - w, v],
-        [o + w, v],
-      ],
-      t,
-    );
-  for (const s of [-1, 1]) stripe(s * (H - 0.75), 0.07);
-  if (H > 6)
-    W.sweep(
-      pts,
+  // wet asphalt like on any street, with lane paint. How far the kerb is decides where puddles and grit gather
+  {
+    const nor = P.map((_, i) => {
+        const a = Math.max(0, i - 1),
+          b = Math.min(P.length - 1, i + 1),
+          m = (l.top[b] - l.top[a]) / (Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]) || 1),
+          [tx, tz] = along3[i],
+          n = [-(m * tx - tilt[i] * tz), 1, -(m * tz + tilt[i] * tx)],
+          k = Math.hypot(...n);
+        return n.map((v) => v / k);
+      }),
+      edge = (o) => Math.min(IN - Math.abs(o), MID ? Math.max(0, Math.abs(o) - MID) : 99),
+      // kind: 0 asphalt, 1 white, 2 yellow (materials.js)
+      lay = (i, o0, o1, v, kind) =>
+        ctx.road(
+          [
+            [i, o0],
+            [i, o1],
+            [i + 1, o1],
+            [i + 1, o0],
+          ].map(([k, o]) => ({ p: spot(k, o, v), n: nor[k], edge: edge(o) })),
+          kind,
+        ),
+      half = (IN + MID) / 2,
+      cols = MID ? [-IN, -half, -MID, MID, half, IN] : [-IN, 0, IN],
+      dashes = MID ? [-half, half] : [0];
+    for (let i = 0; i < N; i++) {
+      for (let k = 1; k < cols.length; k++) if (cols[k] !== MID || !MID) lay(i, cols[k - 1], cols[k], 0.012, 0);
+      for (const g of [-1, 1]) {
+        lay(i, g * (IN - 0.4) - 0.07, g * (IN - 0.4) + 0.07, 0.026, 1);
+        if (MID) lay(i, g * (MID + 0.4) - 0.07, g * (MID + 0.4) + 0.07, 0.026, 2);
+      }
+      if (i % 3 === 0) for (const o of dashes) lay(i, o - 0.06, o + 0.06, 0.026, 1);
+    }
+  }
+  if (MID)
+    run(
       [
         [-0.4, 0],
         [-0.3, 0.45],
@@ -87,18 +142,10 @@ function flyover(g, l, ctx) {
       ],
       [0.4, 0.37, 0.3],
     );
-  for (let d = 2; d + 3 < END; d += 9)
-    for (const o of H > 6 ? [-H / 2 + 0.1, H / 2 - 0.1] : [0]) {
-      const [a, b] = [A.at(d), A.at(d + 3)],
-        y = (q) => topAt(q) + 0.025,
-        c = (q, e) => [q.x - q.tz * (o + e), y(q), q.z + q.tx * (o + e)];
-      W.q(c(a, 0.06), c(b, 0.06), c(b, -0.06), c(a, -0.06), LINE);
-    }
   // a thin red rail on the wall of the steel one, a line of light on the other
   for (const s of [-1, 1]) {
     const o = s * (H - 0.15);
-    W.sweep(
-      pts,
+    run(
       [
         [o - 0.04, steel ? 1.34 : 0.62],
         [o - 0.04, steel ? 1.42 : 0.68],
@@ -120,7 +167,7 @@ function flyover(g, l, ctx) {
         m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
         x = P[i][0] - ((b[1] - a[1]) / m) * H * s,
         z = P[i][1] + ((b[0] - a[0]) / m) * H * s;
-      return { x, z, y: ctx.y(x, z) - 0.1, top: l.top[i] - 0.3 };
+      return { x, z, y: ctx.y(x, z) - 0.1, top: l.top[i] + tilt[i] * H * s - 0.3 };
     },
     // a piece of wall between two points of the line, seen from outside
     piece = (i, s, lo, hi, t, t2, out = 0) => {
@@ -153,6 +200,19 @@ function flyover(g, l, ctx) {
           f = edge(i + 1, s);
         ctx.collide.segment(e.x, e.z, f.x, f.z, 'wall');
       }
+  // what one can run into up there: the walls, the divider and the pillars. 'rail': only for a car that is on the deck (src/world/colliders.js)
+  for (let i = 0; i < N; i++)
+    for (const o of [-H + 0.35, H - 0.35, ...(MID ? [-0.35, 0.35] : [])]) {
+      const [a, b] = [spot(i, o), spot(i + 1, o)];
+      ctx.collide.segment(a[0], a[2], b[0], b[2], 'rail');
+    }
+  for (const [x, z] of l.posts ?? []) ctx.collide.post(x, z, 1.15, 'rail');
+  if (MID)
+    for (const [on, i] of [
+      [l.foot, 0],
+      [l.end, N],
+    ])
+      if (on) ctx.collide.post(P[i][0], P[i][1], 0.4, 'wall');
   // the end of the earth, under the first span
   for (const [i, s] of [
     [n0, 1],
@@ -216,11 +276,19 @@ function flyover(g, l, ctx) {
     under(-1.5, -a, -1.1, -2.1);
     for (const s of [-1, 1]) f.bx(off + s * 3.2 - 0.75, off + s * 3.2 + 0.75, -0.08, 0.02, 1.5, 1.72, COOL, 't');
   }
+  // lamps on the wall, left and right in turn: like those of the street, only shorter, because the metro hangs over the middle
+  if (!steel)
+    for (let d = 7, s = 1; d < END; d += 14, s = -s) {
+      const q = A.at(d),
+        o = s * (H - 0.15);
+      ctx.lamp(q.x - q.tz * o, topAt(q, o) + 0.9, q.z + q.tx * o, q.tz * s, -q.tx * s, 0.7, 5);
+    }
   // lamps on the steel one: blue posts with two lanterns, on the side away from the metro
   if (steel)
     for (let d = 10; d < END; d += 24) {
       const f = face(d, -1, H - 0.15),
         blue = [0.03, 0.09, 0.24];
+      ctx.light(...f.P(0, 5.7, -0.6), [250, 118, 40], 24);
       f.tube(
         [
           [0, 0.9, 0, 0.09],
@@ -271,33 +339,27 @@ function flyover(g, l, ctx) {
     f.bx(-n / 2, n / 2, v - size * 0.62, v + size * 0.72, 0.02, 0.14, lit(1.5, 1.45, 1.3), '');
     f.txt(key, 0, v - size * 0.3, 0.17, size, [0.5, 0.02, 0.015]);
   }
-  // the foot of a ramp: closed, and a board that says why
+  // the way up: a beam that keeps lorries out, in black and yellow, and a board over the lane that goes up
   for (const [on, d, s] of [
-    [l.foot, 1.4, -1],
-    [l.end, END - 1.4, 1],
+    [l.foot, 5, -1],
+    [l.end, END - 5, 1],
   ]) {
-    if (!on) continue;
+    if (!on || !(l.ways ?? []).includes(-s)) continue;
     const q = A.at(d),
-      y = ctx.y(q.x, q.z),
-      f = new Fr(g, q.x, y, q.z, Math.atan2(q.tz * s, q.tx * s), ctx.rnd),
-      n = Math.max(3, Math.round((2 * H) / 1.95));
+      f = new Fr(g, q.x, topAt(q), q.z, Math.atan2(q.tz * s, q.tx * s), ctx.rnd),
+      n = Math.round((2 * H + 0.4) / 0.6);
+    for (const u of [-H - 0.05, H + 0.05]) f.bx(u - 0.1, u + 0.1, -0.6, 5.3, -0.1, 0.1, STEEL, 'b');
     for (let i = 0; i < n; i++) {
-      const u = -H + ((i + 0.5) * 2 * H) / n,
-        c = f.P(u, 0, 0);
-      ctx.prop('barrier', c[0], c[2], f.h, 1, 0, ctx.y(c[0], c[2]));
-      if (i % 2 === 0)
-        f.bx(u - 0.07, u + 0.07, 1.08, 1.22, -0.06, 0.06, i % 4 ? lit(0.4, 1.4, 12) : lit(12, 0.6, 0.3), '');
+      const u = (k) => lerp(-H - 0.15, H + 0.15, k / n);
+      f.bx(u(i), u(i + 1), 4.95, 5.3, -0.12, 0.12, i % 2 ? BLACK : [0.62, 0.42, 0.03], '');
     }
-    const a = f.P(-H, 0, 0),
-      b = f.P(H, 0, 0);
-    ctx.collide.segment(a[0], a[2], b[0], b[2], 'barrier');
-    if (!l.why) continue;
-    const w = 2.35,
-      e = f.at(0, 0, -1.1);
-    for (const u of [-w + 0.25, w - 0.25]) e.bx(u - 0.06, u + 0.06, 0, 3.5, -0.06, 0.06, STEEL, 'b');
-    e.bx(-w, w, 1.75, 3.55, 0.06, 0.14, [0.75, 0.42, 0.02], '');
-    e.bx(-w + 0.1, w - 0.1, 1.85, 3.45, 0.14, 0.16, lit(1.35, 0.78, 0.04), '');
-    e.txt(l.why[0], 0, 2.82, 0.19, 0.52, BLACK, { fit: 2 * w - 0.5 });
-    e.txt(l.why[1], 0, 2.1, 0.19, 0.52, BLACK, { fit: 2 * w - 0.5 });
+    if (!l.board) continue;
+    // whoever goes up keeps left, so the board hangs over the left half
+    const w = Math.min(2.6, H - 0.6),
+      e = f.at(l.ways.length > 1 ? -H / 2 - 0.2 : 0, 5.3, 0);
+    e.bx(-w, w, 0.05, 1.95, -0.06, 0.06, [0.02, 0.1, 0.05], '');
+    e.bx(-w + 0.08, w - 0.08, 0.13, 1.87, 0.06, 0.08, lit(0.05, 0.3, 0.13), '');
+    e.txt(l.board[0], 0, 1.16, 0.11, 0.56, lit(2.6, 2.6, 2.3), { fit: 2 * w - 0.5 });
+    e.txt(l.board[1], 0, 0.42, 0.11, 0.56, lit(2.6, 2.6, 2.3), { fit: 2 * w - 0.5 });
   }
 }

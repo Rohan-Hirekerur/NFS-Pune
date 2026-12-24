@@ -60,8 +60,8 @@ function slow(x, z) {
 function streets(map) {
   const grid = new Map(),
     metres = new Map(); // of each name, as a main road and as a secondary one
-  for (const { n, c, w, p } of map.roads ?? []) {
-    if (c > 2) continue;
+  for (const { n, c, w, p, up } of map.roads ?? []) {
+    if (c > 2 || up) continue; // a flyover has lamps of its own
     const m = (p.length >> 2) * 2,
       name = map.names[n],
       key = name ? name[1] || name[0] : `${Math.floor(p[m] / BLOCK)},${Math.floor(p[m + 1] / BLOCK)}`;
@@ -130,6 +130,7 @@ function shine(lamp, size, level) {
     haze: [lamp.haze[0], lamp.haze[1] * level],
   };
 }
+export const MAIN = shine(LAMPS.deep, 0, 1); // on a flyover, which is always a main road
 const HAND = { ...shine(LAMPS.white, 2, 1), haze: [0, 1], street: null }, // set by hand in area.json
   known = new WeakMap();
 // What each lamp of a map is like, by its line in t.lamp: { street, level, light: colour times power, head, haze: [colour, thickness] }. One that is out has level 0

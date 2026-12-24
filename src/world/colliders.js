@@ -1,4 +1,5 @@
 // Static 2D collision world: wall segments and round posts in a uniform grid. What belongs to one square of the city can be taken away again.
+// There are two levels: what is tagged 'rail' stands up on a flyover, everything else down on the street.
 const CELL = 12,
   key = (i, j) => (i * 73856093) ^ (j * 19349663);
 export class Colliders {
@@ -10,6 +11,7 @@ export class Colliders {
   }
   _put(o, x0, z0, x1, z1) {
     o.own = this.own;
+    o.up = o.tag === 'rail';
     if (!this.cells.has(o.own)) this.cells.set(o.own, new Set());
     const mine = this.cells.get(o.own);
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
@@ -52,11 +54,12 @@ export class Colliders {
       this.segment(p[i], p[i + 1], p[j], p[j + 1], tag);
     }
   }
-  // Calls hit(nx, nz, depth, obj) for each overlap with a circle
-  query(x, z, r, hit) {
+  // Calls hit(nx, nz, depth, obj) for each overlap with a circle. up: the circle is on a flyover
+  query(x, z, r, hit, up = false) {
     const c = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!c) return;
     for (const o of c) {
+      if (o.up !== up) continue;
       const dx = o.bx - o.ax,
         dz = o.bz - o.az,
         L = dx * dx + dz * dz,

@@ -173,7 +173,7 @@ test('traffic fills every part that is loaded, wherever the car is put', () => {
     const T = c.traffic.filter((t) => t.d);
     assert.ok(T.length > 25, `${a.id}: ${T.length} vehicles`);
     assert.ok(T.every((t) => [a.id, ...touches(a)].includes(t.d.area) && Math.hypot(t.x - p.x, t.z - p.z) < 600));
-    assert.ok(T.every((t) => Math.abs(t.y - town.height(t.x, t.z)) < 0.3));
+    assert.ok(T.every((t) => Math.abs(t.y - town.height(t.x, t.z, t.y)) < 0.3));
     assert.ok(names.size, `${a.id}: no name plate`);
   }
 });

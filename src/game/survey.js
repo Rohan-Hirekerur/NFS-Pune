@@ -29,6 +29,7 @@ export function survey(json, buf) {
     gh = Math.ceil(H / CELL) + 1,
     pairs = []; // cell, piece
   json.roads.forEach((r, id) => {
+    if (r.up) return; // a flyover is not on the ground (deck.js)
     const p = fine.get(id)?.p ?? r.p;
     for (let i = 2; i < p.length; i += 2) {
       const k = segs.length / 7;

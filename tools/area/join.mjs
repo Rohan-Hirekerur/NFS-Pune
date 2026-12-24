@@ -75,7 +75,12 @@ export function joinNet(maps) {
       if (best) sig[`${e.id}|${end}`] = best.at;
     }
   });
-  const net = new Net({ json: { graph: { edges, sig }, roads }, signals, surface: town.surface.bind(town) });
+  const net = new Net({
+    json: { graph: { edges, sig }, roads },
+    signals,
+    surface: town.surface.bind(town),
+    height: town.height.bind(town),
+  });
   for (const d of net.dirs) {
     const k = from.findLastIndex((f) => f <= d.id);
     d.id -= from[k];

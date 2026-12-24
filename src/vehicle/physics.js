@@ -143,7 +143,7 @@ export class CarPhysics {
     for (const o of k.axles) {
       const ox = Math.cos(this.h) * o,
         oz = Math.sin(this.h) * o;
-      world.colliders.query(this.x + ox, this.z + oz, k.radius, (nx, nz, depth, obj) => {
+      const touch = (nx, nz, depth, obj) => {
         this.x += nx * depth;
         this.z += nz * depth;
         const pvx = this.vx - this.r * oz,
@@ -171,7 +171,8 @@ export class CarPhysics {
           this.impact = -vn;
           this.hit = { x: this.x + ox - nx * k.radius, z: this.z + oz - nz * k.radius, tag: obj.tag };
         }
-      });
+      };
+      world.colliders.query(this.x + ox, this.z + oz, k.radius, touch, !!world.up);
     }
   }
 }

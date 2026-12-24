@@ -46,15 +46,24 @@ const once = (list, gap = 12) =>
 const street = (w, x, z) => w.map.road(x, z)?.name?.[1] || 'a lane';
 const fault = (kind, x, z, what) => ({ kind, x: Math.round(x), z: Math.round(z), what });
 
+const FINE = new Set(['barrier', 'car', 'bike', 'rail']); // barricades and parked cars belong on a road, and a rail stands up on a flyover
+// The wall of a flyover begins on the tarmac, where its ramp leaves the street. tests/flyover.test.mjs sees to it that the lanes beside it keep clear.
+const fork = (w, x, z) =>
+  (w.map.decks ?? []).some((d) =>
+    [0, -1.5, 1.5, 0, 0].some((k, i) => {
+      const s = d.at(x + k, z + [0, 0, 0, -1.5, 1.5][i]);
+      return s && s.y - w.map.height(x, z) < 0.6 && Math.abs(Math.abs(s.o) - d.half) < 1;
+    }),
+  );
 // Posts, walls and parts of landmarks on the tarmac. Pillars on a divider do not stand on tarmac, barricades are meant to close a road,
 // and parked cars and two-wheelers are part of the street.
 function solid(w) {
   const out = [];
   for (const c of solids(w)) {
     const tag = c.at(-1);
-    if (tag === 'barrier' || tag === 'car' || tag === 'bike') continue;
+    if (FINE.has(tag)) continue;
     let hit = null;
-    along(ends(c), 0.5, (x, z) => (hit ??= onRoad(w, x, z) ? [x, z] : null));
+    along(ends(c), 0.5, (x, z) => (hit ??= onRoad(w, x, z) && !(tag === 'wall' && fork(w, x, z)) ? [x, z] : null));
     if (hit) out.push(fault('solid', ...hit, `Something solid (${tag}) stands on ${street(w, ...hit)}`));
   }
   return once(out);
@@ -91,7 +100,8 @@ function crossings(osm) {
 }
 // is there a street in the finished map that runs through (x, z) the way d does?
 const runs = (json, x, z, [dx, dz]) =>
-  json.roads.some(({ p }) => {
+  json.roads.some(({ p, up }) => {
+    if (up) return false; // on a flyover
     for (let i = 2; i < p.length; i += 2) {
       const ex = p[i] - p[i - 2],
         ez = p[i + 1] - p[i - 1],
@@ -177,6 +187,7 @@ function cutoff(w) {
       if (c === 2 || c === NEIGHBOUR) open[j * W + i] = 1;
     }
   for (const c of solids(w)) {
+    if (c.at(-1) === 'rail') continue;
     const r = CAR / 2 + (c.length === 4 ? c[2] : 0);
     along(ends(c), S, (x, z) => {
       const [a, b] = cell(x - r, z - r),

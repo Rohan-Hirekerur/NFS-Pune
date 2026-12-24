@@ -1,6 +1,7 @@
 // The open city: map lookups, the player and Pune's evening traffic. No graphics here, so whole drives run in tests.
 import { CarPhysics } from '../vehicle/physics.js';
 import { survey, CELL, REACH } from './survey.js';
+import { CLIMB, Deck, deckAt, UP } from './deck.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
   wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
   len = (x, z) => Math.sqrt(x * x + z * z);
@@ -10,6 +11,7 @@ export const GREEN = 9,
   SLOT = GREEN + AMBER;
 
 // ---------------------------------------------------------------- map lookups
+// y: how high the one who asks is, for the places where a flyover crosses over a street (deck.js). Without it, the answer is about the street.
 export class CityMap {
   // buf: the file with the ground, or what survey made of it
   constructor(json, buf) {
@@ -24,9 +26,16 @@ export class CityMap {
     this.step = json.step;
     this.W = Math.round(box.x1 - box.x0);
     this.H = Math.round(box.z1 - box.z0);
+    this.decks = (json.decks ?? []).map((d) => new Deck(d));
     Object.assign(this, buf.cells ? buf : survey(json, buf));
   }
-  height(x, z) {
+  // the spot of a flyover that somebody at height y is on, or null
+  deck(x, z, y) {
+    return this.decks.length ? deckAt(this.decks, x, z, y) : null;
+  }
+  height(x, z, y) {
+    const q = this.deck(x, z, y);
+    if (q) return q.y;
     const n = this.cols,
       fx = clamp((x - this.box.x0) / this.step, 0, n - 1.001),
       fz = clamp((z - this.box.z0) / this.step, 0, this.rows - 1.001),
@@ -38,19 +47,22 @@ export class CityMap {
       o = j * n + i;
     return (H[o] * (1 - u) + H[o + 1] * u) * (1 - v) + (H[o + n] * (1 - u) + H[o + n + 1] * u) * v;
   }
-  slope(x, z) {
+  slope(x, z, y, e = 3) {
+    const q = this.deck(x, z, y);
+    if (q) return q.deck.slope(q, e);
     return {
-      gx: (this.height(x + 3, z) - this.height(x - 3, z)) / 6,
-      gz: (this.height(x, z + 3) - this.height(x, z - 3)) / 6,
+      gx: (this.height(x + e, z) - this.height(x - e, z)) / (2 * e),
+      gz: (this.height(x, z + e) - this.height(x, z - e)) / (2 * e),
     };
   }
-  surface(x, z) {
+  surface(x, z, y) {
+    if (this.deck(x, z, y)) return 2;
     const i = Math.floor(x - this.box.x0),
       j = Math.floor(z - this.box.z0);
     return i < 0 || j < 0 || i >= this.W || j >= this.H ? 0 : this.cells[j * this.W + i];
   }
-  lift(x, z) {
-    return this.surface(x, z) === 2 ? 0 : 0.15;
+  lift(x, z, y) {
+    return this.surface(x, z, y) === 2 ? 0 : 0.15;
   }
   // distance to the edge of the playable area (positive inside) and the direction back in
   wall(x, z, out = {}) {
@@ -88,7 +100,23 @@ export class CityMap {
   }
   // The road at this point, or null. Inside two roads at once (a junction) the one you are deeper in wins. d: how far its middle line is, deep: how far its edge is
   // (negative on the road itself), ax and az: where this straight piece of it begins, tx and tz: the way it runs, hw: half its width
-  road(x, z, out = {}) {
+  road(x, z, out = {}, y = undefined) {
+    const up = this.deck(x, z, y);
+    if (up) {
+      const { deck, s, o, tx, tz } = up;
+      return Object.assign(out, {
+        name: this.names[deck.n] ?? null,
+        id: -1,
+        d: Math.abs(o),
+        deep: Math.abs(o) - deck.half,
+        ax: x - tx * s + tz * o,
+        az: z - tz * s - tx * o,
+        tx,
+        tz,
+        hw: deck.half,
+        imp: 0,
+      });
+    }
     const a = Math.floor((x - this.box.x0) / CELL),
       cell = Math.floor((z - this.box.z0) / CELL) * this.gw + a,
       S = this.segs;
@@ -129,8 +157,8 @@ export class CityMap {
   get net() {
     return (this._net ??= new Net(this));
   }
-  nearestRoadPoint(x, z, h = null, min = 0) {
-    return safePoint(this, x, z, h, min);
+  nearestRoadPoint(x, z, h = null, min = 0, up = false) {
+    return safePoint(this, x, z, h, min, up);
   }
 }
 let OW = 0;
@@ -138,14 +166,15 @@ const W = {},
   R = {},
   O = { x: 0, z: 0, tx: 1, tz: 0 };
 // A safe place to put a car back on the road: left half, facing the way traffic goes (the way closest to h when both are allowed). ground: CityMap or Town
-export function safePoint(ground, x, z, h = null, min = 0) {
+// up: on the flyover, otherwise on the street
+export function safePoint(ground, x, z, h = null, min = 0, up = false) {
   let best = 1e9,
     D = null,
     S = 0;
   const c = h === null ? 1 : Math.cos(h),
     s = h === null ? 0 : Math.sin(h);
   for (const d of ground.net.dirs) {
-    if (!d.live) continue;
+    if (!d.live || !!d.up !== up) continue;
     for (let i = 0; i < d.n; i++) {
       const q = len(d.x[i] - x, d.z[i] - z) + (h === null ? 0 : (1 - d.tx[i] * c - d.tz[i] * s) * (d.one ? 0.5 : 2));
       if (q < best && q >= min) {
@@ -155,10 +184,11 @@ export function safePoint(ground, x, z, h = null, min = 0) {
       }
     }
   }
+  if (!D && up) return safePoint(ground, x, z, h, min);
   const lat = -D.hw / 2,
     at = clamp(S, Math.min(3, D.L / 2), D.L - Math.min(3, D.L / 2));
   onEdge(D, at, lat);
-  return { x: O.x, z: O.z, h: Math.atan2(O.tz, O.tx), y: ground.height(O.x, O.z) };
+  return { x: O.x, z: O.z, h: Math.atan2(O.tz, O.tx), y: ground.height(O.x, O.z, up ? UP : undefined) };
 }
 
 // ---------------------------------------------------------------- signals
@@ -220,7 +250,9 @@ const room = (map, d, g, facing) => {
     w = d.hw,
     a = new Float32Array(n),
     b = new Float32Array(n),
-    k = d.ds * 0.45;
+    k = d.ds * 0.45,
+    // the foot of a ramp is tarmac as long as it is level with the street, although the ground under it is closed
+    shut = (x, z) => map.surface(x, z) === 3 && map.surface(x, z, map.height(x, z) - CLIMB + 0.3) === 3;
   for (let i = 0; i < n; i++) {
     const tx = d.tx[i],
       tz = d.tz[i];
@@ -228,12 +260,7 @@ const room = (map, d, g, facing) => {
     for (let l = 0; l < w + 0.85; l += 0.4) {
       const x = d.x[i] - tz * l * g,
         z = d.z[i] + tx * l * g;
-      if (
-        map.surface(x, z) !== 3 &&
-        map.surface(x - tx * k, z - tz * k) !== 3 &&
-        map.surface(x + tx * k, z + tz * k) !== 3
-      )
-        continue;
+      if (!shut(x, z) && !shut(x - tx * k, z - tz * k) && !shut(x + tx * k, z + tz * k)) continue;
       a[i] = l - 0.95;
       if (l < 1.7) d.slim = true;
       if (l < 0.3) d.shut = true;
@@ -371,6 +398,7 @@ export class Net {
           L: f.L,
           ds: f.L / (f.x.length - 1),
           name: roads[e.id].n,
+          up: !!e.up, // over a flyover
         },
         sig = (end) => {
           const s = graph.sig[`${e.id}|${end}`];
@@ -379,6 +407,7 @@ export class Net {
             : null;
         };
       const d = { ...base, a0: e.a, b0: e.b, a: root(e.a), b: root(e.b), ...f.dir(1), stop: sig(1) };
+      if (e.room) [d.left, d.right] = e.room.map((v, k) => new Float32Array(d.n).fill(k ? v : -v));
       dirs.push(d);
       if (!e.one) {
         const r = { ...base, a0: e.b, b0: e.a, a: root(e.b), b: root(e.a), ...f.dir(-1), stop: sig(0) };
@@ -394,12 +423,13 @@ export class Net {
       // Some old lanes are tighter than the map says. left/right = how far off the centre a vehicle can be at each point without scraping a wall.
       // Two one-way roads side by side in opposite directions (FC and JM Road at Deccan) overlap on the map: each keeps to its own half.
       const facing = [];
-      if (d.one && !d.imp)
+      if (d.one && !d.imp && !d.up)
         for (const q of dirs) {
           if (
             q === d ||
             !q.one ||
             q.imp ||
+            q.up ||
             len(q.x[q.n >> 1] - d.x[d.n >> 1], q.z[q.n >> 1] - d.z[d.n >> 1]) > (q.L + d.L) / 2 + 16
           )
             continue;
@@ -428,7 +458,7 @@ export class Net {
         d.right = o.left.map((v) => -v).reverse();
         d.slim = o.slim;
         d.shut = o.shut;
-      } else {
+      } else if (!d.left) {
         d.left = room(map, d, -1, facing).map((v) => -v);
         d.right = room(map, d, 1, facing);
       }
@@ -509,7 +539,7 @@ export class Net {
           t.nlat = q.d.lanes[q.turn > 0 !== hair ? q.d.lanes.length - 1 : 0];
           join(t, d, q.d, d.lanes[q.turn > 0 ? d.lanes.length - 1 : 0], 3.5, false);
           let hit = 0;
-          for (let i = 0; i < M; i++) if (map.surface(t.C.x[i], t.C.z[i]) === 3) hit++;
+          for (let i = 0; i < M; i++) if (map.surface(t.C.x[i], t.C.z[i], d.up || q.d.up ? UP : undefined) === 3) hit++;
           return !hit;
         });
       if (good.length || d.back) d.turns = good;
@@ -755,7 +785,8 @@ const NEARBY = 120,
   PLAYER = 2,
   YIELD = 3,
   LEAD = 4,
-  END = 5;
+  END = 5,
+  LEVEL = 3; // metres: vehicles that far above each other are on two roads
 const PX = new Float32Array(MAXP),
   PZ = new Float32Array(MAXP),
   PTX = new Float32Array(MAXP),
@@ -807,8 +838,9 @@ export class City {
     this.traffic = [];
     this.world = {
       colliders,
+      up: false, // the player is on a flyover
       offroad: (x, z) => {
-        const c = map.surface(x, z);
+        const c = map.surface(x, z, this.player.y);
         return c === 2 ? 0 : c === 1 || c === 5 ? 0.5 : 1;
       },
     };
@@ -827,6 +859,7 @@ export class City {
     this.cars = [this.player];
     this.body = {
       x: 0,
+      y: 0,
       z: 0,
       h: 0,
       tx: 1,
@@ -968,7 +1001,7 @@ export class City {
     if (dx * c + dz * s < d * spread) return false;
     let wall = 0;
     for (let a = 10; a < d - 4; a += 2.5) {
-      wall = this.map.surface(ox + (dx / d) * a, oz + (dz / d) * a) === 3 ? wall + 1 : 0;
+      wall = this.map.surface(ox + (dx / d) * a, oz + (dz / d) * a, this.player.y) === 3 ? wall + 1 : 0;
       if (wall > 1) return false;
     }
     return true;
@@ -1010,6 +1043,7 @@ export class City {
       const far = len(x - p.x, z - p.z);
       if (!first && far < (go > 2 ? 165 : 195) && this._seen(x, z)) continue;
       t.d = d;
+      t.y = d.up ? UP : -UP;
       t.s = pick.s;
       t.seg = 0;
       t.u = 0;
@@ -1185,7 +1219,7 @@ export class City {
       const dx = B.x - t.x,
         dz = B.z - t.z,
         a = dx * t.tx + dz * t.tz;
-      if (Math.abs(a) < 40 && dx * dx + dz * dz < 1700) {
+      if (Math.abs(a) < 40 && dx * dx + dz * dz < 1700 && Math.abs(B.y - t.y) < LEVEL) {
         ps = t.s + a;
         onEdge(d, ps, 0);
         pl = (B.x - O.x) * -O.tz + (B.z - O.z) * O.tx;
@@ -1204,7 +1238,7 @@ export class City {
         NS[m] = o.s - t.s;
         NL[m] = o.lat + o.off;
       } else {
-        if (!o.d || o.tx * t.tx + o.tz * t.tz < 0.9) continue;
+        if (!o.d || o.tx * t.tx + o.tz * t.tz < 0.9 || Math.abs(o.y - t.y) > LEVEL) continue;
         const dx = o.x - t.x,
           dz = o.z - t.z,
           a = dx * t.tx + dz * t.tz;
@@ -1408,7 +1442,7 @@ export class City {
       reach = look + t.half + 2;
     for (let i = 0; i < all.length; i++) {
       const o = all[i];
-      if (o === t || !(o.d || o.player)) continue;
+      if (o === t || !(o.d || o.player) || Math.abs(o.y - t.y) > LEVEL) continue;
       const dx = o.x - t.x,
         dz = o.z - t.z,
         R = reach + o.half + o.v;
@@ -1529,7 +1563,7 @@ export class City {
         was = t.off;
       t.off = clamp(t.off + (t.push - clamp(t.off * 0.9, -b, b)) * dt, -4, 4);
       t.push *= 1 - Math.min(1, dt * 2.5);
-      if (S.surface(O.x - O.tz * t.off, O.z + O.tx * t.off) === 3) {
+      if (S.surface(O.x - O.tz * t.off, O.z + O.tx * t.off, t.y) === 3) {
         t.off = was;
         t.push = 0;
       }
@@ -1550,9 +1584,11 @@ export class City {
     } // bikes lean into bends
     const c = Math.cos(t.h) * 3,
       s = Math.sin(t.h) * 3;
-    t.lift += (S.lift(t.x, t.z) - t.lift) * ease;
-    t.y = S.height(t.x, t.z) + t.lift;
-    t.pitch += (Math.atan((S.height(t.x + c, t.z + s) - S.height(t.x - c, t.z - s)) / 6) - t.pitch) * ease;
+    t.lift += (S.lift(t.x, t.z, t.y) - t.lift) * ease;
+    t.y = S.height(t.x, t.z, t.y) + t.lift;
+    const up = S.deck(t.x, t.z, t.y) && S.slope(t.x, t.z, t.y),
+      climb = up ? (up.gx * c + up.gz * s) / 3 : (S.height(t.x + c, t.z + s) - S.height(t.x - c, t.z - s)) / 6;
+    t.pitch += (Math.atan(climb) - t.pitch) * ease;
   }
   _keep(t, dt) {
     // take away the far, the stuck and those with nowhere to go, but never in plain sight
@@ -1577,6 +1613,7 @@ export class City {
     const a = this.player.phys,
       R = 0.95;
     for (const t of this.traffic) {
+      if (Math.abs(t.y - this.player.y) > LEVEL) continue;
       if (!t.d || Math.abs(a.x - t.x) > t.half + 3.4 || Math.abs(a.z - t.z) > t.half + 3.4) continue;
       const g = t.k.g,
         give = 1 / (0.4 + 0.6 * g);
@@ -1613,7 +1650,7 @@ export class City {
     for (const t of this.traffic)
       if (t.d && Math.abs(t.push) > 0.4)
         for (const o of this.traffic) {
-          if (o === t || !o.d) continue;
+          if (o === t || !o.d || Math.abs(o.y - t.y) > LEVEL) continue;
           const dx = o.x - t.x,
             dz = o.z - t.z,
             b = dz * t.tx - dx * t.tz;
@@ -1641,16 +1678,19 @@ export class City {
       p.vz -= w.nz * v * 1.15;
     }
   }
-  place(x, z, h) {
+  // up: onto the flyover, if there is one
+  place(x, z, h, up = false) {
     const c = this.player,
+      from = up ? UP : -UP,
       p = c.phys,
       moved = len(p.x - x, p.z - z);
     p.reset(x, z, h);
     c.stuck = 0;
-    c.lift = this.map.lift(x, z);
+    c.lift = this.map.lift(x, z, from);
     c.tip = c.bank = 0;
     c.wheels = [c.lift, c.lift, c.lift, c.lift];
-    c.y = this.map.height(x, z) + c.lift;
+    c.y = this.map.height(x, z, from) + c.lift;
+    this.world.up = !!this.map.deck(x, z, c.y);
     this._see();
     this.sign.tick = 0;
     for (const t of this.traffic) {
@@ -1665,14 +1705,16 @@ export class City {
   respawn(c = this.player) {
     const p = c.phys,
       n = p.nitro,
-      q = this.map.nearestRoadPoint(p.x, p.z, p.h);
-    this.place(q.x, q.z, q.h);
+      { up } = this.world,
+      q = this.map.nearestRoadPoint(p.x, p.z, p.h, 0, up);
+    this.place(q.x, q.z, q.h, up);
     p.nitro = n;
   }
   _see() {
     const p = this.player.phys,
       B = this.body;
     B.x = p.x;
+    B.y = this.player.y;
     B.z = p.z;
     B.h = p.h;
     const back = p.vf < -0.5 ? -1 : 1;
@@ -1686,7 +1728,7 @@ export class City {
       p = this.player.phys;
     if ((s.tick -= dt) > 0) return;
     s.tick = 0.1;
-    const r = this.map.road(p.x, p.z, R),
+    const r = this.map.road(p.x, p.z, R, this.player.y),
       name = r && r.d <= r.hw + 2.5 ? r.name : null,
       n = name?.[1] ?? null; // by its text: every part of the city numbers its own names
     this.player.road = name;
@@ -1711,7 +1753,7 @@ export class City {
       ch = Math.cos(p.h),
       sh = Math.sin(p.h),
       ease = Math.min(1, dt * (8 + p.speed)),
-      y = WHEELS.map(([o, s]) => this.map.lift(p.x + ch * o - sh * s, p.z + sh * o + ch * s));
+      y = WHEELS.map(([o, s]) => this.map.lift(p.x + ch * o - sh * s, p.z + sh * o + ch * s, c.y));
     for (const i of [0, 2]) {
       const left = y[i] - c.wheels[i],
         right = y[i + 1] - c.wheels[i + 1];
@@ -1745,10 +1787,11 @@ export class City {
     this._contact();
     this._limits(c);
     this._kerb(c, dt);
-    c.y = this.map.height(p.x, p.z) + c.lift;
+    c.y = this.map.height(p.x, p.z, c.y) + c.lift;
+    this.world.up = !!this.map.deck(p.x, p.z, c.y);
     this._name(dt);
     if (p.impact > 1.5) this.events.push({ type: 'hit', v: p.impact, ...p.hit });
-    c.stuck = this.map.surface(p.x, p.z) === 3 ? c.stuck + dt : 0;
+    c.stuck = this.map.surface(p.x, p.z, c.y) === 3 ? c.stuck + dt : 0;
     if (c.stuck > 0.25) this.respawn(c);
   }
 }

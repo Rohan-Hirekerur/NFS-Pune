@@ -87,7 +87,7 @@ export function review(o) {
       `flyover-${q.w.id}`,
       `Flyover left out: ${k}, ${R(q.L)} m`,
       'The road stops at both ends of it, behind barricades or as a dead end.',
-      'If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. To drive under it: `"flyovers"`, see areas/README.md. A bridge you can drive over and under needs new work in the game.',
+      'If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. To drive over and under it: `"flyovers"`, see areas/README.md.',
       mid(q.p),
       `way/${q.w.id}`,
     );
