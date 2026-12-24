@@ -1,4 +1,4 @@
-// Loads the car, merges it by material, and gives the paint long light streaks, as in the street racers of the early 2000s.
+// Loads the car, merges it by material, and gives the paint the lights of the street, sliding over it as in the street racers of the early 2000s.
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -8,7 +8,6 @@ import {
   vec3,
   vec4,
   float,
-  reflect,
   positionWorld,
   cameraPosition,
   normalWorld,
@@ -20,7 +19,6 @@ import {
   mix,
   step,
   abs,
-  exp,
   max,
   attribute,
   texture,
@@ -40,8 +38,7 @@ import { tamed } from '../render/reflection.js';
 import { lampsOf } from '../render/streaks.js';
 const LENGTH = { concept: 4.45 },
   HEAD = { concept: [0.75, 0.88, 1], retro: [1, 0.84, 0.6] }; // cars not in LENGTH are stored at real size; the older car has yellower halogen lamps
-// How far a value spreads within one pixel, squared. A reflection that jumps from pixel to pixel is drawn as wide and as dim as it is on average there; otherwise it flickers, and the glow makes a large blot of it.
-const spread = (v) => dFdx(v).pow(2).add(dFdy(v).pow(2)).mul(0.25);
+// A reflection that jumps from pixel to pixel is drawn as wide and as dim as it is on average there; otherwise it flickers, and the glow makes a large blot of it.
 const duller = (rough, bend) => {
   const x = dFdx(normalWorldGeometry),
     y = dFdy(normalWorldGeometry);
@@ -49,52 +46,6 @@ const duller = (rough, bend) => {
     .add(x.dot(x).add(y.dot(y)).mul(0.5).add(bend).min(0.18))
     .pow(0.25);
 }; // lacquer and glass on a curved panel; bend: the same for the drops on it
-// Street lamps and shop signs reflected in paint, evaluated analytically so they slide with the car.
-export const streaks = (U, N = normalWorldGeometry) => {
-  const I = positionWorld.sub(cameraPosition).normalize(),
-    R = reflect(I, N),
-    rel = positionWorld.sub(U.pos),
-    ty = float(7.6).sub(rel.y).div(max(R.y, 0.02)),
-    hx = rel.xz.add(R.xz.mul(ty)),
-    s = hx.dot(U.tan).add(U.s),
-    l = hx.dot(U.right).add(U.lat);
-  const c = s.div(13),
-    id = floor(c.add(0.5)),
-    ds = c.sub(id).mul(13),
-    sg = step(0.5, fract(id.mul(0.5)))
-      .mul(2)
-      .sub(1),
-    dl = l.sub(sg.mul(5.6));
-  const vs = spread(s).add(0.909).min(27) /* no wider than the gap to the next lamp */,
-    vl = spread(l).add(0.556),
-    lamp = exp(ds.mul(ds).div(vs).add(dl.mul(dl).div(vl)).mul(-0.5))
-      .mul(
-        vs
-          .mul(vl)
-          .div(0.909 * 0.556)
-          .inverseSqrt(),
-      )
-      .mul(step(0.02, R.y));
-  const sd = R.dot(vec3(U.right.x, 0, U.right.y)),
-    tl = float(14)
-      .sub(U.lat.mul(sd.sign()))
-      .div(max(abs(sd), 0.05)),
-    hy = rel.y.add(R.y.mul(tl)),
-    hs = rel.xz.add(R.xz.mul(tl)).dot(U.tan).add(U.s),
-    cell = floor(hs.div(4.6)),
-    h = hash(cell.add(sd.sign().mul(71)).add(900));
-  const wy = spread(hy).sqrt(),
-    wx = spread(hs).sqrt().div(4.6),
-    sign = smoothstep(wy.negate().add(2.6), wy.add(3.1), hy)
-      .mul(smoothstep(wy.add(4.7), wy.negate().add(4.2), hy))
-      .mul(float(1.6).div(wy.add(1.6)))
-      .mul(mix(step(0.08, fract(hs.div(4.6))), 0.92, wx.mul(4).clamp(0, 1)))
-      .mul(step(0.3, h))
-      .mul(smoothstep(0.05, 0.25, abs(sd)));
-  const hue = fract(h.mul(7.3)),
-    col = mix(mix(vec3(1, 0.12, 0.08), vec3(1, 0.7, 0.3), step(0.3, hue)), vec3(0.1, 0.55, 1), step(0.72, hue));
-  return vec3(1, 0.72, 0.42).mul(lamp).mul(9).add(col.mul(sign).mul(2.2));
-};
 // Rain left on the car: beads everywhere, and on upright faces a few that run down. Drawn from the position on the car, so they stay where they are, and a little larger than life.
 // A drop bends the reflection like a small lens only where it covers enough pixels to show one. From farther away that would be a spark jumping from pixel to pixel, so there it has a fixed bright and dark side instead, lit like the paint around it.
 // normal: the direction of the wet surface in the world. shade: the bright (up to 1) and dark (down to -1) sides of far drops. bend: how much the direction changes within a pixel, squared.
@@ -171,14 +122,6 @@ export const rained = () => {
     bend: all.w,
   };
 };
-export const streakUniforms = () => ({
-  pos: uniform(new THREE.Vector3()),
-  tan: uniform(new THREE.Vector2(1, 0)),
-  right: uniform(new THREE.Vector2(0, 1)),
-  s: uniform(0),
-  lat: uniform(0),
-});
-
 export async function loadCar(id = 'concept', onProgress) {
   const gltf = await new GLTFLoader().loadAsync(`/car/${id}.glb`, onProgress),
     src = gltf.scene;
@@ -228,7 +171,8 @@ export function bolted(points, front) {
   }
   return new THREE.Matrix4().makeRotationZ((front ? Math.PI : 0) - Math.atan2(y, x));
 }
-export function buildCar(data, U, paint = {}) {
+// U: { brake }, how bright the tail lamps are. around: what the car mirrors (src/render/surround.js)
+export function buildCar(data, U, around, paint = {}) {
   const { id, box, scale, alongZ, parts, wheels } = data,
     root = new THREE.Group(),
     body = new THREE.Group();
@@ -258,10 +202,15 @@ export function buildCar(data, U, paint = {}) {
   const rain = LIGHT ? null : rained(),
     wet = rain?.normal,
     st = LIGHT
-      ? streaks(U)
-      : max(streaks(U, wet), streaks(U).mul(0.6)).mul(
+      ? around.seen()
+      : max(around.seen(wet), around.seen().mul(0.6)).mul(
           rain.shade.mul(0.6).add(1),
         ) /* a drop in a bright reflection dims it, but never leaves a black hole */,
+    // like film, the brightest lamps flatten out instead of burning to white
+    gloss = (k) => {
+      const l = st.mul(k).toVar();
+      return l.div(max(l.r, l.g, l.b).mul(0.22).add(1));
+    },
     toView = (v) => cameraViewMatrix.mul(vec4(v, 0)).xyz.normalize(),
     V = cameraPosition.sub(positionWorld).normalize(),
     F = float(1).sub(normalWorld.dot(V).clamp(0, 1)).pow(5).mul(0.9).add(0.07),
@@ -276,7 +225,7 @@ export function buildCar(data, U, paint = {}) {
     : mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x)
         .mul(rain.shade.mul(0.7).add(1))
         .add(rain.shade.max(0).mul(0.08));
-  paintM.emissiveNode = st.mul(F.add(0.05));
+  paintM.emissiveNode = gloss(F.add(0.05));
   if (!LIGHT) {
     paintM.clearcoatNormalNode = toView(wet);
     paintM.clearcoatRoughnessNode = duller(0.03, rain.bend);
@@ -287,7 +236,7 @@ export function buildCar(data, U, paint = {}) {
     transparent: true,
     opacity: 0.72,
   });
-  glassM.emissiveNode = st.mul(F);
+  glassM.emissiveNode = gloss(F);
   if (!LIGHT) {
     glassM.normalNode = toView(wet);
     glassM.roughnessNode = duller(0.03, rain.bend);
@@ -299,6 +248,7 @@ export function buildCar(data, U, paint = {}) {
   restM.metalnessNode = rm.y;
   const uHead = uniform(new THREE.Vector3(...(HEAD[id] ?? HEAD.concept)).multiplyScalar(14)); // lamp type is the whole number nearest rm.z; the remainder (±0.24) dims or brightens that spot of the lens
   const lampIs = (v) => step(abs(rm.z.sub(v)), 0.25);
+  const shiny = tone.mul(rm.y).mul(smoothstep(0.5, 0.12, rm.x)); // rims, chrome and mirrors
   restM.emissiveNode = tamed(
     vec3(1, 0.03, 0.02)
       .mul(U.brake)
@@ -310,7 +260,8 @@ export function buildCar(data, U, paint = {}) {
           .sub(floor(rm.z.add(0.5)))
           .div(0.24)
           .add(1),
-      ),
+      )
+      .add(around.seen().mul(shiny)),
   );
   const plateM = new THREE.MeshBasicNodeMaterial();
   plateM.colorNode = texture(plateTexture(paint.plate ?? 'MH 12 PU 2004')).rgb.mul(0.32);

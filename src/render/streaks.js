@@ -35,6 +35,36 @@ const over = (r, g, b) => {
   const m = Math.max(r, g, b);
   return m > CAP ? 1 - CAP / m : 0;
 };
+// Is there a house between this light and that point? 0 to 1, soft at corners. from: metres from the light where the look begins
+export function clear(surface, x, z, X, Z, from = 2.5) {
+  const dx = X - x,
+    dz = Z - z,
+    D = Math.hypot(dx, dz);
+  let hit = 0;
+  for (let s = from; s < D - 1 && hit < 2; s += 1.5) if (surface(x + (dx * s) / D, z + (dz * s) / D) === 3) hit++;
+  return 1 - hit / 2;
+}
+// The colour of light number o / E in this list, now: signal lamps go on and off. Null when it is dark. The answer is used again by the next call
+const now = [0, 0, 0],
+  SIGNAL = [
+    [1, 0.04, 0.02],
+    [1, 0.42, 0.02],
+    [0.04, 1, 0.42],
+  ];
+export function lit(L, o, time) {
+  const kind = L[o + 14];
+  for (let k = 0; k < 3; k++) now[k] = L[o + 10 + k];
+  if (kind < 0) return now;
+  const cyc = L[o + 16] * 11.5,
+    u = (((time + L[o + 17]) % cyc) + cyc) % cyc,
+    f = L[o + 15] * 11.5,
+    green = u >= f && u < f + 9,
+    amber = u >= f + 9 && u < f + 11.5;
+  if (!(kind < 0.5 ? !green && !amber : kind < 1.5 ? amber : green)) return null;
+  const r = now[0];
+  for (let k = 0; k < 3; k++) now[k] = SIGNAL[Math.round(kind)][k] * r * 0.75;
+  return now;
+}
 export class Streaks {
   // surface(x, z): 3 where a house stands
   constructor(surface) {
@@ -166,14 +196,8 @@ export class Streaks {
   drop(key) {
     this.squares = this.squares.filter((s) => s.key !== key);
   }
-  // is there a house between this light and the camera? 0 to 1, soft at corners
   open(x, z) {
-    const dx = this.cx - x,
-      dz = this.cz - z,
-      D = Math.hypot(dx, dz);
-    let hit = 0;
-    for (let s = 2.5; s < D - 1 && hit < 2; s += 1.5) if (this.surface(x + (dx * s) / D, z + (dz * s) / D) === 3) hit++;
-    return 1 - hit / 2;
+    return clear(this.surface, x, z, this.cx, this.cz);
   }
   put(ax, ay, az, bx, by, bz, area, r, g, b) {
     const n = this.n,
@@ -243,24 +267,9 @@ export class Streaks {
           if (Math.abs(to - S[i]) < 0.02) S[i] = to;
         }
         if (S[i] < 0.01) continue;
-        let on = 1,
-          r = L[o + 10],
-          g = L[o + 11],
-          b = L[o + 12];
-        const kind = L[o + 14];
-        if (kind >= 0) {
-          const cyc = L[o + 16] * 11.5,
-            u = (((time + L[o + 17]) % cyc) + cyc) % cyc,
-            f = L[o + 15] * 11.5,
-            green = u >= f && u < f + 9,
-            amber = u >= f + 9 && u < f + 11.5;
-          if (!(kind < 0.5 ? !green && !amber : kind < 1.5 ? amber : green)) continue;
-          [r, g, b] = [
-            [1, 0.04, 0.02],
-            [1, 0.42, 0.02],
-            [0.04, 1, 0.42],
-          ][Math.round(kind)].map((v) => v * r * 0.75);
-        }
+        const c = lit(L, o, time);
+        if (!c) continue;
+        const [r, g, b] = c;
         const vx = X - x,
           vy = Y - y,
           vz = Z - z,
@@ -269,8 +278,8 @@ export class Streaks {
           area =
             (L[o + 13] ? Math.abs(face) : Math.max(0, face)) +
             (L[o + 9] - Math.hypot(L[o + 6], L[o + 7], L[o + 8])) / 4,
-          far = Math.min(1, (REACH - d) / 45);
-        on = S[i] * far * Math.exp(-((d * fog) ** 2));
+          far = Math.min(1, (REACH - d) / 45),
+          on = S[i] * far * Math.exp(-((d * fog) ** 2));
         if (area > 1e-5) this.put(L[o], L[o + 1], L[o + 2], L[o + 3], L[o + 4], L[o + 5], area, r * on, g * on, b * on);
       }
     }

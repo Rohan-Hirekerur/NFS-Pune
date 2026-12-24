@@ -215,3 +215,8 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - The whole picture follows the street under the car: 1.0 on main roads, 0.95 on secondary ones, 0.9 in lanes, after 25 m and then slowly, so crossing a junction changes nothing. A draft is now drawn at 0.9 instead of 0.76.
   - No more lights, triangles, draws or materials than before. It takes 40 to 70 ms in the worker when a part of the city is opened.
   - Seen on the phone in Deccan: three lanes, one warm yellow, one greenish, one cool white, and FC Road as bright as before.
+- **The car mirrors the street it is on** (24 Dec 2026, #3). Until then the light on the paint was invented: lamps every 13 m and shop signs in made-up colours, the same on every street.
+  - The worker finds every lit shopfront and board in the triangles of a square (`src/world/city/panes.js`). With the lamps, signals and neon that already draw streaks on the wet road, the page draws the nearest 120 by arithmetic into one map of all directions, 96 dots wide, new for every picture (`src/render/surround.js`). Nothing is rendered. Paint, glass and chrome look their reflection up there. The light version holds 60 in 64 dots.
+  - A light comes up over 20 m, hides behind houses, and is never put in or taken out at once. Driving half a metre changes no light by more than 0.03 on JM Road, 0.06 on FC Road and 0.12 in a lane, where 1 is fully on. Tests hold that.
+  - Boards are mirrored 2.5 times as strong as they are and shops 1.6 times, chosen by eye (`GAIN` in `panes.js`). Lamps of other vehicles and lit windows upstairs are not mirrored.
+  - On the phone the arithmetic takes 0.34 ms in a lane and 0.53 to 0.79 ms on JM and FC Road, at 41 °C with the phone slowing itself down.

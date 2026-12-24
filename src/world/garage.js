@@ -3,6 +3,7 @@
 import { GeoCore } from './geo-core.js';
 import { GLOW, pack, col, u8 } from './city/tile.js';
 import { emitters } from './city/emitters.js';
+import { panes } from './city/panes.js';
 const X0 = -10,
   X1 = 10,
   Z0 = -9.6,
@@ -301,5 +302,14 @@ export function buildGarage(boards, at) {
       pack('tone0', move(S), { c: col(S.extra.tone.d) }),
       pack('board', move(board), { uv: Float32Array.from(board.uv), g: Float32Array.from(board.extra.glow.d) }),
     ];
-  return { meshes, props, lights, glow: emitters(meshes), x: at.x + X0, z: at.z + Z0, size: X1 - X0 }; // x, z and size: the square it takes up
+  return {
+    meshes,
+    props,
+    lights,
+    glow: emitters(meshes),
+    panes: panes(meshes, { boards }),
+    x: at.x + X0,
+    z: at.z + Z0,
+    size: X1 - X0,
+  }; // x, z and size: the square it takes up
 }

@@ -39,9 +39,9 @@ const FEED = 6e5, // bytes that go to the graphics chip in one picture, so that 
   A_FEW = 3, // meshes that come or go in one picture. With several chores in one picture, twice as many were late on a warm phone
   STEP = 24; // metres between two looks at what is missing
 export class CityWorld {
-  // builder: Builder. lamps: StreetLighting
-  constructor({ scene, builder, refl, streaks, lamps, colliders, props }) {
-    Object.assign(this, { scene, builder, streaks, lamps, colliders, props });
+  // builder: Builder. lamps: StreetLighting. surround: Surround, may be missing
+  constructor({ scene, builder, refl, streaks, surround, lamps, colliders, props }) {
+    Object.assign(this, { scene, builder, streaks, surround, lamps, colliders, props });
     this.group = new THREE.Group();
     scene.add(this.group);
     this.parts = new Map(); // the parts of the city that are open: id -> { id, map, sheet }
@@ -236,7 +236,7 @@ export class CityWorld {
     this.trees.add(t.trees, t.key);
     this.stand(t.key, t, src.x, src.z, TILE, gently, sheet);
   }
-  // Puts up one square: meshes, props and the lights that draw streaks. The garage is one too, far outside the map.
+  // Puts up one square: meshes, props and the lights that the road and the car mirror. The garage is one too, far outside the map.
   stand(key, t, x, z, s, gently, sheet = this.sheets[0]) {
     const own = { key, part: t.part, x, z, s, meshes: [], bytes: t.bytes ?? 0, sheet };
     for (const m of t.meshes) {
@@ -257,6 +257,7 @@ export class CityWorld {
     }
     this.props?.addStatic(t.props, key);
     this.streaks.add(t.glow, x, z, s, key);
+    this.surround?.add(key, t.glow, t.panes, x, z, s);
     this.tiles.set(key, own);
     this.at[0] = 1e9;
   }
@@ -270,6 +271,7 @@ export class CityWorld {
     this.warm = this.warm.filter((f) => f.own !== t);
     this.props?.removeStatic(key);
     this.streaks.drop(key);
+    this.surround?.drop(key);
     this.trees.drop(key);
     this.colliders.drop(key);
     this.tiles.delete(key);

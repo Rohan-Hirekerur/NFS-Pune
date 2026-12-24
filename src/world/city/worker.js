@@ -1,6 +1,7 @@
 // Builds the city off the main thread, one square at a time, in the order the page asks for. Several parts of the city can be open at once.
 import { Ground, buildTile, cityLights } from './tile.js';
 import { emitters } from './emitters.js';
+import { panes } from './panes.js';
 import { NEIGHBOUR, squareOf, bakeSquare, kerbs } from './grid.js';
 import { survey, within } from '../../game/survey.js';
 let parts = [], // those that give way to others first: { id, rank, map, bin, G, lights: square of the city -> the lamps that stand in it }
@@ -50,8 +51,9 @@ const make = {
     t.part = id;
     t.index = k;
     t.glow = emitters(t.meshes);
+    t.panes = panes(t.meshes, map);
     t.bytes = buffers.reduce((n, b) => n + b.byteLength, 0);
-    return [{ tile: t }, [t.glow.buffer, ...buffers]];
+    return [{ tile: t }, [t.glow.buffer, t.panes.buffer, ...buffers]];
   },
   // the lamps and kerbs of one square of the city, from all parts together. No lamp shines farther than the next square
   ground(i, j) {

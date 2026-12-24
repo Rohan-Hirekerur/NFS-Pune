@@ -24,6 +24,7 @@ import { skyMesh } from './render/sky.js';
 import { Packer } from './render/pack.js';
 import { Steady } from './render/steady.js';
 import { Streaks } from './render/streaks.js';
+import { Surround } from './render/surround.js';
 import { Colliders } from './world/colliders.js';
 import { CityWorld, TOGETHER } from './world/city/world.js';
 import { Builder } from './world/city/builder.js';
@@ -32,7 +33,7 @@ import { time as signalTime } from './world/city/materials.js';
 import { Sight } from './world/city/mood.js';
 import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
-import { loadCar, buildCar, streakUniforms } from './vehicle/car.js';
+import { loadCar, buildCar } from './vehicle/car.js';
 import { CARS, carById } from './vehicle/cars.js';
 import { changeUp } from './vehicle/engine.js';
 import { City } from './game/city.js';
@@ -300,7 +301,11 @@ async function boot() {
     pool = props.pool({ scene, max: LIGHT ? 110 : 170, near: LIGHT ? 26 : 40, far: LIGHT ? 150 : 210 }),
     refl = makeReflection(scene, camera),
     streaks = new Streaks(ground.surface.bind(ground)),
-    city = new CityWorld({ scene, builder, refl, streaks, lamps: street, colliders, props: pool });
+    surround = new Surround(
+      ground.surface.bind(ground),
+      LIGHT ? { size: 64, most: 60, near: false } : { size: 96, most: 120 },
+    ),
+    city = new CityWorld({ scene, builder, refl, streaks, surround, lamps: street, colliders, props: pool });
   city.add(here, map);
   for (const k of pool.kind) k.lods[1].m.layers.set(1); // distant vehicles are left out of the puddles
   const shop = { x: (map.box.x0 + map.box.x1) / 2, y: 0, z: Math.max(...areas.map((a) => a.box.z1)) + 600 },
@@ -316,8 +321,8 @@ async function boot() {
         cars.set(
           id,
           loadCar(id).then((data) => {
-            const U = { ...streakUniforms(), brake: uniform(2.2) },
-              c = buildCar(data, U, { main: choices.paint });
+            const U = { brake: uniform(2.2) },
+              c = buildCar(data, U, surround, { main: choices.paint });
             const at = carById(id).lights;
             c.U = U;
             c.info = carById(id);
@@ -372,7 +377,7 @@ async function boot() {
       paint();
     };
   }
-  Object.assign(G, { steady, city, sim, pool, props, refl, streaks, fx, pipe });
+  Object.assign(G, { steady, city, sim, pool, props, refl, streaks, surround, fx, pipe });
   mark('cars');
   addEventListener('resize', () => {
     fit();
@@ -418,17 +423,10 @@ async function boot() {
     }
   }
   function park(c, b) {
-    const ch = Math.cos(b.h),
-      sh = Math.sin(b.h);
     c.root.position.set(shop.x + b.x, shop.y, shop.z + b.z);
     c.root.rotation.set(0, -b.h, 0, 'YXZ');
     c.body.rotation.set(0, 0, 0);
     for (const w of Object.values(c.hubs)) if (w.front) w.steer.rotation.y = 0.3;
-    c.U.tan.value.set(ch, sh);
-    c.U.right.value.set(-sh, ch);
-    c.U.s.value = 2;
-    c.U.lat.value = 0;
-    c.U.pos.value.copy(c.root.position);
   }
   // Into the garage and out again, through the dark
   let door = 0;
@@ -466,9 +464,7 @@ async function boot() {
   // --- where things stand on the hills
   const slope = { x: 0, z: 0 },
     tilt = new THREE.Vector3(),
-    Z = new THREE.Vector3(0, 0, 1),
-    line = { s: 0, x: 0, z: 0 },
-    under = {}; // the road under the car
+    Z = new THREE.Vector3(0, 0, 1);
   const pose = (dt) => {
     if (S.room) {
       park(player, BAY.car);
@@ -483,8 +479,7 @@ async function boot() {
       gx = (h(P.x + e, P.z) - h(P.x - e, P.z)) / (2 * e),
       gz = (h(P.x, P.z + e) - h(P.x, P.z - e)) / (2 * e),
       ch = Math.cos(P.h),
-      sh = Math.sin(P.h),
-      U = player.U;
+      sh = Math.sin(P.h);
     slope.x += (gx - slope.x) * k;
     slope.z += (gz - slope.z) * k; // eased, because the height map has creases
     player.root.position.set(P.x, c.y, P.z);
@@ -501,20 +496,6 @@ async function boot() {
     }
     refl.target.position.set(P.x, c.y - c.lift, P.z);
     refl.target.quaternion.setFromUnitVectors(Z, tilt.set(-slope.x, 1, -slope.z).normalize());
-    const r = ground.road(P.x, P.z, under);
-    if (r) {
-      const f = r.tx * ch + r.tz * sh < 0 ? -1 : 1,
-        tx = r.tx * f,
-        tz = r.tz * f;
-      line.s += (P.x - line.x) * tx + (P.z - line.z) * tz;
-      line.x = P.x;
-      line.z = P.z;
-      U.s.value = line.s % 5200;
-      U.lat.value = clamp((P.x - r.ax) * -tz + (P.z - r.az) * tx, -9, 9);
-      U.tan.value.set(tx, tz);
-      U.right.value.set(-tz, tx);
-    }
-    U.pos.value.copy(player.root.position);
   };
   // the camera never goes into a building, behind a compound wall or under a hill
   const clear = (x, z) => {
@@ -935,6 +916,10 @@ async function boot() {
     pool.update(camera, moving);
     refl.target.updateMatrixWorld();
     streaks.begin(camera, refl.target, dt, sim.time, scene.fog.density);
+    {
+      const p = player.root.position;
+      surround.update(p.x, p.y + 0.6, p.z, dt, sim.time);
+    }
     for (const c of built)
       if (c.root.visible) {
         const p = c.root.position;
