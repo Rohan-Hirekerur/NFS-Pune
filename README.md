@@ -141,7 +141,8 @@ There are two cars: the Sahyadri GT, and the Dakkhan 88, a light 1980s coupe. Th
 | `src/game/music.js` | The music: a track for the menus, and the songs for driving, which take turns and can be skipped |
 | `src/game/audio.js`, `roar.js`, `squeal.js` | All sounds: the engine and the tyres of the car from recordings, the rest computed |
 | `tools/sound/build.mjs`, `listen.mjs` | Cuts recordings of engines and tyres into loops for `public/sound/` (needs ffmpeg), and records a few scenes as the game plays them, to measure them. Which recording speaks for which car: `cast.mjs` |
-| `tools/build-retro.mjs` | Makes `public/car/retro.glb` |
+| `tools/build-retro.mjs`, `strip-car.mjs` | Make the two cars, `public/car/retro.glb` and `concept.glb` |
+| `tools/car-parts.mjs` | Tyres, brake discs, calipers and lamps with depth, used by both |
 | `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
 | `tools/fetch-assets.mjs` | Downloads the raw textures. `npm run area -- deccan` downloads the building heights, which are not in git |
 | `src/world/city/tile.js` | Builds one 128 m square of the city: ground, buildings, shops, signs, lamps, signals |

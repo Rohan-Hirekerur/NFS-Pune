@@ -37,7 +37,7 @@ From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/
 
 | Model | Author | Licence | Changes |
 | --- | --- | --- | --- |
-| ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets) | Eric Chadwick, Darmstadt Graphics Group GmbH | CC BY 4.0 | base of the Sahyadri GT: materials merged, repainted, plate replaced, logos removed |
+| ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets) | Eric Chadwick, Darmstadt Graphics Group GmbH | CC BY 4.0 | base of the Sahyadri GT: materials merged, repainted, plate replaced, logos removed, tyres, brakes and lamps modelled anew |
 | [Low Poly Car - BMW E30 1985 White](https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158) | ROH3D | CC BY 4.0 | base of the Dakkhan 88: badges, roundels, lettering, number plates and the maker's grille removed; body re-meshed with its normal map worked in, panel gaps and trim cut from its texture, no textures kept; new grille, headlamps, tail lamp lenses, wheels, tyres, brakes, exhaust, wipers and plates; steering wheel moved to the right; lowered |
 
 ## Traffic, street furniture and people

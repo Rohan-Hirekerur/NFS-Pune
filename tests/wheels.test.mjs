@@ -1,11 +1,12 @@
-// The wheels of both cars, from the models themselves: straight ahead when nobody steers, round about the axle they roll on, and calipers where they are bolted on.
+// Both cars, from the models themselves: wheels straight ahead when nobody steers, round about the axle they roll on and down on the road, calipers where they are bolted on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 globalThis.self ??= globalThis;
-const { straighten, bolted } = await import('../src/vehicle/car.js');
+const { straighten, bolted, measure } = await import('../src/vehicle/car.js');
 
 // The wheels of a .glb with the points of their parts, in the space of the model
 function wheelsOf(id) {
@@ -35,11 +36,11 @@ function wheelsOf(id) {
           ),
       matrixWorld = up.clone().multiply(own);
     if (/^Wheel(Front|Rear)[LR]$/.test(q.name ?? ''))
-      wheels.push((wheel = { name: q.name, matrixWorld, tyre: [], pad: [] }));
+      wheels.push((wheel = { name: q.name, matrixWorld, tyre: [], pad: [], turning: [] }));
     for (const p of (wheel && q.mesh !== undefined && j.meshes[q.mesh].primitives) || []) {
       const m = j.materials[p.material]?.name ?? '',
-        to = /^Tire/.test(m) ? wheel.tyre : /^Brake$/.test(m) ? wheel.pad : null;
-      to?.push(...points(p.attributes.POSITION).map((v) => v.applyMatrix4(matrixWorld)));
+        to = /^Tire/.test(m) ? wheel.tyre : /^Brake$/.test(m) ? wheel.pad : wheel.turning;
+      to.push(...points(p.attributes.POSITION).map((v) => v.applyMatrix4(matrixWorld)));
     }
     for (const c of q.children ?? []) walk(c, matrixWorld, wheel);
   };
@@ -76,5 +77,26 @@ for (const id of ['concept', 'retro'])
         seat = pad.reduce((a, v) => a.add(v.clone().applyMatrix4(fix)), new THREE.Vector3()).divideScalar(pad.length);
       assert.ok(Math.abs(seat.y) < 0.002, `the caliper of ${w.name} sits level with the axle: ${seat.y}`);
       assert.ok(/Front/.test(w.name) ? seat.x < -0.08 : seat.x > 0.08, `the caliper of ${w.name}: ${seat.x}`);
+      // the caliper stands still, so nothing that turns in front of it may reach back to it
+      const out = Math.sign(hub.clone().applyMatrix4(toGame).z), // which side is the outside
+        polar = (l) => at(l).map((v) => [Math.hypot(v.x, v.y), v.z * out]),
+        held = polar(w.pad),
+        lid = Math.max(...held.map((v) => v[1])),
+        rim = Math.max(...held.map((v) => v[0])),
+        over = polar(w.turning).filter(([r, z]) => r > 0.1 && r < rim && z > lid - 0.02);
+      assert.ok(over.length > 100, `${w.name}: ${over.length} points of the spokes`);
+      const gap = Math.min(...over.map((v) => v[1])) - lid;
+      assert.ok(gap > 0.002, `${w.name}: the spokes pass the caliper at ${gap} m`);
+    }
+  });
+
+for (const id of ['concept', 'retro'])
+  test(`${id}: stands on the road with all four wheels`, async () => {
+    const b = fs.readFileSync(new URL(`../public/car/${id}.glb`, import.meta.url)),
+      file = b.buffer.slice(b.byteOffset, b.byteOffset + b.length),
+      { box, scale } = measure(id, await new GLTFLoader().parseAsync(file, ''));
+    for (const w of wheelsOf(id)) {
+      const gap = (Math.min(...w.tyre.map((v) => v.y)) - box.min.y) * scale;
+      assert.ok(Math.abs(gap) < 0.01, `${w.name} hangs ${gap.toFixed(3)} m above the road`);
     }
   });

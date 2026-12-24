@@ -20,7 +20,7 @@ export const CARS = [
     spec: { id: 'concept' },
     colours: [0],
     lights: { x: 1.975, y: 0.68, z: 0.68 },
-    eye: [1.33, 1.21],
+    eye: [1.33, 1.05],
     half: [2.25, 1],
   },
   {

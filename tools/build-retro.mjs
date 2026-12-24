@@ -6,24 +6,14 @@ import fs from 'node:fs';
 import { PNG } from 'pngjs';
 import ClipperLib from 'clipper-lib';
 import earcut from 'earcut';
+import { add, carParts, collector, cross, dot, len, lerp, mix, rev, ribs, strips, sub, unit } from './car-parts.mjs';
 const T0 = performance.now(),
   stage = (n) => process.env.TIME && console.log(n, Math.round(performance.now() - T0));
 const root = new URL('../', import.meta.url),
   LENGTH = 4.35,
   DROP = 0.028,
   WHEEL = { r: 0.306, rim: 0.222, front: 1.408, rear: -1.181, out: 0.838, w: 0.225 };
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
-  add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
-  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
-  len = (a) => Math.hypot(...a),
-  unit = (a) => {
-    const l = len(a) || 1;
-    return [a[0] / l, a[1] / l, a[2] / l];
-  },
-  lerp = (a, b, t) => a + (b - a) * t,
-  mix = (a, b, t) => a.map((v, i) => lerp(v, b[i], t)),
-  clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   smooth = (a, b, v) => {
     const t = clamp((v - a) / (b - a), 0, 1);
     return t * t * (3 - 2 * t);
@@ -238,33 +228,8 @@ const normalAt = (u, v) => {
 
 stage('fields');
 // ---------- output ----------
-const out = new Map(),
-  part = (node, mat) => {
-    const k = `${node}|${mat}`;
-    if (!out.has(k)) out.set(k, { node, mat, V: [], I: [], ids: new Map() });
-    return out.get(k);
-  };
-const vert = (g, p, n, c, uv) => {
-  const k = [
-    ...p.map((v) => Math.round(v * 2e4)),
-    ...n.map((v) => Math.round(v * 400)),
-    ...(c ?? []).map((v) => Math.round(v * 200)),
-    ...(uv ?? []),
-  ].join();
-  let i = g.ids.get(k);
-  if (i === undefined) {
-    i = g.V.length;
-    g.ids.set(k, i);
-    g.V.push({ p, n, c, uv });
-  }
-  return i;
-};
-const tri = (g, a, b, c) => {
-  for (const v of [a, b, c])
-    if (!v.p.every(Number.isFinite) || !v.n.every(Number.isFinite)) throw new Error(`bad vertex in ${g.node} ${g.mat}`);
-  const i = [a, b, c].map((v) => vert(g, v.p, v.n, v.c, v.uv));
-  if (i[0] !== i[1] && i[1] !== i[2] && i[0] !== i[2]) g.I.push(...i);
-};
+const { out, part, tri } = collector(),
+  { lathe, facet, tyre, disc, caliper, nut, chambers, polar, grey } = carParts(tri);
 const quad = (g, a, b, c, d) => {
   tri(g, a, b, c);
   tri(g, a, c, d);
@@ -673,32 +638,6 @@ for (const c of panes)
     for (const t of c.ts) tri(part('Body', 'Glass'), ...t.map((v) => ({ p: glass.P[v], n: glass.N[v] })));
 
 // ---------- parts modelled here ----------
-const lathe = (g, prof, seg, frame, { c, cr = 0.75, a0 = 0, a1 = Math.PI * 2 } = {}) => {
-  // prof: [[radius, along axis], ...]; the outside is on the right of the drawing direction, so rev() turns a profile round
-  const S = prof.slice(1).map((p, i) => unit([p[1] - prof[i][1], prof[i][0] - p[0], 0])),
-    N = (i, k) => {
-      const s = S[i],
-        o = S[i + (k ? 1 : -1)];
-      return o && dot(s, o) > cr ? unit(add(s, o)) : s;
-    },
-    V = ([r, z], n, a) => frame([r * Math.cos(a), r * Math.sin(a), z], [n[0] * Math.cos(a), n[0] * Math.sin(a), n[1]]);
-  for (let i = 0; i < S.length; i++)
-    for (let k = 0; k < seg; k++) {
-      const u = lerp(a0, a1, k / seg),
-        v = lerp(a0, a1, (k + 1) / seg),
-        n0 = N(i, 0),
-        n1 = N(i, 1),
-        q = [V(prof[i], n0, u), V(prof[i + 1], n1, u), V(prof[i + 1], n1, v), V(prof[i], n0, v)];
-      if (c)
-        q.forEach(
-          (w, j) =>
-            (w.c = typeof c === 'function' ? c(prof[i + (j === 1 || j === 2 ? 1 : 0)], j > 1 ? k + 1 : k, k) : c),
-        );
-      if (prof[i + 1][0] > 1e-6) tri(g, q[0], q[2], q[1]);
-      if (prof[i][0] > 1e-6) tri(g, q[0], q[3], q[2]);
-    }
-};
-const rev = (l) => [...l].reverse();
 const facing = (o, z, y = [0, 1, 0]) => {
   z = unit(z);
   const x = unit(cross(y, z)),
@@ -778,34 +717,6 @@ const hitX = (m, ts) => (y, z) => {
       };
   }
   return null;
-};
-// splits triangles at a list of parallel cuts along f; returns [triangle, strip number]
-const strips = (T, f, cuts) => {
-  let L = T.map((t) => [t, 0]);
-  for (const [i, c] of cuts.entries())
-    L = L.flatMap(([t, s]) => {
-      if (s < i) return [[t, s]];
-      const d = t.map((v) => f(v.p) - c);
-      if (d.every((v) => v <= 1e-7)) return [[t, s]];
-      if (d.every((v) => v >= -1e-7)) return [[t, i + 1]];
-      const lo = [],
-        hi = [];
-      for (let k = 0; k < 3; k++) {
-        const n = (k + 1) % 3,
-          a = t[k],
-          b = t[n];
-        (d[k] <= 0 ? lo : hi).push(a);
-        if (d[k] * d[n] < 0) {
-          const w = d[k] / (d[k] - d[n]),
-            m = { p: mix(a.p, b.p, w), n: unit(mix(a.n, b.n, w)) };
-          lo.push(m);
-          hi.push(m);
-        }
-      }
-      const fan = (q, s) => q.slice(2).map((_, k) => [[q[0], q[k + 1], q[k + 2]], s]);
-      return [...fan(lo, i), ...fan(hi, i + 1)];
-    });
-  return L;
 };
 const paneTris = (c) => c.ts.map((t) => t.map((v) => ({ p: glass.P[v], n: glass.N[v] })));
 
@@ -891,7 +802,8 @@ const LAMP = [0.4128, 0.5885]
 }
 for (const l of LAMP) {
   const F = facing([l.x - 0.004, l.y, l.z], l.n),
-    r = l.r;
+    r = l.r,
+    R = r - 0.0095;
   lathe(
     part('Body', 'Trim'),
     rev([
@@ -906,70 +818,128 @@ for (const l of LAMP) {
   lathe(
     part('Body', 'Chrome'),
     rev([
-      [r - 0.0095, 0.004],
+      [R, -0.004],
+      [R, 0.004],
       [r - 0.007, 0.0125],
       [r - 0.004, 0.012],
     ]),
     36,
     F,
   );
-  const R = r - 0.0095,
-    glow = (d, k) => {
-      const e = d / R,
-        rib = 0.78 + 0.44 * (k & 1);
-      return l.outer
-        ? (0.2 + 0.72 * Math.exp(-((e / 0.5) ** 2))) * rib
-        : (0.035 + 0.09 * Math.exp(-((e / 0.45) ** 2))) * rib;
-    },
-    n = 14,
+  // The reflector: a bowl of facets with the bulb in the middle. The outer lamps burn, the inner ones are for the high beam and are dark.
+  const bowl = [1, 0.86, 0.7, 0.54, 0.38, 0.15].map((t) => [R * t, -0.05 + 0.046 * t * t]);
+  for (let i = 0; i < bowl.length - 1; i++)
+    for (let k = 0; k < 24; k++) {
+      const t = (bowl[i][0] + bowl[i + 1][0]) / 2 / R,
+        side = Math.abs(Math.cos(((k + 0.5) / 24) * Math.PI * 2)),
+        w = l.outer ? (0.008 + 0.4 * Math.exp(-((t / 0.36) ** 2)) + 0.07 * side) * ((i + k) & 1 ? 0.7 : 1.2) : 0.01,
+        at = (j, q) => polar(bowl[j][0], ((k + q) / 24) * Math.PI * 2, bowl[j][1]),
+        q = [at(i, 0), at(i, 1), at(i + 1, 1), at(i + 1, 0)];
+      // each facet is bent a little, so the bowl glitters in pieces and not in rings
+      facet(part('Body', 'Reflector'), F, q, [0, 0, 1], [1, 1, 1, w], q.map((p, j) => unit([-p[0] * 11 + (j === 1 || j === 2 ? 0.12 : -0.12) * p[1] * 14, -p[1] * 11 - (j === 1 || j === 2 ? 0.12 : -0.12) * p[0] * 14, 1]))); // prettier-ignore
+    }
+  lathe(
+    part('Body', 'Headlight'),
+    rev([
+      [0, -0.018],
+      [0.0055, -0.0195],
+      [0.0068, -0.024],
+      [0.0068, -0.0485],
+    ]),
+    12,
+    F,
+    { c: [1, 1, 1, l.outer ? 2 : 0.02] },
+  );
+  lathe(
+    part('Body', 'Chrome'),
+    rev([
+      [0, -0.0125],
+      [0.0072, -0.0135],
+      [0.0085, -0.017],
+      [0.0085, -0.0235],
+    ]),
+    12,
+    F,
+  );
+  // the glass in front, with upright flutes that bend what it mirrors
+  const n = 16,
+    m = 5,
     dome = (d) => 0.004 + 0.012 * (1 - (d / R) ** 2);
-  // vertical flutes across the glass: alternate strips glow a little more and less
   for (let i = 0; i < n; i++) {
     const x0 = lerp(-R, R, i / n),
       x1 = lerp(-R, R, (i + 1) / n),
-      m = 8,
       Y = (x, j) => Math.sqrt(Math.max(0, R * R - x * x)) * lerp(-1, 1, j / m),
-      V = (x, y) => ({
-        ...F([x, y, dome(Math.hypot(x, y))], unit([(x / R) * 0.35, (y / R) * 0.35, 1])),
-        c: [1, 1, 1, glow(Math.hypot(x, y), i)],
-      });
+      V = (x, y, k) => F([x, y, dome(Math.hypot(x, y))], unit([(x / R) * 0.35 + k * 0.22, (y / R) * 0.35, 1]));
     for (let j = 0; j < m; j++)
-      quad(part('Body', 'Headlight'), V(x0, Y(x0, j)), V(x1, Y(x1, j)), V(x1, Y(x1, j + 1)), V(x0, Y(x0, j + 1)));
+      quad(part('Body', 'Cover clear'), V(x0, Y(x0, j), -1), V(x1, Y(x1, j), 1), V(x1, Y(x1, j + 1), 1), V(x0, Y(x0, j + 1), -1)); // prettier-ignore
   }
 }
-// front indicators and fog lamps keep their shape from the source
-for (const c of panes.filter((p) => p.mid[0] > 1.9 && p.mid[1] < 0.5))
-  for (const t of paneTris(c))
-    c.mid[1] > 0.38
-      ? tri(part('Body', 'Signallight'), ...t.map((v) => ({ ...v, c: [1, 1, 1, 0.7] })))
-      : tri(part('Body', 'Lens'), ...t.map((v) => ({ ...v, c: [1, 0.72, 0.18, 1] })));
-// tail lamps: reversing lamp, two rows of red, indicator round the corner; ribbed like moulded lenses of the time
+const spot = (p, z, y, w, h) => Math.exp(-(((Math.abs(p[2]) - z) / w) ** 2) - ((p[1] - y) / h) ** 2);
+// front indicators and fog lamps keep their outline from the source
+for (const c of panes.filter((p) => p.mid[0] > 1.9 && p.mid[1] < 0.5)) {
+  const amber = c.mid[1] > 0.38,
+    [z, y] = [Math.abs(c.mid[2]), c.mid[1]];
+  chambers(
+    (mat) => part('Body', mat),
+    strips(paneTris(c), (p) => p[2], ribs(c.lo[2], c.hi[2], amber ? 13 : 11)).map(([t, rib]) => [t, 0, rib]),
+    [-1, 0, 0],
+    amber ? 0.02 : 0.03,
+    () =>
+      amber
+        ? {
+            cover: 'Cover amber',
+            mat: 'Signallight',
+            back: (p, rib) => [1, 1, 1, (0.35 + 1.5 * spot(p, z, y, 0.035, 0.022)) * (rib & 1 ? 0.7 : 1.1)],
+            wall: [0.6, 0.6, 0.6, 0.12],
+          }
+        : {
+            cover: 'Cover yellow',
+            mat: 'Lens',
+            back: (p, rib) => grey((0.45 + 0.55 * spot(p, z, y, 0.05, 0.03)) * (rib & 1 ? 0.55 : 1)),
+            wall: grey(0.25),
+          },
+  );
+}
+// tail lamps: reversing lamp, a red lamp that burns all the time under one that comes on with the brake, indicator round the corner
 for (const c of panes.filter((p) => p.mid[0] < -1.9)) {
-  const Y = [],
-    y0 = c.lo[1],
-    y1 = c.hi[1],
-    n = 17;
-  for (let i = 1; i < n; i++) Y.push(lerp(y0, y1, i / n));
-  const Z = [0.336, 0.343, 0.612, 0.619];
-  for (const [t, z] of strips(paneTris(c), (p) => Math.abs(p[2]), Z))
-    for (const [u, y] of strips([t], (p) => p[1], Y)) {
-      if (z === 1 || z === 3 || (y === 7 && z < 4)) {
-        tri(part('Body', 'Trim'), ...u);
-        continue;
-      }
-      const rib = y & 1 ? 0.8 : 1.1,
-        bulb = (p) => Math.exp(-(((Math.abs(p[2]) - 0.48) / 0.1) ** 2) - ((p[1] - lerp(y0, y1, 0.72)) / 0.05) ** 2);
-      tri(
-        part('Body', z === 0 ? 'Lens' : z === 2 ? 'Brakelight' : 'Signallight'),
-        ...u.map((v) => ({
-          ...v,
-          c:
-            z === 0
-              ? [rib, rib, rib * 1.02, 1]
-              : [1, 1, 1, z === 4 ? 0.55 * rib : rib * (y > 7 ? 0.28 + 0.42 * bulb(v.p) : 0.2)],
-        })),
-      );
-    }
+  const [y0, y1] = [c.lo[1], c.hi[1]],
+    n = 17,
+    cells = [];
+  for (const [t, z] of strips(paneTris(c), (p) => Math.abs(p[2]), [0.336, 0.343, 0.612, 0.619]))
+    for (const [u, y] of strips([t], (p) => p[1], ribs(y0, y1, n)))
+      cells.push([u, z === 1 || z === 3 || (y === 7 && z < 4) ? -1 : z * 2 + (y > 7 && z < 4 ? 1 : 0), y]);
+  const red = (mat, y, low, high) => ({
+      cover: 'Cover red',
+      mat,
+      back: (p, rib) => {
+        const b = spot(p, 0.41, lerp(y0, y1, y), 0.034, 0.03) + spot(p, 0.545, lerp(y0, y1, y), 0.034, 0.03);
+        const k = rib & 1 ? 0.5 : 1.5;
+        return [k, k, k, Math.min(2, (low + high * b) * (rib & 1 ? 0.72 : 1.15))];
+      },
+      wall: [1, 1, 1, low * 0.6],
+    }),
+    clear = { cover: 'Cover clear', mat: 'Lens', back: (p, rib) => grey(rib & 1 ? 0.5 : 1.05), wall: grey(0.5) };
+  chambers(
+    (mat) => part('Body', mat),
+    cells,
+    unit([1, 0, -0.25 * Math.sign(c.mid[2])]),
+    0.024,
+    (cell) =>
+      cell < 0
+        ? null
+        : cell < 2
+          ? clear
+          : cell === 4
+            ? red('Brakelight', 0.2, 0.42, 1.1)
+            : cell === 5
+              ? red('Stoplight', 0.72, 0.4, 1.3)
+              : {
+                  cover: 'Cover amber',
+                  mat: 'Signallight',
+                  back: (p, rib) => [1.4, 1.4, 1.4, 0.3 * (rib & 1 ? 0.6 : 1.2)],
+                  wall: [0.7, 0.7, 0.7, 0.08],
+                },
+  );
 }
 // wing, mirrors, cabin. The steering wheel moves to the right-hand side.
 const [, seatL, seatR, mirL, mirR, binnacle, liner, wheel, wing, stalk, dash] = comps,
@@ -1076,198 +1046,172 @@ for (const z of [-0.47, -0.395]) {
 }
 
 // ---------- wheels: cross-spoke centres in deep polished rims ----------
-const WHEELS = {};
+const WHEELS = {},
+  // the name of the game and the size, moulded into the rubber
+  TYRE_WORDS = [
+    ['PUNE UNDERGROUND', Math.PI / 2],
+    ['225/40 R17', -Math.PI / 2],
+  ];
 for (const [e, x] of [
   ['Front', WHEEL.front],
   ['Rear', WHEEL.rear],
 ])
   for (const s of [-1, 1])
     WHEELS['Wheel' + e + (s > 0 ? 'R' : 'L')] = { p: [x, WHEEL.r, s * (WHEEL.out - WHEEL.w / 2)], s };
-for (const [name, { p: o, s }] of Object.entries(WHEELS)) {
-  const F = (p, n) => ({ p: [o[0] + p[0] * s, o[1] + p[1], o[2] + p[2] * s], n: [n[0] * s, n[1], n[2] * s] }),
+{
+  // one wheel, looking to the right; the file hangs it up four times, turned round on the left
+  const name = 'Wheel',
+    F = (p, n) => ({ p, n }),
     R = WHEEL.r,
     q = WHEEL.rim,
     h = WHEEL.w / 2,
-    side = part(name, 'Tireside'),
-    tread = part(name, 'Tiretread'),
     lip = part(name, 'Rim'),
     spoke = part(name, 'Spoke');
-  const wall = [
-    [q - 0.004, h - 0.016],
-    [q + 0.004, h - 0.006],
-    [q + 0.012, h - 0.004],
-    [q + 0.014, h - 0.0015],
-    [q + 0.03, h],
-    [q + 0.034, h - 0.0012],
-    [q + 0.052, h - 0.003],
-    [R - 0.012, h - 0.011],
-    [R - 0.003, h - 0.024],
-  ];
-  const T = [
-    [R - 0.003, h - 0.024],
-    [R, h - 0.04],
-  ];
-  for (const g of [0.044, 0.0, -0.044])
-    T.push([R, g + 0.0055], [R - 0.007, g + 0.0035], [R - 0.007, g - 0.0035], [R, g - 0.0055]);
-  T.push([R, 0.04 - h], [R - 0.003, 0.024 - h]);
-  lathe(side, rev(wall), 48, F);
-  lathe(tread, rev(T), 48, F, { cr: 0.6 });
-  lathe(
-    side,
-    wall.map(([r, z]) => [r, -z]).filter((_, i) => i % 2 === 0),
-    32,
-    F,
-  );
+  tyre(part(name, 'Tireside'), part(name, 'Tiretread'), F, { R, q, h, text: TYRE_WORDS });
+  // the rim: a polished barrel, the step that carries the spokes, a deep dish and a rolled edge
   lathe(
     lip,
     rev([
       [0.178, -0.09],
       [0.19, -0.02],
       [0.192, 0.012],
-      [0.2, 0.018],
-      [q - 0.0165, 0.022],
+      [0.198, 0.0185],
+      [q - 0.0155, 0.0185],
       [q - 0.0135, 0.03],
-      [q - 0.0115, h - 0.03],
-      [q - 0.008, h - 0.019],
-      [q - 0.006, h - 0.0125],
-      [q - 0.002, h - 0.0105],
-      [q + 0.0015, h - 0.0115],
-      [q + 0.001, h - 0.018],
+      [q - 0.0115, h - 0.034],
+      [q - 0.0095, h - 0.022],
+      [q - 0.0085, h - 0.0125],
+      [q - 0.0062, h - 0.0082],
+      [q - 0.002, h - 0.0066],
+      [q + 0.0018, h - 0.0076],
+      [q + 0.003, h - 0.0108],
+      [q + 0.002, h - 0.0165],
     ]),
-    48,
+    64,
     F,
     { cr: 0.8 },
   );
   const N = 16,
-    Zs = (r) => 0.026 + 0.03 * (1 - Math.max(0, (r - 0.05) / 0.155) ** 1.6),
-    at2 = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];
+    Zs = (r) => 0.026 + 0.03 * (1 - Math.max(0, (r - 0.05) / 0.155) ** 1.6);
   for (let k = 0; k < N; k++)
     for (const d of [-1, 1]) {
       const a0 = (k / N) * Math.PI * 2,
         a1 = a0 + (d * 1.32 * Math.PI * 2) / N,
-        p0 = at2(0.045, a0, 0),
-        p1 = at2(0.2, a1, 0),
+        p0 = polar(0.045, a0, 0),
+        p1 = polar(0.2025, a1, 0),
         dir = unit(sub(p1, p0)),
         n = [-dir[1], dir[0], 0],
-        L = 3,
+        L = 4,
+        // a bar with sloping flanks, wider where it runs into the hub and into the rim
         ring = (t) => {
           const c = mix(p0, p1, t),
             z = Zs(Math.hypot(c[0], c[1])),
-            w = lerp(0.0052, 0.0042, t),
+            w = 0.0043 + 0.0016 * smooth(0.25, 0, t) + 0.0024 * smooth(0.82, 1, t),
             g = (x, dz) => add([c[0], c[1], z + dz], n, x);
           return [
-            g(-w * 1.35, -0.016),
-            g(-w, -0.003),
-            g(-w * 0.45, 0),
-            g(w * 0.45, 0),
-            g(w, -0.003),
-            g(w * 1.35, -0.016),
+            g(-w * 1.45, -0.02),
+            g(-w * 1.05, -0.0035),
+            g(-w * 0.5, 0),
+            g(w * 0.5, 0),
+            g(w * 1.05, -0.0035),
+            g(w * 1.45, -0.02),
           ];
         };
       for (let i = 0; i < L; i++) {
         const A = ring(i / L),
-          B = ring((i + 1) / L);
-        for (let j = 0; j < 5; j++) {
-          const nn = unit(cross(sub(B[j], A[j]), sub(A[j + 1], A[j]))),
-            v = (p) => F(p, nn[2] < 0 && j === 2 ? nn.map((x) => -x) : nn);
-          quad(spoke, v(A[j]), v(B[j]), v(B[j + 1]), v(A[j + 1]));
-        }
+          B = ring((i + 1) / L),
+          to = [n.map((v) => -v), add([0, 0, 1], n, -1), [0, 0, 1], add([0, 0, 1], n), n];
+        for (let j = 0; j < 5; j++) facet(spoke, F, [A[j], B[j], B[j + 1], A[j + 1]], to[j], grey(j === 0 || j === 4 ? 0.62 : 1)); // prettier-ignore
       }
     }
+  // the hub: a plate with five nuts in their seats, and a cap with a ring and no badge
   lathe(
     spoke,
-    rev(
-      [
-        [0, 0.066],
-        [0.0, 0.066],
-        [0.036, 0.064],
-        [0.047, 0.058],
-        [0.051, 0.05],
-        [0.053, 0.03],
-      ].slice(1),
-    ),
-    30,
-    F,
-  );
-  lathe(
-    lip,
     rev([
-      [0, 0.079],
-      [0.017, 0.0785],
-      [0.02, 0.076],
-      [0.0265, 0.076],
-      [0.0285, 0.073],
-      [0.0285, 0.062],
+      [0.0255, 0.0535],
+      [0.028, 0.0585],
+      [0.052, 0.0585],
+      [0.0565, 0.057],
+      [0.0595, 0.052],
+      [0.061, 0.03],
     ]),
-    6,
+    40,
     F,
-    { cr: 0.97 },
   );
-  for (let k = 0; k < 30; k++) {
-    const a = ((k + 0.5) / 30) * Math.PI * 2,
-      c = at2(0.2025, a, 0.0195);
+  for (let k = 0; k < 5; k++) {
+    const c = polar(0.041, ((k + 0.25) / 5) * Math.PI * 2, 0.0588);
     lathe(
       lip,
       rev([
-        [0, 0.0042],
-        [0.0022, 0.0036],
-        [0.0034, 0.001],
-        [0.0034, 0],
+        [0.0062, 0.0002],
+        [0.0102, 0.0002],
+      ]),
+      14,
+      (p, n) => F(add(p, c), n),
+      { c: grey(0.12) },
+    );
+    nut(lip, F, c, { size: 0.0072, high: 0.009, c: grey(0.95) });
+  }
+  lathe(
+    lip,
+    rev([
+      [0.0185, 0.0655],
+      [0.0205, 0.067],
+      [0.0235, 0.066],
+      [0.025, 0.0625],
+      [0.025, 0.05],
+    ]),
+    32,
+    F,
+  );
+  lathe(
+    part(name, 'Trim'),
+    rev([
+      [0, 0.0668],
+      [0.011, 0.0663],
+      [0.0185, 0.0655],
+    ]),
+    32,
+    F,
+    { c: [1.6, 1.6, 1.8, 1] },
+  );
+  lathe(
+    spoke,
+    rev([
+      [0.0085, 0.0665],
+      [0.0095, 0.0675],
+      [0.012, 0.0675],
+      [0.013, 0.0662],
+    ]),
+    32,
+    F,
+  );
+  // the screws that hold the rim together, one between every two spokes
+  for (let k = 0; k < N * 2; k++) {
+    const c = polar(0.2025, ((k + 0.5) / (N * 2)) * Math.PI * 2, 0.0185);
+    lathe(
+      lip,
+      rev([
+        [0, 0.0046],
+        [0.003, 0.0036],
+        [0.004, 0],
       ]),
       6,
       (p, n) => F(add(p, c), n),
     );
   }
-  lathe(
-    part(name, 'Disc'),
-    rev([
-      [0.07, -0.02],
-      [0.074, -0.012],
-      [0.148, -0.012],
-      [0.148, -0.034],
-    ]),
-    40,
-    F,
-  );
+  disc(part(name, 'Disc'), F, { r0: 0.094, r1: 0.153, z0: -0.036, z1: -0.012, hat: 0.076, top: 0.013 });
   lathe(
     part(name, 'Mechanical'),
     rev([
-      [0, -0.03],
-      [0.186, -0.045],
+      [0, -0.04],
+      [0.186, -0.052],
     ]),
     28,
     F,
     { c: [0.2, 0.2, 0.2, 1] },
   );
-  lathe(
-    part(name, 'Disc'),
-    rev([
-      [0, 0.0],
-      [0.055, 0.0],
-      [0.07, -0.014],
-    ]),
-    24,
-    F,
-    { c: [0.5, 0.5, 0.5, 1] },
-  );
-  {
-    const g = part(name + '/BrakePad', 'Brake'),
-      a = Math.PI * (/Front/.test(name) === s > 0 ? 1 : 0);
-    lathe(
-      g,
-      rev([
-        [0.1, -0.03],
-        [0.1, 0.004],
-        [0.108, 0.009],
-        [0.152, 0.009],
-        [0.16, 0.002],
-        [0.16, -0.03],
-      ]),
-      8,
-      F,
-      { a0: a - 0.42, a1: a + 0.42 },
-    );
-  }
+  caliper(part(name + '/BrakePad', 'Brake'), F, { a: 0, r0: 0.1, r1: 0.168, z0: -0.05, z1: 0.012 });
 }
 
 stage('cut');
@@ -1299,14 +1243,13 @@ const writeGlb = (file) => {
   let tris = 0;
   const count = {};
   for (const g of out.values()) {
-    const o = WHEELS[g.node.split('/')[0]]?.p ?? [0, 0, 0],
-      n = g.V.length,
+    const n = g.V.length,
       P = new Float32Array(n * 3),
       N = new Float32Array(n * 3);
     if (!g.I.length) continue;
     const y = g.node === 'Body' ? -DROP : 0;
     g.V.forEach((v, i) => {
-      P.set([v.p[0] - o[0], v.p[1] + y - o[1], v.p[2] - o[2]], i * 3);
+      P.set([v.p[0], v.p[1] + y, v.p[2]], i * 3);
       N.set(v.n, i * 3);
     });
     const lo = [9, 9, 9],
@@ -1335,27 +1278,22 @@ const writeGlb = (file) => {
     });
     if (!kids.has(g.node)) kids.set(g.node, []);
     kids.get(g.node).push(meshes.length - 1);
-    tris += g.I.length / 3;
-    count[g.mat] = (count[g.mat] ?? 0) + g.I.length / 3;
+    const all = (g.I.length / 3) * (g.node === 'Body' ? 1 : 4);
+    tris += all;
+    count[g.mat] = (count[g.mat] ?? 0) + all;
   }
   const nodes = [{ name: 'Car', children: [] }],
     node = (n) => {
       nodes.push(n);
       return nodes.length - 1;
     };
-  for (const [name, ms] of kids) {
-    const [w, sub] = name.split('/'),
-      W = WHEELS[w];
-    let parent = 0;
-    if (W) {
-      let i = nodes.findIndex((x) => x.name === w);
-      if (i < 0) {
-        i = node({ name: w, translation: W.p, children: [] });
-        nodes[0].children.push(i);
-      }
-      parent = i;
-    }
-    for (const m of ms) nodes[parent].children.push(node({ name: W ? (sub ?? 'Rim') : name, mesh: m }));
+  const hang = (to, ms, name) => ms.forEach((m) => nodes[to].children.push(node({ name, mesh: m })));
+  hang(0, kids.get('Body'), 'Body');
+  for (const [name, { p, s }] of Object.entries(WHEELS)) {
+    const i = node({ name, translation: p, rotation: s > 0 ? [0, 0, 0, 1] : [0, 1, 0, 0], children: [] });
+    nodes[0].children.push(i);
+    hang(i, kids.get('Wheel'), 'Rim');
+    hang(i, kids.get('Wheel/BrakePad'), 'BrakePad');
   }
   const j = {
     asset: { version: '2.0', generator: 'tools/build-retro.mjs' },

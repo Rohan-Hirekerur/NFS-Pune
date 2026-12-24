@@ -46,6 +46,9 @@ const duller = (rough, bend) => {
     .add(x.dot(x).add(y.dot(y)).mul(0.5).add(bend).min(0.18))
     .pow(0.25);
 }; // lacquer and glass on a curved panel; bend: the same for the drops on it
+const WINDOW = [0.0015, 0.0018, 0.0024, 0.72], // colour and darkness of the window glass
+  RUNNING = 2.2, // how bright the tail lamps are while nobody brakes
+  STOPPING = 1.6; // the lamps that only come on with the brake: how much of what lies above that they show
 // Rain left on the car: beads everywhere, and on upright faces a few that run down. Drawn from the position on the car, so they stay where they are, and a little larger than life.
 // A drop bends the reflection like a small lens only where it covers enough pixels to show one. From farther away that would be a spark jumping from pixel to pixel, so there it has a fixed bright and dark side instead, lit like the paint around it.
 // normal: the direction of the wet surface in the world. shade: the bright (up to 1) and dark (down to -1) sides of far drops. bend: how much the direction changes within a pixel, squared.
@@ -122,11 +125,13 @@ export const rained = () => {
     bend: all.w,
   };
 };
-export async function loadCar(id = 'concept', onProgress) {
-  const gltf = await new GLTFLoader().loadAsync(`/car/${id}.glb`, onProgress),
-    src = gltf.scene;
+export const loadCar = async (id = 'concept', onProgress) =>
+  measure(id, await new GLTFLoader().loadAsync(`/car/${id}.glb`, onProgress));
+export function measure(id, gltf) {
+  const src = gltf.scene;
   src.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(src),
+  // measured point by point: the box round a wheel that had rolled in the model is larger than the wheel, and the Sahyadri hung 16 cm above the road
+  const box = new THREE.Box3().setFromObject(src, true),
     size = box.getSize(new THREE.Vector3()),
     scale = LENGTH[id] ? LENGTH[id] / Math.max(size.x, size.z) : 1,
     alongZ = size.z > size.x;
@@ -230,29 +235,33 @@ export function buildCar(data, U, around, paint = {}) {
     paintM.clearcoatNormalNode = toView(wet);
     paintM.clearcoatRoughnessNode = duller(0.03, rain.bend);
   } // the lacquer carries the drops, the paint under it stays smooth
-  const glassM = new THREE.MeshStandardNodeMaterial({
-    color: 0x050608,
-    roughness: 0.03,
-    transparent: true,
-    opacity: 0.72,
-  });
-  glassM.emissiveNode = gloss(F);
+  const glassM = new THREE.MeshStandardNodeMaterial({ roughness: 0.03, transparent: true });
+  // How dark the glass is travels with the vertices too: the windows hide the cabin, the covers of the lamps are clear, red or amber. What the glass mirrors is equally bright on all of them.
+  const veil = attribute('veil', 'vec4');
+  glassM.colorNode = veil.xyz;
+  glassM.opacityNode = veil.w;
+  glassM.emissiveNode = gloss(F.mul(float(WINDOW[3]).div(veil.w)));
   if (!LIGHT) {
     glassM.normalNode = toView(wet);
     glassM.roughnessNode = duller(0.03, rain.bend);
-    glassM.colorNode = vec3(0.0015, 0.0018, 0.0024).add(rain.shade.max(0).mul(0.3));
+    glassM.colorNode = veil.xyz.add(rain.shade.max(0).mul(0.3));
   }
   const restM = new THREE.MeshStandardNodeMaterial();
   restM.colorNode = tone;
   restM.roughnessNode = rm.x;
   restM.metalnessNode = rm.y;
   const uHead = uniform(new THREE.Vector3(...(HEAD[id] ?? HEAD.concept)).multiplyScalar(14)); // lamp type is the whole number nearest rm.z; the remainder (±0.24) dims or brightens that spot of the lens
-  const lampIs = (v) => step(abs(rm.z.sub(v)), 0.25);
+  const lampIs = (v) => step(abs(rm.z.sub(v)), 0.25),
+    stopping = (v) => max(v.sub(RUNNING), 0).mul(STOPPING);
   const shiny = tone.mul(rm.y).mul(smoothstep(0.5, 0.12, rm.x)); // rims, chrome and mirrors
   restM.emissiveNode = tamed(
     vec3(1, 0.03, 0.02)
-      .mul(U.brake)
-      .mul(lampIs(1))
+      .mul(
+        U.brake
+          .min(RUNNING)
+          .mul(lampIs(1))
+          .add(stopping(U.brake).mul(lampIs(4))),
+      )
       .add(uHead.mul(lampIs(2)))
       .add(vec3(1, 0.4, 0.05).mul(0.6).mul(lampIs(3)))
       .mul(
@@ -269,9 +278,15 @@ export function buildCar(data, U, around, paint = {}) {
     LOOK = [
       [/^Paint 1|Panel Sides/, 'paint', [1, 0, 0]],
       [/^Paint 2/, 'paint', [0, 0, 0]],
-      [/Glass/, 'glass'],
+      [/Glass/, 'glass', WINDOW],
+      [/^Cover clear/, 'glass', [0.01, 0.011, 0.012, 0.14]],
+      [/^Cover red/, 'glass', [0.16, 0.002, 0.002, 0.42]],
+      [/^Cover amber/, 'glass', [0.3, 0.09, 0.004, 0.4]],
+      [/^Cover yellow/, 'glass', [0.3, 0.17, 0.01, 0.4]],
       [/License/, 'plate'],
       [/Brakelight/, 'rest', [0.03, 0, 0], [0.2, 0, 1]],
+      [/^Stoplight/, 'rest', [0.09, 0.002, 0.002], [0.2, 0, 4]],
+      [/^Reflector/, 'rest', [0.66, 0.67, 0.7], [0.14, 1, 2]],
       [/Headlight/, 'rest', [0.5, 0.5, 0.5], [0.1, 0, 2]],
       [/Signallight/, 'rest', [0.3, 0.12, 0.01], [0.2, 0, 3]],
       [/Rim/, 'rest', lin(paint.rim ?? 0xb9bec8), [0.22, 1, 0]],
@@ -279,8 +294,8 @@ export function buildCar(data, U, around, paint = {}) {
       [/^Chrome/, 'rest', [0.72, 0.73, 0.76], [0.12, 1, 0]],
       [/^Lens/, 'rest', [0.55, 0.55, 0.57], [0.08, 0.1, 0]],
       [/^Trim/, 'rest', [0.012, 0.012, 0.013], [0.5, 0, 0]],
-      [/Tireside/, 'rest', [0.016, 0.016, 0.017], [0.72, 0, 0]],
-      [/Tiretread/, 'rest', [0.01, 0.01, 0.01], [0.9, 0, 0]],
+      [/Tireside/, 'rest', [0.021, 0.021, 0.022], [0.62, 0, 0]],
+      [/Tiretread/, 'rest', [0.017, 0.017, 0.0175], [0.85, 0, 0]],
       [/^Disc/, 'rest', [0.35, 0.35, 0.36], [0.3, 1, 0]],
       [/^Brake$/, 'rest', [0.45, 0.02, 0.02], [0.4, 0.2, 0]],
       [/Mirror/, 'rest', [0.8, 0.8, 0.85], [0.03, 1, 0]],
@@ -315,14 +330,18 @@ export function buildCar(data, U, around, paint = {}) {
         T = new Float32Array(n * 3),
         R = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
-        T.set(col, i * 3);
+        T.set(col.slice(0, 3), i * 3);
         R.set(r3, i * 3);
         if (shade) {
           for (let c = 0; c < 3; c++) T[i * 3 + c] *= shade.getComponent(i, c);
           R[i * 3 + 2] += (Math.min(2, shade.getW(i)) - 1) * 0.24 * (r3[2] ? 1 : 0);
         }
       }
-      if (kind !== 'plate' && kind !== 'glass') {
+      if (kind === 'glass') {
+        const V = new Float32Array(n * 4);
+        for (let i = 0; i < n; i++) V.set(col, i * 4);
+        g.setAttribute('veil', new THREE.BufferAttribute(V, 4));
+      } else if (kind !== 'plate') {
         g.setAttribute('tone', new THREE.BufferAttribute(T, 3));
         if (kind === 'rest') g.setAttribute('rm', new THREE.BufferAttribute(R, 3));
       }
@@ -342,16 +361,17 @@ export function buildCar(data, U, around, paint = {}) {
       const z = o.geometry.attributes.rm;
       return lampsOf(o.geometry.attributes.position, o.geometry.index, (i) => {
         const t = Math.floor(z.getZ(i) + 0.5);
-        return t === 1 || t === 2 ? t : 0;
+        return t === 1 || t === 2 || t === 4 ? t : 0;
       });
     })
     .map((q) => ({ ...q, rgb: q.type === 2 ? uHead.value.toArray() : [1, 0.03, 0.02] }));
   lamps.glow = (v) => {
     for (const q of lamps)
-      if (q.type === 1) {
-        q.rgb[0] = v;
-        q.rgb[1] = v * 0.03;
-        q.rgb[2] = v * 0.02;
+      if (q.type !== 2) {
+        const k = q.type === 1 ? Math.min(v, RUNNING) : Math.max(0, v - RUNNING) * STOPPING;
+        q.rgb[0] = k;
+        q.rgb[1] = k * 0.03;
+        q.rgb[2] = k * 0.02;
       }
     return lamps;
   };
