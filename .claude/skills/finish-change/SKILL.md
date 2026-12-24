@@ -10,7 +10,9 @@ description: Bring a finished piece of work home in this project - check, notes,
    - `docs/history.md`: what was built, what was measured, what was tried without gain;
    - `CLAUDE.md`: only a new wish or rule of the user, or a change of plan;
    - `.claude/rules/`: a trap that belongs to one part of the code;
-   - `.claude/skills/`: a step that was wrong or missing;
+   - `.claude/skills/` and `.claude/agents/`: a step or an instruction that was wrong or missing;
+   - `tools/`: what was done by hand for the third time, or what a check should have caught;
+   - the board: what was found or left out on the way gets a card, or a comment on the one it belongs to;
    - `README.md` and `CREDITS.md` with `src/game/credits.js`, if commands or sources changed.
 3. **`npm run check`.** It lays out the changed files, tests, builds, drives a few metres in every part of the city in a Chrome without a window, and drives on the phone when it is free. `git commit` refuses code that has not passed. If the phone was skipped, say so in the report.
    When it fails only because of another session's unfinished files in the same folder, leave them alone and do not go around the hook. Commit from a clean clone:
@@ -33,4 +35,4 @@ description: Bring a finished piece of work home in this project - check, notes,
    - for the phone: `npm run phone:install`. It takes the folder as it is, with the unfinished files of another session. To leave those out: `node tools/install-phone.mjs <clean clone>/dist`. It opens the game in a new tab, so ask first when the user may be playing;
    - for the tablet, and for everyone: `npm run release -- "What changed"`. This pushes all commits and publishes. Do it for versions that are good to play, and not while the user is still deciding about something in it. What nobody has tried yet goes out with `--experimental`: a pre-release, and the link to the newest release stays on the last good one. When the user says that it is good: `.tools/gh/bin/gh release edit <tag> --prerelease=false --latest --title "Pune Underground <version>"`, and take the word experimental out of its notes. Look in on the build afterwards: `.tools/gh/bin/gh run list --limit 1`.
    - when another session has unfinished files in the folder, the release script refuses. Leave them alone and release from a clean copy of what is committed: `git clone -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" . <scratchpad>/release`, there `git remote set-url origin` with the address on GitHub, then `node tools/release.mjs "What changed"`;
-8. **Tell the user** what is new, where to go in the game to see it, what is still open, and show a picture.
+8. **Tell the user** what is new, where to go in the game to see it, what is still open, which notes, skills, agents or tools changed, and show a picture.
