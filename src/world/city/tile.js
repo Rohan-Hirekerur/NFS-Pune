@@ -926,9 +926,11 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
   } // 1 = green, 2 = bougainvillea
 
   // --- lamps: Pune's blue posts on the main roads, older plain ones in the lanes
-  const mood = moods(map, G);
+  const mood = moods(map, G),
+    posts = []; // where the posts of the lamps begin and end among the triangles of D: they do not shade their own light (tools/area/light.mjs)
   // g: where it stands, H: how tall it is
   const lantern = (x, z, tx, tz, reach, kind, { level, head, haze: air }, g, H) => {
+    posts.push(D.idx.length);
     const c = kind >= 2 ? [0.3, 0.3, 0.29] : BLUE,
       ex = x + tx * (reach + 0.6),
       ez = z + tz * (reach + 0.6);
@@ -951,6 +953,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       { tone: c },
     );
     if (kind < 2 && H > 5) D.box([x, g + 0.55, z], [0.16, 0.55, 0.16], [tz, -tx], { tone: [0.03, 0.17, 0.27] });
+    posts.push(D.idx.length);
     S.box([ex, g + H - 0.08, ez], [0.34, 0.045, 0.16], [tx, tz], { tone: level ? glow(...head) : [0.05, 0.05, 0.055] });
     if (!level) return;
     // the cone of light in the haze: its colour is a whole number on top of u, and a thinner one begins lower in the fade (hazeMaterial)
@@ -1260,7 +1263,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     ['shade', shade],
   ])
     if (g.n) out.push(pack(name, g, { uv: Float32Array.from(g.uv) }));
-  return { key: `${t.i},${t.j}`, meshes: out, props, trees, collide };
+  return { key: `${t.i},${t.j}`, meshes: out, props, trees, collide, posts };
 }
 
 const none = () => {},
@@ -1359,6 +1362,7 @@ export function cityLights(map, G) {
             [0.28, 0.63, 1],
           ][Math.floor(r * 5)];
         add(bx + (ax - bx) * s + nx * 2.4, b.y + 2.8, bz + (az - bz) * s + nz * 2.4, ...c, 42, 10);
+        L.at(-1).shop = true; // the baked light has the shops themselves instead (tools/area/light.mjs)
       }
   }
   return L;

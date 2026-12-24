@@ -11,6 +11,8 @@ The game shows the map, car and model credits under Settings, About. They must s
 | Terrain | [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles). Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration | Free to use with this credit ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), read 22 December 2026) |
 | Asphalt, paving, plaster, soil, bark, night sky | [Poly Haven](https://polyhaven.com) | CC0 |
 | Engine | Three.js | MIT |
+| Film looks on trial (`src/render/look.js`) | AgX: Troy Sobotka, Benjamin Wrensch, through three.js. [Tony McMapface](https://github.com/h3r2tic/tony-mc-mapface): © 2023 Tomasz Stachowiak, reduced table. [GT7 tone mapping](https://blog.selfshadow.com/publications/s2025-shading-course/): © 2025 Polyphony Digital Inc., changed | MIT; Tony McMapface MIT or Apache-2.0 |
+| Sharper enlarging of the picture, on trial (`src/render/upscale.js`) | [Snapdragon Game Super Resolution 1](https://github.com/SnapdragonGameStudios/snapdragon-gsr), © 2025 Qualcomm Innovation Center, Inc., changed | BSD-3-Clause |
 
 ## Music
 

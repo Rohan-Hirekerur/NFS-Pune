@@ -10,7 +10,18 @@ import {
   mix,
   positionLocal,
   positionWorld,
+  positionGeometry,
+  positionViewDirection,
+  normalFlat,
+  normalView,
+  normalViewGeometry,
+  normalWorld,
+  diffuseColor,
   attribute,
+  smoothstep,
+  vertexStage,
+  dot,
+  sin,
   step,
   max,
   context,
@@ -27,6 +38,90 @@ const SHAPES = LIGHT ? 3 : 4,
   FAR = 400,
   BUSH_NEAR = 34,
   BUSH_FAR = LIGHT ? 90 : 150;
+// `?leaves=1` in the address: leaves and bark lit as at night, to compare with the old ones
+const LEAVES = new URLSearchParams(globalThis.location?.search).get('leaves') === '1';
+// Lamps cast no shadows, so how much light gets through the other leaves is worked out once for each shape: from every corner a few straight lines
+// go out through the crown, and each spray on the way takes some light. What is left becomes one main direction, kept as the normal, and `gaps`:
+// the light from all around on average, how much more comes from that direction, and the light from the sky.
+// The leaves in `by` cast the shade, so the close and the distant version of a tree are equally bright.
+const CUBE = 1.2, // metres
+  RAYS = Array.from({ length: 26 }, (_, i) => {
+    const y = 1 - (2 * i + 1) / 26,
+      r = Math.sqrt(1 - y * y);
+    return [Math.cos(i * 2.39996) * r, y, Math.sin(i * 2.39996) * r];
+  });
+function shadeCrown(g, by = g, cube = CUBE) {
+  // 64 cubes along each side with the foot of the tree in the middle, which leaves room for the longest line
+  const thick = new Float32Array(64 ** 3),
+    key = (x, y, z) =>
+      ((Math.floor(x / cube) + 32) << 12) | ((Math.floor(y / cube) + 32) << 6) | (Math.floor(z / cube) + 32),
+    { position: P, shade: S } = by.attributes;
+  for (let i = 0; i < P.count;) {
+    if (S.getX(i) < 0) {
+      i++;
+      continue;
+    }
+    // a spray has four corners. About half of it is holes, and it is seen from the side as often as from the front
+    const at = (k, a) => P.getComponent(i + k, a),
+      area = Math.hypot(at(1, 0) - at(0, 0), at(1, 1) - at(0, 1), at(1, 2) - at(0, 2)) ** 2;
+    for (const [u, v] of [
+      [0.25, 0.25],
+      [0.75, 0.25],
+      [0.25, 0.75],
+      [0.75, 0.75],
+    ]) {
+      const c = [0, 1, 2].map((a) => at(0, a) + (at(1, a) - at(0, a)) * u + (at(3, a) - at(0, a)) * v);
+      thick[key(...c)] += (area * 0.25 * 0.25) / cube ** 3;
+    }
+    i += 4;
+  }
+  const { position: p, shade, normal } = g.attributes,
+    gaps = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    if (shade.getX(i) < 0) {
+      gaps.set([0.6, 0, 0.3], i * 3); // branches of a distant tree
+      continue;
+    }
+    let all = 0,
+      sky = 0;
+    const to = [0, 0, 0],
+      x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    for (const d of RAYS) {
+      let sum = 0;
+      for (let s = 0.7; s < 12; s++) sum += thick[key(x + d[0] * s * cube, y + d[1] * s * cube, z + d[2] * s * cube)];
+      const left = Math.exp(-sum * cube);
+      all += left / RAYS.length;
+      if (d[1] > 0) sky += (left * d[1] * 4) / RAYS.length;
+      for (let a = 0; a < 3; a++) to[a] += (left * d[a] * 3) / RAYS.length;
+    }
+    const more = Math.hypot(...to);
+    gaps.set([all, more, sky], i * 3);
+    normal.setXYZ(i, ...(more > 1e-4 ? to.map((v) => v / more) : [0, -1, 0]));
+  }
+  g.setAttribute('gaps', new THREE.BufferAttribute(gaps, 3));
+  return g;
+}
+// A thin leaf: it takes light on the side that is lit, and glows on the other side when the lamp is behind it
+class LeafLight extends THREE.PhongLightingModel {
+  constructor(gaps, leaf, glow) {
+    super(false);
+    Object.assign(this, { gaps, leaf, glow });
+  }
+  direct({ lightDirection: to, lightColor, reflectedLight }) {
+    const side = dot(normalView, to).toVar(),
+      reach = this.gaps.x.add(this.gaps.y.mul(dot(normalViewGeometry, to))).clamp(), // the shade of the other leaves
+      behind = dot(positionViewDirection, to).negate().clamp(), // 1: we look straight at the lamp through the leaf
+      through = side.negate().clamp().mul(behind.mul(behind).add(0.12)).mul(this.leaf);
+    reflectedLight.directDiffuse.addAssign(
+      lightColor
+        .mul(mix(1, reach.mul(reach.mul(0.35).add(0.65)), this.leaf))
+        .mul(diffuseColor.rgb.mul(side.clamp()).add(this.glow.mul(through)))
+        .mul(1 / Math.PI),
+    );
+  }
+}
 function leafTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 1024;
@@ -109,6 +204,50 @@ function makeBush(seed, flower) {
   for (let i = 0; i < 9; i++) card(far, 0.62 + r() * 0.2, i);
   return { near: near.build(), far: far.build() };
 }
+// The leaves at night. No arithmetic for each lamp but what LeafLight does, and no picture but the one the leaves are cut from.
+function nightLeaves(lm, leaf, shade, wood, petal) {
+  const gaps = attribute('gaps', 'vec3'),
+    // from spray to spray, and slowly from tree to tree
+    spray = vertexStage(shade.mul(61.7).fract()),
+    where = vertexStage(
+      sin(positionWorld.x.mul(0.13)).add(sin(positionWorld.z.mul(0.11).add(positionWorld.x.mul(0.05)))),
+    ),
+    green = mix(vec3(0.34, 0.4, 0.42), vec3(0.52, 0.47, 0.28), spray.mul(0.7).add(where.mul(0.15)).add(0.15).clamp()),
+    flower = vec3(0.62, 0.05, 0.27).mul(leaf.g.mul(1.5).add(0.25)).mul(shade.sub(2)),
+    lit = leaf.mul(shade).mul(green);
+  lm.colorNode = mix(mix(lit, flower, petal), vec3(0.075, 0.062, 0.052), wood);
+  lm.normalNode = normalFlat; // the normal of the shape tells where light comes in, see shadeCrown
+  lm.aoNode = gaps.z.mul(0.8).add(0.12);
+  const glow = mix(leaf.g.mul(shade).mul(mix(vec3(0.55, 0.95, 0.1), vec3(0.68, 0.95, 0.08), spray)), flower, petal);
+  lm.setupLightingModel = () => new LeafLight(gaps, wood.oneMinus(), glow);
+  lm.shaded = true; // the crown's own shade is finer than the light that was worked out for the city (streetlights.js)
+  // wet leaves mirror a little of the sky at a grazing angle
+  const edge = dot(normalView, positionViewDirection).abs().oneMinus(),
+    e2 = edge.mul(edge);
+  lm.emissiveNode = vec3(0.02, 0.027, 0.04).mul(e2.mul(e2)).mul(gaps.z).mul(leaf.g.mul(4)).mul(wood.oneMinus());
+}
+// Trunks just after rain. Heights are measured on the tree itself, from its foot
+function wetBark(wm) {
+  const y = positionGeometry.y,
+    raw = texture(tex('bark_diff', 1), uv().mul(vec2(2, 0.9))).rgb,
+    // the rain comes from the south-west, and that side stays wet the longest
+    damp = dot(normalWorld, vec3(-0.75, 0.1, 0.65))
+      .mul(0.5)
+      .add(0.5),
+    moss = smoothstep(0.5, 4.5, y).oneMinus().mul(damp).mul(0.6),
+    bark = raw
+      .mul(vec3(0.46, 0.42, 0.4))
+      .mul(mix(1, 0.55, smoothstep(0.35, 0.8, damp)))
+      .mul(mix(1, 0.55, smoothstep(3, 11, y))),
+    paint = mix(vec3(0.5, 0.47, 0.4), vec3(0.34, 0.075, 0.04), step(y, 1.0).mul(step(0.72, y))),
+    // paint has come off the ridges, and mud has splashed up from below
+    worn = step(y, 1.25).mul(smoothstep(0.02, 0.1, raw.g));
+  wm.colorNode = mix(
+    mix(bark, raw.g.mul(vec3(0.3, 0.42, 0.16)), moss),
+    paint.mul(raw.g.mul(1.6).add(0.3)).mul(smoothstep(-0.3, 0.6, y).mul(0.7).add(0.3)),
+    worn,
+  );
+}
 export class CityTrees {
   constructor(scene, most = LIGHT ? 26 : 40, mostFar = 130) {
     const wm = new THREE.MeshLambertNodeMaterial(),
@@ -119,6 +258,7 @@ export class CityTrees {
       vec3(0.42, 0.1, 0.05),
       step(y, 1.0).mul(step(0.72, y)),
     ); // trunks along Pune's roads are painted white with a red band
+    if (LEAVES) wetBark(wm);
     const lm = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.36 }),
       lt = texture(leafTexture()),
       shade = attribute('shade', 'float'),
@@ -132,6 +272,7 @@ export class CityTrees {
       vec3(0.075, 0.062, 0.052),
       wood,
     );
+    if (LEAVES) nightLeaves(lm, lt.rgb, shade, wood, petal);
     lm.opacityNode = max(lt.a, wood);
     // Leaves overlap many times over, and lighting every layer cost more than all the buildings. So first only their outline goes into the depth buffer, and then the lamps light just the leaf that is seen.
     const cut = new THREE.MeshBasicNodeMaterial({
@@ -173,8 +314,12 @@ export class CityTrees {
       return o;
     };
     for (let i = 0; i < SHAPES; i++) {
-      const t = makeTree(SEED(i), LIGHT),
-        a = mesh(t.wood, wm, most, 'trunks'),
+      const t = makeTree(SEED(i), LIGHT);
+      if (LEAVES) {
+        shadeCrown(t.far, t.leaf);
+        shadeCrown(t.leaf);
+      }
+      const a = mesh(t.wood, wm, most, 'trunks'),
         b = mesh(t.leaf, lm, most, 'leaves'),
         f = mesh(t.far, lm, mostFar, 'far trees');
       b.instanceMatrix = a.instanceMatrix;
@@ -183,6 +328,10 @@ export class CityTrees {
     }
     this.bushes = [31, 47].map((s, i) => {
       const b = makeBush(s, i === 1);
+      if (LEAVES) {
+        shadeCrown(b.far, b.near, 0.2);
+        shadeCrown(b.near, b.near, 0.2);
+      }
       return { near: [mesh(b.near, lm, 60, 'bushes')], far: [mesh(b.far, lm, 160, 'far bushes')] };
     });
     this.tris = this.sets.map(({ near, far }) => [...near, ...far].map((o) => o.geometry.index.count / 3));

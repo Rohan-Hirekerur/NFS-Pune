@@ -61,7 +61,9 @@ const make = {
         [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => p.lights.get(key(i + a, j + b)) ?? [])),
       ),
       g = { ...bakeSquare(near, i, j), kerb: kerbs(kind, i, j) };
-    return [{ ground: g }, [g.cells.buffer, g.lights.buffer, g.kerb.buffer]];
+    // where the light was worked out beforehand, the shops are in it already
+    g.few = bakeSquare(near.filter((l) => !l.shop), i, j); // prettier-ignore
+    return [{ ground: g }, [g.cells.buffer, g.lights.buffer, g.kerb.buffer, g.few.cells.buffer, g.few.lights.buffer]];
   },
 };
 const next = () => {

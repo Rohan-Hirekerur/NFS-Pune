@@ -12,6 +12,7 @@ paths:
 
 What was tried and measured before is in `docs/history.md`. Read it before changing reflections or graphics speed.
 
+- **Do not set `storeMultisampledColorBuffer: false` on the mirror.** three.js clears it when no wet ground is in view, and the graphics chip refuses that. It saved nothing either (25 Dec 2026).
 - **Mirror layers:** layer 0 appears in the wet-road reflection, layer 1 only in the main view. Wet ground must stay on layer 1.
 - **Street lamps are baked** square by square into a table (`bakeSquares` in `src/world/city/grid.js`), which the ground looks up (`src/render/streetlights.js`). `cityLights` in `src/world/city/tile.js` collects them all when the map is opened. A square can have 128 lamps; a test counts them.
 - **What a lamp is like comes from `src/world/city/mood.js`:** colour, brightness, whether it is out. The drawn lamp and its light on the ground both ask there, so change it there and nowhere else. It goes by the size of the street, its English name and the position, never by a number, because a street can run through two parts of the city.

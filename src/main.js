@@ -14,9 +14,10 @@ import {
   positionWorldDirection,
   atan,
 } from 'three/tsl';
-import { TOUCH, WEBGL, LIGHT, ULTRA, STEPS, GPU, pixelRatio, sceneScale, setQuality } from './quality.js';
+import { TOUCH, WEBGL, LIGHT, ULTRA, STEPS, GPU, pixelRatio, sceneScale, share, setQuality } from './quality.js';
 import { noise2 } from './world/noise.js';
 import { StreetLighting } from './render/streetlights.js';
+import { BAKED, BakedLight } from './render/light.js';
 import { makeReflection } from './render/reflection.js';
 import { makePipeline } from './render/pipeline.js';
 import { Effects } from './render/effects.js';
@@ -263,6 +264,10 @@ async function boot() {
     renderer.compileAsync = (scene, camera, target = null) =>
       compile.call(renderer, scene, camera, target, () => startWatch.alive());
   }
+  if (BAKED) {
+    street.baked = new BakedLight();
+    await street.baked.load('/data/light/deccan.bin');
+  }
   await startWatch.wait('the graphics chip', renderer.init());
   const drawn = async () => {
     if (WEBGL) {
@@ -398,9 +403,15 @@ async function boot() {
     P = sim.player.phys;
   let player = (G.car = await model(choices.car));
   const fx = new Effects(scene),
-    pipe = makePipeline(renderer, scene, camera, sceneScale(innerWidth, innerHeight)),
+    pipe = makePipeline(renderer, scene, camera, sceneScale(innerWidth, innerHeight), Q.get('tone')),
     steady = new Steady(STEPS),
-    sharpen = () => pipe.scenePass.setResolutionScale(sceneScale(innerWidth, innerHeight) * steady.steps[steady.at]);
+    mirror = refl.reflector.resolutionScale,
+    sharpen = () => {
+      const s = share(innerWidth, innerHeight);
+      pipe.resize(sceneScale(innerWidth, innerHeight) * steady.steps[steady.at], s);
+      refl.reflector.resolutionScale = mirror * s;
+    };
+  sharpen();
   {
     const paint = pipe.rp.render.bind(pipe.rp);
     pipe.rp.render = () => {

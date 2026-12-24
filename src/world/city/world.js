@@ -80,6 +80,7 @@ export class CityWorld {
       haze: hazeMaterial(),
       shade: shadeMaterial(),
     };
+    for (const k of ['road', 'walk', 'land']) this.mats[k].ground = true; // where their light is looked up: src/render/light.js
     for (const m of Object.values(this.mats)) still(m);
     for (const { mats } of this.sheets) [mats.sign, mats.board].forEach(still); // the signals count down, so they are the exception
     this.trees = new CityTrees(scene);
@@ -300,7 +301,7 @@ export class CityWorld {
       const p = placeOf(g.i, g.j);
       if (this.places[p] === g) continue;
       this.places[p] = g;
-      this.lamps.put(g.i, g.j, g);
+      this.lamps.put(g.i, g.j, (this.lamps.baked?.on.value && g.few) || g);
       const at = Math.floor(p / SPAN) * TILE * WINDOW + (p % SPAN) * TILE,
         d = this.edge.image.data;
       for (let r = 0; r < TILE; r++) {
@@ -315,9 +316,19 @@ export class CityWorld {
     if (this.inside) return this._lay(this.inside);
     this._lay([...this.grounds.values()].filter((g) => CityWorld.near(g, ...this.mid, TILE) <= BUILD));
   }
+  // Turns the light that was worked out beforehand on and off, to compare
+  bake(on) {
+    this.dull = !on;
+    this.places = [];
+    this._mood();
+  }
   // The garage has lamps of its own. They take the place of a street far away, while the picture is dark: ground is what bakeSquares gives, or null for the street
   indoors(ground) {
     this.inside = ground;
+    this._mood();
+  }
+  _mood() {
+    if (this.lamps.baked) this.lamps.baked.on.value = this.inside || this.dull ? 0 : 1;
     this._claim();
   }
   // Frees what dropped squares took up on the graphics chip: a few meshes for each picture, or all of them while the picture is dark

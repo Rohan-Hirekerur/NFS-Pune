@@ -4,6 +4,8 @@
 import { Lighting, LightsNode, DataTexture, FloatType, UnsignedByteType, RGBAFormat } from 'three/webgpu';
 import {
   Fn,
+  float,
+  mix,
   Loop,
   If,
   Break,
@@ -30,18 +32,39 @@ class StreetLightsNode extends LightsNode {
   static get type() {
     return 'StreetLightsNode';
   }
-  constructor(grid) {
+  constructor(grid, baked) {
     super();
     this.grid = grid;
+    this.baked = baked;
   }
   setupLights(builder, lightNodes) {
     const R = builder.context.reflectedLight,
       g = this.grid;
     R.directDiffuse.toStack();
     R.directSpecular.toStack();
+    const { irradiance, iblIrradiance, radiance } = builder.context;
+    if (this.baked) for (const v of [irradiance, iblIrradiance, radiance]) v?.toStack();
     super.setupLights(builder, lightNodes);
     if (!g) return;
+    // the light that was worked out beforehand (light.js): it takes the place of the sky's lamp and of the sky photo, and says how much of each lamp arrives
+    const baked = builder.material?.shaded ? null : this.baked?.here(!!builder.material?.ground);
     Fn(() => {
+      const share = float(1).toVar();
+      if (baked) {
+        const here = baked.toVar();
+        If(this.baked.on.greaterThan(0.5), () => {
+          const B = this.baked;
+          share.assign(mix(B.least, 1, here.a));
+          // the sky photo counts less where little of the sky and of the street can be seen
+          const open = dot(here.rgb, vec3(0.2126, 0.7152, 0.0722))
+            .mul(8)
+            .min(1)
+            .toVar();
+          radiance?.mulAssign(open);
+          irradiance.assign(here.rgb.mul(B.gain));
+          iblIrradiance?.mulAssign(open.mul(B.city));
+        });
+      }
       // which patch, counted round the window. The half keeps a chip that divides a little short from landing one window too far
       const p = positionWorld.xz.sub(vec2(GRID.x0, GRID.z0)).div(CELL).floor().toVar(),
         c = ivec2(p.sub(p.add(0.5).div(SIDE).floor().mul(SIDE))).toVar(),
@@ -63,7 +86,7 @@ class StreetLightsNode extends LightsNode {
           builder.lightsNode.setupDirectLight(
             builder,
             this,
-            directPointLight({ color: b.rgb, lightVector: v, cutoffDistance: a.w, decayExponent: b.w }),
+            directPointLight({ color: b.rgb.mul(share), lightVector: v, cutoffDistance: a.w, decayExponent: b.w }),
           );
         });
       });
@@ -105,6 +128,6 @@ export class StreetLighting extends Lighting {
     this.grid.cellTex.needsUpdate = this.grid.tableTex.needsUpdate = true;
   }
   createNode(lights = []) {
-    return new StreetLightsNode(this.grid).setLights(lights);
+    return new StreetLightsNode(this.grid, this.baked).setLights(lights);
   }
 }
