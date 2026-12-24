@@ -11,6 +11,7 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 **The feel**
 - Night, just after rain. Black wet asphalt that mirrors neon, shop signs, tail lamps and sodium street lamps. Dark sky, warm lamps, strong colour from shops. If a change makes the road grey, flat or washed out, it is wrong.
 - Unmistakably Pune, not a generic Indian city. Someone from Pune should recognise the corner they are on.
+- No two streets feel the same: light and other small things vary a little between main roads, side streets and lanes, "so the environment doesn't seem monotonous" (user, 24 Dec 2026, who liked that some places were darker). Main roads stay bright.
 - Free roam in a living city: signals with queues, bikes creeping to the front, rickshaws, PMPML-style buses, carts, dogs, parked scooters.
 - Tuner-car energy: low camera, drift, nitrous, a car that looks good from behind.
 
@@ -68,6 +69,7 @@ The user, 23 Dec 2026: "Depending on nature of task, the agents can be given a s
 | Hard work that stands alone: a shader, driving physics, a landmark, a fault nobody has explained | `builder`, called with `model: opus`, `effort: high` | Opus, high |
 | Plans, how it looks and feels, Marathi and humour, the phone, review, commits, every word to the user | the session | as the user set it |
 
+- **Side by side where the work allows it** (user, 24 Dec 2026: "Try to check if things can be done by multiple agents in parallel. It would help with speed. Don't force fit"). At the start and again whenever something is finished, look over the open cards: what touches different files goes to agents at the same time, each in its own working copy, and the session takes a piece as well instead of waiting. The phone, the check and the commits stay with the session, one after the other.
 - **Only when it saves something:** the agent reads much and returns little, or works while the session does something else. Not for what takes a few calls, and not for what needs this conversation, because an agent starts from nothing. A fork costs as much as the session.
 - **The task says:** the wish, the files, what is known already, and how to tell that it is right.
 - **Check before using it.** Open the places it names, run the test, look at the picture. "Not found" from an agent is a hint, not a fact.
