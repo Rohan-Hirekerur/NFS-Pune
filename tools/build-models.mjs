@@ -160,7 +160,7 @@ function check(res, bin) {
       retro: [4.4, 1.3, 1.7],
       sedan: [4.4, 1.45, 1.75],
       hatch: [3.9, 1.5, 1.75],
-      alto: [3.4, 1.45, 1.6],
+      nano: [3.1, 1.65, 1.6],
       truck: [6, 2.7, 2.4],
       mini: [3.5, 1.8, 1.7],
       scooter: [1.85, 1.35, 0.8],
@@ -225,7 +225,7 @@ function check(res, bin) {
       }
       if (odd) bad.push(`${k} ${q}: ${odd} normals not unit length`);
       if (
-        /^(auto|bus|amby|fiat|retro|sedan|hatch|alto|truck|mini|scooter|moped|pulsar|classic)(_r)?$/.test(k) &&
+        /^(auto|bus|amby|fiat|retro|sedan|hatch|nano|truck|mini|scooter|moped|pulsar|classic)(_r)?$/.test(k) &&
         (!light[1] || !light[2])
       )
         bad.push(`${k} ${q}: no ${light[1] ? 'tail' : 'head'} lamp`);
@@ -1101,6 +1101,7 @@ async function build(kinds, layers, limit) {
         b = size(),
         S = k.len ? k.len / (b.max.x - b.min.x) : k.wide ? k.wide / (b.max.z - b.min.z) : k.tall / (b.max.y - b.min.y),
         sy = k.high ? k.high / ((b.max.y - b.min.y) * S) : 1,
+        sz = k.slim ?? 1,
         ox = (b.min.x + b.max.x) / 2,
         oz = (b.min.z + b.max.z) / 2,
         oy = b.min.y;
@@ -1108,7 +1109,13 @@ async function build(kinds, layers, limit) {
         for (let c = 0; c < 9; c += 3) {
           t.p[c] = (t.p[c] - ox) * S;
           t.p[c + 1] = (t.p[c + 1] - oy) * S * sy;
-          t.p[c + 2] = (t.p[c + 2] - oz) * S;
+          t.p[c + 2] = (t.p[c + 2] - oz) * S * sz;
+          if (sz !== 1) {
+            const l = Math.hypot(t.n[c], t.n[c + 1], t.n[c + 2] / sz) || 1;
+            t.n[c] /= l;
+            t.n[c + 1] /= l;
+            t.n[c + 2] /= sz * l;
+          }
         }
         const [x0, y0, z0, x1, y1, z1, x2, y2, z2] = t.p,
           f = face(t.p, 0),
@@ -1124,10 +1131,12 @@ async function build(kinds, layers, limit) {
         t.mat = t.part.mat;
         t.col = () => t.part.at(t.u, t.v);
       }
-      for (const y of k.cuts ?? [])
+      // cuts: triangles are divided there, so that a colour can end on a clean line. A height, or a function that is 0 on the line
+      for (const y of k.cuts ?? []) {
+        const off = typeof y === 'function' ? y : (p) => p[1] - y;
         for (let i = tris.length - 1; i >= 0; i--) {
           const t = tris[i],
-            up = [1, 4, 7].map((c) => t.p[c] > y),
+            up = [0, 3, 6].map((c) => off(t.p.slice(c, c + 3)) > 0),
             n = up.filter(Boolean).length;
           if (n % 3 === 0) continue;
           const o = up.findIndex((q) => q === (n === 1)),
@@ -1137,7 +1146,7 @@ async function build(kinds, layers, limit) {
               uv: t.uv.slice(c * 2, c * 2 + 2),
             })),
             mix = (a, b) => {
-              const q = (y - a.p[1]) / (b.p[1] - a.p[1]),
+              const q = off(a.p) / (off(a.p) - off(b.p)),
                 m = (A, B) => A.map((v, j) => v + (B[j] - v) * q);
               return { p: m(a.p, b.p), n: m(a.n, b.n), uv: a.uv };
             },
@@ -1152,6 +1161,7 @@ async function build(kinds, layers, limit) {
             };
           tris.splice(i, 1, mk(C[0], D, E), mk(D, C[1], C[2]), mk(D, C[2], E));
         }
+      }
       const raw = tris.length;
       for (const t of tris) {
         const L = k.look ? k.look(t) : { c: t.col() };
@@ -1375,7 +1385,7 @@ function specs() {
       retro: S('eea2763894544966b76463b0923266c0', '000-036'),
       sedan: S('7fd6e15785fa4aa9bfd6e31eb7c97ba6', '000-107'),
       hatch: S('055ff8a21b8d4d279debca089e2fafcd', '000-125'),
-      alto: S('467f2e28ff334919879841216766903b', '000-104'),
+      nano: S('b40695a12723449dbdc5976700c8f1b6', '000-045'),
       truck: S('3be03b6a43aa41898c9ca806b8787052', '000-149'),
       mini: S('d5d938791b30473498507ade5ad92066', '000-053'),
       scooter: S('5e9b5072b2224ba982366490ad5f31d9', '000-082'),
@@ -2081,18 +2091,23 @@ function specs() {
         ],
       },
       hold: (g, i) => Math.abs(g.M[i * 12 + 1] - 0.07) < 1e-6,
+      // as in Pune: hood of black rexine, black body, yellow only round the windscreen and as a belt behind the doors
+      cuts: [0.575, 0.7, 1.49, (p) => p[0] - 0.33, (p) => p[0] + 0.6],
       look(t) {
+        const yellow = { c: hex('#e0a010'), r: 0.35 };
         switch (t.mat) {
           case 'Canopy':
-            return { c: hex('#d9980f'), r: 0.75 };
+            return t.x > 0.33 && t.y < 1.49 ? yellow : { c: hex('#17181a'), r: 0.45 };
           case 'body':
-            return { c: hex('#121315'), r: 0.28 };
+            return (t.x > 0.33 ? t.y > 0.7 && t.x < 0.95 : t.x < -0.6 && t.y > 0.575)
+              ? yellow
+              : { c: hex('#121315'), r: 0.28 };
           case 'conopy_trim':
             return { c: hex('#1b1b1c'), r: 0.6 };
           case 'Windscreens':
             return t.x > 0.3 && Math.abs(t.f[0]) > 0.5 ? null : GLASS;
           case 'Visor':
-            return { c: hex('#d9d6cb'), r: 0.6 };
+            return yellow;
           case 'headlight_glass':
             return HEAD;
           case 'upholstery':
@@ -2108,7 +2123,13 @@ function specs() {
         }
       },
       add(g, sh) {
-        lamps(g, sh, -1, 0.6, 0.44, 0.055, 0.035, TAIL);
+        lamps(g, sh, -1, 0.5, 0.44, 0.055, 0.035, TAIL);
+        lamps(g, sh, 1, 0.65, 0.47, 0.05, 0.022, AMBER);
+        for (const [side, z] of [
+          ['+z', 0.64],
+          ['-z', -0.622],
+        ])
+          sh.sign(g, side, [-0.93, 0.637, z], 0.17, 0.04, A.plateY);
         sh.sign(g, '-x', [-1.325, 0.5, 0], 0.13, 0.085, A.twoY);
         sh.sign(g, '-x', [sh.surf(g, -1, 0.78, 0) - 0.015, 0.78, 0], 0.36, 0.055, A.bless);
         return sh.rider(g, {
@@ -2333,47 +2354,49 @@ function specs() {
       },
       add: (g, sh) => plates(g, sh, 0.42, 0.78),
     },
-    alto: {
-      src: 'alto',
-      yaw: 90,
-      len: 3.4,
-      near: 5500,
+    nano: {
+      src: 'nano',
+      yaw: 180,
+      len: 3.1,
+      slim: 0.88, // the model is 1.7 m wide, the real car 1.5 m
+      near: 6400,
       far: 1200,
       wheels: {
-        hub: gray(0.42, 0.35, 0.8),
+        hub: gray(0.4, 0.4, 0.6),
         at: [
-          [-1.23, 0.8, 0.3, 0.115],
-          [1.1, 0.86, 0.3, 0.12],
+          [-1.21, 0.655, 0.241, 0.066],
+          [1.058, 0.655, 0.241, 0.066],
         ],
       },
+      dropMat: /leath|leadh|lether|sedacky|speaker|wood|kuze|carpet|display|plastic_mat_red|radio|klimat/,
       look(t) {
+        const front = t.x > 0.9;
         switch (t.mat) {
-          case 'Tail_light_red':
-            return TAIL;
-          case 'Tail_light_orange':
-          case 'rear_orange':
-            return AMBER;
-          case 'Head_light':
-            return HEAD;
-          case 'Rear_white_light':
-            return gray(0.7, 0.2);
-          case 'Windows':
-            return GLASS;
-          case 'Rims':
-            return { c: hex('#aeb2b6'), r: 0.35, m: 0.8 };
-          case 'Tires':
-            return RUBBER;
-          case 'Body':
-            return Math.min(...t.col().slice(0, 3)) > 0.3 ? PAINT : BLACK;
-          case 'Body_kit':
+          case 'carpaint':
             return PAINT;
-          case 'Brake_caliper':
-            return gray(0.2);
+          case 'Transparent_Glass':
+            return GLASS;
+          case 'Architectural_Glass':
+            return null; // over the lamps
+          case 'chrome':
+            // the maker's emblem on the bonnet, the tailgate and the hubs
+            if (Math.abs(t.z) < 0.12 && Math.abs(t.x) > 1 && t.y > 0.45) return null;
+            if (Math.abs(t.z) > 0.45 && t.y < 0.55) return null;
+            return front && t.y > 0.3 && t.y < 0.95 ? HEAD : CHROME;
+          case 'chrome_red':
+          case 'red_glass':
+            return front ? AMBER : TAIL;
+          case 'chrome_orage':
+            return AMBER;
+          case 'Matal_solid_paint_black':
+            return gray(0.4, 0.4, 0.6);
+          case 'pneu':
+            return RUBBER;
           default:
             return BLACK;
         }
       },
-      add: (g, sh) => plates(g, sh, 0.38, 0.6),
+      add: (g, sh) => plates(g, sh, 0.42, 0.46),
     },
     truck: {
       src: 'truck',

@@ -2,14 +2,14 @@
 // Same shape as the credits files: 'name — author — licence — source URL — what was changed'
 export const CREDITS = [
   'Low Poly Car - BMW E30 1985 White — ROH3D — CC BY 4.0 — https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158 — base of the Dakkhan 88: body re-meshed, badges, lettering, plates and maker’s grille removed, new grille and lamps',
-  'Autorickshaw1 — IanWhittaker — CC BY 4.0 — https://sketchfab.com/3d-models/51e82b5a013e4eb182a5ba69cef13b5a — recoloured black with yellow hood, lamps, plate and driver added, simplified',
+  'Autorickshaw1 — IanWhittaker — CC BY 4.0 — https://sketchfab.com/3d-models/51e82b5a013e4eb182a5ba69cef13b5a — recoloured as in Pune with a black hood, lamps, plates and driver added, simplified',
   'Generic Town Bus — own.guest — CC BY 4.0 — https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd — lettering removed, repainted, painted windows, Marathi route board, lamps, simplified',
   'Hindustan Ambassador — rSquare — CC BY 4.0 — https://sketchfab.com/3d-models/a84ef7126b2b43adb7b4b28a4d42e5fb — paint made neutral, plates, simplified',
   'Italian compact car - Low poly model — Daniel Zhabotinsky — CC BY 4.0 — https://sketchfab.com/3d-models/1fc5596cd7124e4ebb2e23b1d4439fc6 — paint made neutral, plates, simplified',
   'Generic sedan 1983 - Low poly model — Daniel Zhabotinsky — CC BY 4.0 — https://sketchfab.com/3d-models/eea2763894544966b76463b0923266c0 — paint made neutral, plates, simplified',
   'Generic sedan 2010 - Low poly model — Daniel Zhabotinsky — CC BY 4.0 — https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6 — paint made neutral, plates, simplified',
   'Modern Hatchback - Low Poly model — Daniel Zhabotinsky — CC BY 4.0 — https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd — interior removed, paint made neutral, plates, simplified',
-  'Stylized Suzuki Alto Works — EddyNL — CC BY 4.0 — https://sketchfab.com/3d-models/467f2e28ff334919879841216766903b — repainted without badges, plates, simplified',
+  'Tata Nano — BumpkinCZ — CC BY 4.0 — https://sketchfab.com/3d-models/b40695a12723449dbdc5976700c8f1b6 — emblems, interior and lamp glass removed, paint made neutral, narrower, plates, simplified',
   "Light Commercial Truck '07- Low poly model — Daniel Zhabotinsky — CC BY 4.0 — https://sketchfab.com/3d-models/3be03b6a43aa41898c9ca806b8787052 — repainted, Marathi lettering and plates added, simplified",
   'Japanese Mini Truck — chirag.swamy.1993 — CC BY 4.0 — https://sketchfab.com/3d-models/d5d938791b30473498507ade5ad92066 — plate repainted, paint made neutral, simplified',
   'Old Scooter — Nadia Ribitis — CC BY 4.0 — https://sketchfab.com/3d-models/5e9b5072b2224ba982366490ad5f31d9 — ground disc, flowers, badges and plate removed, paint made neutral, simplified, rider added',

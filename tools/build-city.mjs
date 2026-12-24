@@ -1615,7 +1615,7 @@ for (const {
 }
 // bus stops, stalls, post boxes, parked vehicles
 const bikes = ['scooter', 'scooter', 'moped', 'pulsar', 'classic', 'moped'],
-  cars = ['hatch', 'sedan', 'alto', 'hatch', 'sedan', 'amby', 'fiat', 'retro'];
+  cars = ['hatch', 'sedan', 'nano', 'hatch', 'sedan', 'amby', 'fiat', 'retro'];
 let parked = 0;
 const stopAt = (name, frac) => {
   const l = edges.filter((e) => e.name === name).flatMap((e) => e.p.map((q, i) => [q, tangent(e.p, i), e.hw[i], e])),

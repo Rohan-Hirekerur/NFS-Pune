@@ -10,6 +10,7 @@ const hex = (l) => l.split(' ').map((h) => parseInt(h, 16));
 const CARS = hex(
   'e8e8e4 e8e8e4 eceae4 e8e8e4 dfe0de a9adb0 b4b7b8 9b9fa3 a9adb0 5b5f64 6d7175 45494e 8e1414 a01b18 16345e 1d4a86 4a1016 541a1c 121315 17181a 8b7a5e 3e4a3f',
 );
+const NANO = hex('d9a514 d9a514 d9a514 b8371a a01b18 e8e8e4 dfe0de a9adb0 45494e 1d4a86 7d9a2e'); // sold in yellow above all
 const BIKES = hex('17181a a81a14 8d9195 1b3a72 232528 e0dfd9 5a1218 5c6065 1a5a8c 141517 8f1512 c07a14 2c4a3a 4a4e54');
 const CLOTH = hex('d9d6cd 6f93b8 2f4b72 8c2f2b c7a04a 4d5b4a 7a4a63 b9c4c9 2b2f36 b5633a 3f7a78 d8b9a0');
 const TWO = /^(scooter|moped|pulsar|classic)/,
@@ -160,7 +161,7 @@ class Pool {
           size,
           far: far * Math.min(1, Math.max(0.32, size / 3.2)),
           near: near * Math.min(1, 0.45 + size * 0.14),
-          list: TWO.test(name) ? BIKES : CARS,
+          list: TWO.test(name) ? BIKES : name === 'nano' ? NANO : CARS,
         };
       k.lods = props.geo[i].map((src, lod) => {
         const g = new THREE.BufferGeometry();
