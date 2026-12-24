@@ -2,6 +2,7 @@
 import earcut from 'earcut';
 import { GeoCore, rng } from '../geo-core.js';
 import { LANDMARKS, addLetters } from './landmarks.js';
+import { moods, WINDOWS } from './mood.js';
 export const KERB = 0.15,
   GLOW = 64,
   FL = 3.2,
@@ -445,7 +446,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       glassy = b.lv >= 4 && main && r() < 0.35,
       wada = !glassy && b.lv <= 3 && r() < 0.16,
       style = glassy ? 1 : wada ? 2 : 0,
-      lit = main ? 0.4 + r() * 0.25 : 0.26 + r() * 0.3,
+      lit = (main ? 0.4 + r() * 0.25 : 0.26 + r() * 0.3) * WINDOWS[Math.min(2, ...(b.f ?? []).map((f) => f[6]))],
       info = [seed, b.lv / 32, style / 2, lit],
       shops = new Map();
     (b.f ?? []).forEach((f) => {
@@ -925,8 +926,11 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
   } // 1 = green, 2 = bougainvillea
 
   // --- lamps: Pune's blue posts on the main roads, older plain ones in the lanes
-  for (const [x, z, tx, tz, reach, kind] of t.lamp) {
-    const g = y(x, z) + KERB,
+  const mood = moods(map, G);
+  for (const lamp of t.lamp) {
+    const [x, z, tx, tz, reach, kind] = lamp,
+      { level, head, haze: air } = mood.get(lamp),
+      g = y(x, z) + KERB,
       H = kind >= 2 ? 5.6 : 7.8,
       c = kind >= 2 ? [0.3, 0.3, 0.29] : BLUE,
       ex = x + tx * (reach + 0.6),
@@ -950,11 +954,13 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       { tone: c },
     );
     if (kind < 2) D.box([x, g + 0.55, z], [0.16, 0.55, 0.16], [tz, -tx], { tone: [0.03, 0.17, 0.27] });
-    S.box([ex, g + H - 0.08, ez], [0.34, 0.045, 0.16], [tx, tz], {
-      tone: kind >= 2 ? glow(12, 12.6, 13) : glow(17, 11, 5.6),
-    });
+    S.box([ex, g + H - 0.08, ez], [0.34, 0.045, 0.16], [tx, tz], { tone: level ? glow(...head) : [0.05, 0.05, 0.055] });
     post(x, z, 0.16, 'lamp');
-    const w = kind >= 2 ? 2.4 : 3.6;
+    if (!level) continue;
+    // the cone of light in the haze: its colour is a whole number on top of u, and a thinner one begins lower in the fade (hazeMaterial)
+    const w = kind >= 2 ? 2.4 : 3.6,
+      v = air[1] ** (1 / 2.2),
+      uv = U4.map(([a, b]) => [air[0] + a, b * v]);
     for (const a of [0, 1.05, 2.1]) {
       const dx = Math.cos(a),
         dz = Math.sin(a);
@@ -963,7 +969,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
         [ex + dx * w, g, ez + dz * w],
         [ex + dx * 0.3, g + H - 0.1, ez + dz * 0.3],
         [ex - dx * 0.3, g + H - 0.1, ez - dz * 0.3],
-        U4,
+        uv,
       );
     }
   }
@@ -1266,6 +1272,7 @@ export function cityLights(map, G) {
     const c = BULBS[k % 6];
     add(x, G.y(x, z) + 5, z, c[0] / 9, c[1] / 9, c[2] / 9, 46, 13);
   }
+  const mood = moods(map, G);
   // where several roads meet, each brings its own lamps; dim them together so a junction is about as bright as a street
   const lamps = new Map(),
     box = (v) => Math.floor(v / 19),
@@ -1278,18 +1285,22 @@ export function cityLights(map, G) {
     };
   for (const t of map.tiles)
     for (const l of t.lamp) {
+      if (!mood.get(l).level) continue;
       const k = `${box(l[0])},${box(l[1])}`;
       if (!lamps.has(k)) lamps.set(k, []);
       lamps.get(k).push(l);
     }
   for (const t of map.tiles) {
-    for (const [x, z, tx, tz, reach, kind] of t.lamp) {
+    for (const lamp of t.lamp) {
+      const [x, z, tx, tz, reach, kind] = lamp,
+        { level, light } = mood.get(lamp);
+      if (!level) continue;
       const h = G.y(x, z) + KERB,
         dim = crowd(x, z),
         ex = x + tx * (reach + 0.6),
         ez = z + tz * (reach + 0.6);
-      if (kind >= 2) add(ex, h + 5.2, ez, 0.78, 0.9, 1, 130 * dim, 17, 1.8);
-      else add(ex, h + 7.3, ez, 1, 0.4, 0.107, 265 * dim, 21, 1.8);
+      if (kind >= 2) add(ex, h + 5.2, ez, ...light, dim, 17, 1.8);
+      else add(ex, h + 7.3, ez, ...light, dim, 21, 1.8);
     }
     for (const b of t.b ?? [])
       for (const [e, k, n, , , open, imp] of b.f ?? []) {

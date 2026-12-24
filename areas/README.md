@@ -59,7 +59,7 @@ export const BOARDS = [
 
 - Give up a board that the area does not need, such as the twin of a shop that is somewhere else. It is then neither painted nor hung there, and `shops.json` cannot name it.
 - Every other board keeps its number on the sheet.
-- Letters that light up drown in their own glow at night, and one reads the English name first (#45). Outlined, painted or metal letters stay readable.
+- Light letters burn out at night, thin Marathi ones first. The painter dims them by itself (`lamp` in `tools/build-signs.mjs`); outlined and metal letters read best.
 - Paint and look: `node tools/build-signs.mjs signs --area=<id> --only=newid --png=<folder>`.
 - Then paint the sheet with `node tools/build-signs.mjs signs --area=<id>` and build the map again. `npm run area` does not paint it.
 - The sheet goes to `public/areas/<id>/signs.webp`, with `signs.json` beside it. A test fails when `boards.mjs` or the general list has changed since. It does not see a change in the drawing code, so paint again after one.

@@ -29,6 +29,7 @@ import { CityWorld, TOGETHER } from './world/city/world.js';
 import { Builder } from './world/city/builder.js';
 import { bakeSquares } from './world/city/grid.js';
 import { time as signalTime } from './world/city/materials.js';
+import { Sight } from './world/city/mood.js';
 import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
 import { loadCar, buildCar, streakUniforms } from './vehicle/car.js';
@@ -667,7 +668,8 @@ async function boot() {
       },
     });
   around.on.push(here);
-  const DUSK = 0.76; // how bright a first draft is
+  const DUSK = 0.9, // how bright a first draft is
+    sight = new Sight();
   S.dusk = here.ready ? 1 : DUSK;
   // Go somewhere else: dip to black, wait for its streets if they are still being built, and come back. to: a place, or its id. area: the part of the city it is in.
   // One that is not loaded yet is opened first, and those that are far from it are closed.
@@ -691,7 +693,8 @@ async function boot() {
     }
     if (n !== trip) return;
     if (area !== here) arrive(area);
-    S.dusk = here.ready ? 1 : DUSK;
+    ground.road(p.x, p.z, under);
+    S.dusk = sight.jump(under.imp, here.ready ? 1 : DUSK);
     sim.place(p.x, p.z, p.h);
     around.tidy();
     city.free();
@@ -736,11 +739,11 @@ async function boot() {
     bodies = [],
     moving = [],
     shapes = [];
-  // Which parts of the city are open, and in which one the car is. A first draft is a little darker, which comes and goes slowly
+  // Which parts of the city are open, and in which one the car is. A first draft and small streets are a little darker, which comes and goes slowly
   let seconds = 0,
     over = 0;
   function roam(dt) {
-    S.dusk += clamp((here.ready ? 1 : DUSK) - S.dusk, -dt * 0.1, dt * 0.1);
+    S.dusk = sight.step(S.dusk, under.imp, here.ready ? 1 : DUSK, P.x, P.z, dt);
     const { area } = ground.part(P.x, P.z);
     over = area === here ? 0 : over + dt;
     if (over > 0.5) {

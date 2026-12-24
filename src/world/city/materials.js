@@ -548,10 +548,18 @@ export function hazeMaterial() {
       side: THREE.DoubleSide,
       fog: false,
     }),
-    e = smoothstep(0, 0.5, uv().x).mul(smoothstep(1, 0.5, uv().x)),
+    // u from 0 to 1 is across the cone, and the whole number in front of it says which colour it has (LAMPS in mood.js)
+    across = fract(uv().x),
+    kind = floor(uv().x),
+    e = smoothstep(0, 0.5, across).mul(smoothstep(1, 0.5, across)),
+    tint = mix(
+      mix(vec3(1, 0.62, 0.3), vec3(0.6, 0.69, 0.77), step(0.5, kind)),
+      mix(vec3(0.92, 0.65, 0.34), vec3(0.5, 0.75, 0.55), step(2.5, kind)),
+      step(1.5, kind),
+    ),
     far = positionWorld.distance(cameraPosition),
     near = smoothstep(150, 60, far).mul(smoothstep(7, 26, far));
-  m.colorNode = vec3(1, 0.62, 0.3).mul(0.034);
+  m.colorNode = tint.mul(0.034);
   m.opacityNode = e.mul(uv().y.pow(2.2)).mul(near);
   return m;
 }
