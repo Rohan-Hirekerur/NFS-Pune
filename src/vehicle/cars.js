@@ -1,6 +1,6 @@
 // The cars a player can choose. `spec` overrides SPEC in physics.js, and what a car is like in one way of driving stands in arcade.js and real.js under its id;
 // `tune` is how it is set up when nobody has touched it (handling.js); `colours` are indices into the paint list, the first is the default;
-// `lights` is where the headlamp beams start (x forward, y up, ±z sideways, metres); `eye` is where the bonnet camera sits (forward, up); `half` is half the car's length and width for spray, shadows and contacts.
+// `lights` is where the headlamp beams start (x forward, y up, ±z sideways, metres), `lamp` what shines there: colour and brightness of the lens, colour and strength of the beam; `eye` is where the bonnet camera sits (forward, up); `half` is half the car's length and width for spray, shadows and contacts.
 export const COLOURS = [
   ['Monsoon blue', 0x1d4dff],
   ['Kumkum red', 0xb80a12],
@@ -20,6 +20,7 @@ export const CARS = [
     spec: { id: 'concept' },
     colours: [0],
     lights: { x: 1.975, y: 0.68, z: 0.68 },
+    lamp: { lens: [0.75, 0.88, 1], glow: 14, beam: 0xdfeaff, power: 1 },
     eye: [1.33, 1.05],
     half: [2.25, 1],
   },
@@ -48,8 +49,58 @@ export const CARS = [
     },
     colours: [6],
     lights: { x: 1.95, y: 0.58, z: 0.59 },
+    lamp: { lens: [1, 0.84, 0.6], glow: 14, beam: 0xffdfb0, power: 1 }, // older halogen lamps are yellower
     eye: [0.9, 1.15],
     half: [2.18, 0.86],
+  },
+  {
+    id: 'maval',
+    name: 'Maval 4x4',
+    marathi: 'मावळ',
+    year: 2026,
+    line: 'Tall, heavy, goes anywhere',
+    spec: {
+      id: 'maval',
+      mass: 1990,
+      inertia: 3300,
+      a: 1.34,
+      b: 1.51,
+      wheelR: 0.3975,
+      redline: 4500,
+      idle: 800,
+      // a diesel with a turbo: everything is there at 1500 revs, and nothing is left at the top
+      curve: [
+        [800, 0.62],
+        [1500, 1],
+        [3000, 1],
+        [3500, 0.95],
+        [4000, 0.78],
+        [4500, 0.5],
+        [4700, 0.35],
+      ],
+      gears: [3.8, 2.5, 1.62, 1.18, 0.92, 0.7],
+      final: 3.9,
+      shiftLow: 1900,
+      shiftHigh: 3900,
+      shiftLamp: 0.87,
+      peakTorque: 800,
+      brake: 19000,
+      drag: 1.15,
+      roll: 260,
+      gripF: 1.3,
+      gripR: 1.36,
+      nitroForce: 7800,
+      radius: 0.95,
+      axles: [1.35, 0, -1.35],
+      reverse: 8100,
+      kerb: 0.5,
+      heft: 1.6,
+    },
+    colours: [5],
+    lights: { x: 2.05, y: 0.96, z: 0.465 },
+    lamp: { lens: [0.93, 0.97, 1.06], glow: 22, beam: 0xf3f7ff, power: 1.6 },
+    eye: [0.75, 1.62],
+    half: [2.21, 0.94],
   },
 ];
 export const carById = (id) => CARS.find((c) => c.id === id) ?? CARS[0];

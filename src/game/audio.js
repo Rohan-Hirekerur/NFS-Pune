@@ -1,7 +1,7 @@
 // All sounds of the game. The car is made of recordings: the engine in roar.js, the tyres in squeal.js. The music is in music.js; nitrous, wind, impacts, horns and beeps are computed here.
 // Pulling in a gear must not hiss, as the player asked: only nitrous does, and the turbo for half a second when it lets go of its air.
 import { Music } from './music.js';
-import { Roar } from './roar.js';
+import { Roar, REDLINE } from './roar.js';
 import { Squeal } from './squeal.js';
 import { VOICES, TYRES } from './voices.js';
 const CAR = 0.62; // engine and tyres next to everything else
@@ -126,8 +126,9 @@ export class Audio {
       t = now - d.from,
       foot = (t > 0.35 && t < 0.62) || (t > 1.1 && t < 1.95) ? 1 : 0,
       loud = Math.min(1, Math.max(0, t / 0.12)) * Math.min(1, Math.max(0, (4.6 - t) / 1.2));
-    d.rpm += ((foot ? 9200 : 950) - d.rpm) * (1 - Math.exp(-(now - d.was) * (foot ? 2.6 : 1.7)));
-    d.rpm = Math.min(d.rpm, 7650);
+    const red = VOICES[this.car].red ?? REDLINE;
+    d.rpm += ((foot ? red * 1.21 : 950) - d.rpm) * (1 - Math.exp(-(now - d.was) * (foot ? 2.6 : 1.7)));
+    d.rpm = Math.min(d.rpm, red + 50);
     d.was = now;
     this.roar.update({ rpm: d.rpm, throttle: foot, gear: 1 }, this.muted ? 0 : loud * CAR);
     if (t > 4.8) this.demo = null;

@@ -72,6 +72,9 @@ export class Choices {
     this.set({ setups: { ...this.setups, [this.car]: id ? { ...this.setups[this.car], [id]: v } : {} } });
   }
   get paint() {
-    return COLOURS[this.colour][1];
+    return this.paintOf(this.car);
+  }
+  paintOf(car) {
+    return COLOURS[this.paints[car]][1];
   }
 }

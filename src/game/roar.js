@@ -3,7 +3,7 @@
 // On top of that: gear changes, the limiter, a blip when changing down, crackle in the exhaust after lifting off, and the turbo.
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)),
   ease = (t) => t * t * (3 - 2 * t);
-export const REDLINE = 7600,
+export const REDLINE = 7600, // of a car whose voice does not name another (`red`)
   LIMIT = 1.005; // share of it where the ignition is cut
 // Shares and speeds of a row of loops [at, long, rpm, fit] when the recording turns at r
 export function row(loops, r) {
@@ -169,7 +169,7 @@ export class Roar {
     if (!n) return;
     const v = n.v,
       foot = clamp(p.throttle),
-      rev = clamp(p.rpm / REDLINE, 0, 1.03);
+      rev = clamp(p.rpm / (v.red ?? REDLINE), 0, 1.03);
     // gear changes: up cuts the engine for a moment and it comes back with a bark, down gives it a short push
     if (p.gear > this.gear && loud) {
       this.cut = t + 0.13;

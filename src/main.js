@@ -339,6 +339,7 @@ async function boot() {
   city.stand('garage', room, room.x, room.z, room.size); // the garage, beyond the edge of the city
   city.request(home.x, home.z);
   const env = startWatch.wait('/env/night.hdr', new HDRLoader().loadAsync('/env/night.hdr')),
+    HALO = LIGHT ? 400 : 210, // how strong a beam of headlamps is
     cars = new Map(),
     built = [],
     model = (id) => {
@@ -347,21 +348,14 @@ async function boot() {
           id,
           startWatch.wait(`/car/${id}.glb`, loadCar(id)).then((data) => {
             const U = { brake: uniform(2.2) },
-              c = buildCar(data, U, surround, { main: choices.paint });
-            const at = carById(id).lights;
+              c = buildCar(data, U, surround, { main: choices.paintOf(id) });
+            const { lights: at, lamp } = carById(id);
             c.U = U;
             c.info = carById(id);
             c.root.visible = false;
             c.beams = [];
             for (const sd of LIGHT ? [0] : [-1, 1]) {
-              const l = new THREE.SpotLight(
-                id === 'retro' ? 0xffdfb0 : 0xdfeaff,
-                LIGHT ? 400 : 210,
-                70,
-                LIGHT ? 0.43 : 0.4,
-                0.75,
-                1.35,
-              );
+              const l = new THREE.SpotLight(lamp.beam, HALO * lamp.power, 70, LIGHT ? 0.43 : 0.4, 0.75, 1.35);
               l.position.set(at.x, at.y, sd * at.z);
               l.target.position.set(24, -1.5, sd * 1.4);
               l.visible = false;
@@ -442,17 +436,17 @@ async function boot() {
       S.fade = 1;
     }
   }
-  // In the garage both cars stand there, on the street only the chosen one. Only its headlamps are lights: another number of lights would mean preparing every material again.
-  const HALO = LIGHT ? 400 : 210;
+  // In the garage all cars stand there, on the street only the chosen one. Only its headlamps are lights: another number of lights would mean preparing every material again.
   function dress() {
+    const rest = CARS.filter((c) => c !== player.info); // each of the others keeps its place at the back
     for (const c of built) {
       const on = c === player;
       c.root.visible = on || S.room;
       for (const l of c.beams) {
         l.visible = on;
-        l.intensity = S.room ? HALO * 0.07 : HALO;
+        l.intensity = HALO * c.info.lamp.power * (S.room ? 0.07 : 1);
       }
-      if (S.room) park(c, on ? BAY.car : BAY.other);
+      if (S.room) park(c, on ? BAY.car : BAY.others[rest.indexOf(c.info)]);
     }
   }
   function park(c, b) {
@@ -483,6 +477,7 @@ async function boot() {
   // and of this setting only the gearbox comes along: both kinds may race.
   function handle() {
     P.setup(player.info.spec, { mode: choices.handling, tune: choices.setup });
+    hud.engine(P.k.redline);
   }
   function wear(c) {
     player = G.car = c;
@@ -958,7 +953,7 @@ async function boot() {
         streaks.vehicle(
           { x: p.x, y: p.y, z: p.z, h: -c.root.rotation.y },
           c.info.half[0] * 0.96,
-          0.62,
+          Math.max(0.62, c.size.H * 0.47),
           c.info.half[1] * 0.9,
           c.lamps.glow(c.U.brake.value),
         );
@@ -1037,8 +1032,9 @@ async function boot() {
     if (next?.go === 'settings') menus.go('settings');
   });
   setupOffline((s) => menus.offline(s));
-  /* only now, so saving does not slow down loading */ for (const c of CARS)
-    if (c.id !== choices.car) setTimeout(() => model(c.id).then(() => S.room && dress()), 1500);
+  /* only now, so saving does not slow down loading, and one after the other */ CARS.filter(
+    (c) => c.id !== choices.car,
+  ).forEach((c, i) => setTimeout(() => model(c.id).then(() => S.room && dress()), 1500 * (i + 1)));
   G.step = async (n, dt = 1 / 60) => {
     for (let i = 0; i < n; i++) {
       frame(dt);

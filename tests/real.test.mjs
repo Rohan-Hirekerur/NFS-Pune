@@ -5,7 +5,7 @@ import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/han
 import { CARS } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
   G = 9.81,
-  [GT, DAK] = CARS,
+  [GT, DAK, MAV] = CARS,
   BARE = { traction: 'off', stability: 'off', abs: 'off' },
   make = (car, tune) => build(car, 'real', tune),
   figure = (name, car, tune) => TESTS[name](make(car, tune)),
@@ -155,11 +155,12 @@ test('real: the weight moves, and the line follows it', () => {
     assert.ok(p.sway.pitch < -0.01, 'the nose goes down');
     const l = p.real.load;
     assert.ok(l[0] + l[1] > 1.6 * (l[2] + l[3]), 'the tail goes light');
-    // four degrees for each g, or a little over two
+    // four degrees for each g in the Dakkhan, a little over two in the Sahyadri, and six in the Maval
     rolling(p, 80);
     run(p, 3, (s, q) => pedals({ steer: 1, throttle: cruise(q, 80) }));
     assert.ok(p.sway.roll < 0, 'turning right, the left side goes down');
-    within((-p.sway.roll * DEG * G) / p.ay, car === GT ? 1.8 : 3.4, car === GT ? 2.8 : 4.6, `${car.name} leans`);
+    const [a, b] = { concept: [1.8, 2.8], retro: [3.4, 4.6], maval: [5.4, 6.6] }[car.id];
+    within((-p.sway.roll * DEG * G) / p.ay, a, b, `${car.name} leans`);
   }
 });
 test('real: the Dakkhan slides on the throttle, can be held there, and spins when nobody holds it', () => {
@@ -245,7 +246,9 @@ test('real: with the Drift button the front wheels hold and lead while the rear 
       { balance: 5, steering: 5, traction: 'off', stability: 'off' },
     ])
       for (const kmh of [50, 80, 120]) {
-        const went = [],
+        // at 120 the diesel of the Maval has little left to spin them with, so the wheel bends the way it goes less
+        const tired = car === MAV && kmh === 120,
+          went = [],
           angles = [0, 0.4, 0.7, 1].map((steer) => {
             let nose = 0,
               tail = 9,
@@ -258,19 +261,26 @@ test('real: with the Drift button the front wheels hold and lead while the rear 
             });
             const name = `${car.name} ${JSON.stringify(tune)} at ${kmh}, wheel ${steer}`;
             assert.ok(nose < 1.05, `${name}: front slips ${nose}`);
-            assert.ok(tail > 1, `${name}: rear slips only ${tail}`);
+            assert.ok(tail > (car === MAV && tune.balance === -5 ? 0.45 : 1), `${name}: rear slips only ${tail}`);
             if (steer < 0.5 && tune.balance !== -5)
-              assert.ok(p.turns[1] > p.speed * 1.08, `${name}: the rear wheels spin`);
+              assert.ok(p.turns[1] > p.speed * (tired ? 1.05 : 1.08), `${name}: the rear wheels spin`);
             const turn = Math.atan2(p.vz, p.vx) - from;
             went.push(Math.atan2(Math.sin(turn), Math.cos(turn)) / p.speed);
             return slip(p);
           });
         rising(angles.slice(0, 3), `${car.name} at ${kmh} ${JSON.stringify(tune)}: the wheel sets the angle`, 2);
         // set up for grip and slow, the front tyres have nothing left for the last bit
-        assert.ok(angles[3] > angles[2] + (tune.balance === -5 ? -1 : 3), `${car.name} at ${kmh}: ${angles}`);
-        within(angles[0], 5, 20, 'least');
+        assert.ok(
+          angles[3] > angles[2] + (tune.balance === -5 ? (car === MAV ? -1.5 : -1) : 3),
+          `${car.name} at ${kmh}: ${angles}`,
+        );
+        // and there the Maval lets go of the last of its angle when the wheel is straight
+        within(angles[0], car === MAV && tune.balance === -5 ? 4 : 5, 20, 'least');
         within(angles[3], 21, 50, 'most');
-        assert.ok(went[3] > went[0] * 1.2, `${car.name} at ${kmh}: the wheel tightens the bend: ${went}`);
+        assert.ok(
+          went[3] > went[0] * (tired ? 1.05 : 1.2),
+          `${car.name} at ${kmh}: the wheel tightens the bend: ${went}`,
+        );
       }
   // half a throttle holds it as well, and none does not
   for (const car of CARS) {
@@ -315,7 +325,8 @@ test('real: letting go of the Drift button ends it, whatever the hands do and wi
           }
 });
 test('real: a slide on the throttle ends when the wheel is straightened, as long as stability control is on', () => {
-  for (const car of CARS)
+  // the Maval has no such slide: its front wheels pull it straight (its own test below)
+  for (const car of [GT, DAK])
     for (const steer of [0, -0.7]) {
       const p = rolling(make(car, { traction: 'off' }), 75);
       run(p, 1.8, (s) =>
@@ -450,11 +461,10 @@ test('real: the helpers catch whatever the pedals do, and without them nothing b
 test('real: every setting makes a difference, and both ends can be driven', () => {
   const all = [-5, 0, 5];
   for (const car of CARS) {
-    rising(
-      all.map((balance) => power(car, { traction: 'off', stability: 'off', balance }).max),
-      `${car.name} balance, slide`,
-      5,
-    );
+    const slides = all.map((balance) => power(car, { traction: 'off', stability: 'off', balance }).max);
+    // four driven wheels and a diesel: the Maval slides on its throttle only when it is set up for it
+    if (car === MAV) assert.ok(slides[0] < 5 && slides[1] < 5 && slides[2] > 15, `${car.name} balance: ${slides}`);
+    else rising(slides, `${car.name} balance, slide`, 5);
     rising(
       all.map((balance) => figure('brake in bend °', car, { balance })),
       `${car.name} balance, braking in a bend`,
@@ -496,7 +506,8 @@ test('real: calm at rest, in reverse and at walking pace', () => {
     // full lock at walking pace
     p.reset(0, 0, 0);
     run(p, 8, (s, q) => pedals({ steer: 1, throttle: q.kmh < 6 ? 0.15 : 0 }));
-    within(p.speed / p.r, 5.3, 6, `${car.name} turning circle`);
+    // as wide as the car is long between its axles
+    within(p.speed / p.r / (p.k.a + p.k.b), 2.04, 2.31, `${car.name} turning circle`);
     // brakes to a stop, waits a moment, goes backwards, and the tail goes to the side the wheel points at
     rolling(p, 30);
     let stood = 0;

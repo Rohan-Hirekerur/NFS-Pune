@@ -6,7 +6,22 @@ import fs from 'node:fs';
 import { PNG } from 'pngjs';
 import ClipperLib from 'clipper-lib';
 import earcut from 'earcut';
-import { add, carParts, collector, cross, dot, len, lerp, mix, rev, ribs, strips, sub, unit } from './car-parts.mjs';
+import {
+  add,
+  carParts,
+  collector,
+  cross,
+  dot,
+  len,
+  lerp,
+  mix,
+  rev,
+  ribs,
+  strips,
+  sub,
+  unit,
+  writeCar,
+} from './car-parts.mjs';
 const T0 = performance.now(),
   stage = (n) => process.env.TIME && console.log(n, Math.round(performance.now() - T0));
 const root = new URL('../', import.meta.url),
@@ -1216,116 +1231,9 @@ for (const [e, x] of [
 
 stage('cut');
 // ---------- file ----------
-const writeGlb = (file) => {
-  const chunks = [],
-    views = [],
-    acc = [],
-    names = [],
-    mats = [],
-    meshes = [],
-    kids = new Map();
-  let off = 0;
-  const put = (a, type, extra) => {
-    const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength),
-      pad = Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
-    views.push({ buffer: 0, byteOffset: off, byteLength: b.length });
-    chunks.push(pad);
-    off += pad.length;
-    acc.push({
-      bufferView: views.length - 1,
-      componentType: a instanceof Float32Array ? 5126 : a instanceof Uint16Array ? 5123 : 5125,
-      count: a.length / { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[type],
-      type,
-      ...extra,
-    });
-    return acc.length - 1;
-  };
-  let tris = 0;
-  const count = {};
-  for (const g of out.values()) {
-    const n = g.V.length,
-      P = new Float32Array(n * 3),
-      N = new Float32Array(n * 3);
-    if (!g.I.length) continue;
-    const y = g.node === 'Body' ? -DROP : 0;
-    g.V.forEach((v, i) => {
-      P.set([v.p[0], v.p[1] + y, v.p[2]], i * 3);
-      N.set(v.n, i * 3);
-    });
-    const lo = [9, 9, 9],
-      hi = [-9, -9, -9];
-    for (let i = 0; i < n * 3; i++) {
-      lo[i % 3] = Math.min(lo[i % 3], P[i]);
-      hi[i % 3] = Math.max(hi[i % 3], P[i]);
-    }
-    const at = { POSITION: put(P, 'VEC3', { min: lo, max: hi }), NORMAL: put(N, 'VEC3') };
-    if (g.V.some((v) => v.c)) {
-      const C = new Float32Array(n * 4).fill(1);
-      g.V.forEach((v, i) => v.c && C.set(v.c, i * 4));
-      at.COLOR_0 = put(C, 'VEC4');
-    }
-    if (g.V[0].uv && g.mat === 'License') at.TEXCOORD_0 = put(new Float32Array(g.V.flatMap((v) => v.uv)), 'VEC2');
-    if (!mats.includes(g.mat)) mats.push(g.mat);
-    meshes.push({
-      name: g.node,
-      primitives: [
-        {
-          attributes: at,
-          indices: put(n < 65536 ? new Uint16Array(g.I) : new Uint32Array(g.I), 'SCALAR'),
-          material: mats.indexOf(g.mat),
-        },
-      ],
-    });
-    if (!kids.has(g.node)) kids.set(g.node, []);
-    kids.get(g.node).push(meshes.length - 1);
-    const all = (g.I.length / 3) * (g.node === 'Body' ? 1 : 4);
-    tris += all;
-    count[g.mat] = (count[g.mat] ?? 0) + all;
-  }
-  const nodes = [{ name: 'Car', children: [] }],
-    node = (n) => {
-      nodes.push(n);
-      return nodes.length - 1;
-    };
-  const hang = (to, ms, name) => ms.forEach((m) => nodes[to].children.push(node({ name, mesh: m })));
-  hang(0, kids.get('Body'), 'Body');
-  for (const [name, { p, s }] of Object.entries(WHEELS)) {
-    const i = node({ name, translation: p, rotation: s > 0 ? [0, 0, 0, 1] : [0, 1, 0, 0], children: [] });
-    nodes[0].children.push(i);
-    hang(i, kids.get('Wheel'), 'Rim');
-    hang(i, kids.get('Wheel/BrakePad'), 'BrakePad');
-  }
-  const j = {
-    asset: { version: '2.0', generator: 'tools/build-retro.mjs' },
-    scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes,
-    meshes,
-    materials: mats.map((name) => ({ name })),
-    accessors: acc,
-    bufferViews: views,
-    buffers: [{ byteLength: off }],
-  };
-  let js = Buffer.from(JSON.stringify(j));
-  js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 32)]);
-  const bin = Buffer.concat(chunks),
-    h = Buffer.alloc(20),
-    bh = Buffer.alloc(8);
-  h.write('glTF', 0);
-  h.writeUInt32LE(2, 4);
-  h.writeUInt32LE(28 + js.length + bin.length, 8);
-  h.writeUInt32LE(js.length, 12);
-  h.write('JSON', 16);
-  bh.writeUInt32LE(bin.length, 0);
-  bh.write('BIN\0', 4);
-  fs.writeFileSync(new URL(file, root), Buffer.concat([h, js, bh, bin]));
-  stage('done');
-  console.log(
-    'arch lip points',
-    arches.map((a) => a.l.length).join(),
-    file,
-    `${((28 + js.length + bin.length) / 1e6).toFixed(2)} MB, ${tris} triangles`,
-    count,
-  );
-};
-writeGlb('public/car/retro.glb');
+const made = writeCar(new URL('public/car/retro.glb', root), out, WHEELS, {
+  tool: 'tools/build-retro.mjs',
+  down: DROP,
+});
+stage('done');
+console.log('arch lip points', arches.map((a) => a.l.length).join(), made);

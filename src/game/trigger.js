@@ -19,6 +19,7 @@ export const SONY = 0x054c,
 const PEDALS = {
   concept: { brake: [0, 3, 5, 7, 7, 8, 8, 8, 8, 8], gas: [0, 1, 1, 1, 2, 2, 2, 2, 3, 3], beat: 16 },
   retro: { brake: [0, 0, 1, 1, 1, 2, 2, 3, 4, 5], gas: [0, 1, 1, 1, 1, 1, 1, 2, 2, 2], beat: 11 },
+  maval: { brake: [0, 1, 1, 2, 2, 3, 3, 4, 5, 6], gas: [0, 1, 1, 2, 2, 2, 3, 3, 3, 4], beat: 7 },
 };
 const FREE = { kind: 'free' },
   TAP = { ms: 60, force: 5, hz: 40 } /* a change of gear */,

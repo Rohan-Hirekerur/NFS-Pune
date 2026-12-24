@@ -12,11 +12,19 @@ export function settle(car, dt, roll, pitch, hz = 1.7, damp = 0.55) {
   s.roll = clamp(s.roll + s.rollV * dt, -0.14, 0.14);
   s.pitch = clamp(s.pitch + s.pitchV * dt, -0.11, 0.11);
 }
-// Share of the peak torque at these revs
-export const torque = (rpm) => {
+// Share of the peak torque at these revs. A car may bring its own `curve`, a list of [revs, share]; the others share one of a petrol engine
+export const torque = (rpm, curve) => {
+  if (curve) {
+    let i = 1;
+    while (i < curve.length - 1 && rpm > curve[i][0]) i++;
+    const [[r0, t0], [r1, t1]] = [curve[i - 1], curve[i]];
+    return lerp(t0, t1, clamp((rpm - r0) / (r1 - r0), 0, 1));
+  }
   const x = rpm / 7600;
   return clamp(0.55 + 1.55 * x - 1.12 * x * x, 0.3, 1.1);
 };
+// Whatever is said in revs below is meant for an engine that turns to 7600. A diesel does the same things at a share of them
+export const scale = (k) => k.redline / 7600;
 // Revs of the engine at a wheel speed in m/s, in the gear that is in
 export const revs = (car, v, gear = car.gear) => (v / car.k.wheelR) * RPM * car.k.gears[gear - 1] * car.k.final;
 // An automatic that watches the driver, as in a real sporty car:
@@ -31,6 +39,7 @@ const GAP = 0.28, // seconds between two changes down
 export function gearbox(car, dt, input, v, busy) {
   if (car.manual) return lever(car, dt, v);
   const k = car.k,
+    turns = scale(k),
     foot = input.throttle,
     rpm = revs(car, v),
     bend = Math.abs(car.r * car.vf),
@@ -56,7 +65,7 @@ export function gearbox(car, dt, input, v, busy) {
     up = busy
       ? limit
       : foot >= 0.1
-        ? lerp(k.shiftLow + 1200 * car.eager, k.shiftHigh, Math.max(car.load, foot))
+        ? lerp(k.shiftLow + 1200 * turns * car.eager, k.shiftHigh, Math.max(car.load, foot))
         : car.rest > 1.2 + 2.2 * car.eager && bend < 4
           ? k.shiftLow
           : limit,
@@ -66,7 +75,7 @@ export function gearbox(car, dt, input, v, busy) {
     // revs that the lower gear may have at most when slowing down; first gear is for walking pace unless somebody is in a hurry
     push = Math.min(1, car.slow * 1.35),
     slowing = (g) =>
-      g > 1 ? lerp(2100 + 700 * car.eager, 3600 + 1700 * car.eager, push) : 1500 + 1700 * car.eager * push;
+      turns * (g > 1 ? lerp(2100 + 700 * car.eager, 3600 + 1700 * car.eager, push) : 1500 + 1700 * car.eager * push);
   if (car.gear < k.gears.length && (rpm > limit || (rpm > up && car.held === 0))) {
     if (foot < 0.1) car.rest -= 1; // rolling along, one gear a second
     car.gear++;
@@ -113,8 +122,10 @@ export const limiter = (car, rpm) => clamp((1.02 - rpm / car.k.redline) / 0.015,
 // Far below its best revs, in too high a gear, it is lazy. And past the revs at which the automatic changes up it runs a little out of breath, or whoever
 // holds every gear to the red line would be seconds ahead of the automatic. Not in the highest gear, so that both reach the same top speed
 export function breath(car, rpm) {
-  const { idle, shiftHigh, gears } = car.k,
-    tired = car.gear < gears.length ? clamp((rpm - shiftHigh) / 400, 0, 1) : 0;
+  const { idle, shiftHigh, gears, curve } = car.k;
+  // a curve of its own says already how little is left at the top, and most of how weak it is at the bottom
+  if (curve) return clamp(0.6 + (0.4 * (rpm - idle)) / (1700 * scale(car.k)), 0.6, 1);
+  const tired = car.gear < gears.length ? clamp((rpm - shiftHigh) / 400, 0, 1) : 0;
   return clamp(0.4 + (0.6 * (rpm - idle)) / 1700, 0.4, 1) * (1 - TIRED * tired);
 }
 // Another car or another way to drive has other gears: the one that is in stays, unless it is not there or would turn the engine too fast
@@ -124,4 +135,4 @@ export function keep(car) {
   while (car.gear < n && revs(car, Math.abs(car.vf)) > car.k.redline) car.gear++;
 }
 export const changeUp = (car) =>
-  car.manual && car.gear < car.k.gears.length && car.vf > 2 && car.rpm > car.k.redline * LAMP;
+  car.manual && car.gear < car.k.gears.length && car.vf > 2 && car.rpm > car.k.redline * car.k.shiftLamp;

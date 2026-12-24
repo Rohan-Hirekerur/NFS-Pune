@@ -7,7 +7,7 @@ const BARS = [
   ['0 to 100', (f) => `${f.sprint.toFixed(1)} s`, (f) => 1.5 - f.sprint / 6],
   ['Top speed', (f) => `${Math.round(f.top)} km/h`, (f) => f.top / 280],
   ['100 to 0', (f) => `${Math.round(f.stop)} m`, (f) => 1.7 - f.stop / 38],
-  ['Weight', (f) => `${f.mass} kg`, (f) => f.mass / 1500],
+  ['Weight', (f) => `${f.mass} kg`, (f) => f.mass / 2100],
 ];
 export class Bay {
   // car(id) and paint(index): a choice was made. turn(dx, dy): look round the car, in shares of the screen

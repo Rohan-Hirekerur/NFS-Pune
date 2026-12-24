@@ -1,6 +1,6 @@
 // Which recording speaks for which car, and which stretches of it are used. The tool is build.mjs; what the words mean stands in voice.mjs.
 // way: [second in the recording, explosions per second], read off a picture of its frequencies
-// play: goes to the game. k: revs of the recording for one of the car, so that both reach their limit together; coast: how loud it is off the throttle; turbo, pops: how much of each
+// play: goes to the game. k: revs of the recording for one of the car, so that both reach their limit together; red: the red line of the car, if it is not REDLINE (roar.js); coast: how loud it is off the throttle; turbo, pops: how much of each
 export const VOICES = {
   // Straight six with a turbo, pulling on a dynamometer
   concept: {
@@ -27,6 +27,25 @@ export const VOICES = {
     off: [{ from: 16, to: 26.5, way: [[16, 273], [19, 211], [21, 164], [24, 144], [26.5, 113]] }], // prettier-ignore
     back: [2350, 2900, 3500, 4300, 5200],
     play: { k: 0.925, gain: 1.45, coast: 0.7, turbo: 0, pops: 0.7 },
+  },
+  // Two-litre diesel with a turbo, recorded in the car: standing, then up through three gears, and rolling out
+  maval: {
+    file: 'diesel-road.mp3',
+    fire: 4,
+    on: [
+      { from: 0.4, to: 5, way: [[0.4, 27.8], [5, 27.8]], room: 0.06 }, // prettier-ignore
+      { from: 6.8, to: 8.6, way: [[6.8, 45.5], [8.6, 46.5]] }, // prettier-ignore
+      { from: 11.8, to: 16.3, way: [[11.8, 46], [14.2, 72], [16.3, 103]] }, // prettier-ignore
+      { from: 17.4, to: 28.1, way: [[17.4, 65], [21.8, 85], [24.4, 112], [28.1, 135]] }, // prettier-ignore
+      { from: 49, to: 60, way: [[49, 70], [60, 87]] }, // prettier-ignore
+    ],
+    revs: [834, 1390, 1750, 2100, 2500, 2950, 3400, 3750, 4000],
+    off: [
+      { from: 0.4, to: 5, way: [[0.4, 27.8], [5, 27.8]], room: 0.06 }, // prettier-ignore
+      { from: 31.2, to: 48, way: [[31.2, 95], [36, 80], [48, 70]] }, // prettier-ignore
+    ],
+    back: [834, 2130, 2400, 2750],
+    play: { k: 0.9, red: 4500, gain: 1.15, coast: 0.75, turbo: 0.4, pops: 0 },
   },
 };
 // high, low: what is left out below and above, in hertz

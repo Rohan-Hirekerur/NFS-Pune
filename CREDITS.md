@@ -29,6 +29,7 @@ From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/
 | --- | --- | --- | --- |
 | [Import car revs on Chassis Dyno with Turbo.wav](https://freesound.org/s/496171/) (`turbo-six.mp3`) | editboy23 | CC0 | engine of the Sahyadri GT: loops at fixed revs, fans removed |
 | [BMWM3_01.wav](https://freesound.org/s/415276/) (`m3-road.mp3`) | ikbenraar | CC BY 4.0 | engine of the Dakkhan 88: loops at fixed revs, wind and road removed |
+| [audi a4 b8 20tdi update engine set1 idle acceleration early gear shifting mono.wav](https://freesound.org/s/425397/) (`diesel-road.mp3`) | Soundholder | CC BY 3.0 | engine of the Maval 4x4: loops at fixed revs, wind and road removed, played lower |
 | [Chrysler LHS tire squeal 04 (04-25-2009).wav](https://freesound.org/s/71739/) (`circles.mp3`) | audible-edge | CC0 | tyres in a drift, and darker for wheels spinning on the spot: two loops, engine removed |
 | [G39-21-Tire Squeals.wav](https://freesound.org/s/438638/) (`skids.mp3`) | craigsmith | CC0 | tyres under braking and pushing wide: a loop |
 | [Car Antilag (No cleanup, 32float)](https://freesound.org/s/797835/) (`anti-lag.mp3`) | modusmogulus | CC0 | bangs in the exhaust |
@@ -39,6 +40,7 @@ From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/
 | --- | --- | --- | --- |
 | ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets) | Eric Chadwick, Darmstadt Graphics Group GmbH | CC BY 4.0 | base of the Sahyadri GT: materials merged, repainted, plate replaced, logos removed, tyres, brakes and lamps modelled anew |
 | [Low Poly Car - BMW E30 1985 White](https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158) | ROH3D | CC BY 4.0 | base of the Dakkhan 88: badges, roundels, lettering, number plates and the maker's grille removed; body re-meshed with its normal map worked in, panel gaps and trim cut from its texture, no textures kept; new grille, headlamps, tail lamp lenses, wheels, tyres, brakes, exhaust, wipers and plates; steering wheel moved to the right; lowered |
+| [Mahindra - Thar Roxx](https://sketchfab.com/3d-models/mahindra-thar-roxx-f85210fe98774b7fab1199d8ee151ead) | ansari_studios | CC BY 4.0 | base of the Maval 4x4: all names, badges and number plates removed, hidden faces left out, new lamps, tyres, brakes and cabin, names in Marathi added |
 
 ## Traffic, street furniture and people
 

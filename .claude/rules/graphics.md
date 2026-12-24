@@ -30,4 +30,5 @@ What was tried and measured before is in `docs/history.md`. Read it before chang
 - **Never shift the mirror image by the full normal map, and never scatter samples with noise.** Both flicker as soon as the car moves. Compare consecutive frames, not single pictures.
 - **`src/render/still.js` materials must not hold values that change over time**, unless they are in `renderGroup`. The traffic signals are the exception and are left out.
 - **Budget that holds 60 fps on the phone:** about 1.0 million triangles and 300 draws. On 24 December 2026 it also held with 1.3 million and 330 draws at 39 °C, but there is less to spare when the phone is hot.
+- **What a part of a car looks like depends on the name of its material** (`LOOK` in `src/vehicle/car.js`): a new model gets those names when it is built (`tools/build-maval.mjs`, `tools/build-retro.mjs`). Colour and brightness of its headlamps stand in `cars.js` (`lamp`).
 - **A free car model may be posed,** with wheels steered or rolled. `straighten` in `src/vehicle/car.js` undoes it, and `tests/wheels.test.mjs` checks the wheels of every car.

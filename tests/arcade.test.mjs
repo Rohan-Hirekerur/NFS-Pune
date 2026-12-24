@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/handling.mjs';
 import { CARS } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
-  [GT, DAK] = CARS,
+  [GT, DAK, MAV] = CARS,
   make = (car, tune) => build(car, 'arcade', tune),
   figure = (name, car, tune) => TESTS[name](make(car, tune)),
   within = (v, a, b, what) => assert.ok(v >= a && v <= b, `${what}: ${v.toFixed(2)}, should be ${a} to ${b}`),
@@ -68,6 +68,10 @@ test('speed, brakes and grip', () => {
     [
       DAK,
       { '0-100 s': [4.2, 5], top: [215, 235], '100-0 m': [28, 38], 'g at 80': [1.25, 1.45], 'answers s': [0, 0.121] },
+    ],
+    [
+      MAV,
+      { '0-100 s': [4.6, 5.6], top: [180, 205], '100-0 m': [36, 41], 'g at 80': [1.15, 1.3], 'answers s': [0, 0.16] },
     ],
   ])
     for (const [n, [a, b]] of Object.entries(l)) within(figure(n, c), a, b, `${c.id} ${n}`);
@@ -461,7 +465,9 @@ test('every setting does what it says, all the way, and both ends can be driven'
       'top speed over downforce',
       1,
     );
-    within(figure('top', c, { downforce: -5 }) - figure('top', c, { downforce: 5 }), 9, 16, 'range of the top speed');
+    const top = figure('top', c),
+      range = figure('top', c, { downforce: -5 }) - figure('top', c, { downforce: 5 });
+    within(range / top, 0.036, 0.064, 'range of the top speed');
     const spin = (traction) => {
       const p = make(c, { traction });
       p.reset(0, 0, 0);

@@ -218,7 +218,7 @@ test('driven for real: both cars, both ways', () => {
       assert.ok(a.taps >= 1, `${id} ${mode}: ${a.taps} changes of gear`);
       assert.ok(!a.up.has('shake'), 'the brake is quiet while accelerating');
       assert.ok(a.left.has('shake'), `${id} ${mode}: pulses at the limit`);
-      // the Sahyadri drives all four wheels, and in realistic driving they hold even without traction control
+      // the Sahyadri and the Maval drive all four wheels, and in realistic driving they hold even without traction control
       assert.equal(a.right.has('free'), id === 'retro' || mode === 'arcade', `${id} ${mode}: spins when it starts`);
       if (mode === 'real') assert.ok(run({ abs: 'off' }).left.has('free'), `${id}: locks without ABS`);
     }

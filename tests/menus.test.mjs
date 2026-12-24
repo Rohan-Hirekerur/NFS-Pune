@@ -136,7 +136,7 @@ test('the figures in the garage come from the physics and are believable', () =>
       for (const own of [{}, { downforce: RANGE, traction: 'off', abs: 'off' }]) {
         const f = figures(c, mode, setting(c, own));
         assert.ok(f.sprint > 2.5 && f.sprint < 10, `${c.id} ${mode} 0 to 100 in ${f.sprint}`);
-        assert.ok(f.top > 180 && f.top < 330, `${c.id} ${f.top} km/h`);
+        assert.ok(f.top > (c.id === 'maval' ? 150 : 180) && f.top < 330, `${c.id} ${f.top} km/h`);
         assert.ok(f.stop > 25 && f.stop < 75, `${c.id} ${mode} stops in ${f.stop} m`);
         assert.ok(f.mass > 800 && f.mass < 2000);
       }
@@ -209,7 +209,7 @@ test('nothing in the garage stands in a car, or between the camera and the car',
       for (let k = 0; k < m.i.length; k += 3)
         T.push([0, 1, 2].map((q) => [...m.p.subarray(m.i[k + q] * 3, m.i[k + q] * 3 + 3)]));
   }
-  for (const c of [BAY.car, BAY.other])
+  for (const c of [BAY.car, ...BAY.others])
     for (const [k, x, , z] of g.props)
       assert.ok(Math.abs(x - c.x) > 2.7 || Math.abs(z - c.z) > 1.5, `${k} stands in a car`);
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],

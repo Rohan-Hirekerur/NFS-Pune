@@ -27,9 +27,12 @@ const CREAM = [0.44, 0.38, 0.27],
   WHITE = [0.6, 0.6, 0.58];
 export const BAY = {
   car: { x: 0, z: 0, h: 0 },
-  other: { x: -3.4, z: -7.1, h: 0.12 },
+  others: [
+    { x: -3.4, z: -7.1, h: 0.12 },
+    { x: 2.2, z: -7.1, h: -0.08 },
+  ],
   in: { x0: X0 + 0.5, x1: X1 - 0.5, z0: -5.7, z1: Z1 - 0.45, top: 3.3 },
-}; // where the chosen car and the other one stand, and where the camera may go: inside the walls and below the tubes
+}; // where the chosen car and the others stand, and where the camera may go: inside the walls and below the tubes
 // Where the camera is, seen from the middle of the room: on a circle around the car, pulled in where a wall is closer
 export function bayCamera(yaw, pitch, aspect) {
   const b = BAY.in,
@@ -149,7 +152,7 @@ export function buildGarage(boards, at) {
     6,
     { tone: STEEL },
   );
-  // --- light: tubes in two rows over the car, one row over the other one, neon along the walls
+  // --- light: tubes in two rows over the car, one row over the others, neon along the walls
   for (const z of [-2.3, 2.3])
     for (const x of [-3.3, 0, 3.3]) {
       box(x, 3.62, z, 2.1, 0.07, 0.3, WHITE);

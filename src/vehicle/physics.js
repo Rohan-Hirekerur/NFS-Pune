@@ -20,9 +20,11 @@ export const SPEC = {
   final: 4.6,
   shiftLow: 3000,
   shiftHigh: 6600 /* revs at which it changes up: rolling along, and flat out */,
+  shiftLamp: 0.92 /* share of the red line at which it is time to change up by hand: a thumb needs a moment */,
   peakTorque: 430,
   brake: 13800,
   drag: 0.78,
+  reverse: 5200 /* force backwards, arcade */,
   roll: 170,
   gripF: 1.42,
   gripR: 1.52,
@@ -30,6 +32,8 @@ export const SPEC = {
   nitroTime: 5.5,
   radius: 0.92,
   axles: [1.35, 0, -1.35],
+  kerb: 1 /* how much of a kerb reaches the body: large wheels swallow some of it */,
+  heft: 1 /* weight against the traffic in a crash (KINDS in city.js): more pushes it aside */,
 };
 const STEP = 1 / 240,
   MODELS = { arcade, real };
@@ -109,6 +113,8 @@ export class CarPhysics {
   // A pair of wheels meets a kerb: `rise` metres up or down at the front (1) or the rear (-1) axle, `side` how much more on the left than on the right.
   // The body jumps on its springs, and climbing costs speed.
   bump(rise, axle, side) {
+    rise *= this.k.kerb;
+    side *= this.k.kerb;
     const v = Math.min(1, this.speed / 16),
       s = this.sway;
     s.pitchV += axle * rise * 4.5 * v;

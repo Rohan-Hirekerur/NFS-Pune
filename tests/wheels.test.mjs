@@ -1,4 +1,4 @@
-// Both cars, from the models themselves: wheels straight ahead when nobody steers, round about the axle they roll on and down on the road, calipers where they are bolted on.
+// All cars, from the models themselves: wheels straight ahead when nobody steers, round about the axle they roll on and down on the road, calipers where they are bolted on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ function wheelsOf(id) {
 }
 const middle = (list) => new THREE.Box3().setFromPoints(list).getCenter(new THREE.Vector3());
 
-for (const id of ['concept', 'retro'])
+for (const id of ['concept', 'retro', 'maval'])
   test(`${id}: every wheel points straight ahead and rolls about its own axle`, () => {
     const wheels = wheelsOf(id),
       front = middle(wheels.find((w) => w.name === 'WheelFrontL').tyre),
@@ -90,7 +90,7 @@ for (const id of ['concept', 'retro'])
     }
   });
 
-for (const id of ['concept', 'retro'])
+for (const id of ['concept', 'retro', 'maval'])
   test(`${id}: stands on the road with all four wheels`, async () => {
     const b = fs.readFileSync(new URL(`../public/car/${id}.glb`, import.meta.url)),
       file = b.buffer.slice(b.byteOffset, b.byteOffset + b.length),

@@ -2,6 +2,7 @@
 // Same shape as the credits files: 'name — author — licence — source URL — what was changed'
 export const CREDITS = [
   'Low Poly Car - BMW E30 1985 White — ROH3D — CC BY 4.0 — https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158 — base of the Dakkhan 88: body re-meshed, badges, lettering, plates and maker’s grille removed, new grille and lamps',
+  'Mahindra - Thar Roxx — ansari_studios — CC BY 4.0 — https://sketchfab.com/3d-models/mahindra-thar-roxx-f85210fe98774b7fab1199d8ee151ead — base of the Maval 4x4: all names, badges and number plates removed, hidden faces left out, new lamps, tyres, brakes and cabin, names in Marathi added',
   'Autorickshaw1 — IanWhittaker — CC BY 4.0 — https://sketchfab.com/3d-models/51e82b5a013e4eb182a5ba69cef13b5a — recoloured as in Pune with a black hood, lamps, plates and driver added, simplified',
   'Generic Town Bus — own.guest — CC BY 4.0 — https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd — lettering removed, repainted, painted windows, Marathi route board, lamps, simplified',
   'Hindustan Ambassador — rSquare — CC BY 4.0 — https://sketchfab.com/3d-models/a84ef7126b2b43adb7b4b28a4d42e5fb — paint made neutral, plates, simplified',
@@ -36,6 +37,7 @@ export const CREDITS = [
   'Creative Commons Sandals — rafuq — CC BY 4.0 — https://sketchfab.com/3d-models/af3c587256c146baa928c71ffe9eff77 — tinted, rendered to an image',
   'Shop interiors, utility box and chairs — Poly Haven artists — CC0 — https://polyhaven.com — rendered to pictures or simplified',
   'BMWM3_01.wav — ikbenraar — CC BY 4.0 — https://freesound.org/s/415276/ — voice of the Dakkhan 88: cut into loops at fixed revs, wind and road removed',
+  'audi a4 b8 20tdi update engine set1 idle acceleration early gear shifting mono.wav — Soundholder — CC BY 3.0 — https://freesound.org/s/425397/ — voice of the Maval 4x4: cut into loops at fixed revs, wind and road removed, played lower',
   'Import car revs on Chassis Dyno with Turbo.wav — editboy23 — CC0 — https://freesound.org/s/496171/ — voice of the Sahyadri GT: cut into loops at fixed revs, fans removed',
   'Chrysler LHS tire squeal 04 — audible-edge — CC0 — https://freesound.org/s/71739/ — tyres in a drift and spinning on the spot: made into loops, engine removed',
   'G39-21-Tire Squeals.wav — craigsmith — CC0 — https://freesound.org/s/438638/ — tyres under braking: made into a loop',

@@ -5,7 +5,7 @@
 // `mix` slides from one half to the other. Who starts a drift also decides what ends it: with the Drift button it lasts as long as the button is
 // held; begun in any other way it lives on the throttle, and ends when the wheel is straightened, turned against it, or the foot comes off.
 // A handbrake turn is a third thing: the car comes round once, half a turn, and stands.
-import { G, clamp, lerp, torque, revs, gearbox, limiter, breath, keep, settle } from './engine.js';
+import { G, clamp, lerp, torque, scale, revs, gearbox, limiter, breath, keep, settle } from './engine.js';
 const DEG = Math.PI / 180;
 // What a car is like in this way of driving. Angles in degrees, times in seconds, grip in g.
 const STYLE = {
@@ -23,7 +23,10 @@ const STYLE = {
     back: 5.4 /* how eagerly it comes straight again */,
     fade: 0.45 /* how long a drift lives on without throttle */,
     pull: 0.8 /* engine in a drift */,
+    rear: 1 /* share of the engine that goes to the rear wheels */,
     lean: 3,
+    dive: 1 /* how far the nose goes down on the brakes and up under power */,
+    hz: 1.7 /* how fast the body swings */,
   },
   // light on its feet: slides readily, further, and leans more
   retro: {
@@ -39,7 +42,29 @@ const STYLE = {
     back: 4.5,
     fade: 0.65,
     pull: 0.95,
+    rear: 1,
     lean: 4.5,
+    dive: 1,
+    hz: 1.7,
+  },
+  // tall and heavy: jumps off the line on all four wheels, leans far, and slides only when a button tells it to
+  maval: {
+    grip: 1.24,
+    air: 0.08,
+    power: 1,
+    drag: 1.25,
+    bite: 0.91,
+    hands: 0.045,
+    tail: 3,
+    angle: [14, 41],
+    swing: 2,
+    back: 4.6,
+    fade: 0.4,
+    pull: 1.05,
+    rear: 0.55,
+    lean: 6.6,
+    dive: 1.6,
+    hz: 1.3,
   },
 };
 // rivals and any car without an id of its own
@@ -72,7 +97,11 @@ export function prepare(k, tune) {
     fade: s.fade * (1 + (b > 0 ? 1.5 : 0.4) * b),
     tire: Math.max(0, -b - 0.1) * 0.6 /* set up for grip, a drift dies away by itself */,
     pull: s.pull,
+    rear: s.rear,
     lean: (s.lean * DEG) / (s.grip * G),
+    leans: Math.max(0.1, s.lean * 1.1 * DEG) /* and no further, radians */,
+    dive: s.dive,
+    hz: s.hz,
     spin: { on: 0, sport: 0.18, off: 9 }[tune.traction] /* wheelspin that traction control lets through */,
     slide: { on: 0, sport: 0.45, off: 0.75 }[tune.traction] /* how much of a drift the engine alone may start */,
     esc: tune.stability !== 'off',
@@ -173,7 +202,7 @@ export function step(car, dt, input) {
     want = Math.max(
       k.idle,
       gear === 1 && wheel < 9
-        ? Math.min(free, k.idle + 4200) * (1 - wheel / 9) + wheelRpm * (wheel / 9)
+        ? Math.min(free, k.idle + 4200 * scale(k)) * (1 - wheel / 9) + wheelRpm * (wheel / 9)
         : wheelRpm * (1 + 0.2 * q.mix * gas) /* the rear wheels spin in a drift */,
     );
   // held on the brake or the handbrake, the engine runs free
@@ -184,16 +213,21 @@ export function step(car, dt, input) {
   gearbox(car, dt, input, wheel, input.brake > 0.1 || hb || q.on);
   let drive = 0;
   if (car.shift === 0 && gas > 0 && wheelRpm < k.redline * 1.02)
-    drive = (k.peakTorque * m.power * torque(car.rpm) * ratio * 0.88 * gas) / k.wheelR;
+    drive = (k.peakTorque * m.power * torque(car.rpm, k.curve) * ratio * 0.88 * gas) / k.wheelR;
   // The hand may leave the engine at the limiter, or in a gear that is too high for it. Off the throttle a low gear holds the car back more than a high one.
   const cut = car.manual ? limiter(car, wheelRpm) : 1;
   if (car.manual) drive *= cut * breath(car, car.rpm);
   const holds =
-    car.manual && !back ? (DRAG * (0.3 + 0.7 * (Math.min(wheelRpm, k.redline) / 5000)) * ratio) / k.wheelR : 500;
-  // what the rear tyres can take; a bend leaves them less
+    car.manual && !back
+      ? (DRAG * (0.3 + 0.7 * (Math.min(wheelRpm, k.redline) / (5000 * scale(k)))) * ratio) / k.wheelR
+      : 500;
+  // what the driven tyres can take; a bend leaves them less
   const share = clamp((car.r * vf) / grip, -1, 1),
     load = k.mass * G * (k.a / (k.a + k.b)) + car.ax * k.mass * 0.19,
-    hook = load * k.gripR * m.bite * surf * Math.sqrt(1 - 0.55 * share * share),
+    takes = (load, grips) => load * grips * m.bite * surf * Math.sqrt(1 - 0.55 * share * share),
+    rear = takes(load, k.gripR),
+    // driven at both ends, the car pulls until one of them has had enough
+    hook = m.rear < 1 ? Math.min(rear / m.rear, takes(k.mass * G - load, k.gripF) / (1 - m.rear)) : rear,
     over = drive / hook - 1;
   const spins = clamp(over, 0, m.spin);
   car.aid.tc += ((over > m.spin + 0.02 && !q.on ? 1 : 0) - car.aid.tc) * Math.min(1, dt * 12);
@@ -318,7 +352,7 @@ export function step(car, dt, input) {
     air = (m.drag * v) / k.mass;
   let ax = push - Math.sign(vf) * Math.min(1, sp / 0.6) * ((stop + (1 - q.mix) * hb * 3600) / k.mass) - air * vf,
     ay = lerp(aGrip, 0, q.mix);
-  ax += (1 - q.mix) * (reversing ? (vf > -11 ? (-5200 * input.brake) / k.mass : 0) : drive / k.mass);
+  ax += (1 - q.mix) * (reversing ? (vf > -11 ? (-k.reverse * input.brake) / k.mass : 0) : drive / k.mass);
   if (q.mix > 0 && v > 0.01) {
     const c = vf / v,
       s = vr / v;
@@ -338,11 +372,11 @@ export function step(car, dt, input) {
   car.steer += (shown - car.steer) * Math.min(1, dt * 30);
   car.slipR = Math.atan2(vr - k.b * car.r, Math.max(sp, 3));
   car.aid.esc += (esc - car.aid.esc) * Math.min(1, dt * 12);
-  settle(car, dt, clamp(-car.ay * m.lean, -0.1, 0.1), clamp(car.ax * 0.0055, -0.055, 0.04));
+  settle(car, dt, clamp(-car.ay * m.lean, -m.leans, m.leans), clamp(car.ax * 0.0055, -0.055, 0.04) * m.dive, m.hz);
   const fast = Math.min(1, v / 5);
   // what the rear wheels turn faster than the road, as a share of the speed
   car.wheelspin = Math.max(spins, q.whirl || q.over ? 0 : q.mix * gas * (1 - hb) * 0.4);
-  car.turns[0] = vf;
+  car.turns[0] = m.rear < 1 ? vf * (1 + spins) : vf;
   car.turns[1] = hb && v > 1 ? 0 : vf * (1 + car.wheelspin);
   car.skid[0] = clamp((input.brake - 0.8) * 0.5, 0, 0.1) * fast * (vf > 1 ? 1 : 0);
   car.skid[1] = Math.min(

@@ -28,14 +28,8 @@ export class Hud {
     });
   }
   build(map) {
-    const ticks = Array.from({ length: 9 }, (_, i) => {
-      const a = ((A0 + ((A1 - A0) * i) / 8) * Math.PI) / 180,
-        c = Math.cos(a),
-        s = -Math.sin(a);
-      return `<line x1="${100 + c * 78}" y1="${100 + s * 78}" x2="${100 + c * 88}" y2="${100 + s * 88}" class="${i > 6 ? 'red' : ''}"/><text x="${100 + c * 66}" y="${104 + s * 66}">${i}</text>`;
-    }).join('');
     this.hud = $(
-      `<section class="hud" hidden><p class="works" hidden><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b></b></p><div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="song" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500l11-2.500v13.500h-2V7.500L11 9v9.500H9zM3 18.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0zM12 15.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0z"/></svg><p><span lang="mr"></span><b></b></p></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path d="${arc(83, A0 + ((A1 - A0) * 7) / 8, A1)}" class="redzone"/>${ticks}<path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
+      `<section class="hud" hidden><p class="works" hidden><span lang="mr">काम चालू आहे, गैरसोयीबद्दल क्षमस्व</span><b></b></p><div class="msg" role="status"></div><div class="plate" role="status"><span lang="mr"></span><b></b></div><div class="song" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.500l11-2.500v13.500h-2V7.500L11 9v9.500H9zM3 18.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0zM12 15.500a4 3 0 1 0 8 0 4 3 0 1 0-8 0z"/></svg><p><span lang="mr"></span><b></b></p></div><div class="slide" aria-hidden="true"><b></b><small>drift</small></div><div class="dial" aria-hidden="true"><svg viewBox="0 0 200 200"><path d="${arc(92, A0, A1)}" class="rim"/><path class="redzone"/><g></g><path d="${arc(97, A0, A1)}" class="nosbg" pathLength="100"/><path d="${arc(97, A0, A1)}" class="nos" pathLength="100"/></svg><i class="needle"></i><div class="gear">1</div><div class="speed"><b>0</b><small>km/h</small></div><p class="aids">${AIDS.map(([k, n]) => `<b data-aid="${k}">${n}</b>`).join('')}</p></div></section>`,
     );
     this.mini = $('<button class="mini" hidden aria-label="Open the map"><canvas></canvas></button>');
     this.mini.onclick = map;
@@ -53,7 +47,22 @@ export class Hud {
       speed: q('.speed b'),
       gear: q('.gear'),
       aids: AIDS.map(([k]) => q(`[data-aid=${k}]`)),
+      ticks: q('.dial g'),
+      red: q('.redzone'),
     };
+  }
+  // The dial of this car: a number for every thousand revs up to its red line, and red from half a thousand below the last one it reaches
+  engine(redline) {
+    this.top = Math.ceil(redline / 1000);
+    const red = Math.floor(redline / 500) / 2 - 0.5,
+      at = (v) => A0 + ((A1 - A0) * v) / this.top;
+    this.el.red.setAttribute('d', arc(83, at(red), A1));
+    this.el.ticks.innerHTML = Array.from({ length: this.top + 1 }, (_, i) => {
+      const a = (at(i) * Math.PI) / 180,
+        c = Math.cos(a),
+        s = -Math.sin(a);
+      return `<line x1="${100 + c * 78}" y1="${100 + s * 78}" x2="${100 + c * 88}" y2="${100 + s * 88}" class="${i >= red ? 'red' : ''}"/><text x="${100 + c * 66}" y="${104 + s * 66}">${i}</text>`;
+    }).join('');
   }
   // here: the part of the city the car is in. A first draft has a board from the road works
   enter(here) {
@@ -138,7 +147,7 @@ export class Hud {
     this.set('b', !!s.boosting, (v) => e.nos.classList.toggle('on', v));
     this.set(
       'r',
-      Math.round(-A0 - ((A1 - A0) * clamp(s.rpm / 1000, 0, 8)) / 8),
+      Math.round(-A0 - ((A1 - A0) * clamp(s.rpm / 1000, 0, this.top)) / this.top),
       (v) => (e.needle.style.transform = `rotate(${v}deg)`),
     );
     const d = Math.round(Math.abs(s.driftAngle ?? 0) * 57.3),

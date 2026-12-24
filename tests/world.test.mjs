@@ -114,6 +114,6 @@ test('signals show one green at a time', () => {
     for (let t = 0; t < 60; t += 0.7)
       assert.ok(s.app.filter((a) => signalState(s, a.k, t).state !== 'red').every((a, _, l) => a.k === l[0].k));
 });
-test('both cars exist on disk', () => {
+test('all cars exist on disk', () => {
   for (const c of CARS) assert.ok(fs.existsSync(`public/car/${c.id}.glb`), c.id);
 });

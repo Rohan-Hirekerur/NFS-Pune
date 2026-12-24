@@ -1616,7 +1616,7 @@ export class City {
     for (const t of this.traffic) {
       if (Math.abs(t.y - this.player.y) > LEVEL) continue;
       if (!t.d || Math.abs(a.x - t.x) > t.half + 3.4 || Math.abs(a.z - t.z) > t.half + 3.4) continue;
-      const g = t.k.g,
+      const g = t.k.g / a.k.heft,
         give = 1 / (0.4 + 0.6 * g);
       for (let u = -1; u < 2; u++)
         for (let w = 0; w < t.balls.length; w++) {

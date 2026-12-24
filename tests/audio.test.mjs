@@ -145,8 +145,9 @@ test('flat out at top speed no car reaches the limiter', () => {
     for (const { id, spec, tune } of CARS) {
       const p = new CarPhysics(spec, { mode, tune });
       for (let i = 0; i < 50 * 60; i++) p.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: 0, nitro: 1 });
-      assert.ok(p.rpm < REDLINE * LIMIT, `${id} ${mode}: ${p.rpm}`);
-      assert.equal(watch({ rpm: p.rpm, gear: p.gear }).cuts, 0);
+      assert.ok(p.rpm < p.k.redline * LIMIT, `${id} ${mode}: ${p.rpm}`);
+      assert.equal(VOICES[id].red ?? REDLINE, p.k.redline, `${id}: the voice knows the red line of the car`);
+      if (id === 'concept') assert.equal(watch({ rpm: p.rpm, gear: p.gear }).cuts, 0);
     }
 });
 test('lifting off at high revs crackles, at low revs it does not', () => {

@@ -33,11 +33,11 @@ import {
   time,
 } from 'three/tsl';
 import { plateTexture } from '../world/signs.js';
+import { carById } from './cars.js';
 import { LIGHT } from '../quality.js';
 import { tamed } from '../render/reflection.js';
 import { lampsOf } from '../render/streaks.js';
-const LENGTH = { concept: 4.45 },
-  HEAD = { concept: [0.75, 0.88, 1], retro: [1, 0.84, 0.6] }; // cars not in LENGTH are stored at real size; the older car has yellower halogen lamps
+const LENGTH = { concept: 4.45 }; // cars not in it are stored at real size
 // A reflection that jumps from pixel to pixel is drawn as wide and as dim as it is on average there; otherwise it flickers, and the glow makes a large blot of it.
 const duller = (rough, bend) => {
   const x = dFdx(normalWorldGeometry),
@@ -250,7 +250,8 @@ export function buildCar(data, U, around, paint = {}) {
   restM.colorNode = tone;
   restM.roughnessNode = rm.x;
   restM.metalnessNode = rm.y;
-  const uHead = uniform(new THREE.Vector3(...(HEAD[id] ?? HEAD.concept)).multiplyScalar(14)); // lamp type is the whole number nearest rm.z; the remainder (±0.24) dims or brightens that spot of the lens
+  const { lens, glow } = carById(id).lamp,
+    uHead = uniform(new THREE.Vector3(...lens).multiplyScalar(glow)); // lamp type is the whole number nearest rm.z; the remainder (±0.24) dims or brightens that spot of the lens
   const lampIs = (v) => step(abs(rm.z.sub(v)), 0.25),
     stopping = (v) => max(v.sub(RUNNING), 0).mul(STOPPING);
   const shiny = tone.mul(rm.y).mul(smoothstep(0.5, 0.12, rm.x)); // rims, chrome and mirrors
