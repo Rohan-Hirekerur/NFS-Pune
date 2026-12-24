@@ -20,6 +20,7 @@ import { StreetLighting } from './render/streetlights.js';
 import { BAKED, BakedLight } from './render/light.js';
 import { makeReflection } from './render/reflection.js';
 import { makePipeline } from './render/pipeline.js';
+import { chart } from './render/look.js';
 import { Effects } from './render/effects.js';
 import { skyMesh } from './render/sky.js';
 import { Packer } from './render/pack.js';
@@ -116,11 +117,9 @@ async function boot() {
       return startWatch.wait(`the map of ${a.id}`, builder.open(a, json, bin, boards));
     };
   let { here } = loaded; // the part of the city the car is in
-  const [{ map, land }, net, lanes] = await Promise.all([
-    files(here),
-    get('/areas/net.json', 'json'),
-    get('/areas/net.bin', 'arrayBuffer'),
-  ]);
+  const coming = Promise.all([files(here), get('/areas/net.json', 'json'), get('/areas/net.bin', 'arrayBuffer')]);
+  chart(); // the colours of the screen are worked out while the map is on its way
+  const [{ map, land }, net, lanes] = await coming;
   const ground = new Town(openNet(net, lanes)),
     colliders = new Colliders(),
     scene = new THREE.Scene(),

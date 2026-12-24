@@ -23,7 +23,7 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { LIGHT, TOUCH } from '../quality.js';
-import { FOOT, PEAK, SIZE, table } from './look.js';
+import { FOOT, PEAK, SIZE, chart as colours } from './look.js';
 // scale: how large the city is drawn compared with the screen. Above 1 it is scaled down again, which smooths what multisampling does not.
 export function makePipeline(renderer, scene, camera, scale = 1) {
   const U = {
@@ -68,7 +68,7 @@ export function makePipeline(renderer, scene, camera, scale = 1) {
   const glow = bloom(seen, 0.55, 0.62, 1.0);
   if (LIGHT) glow.setResolutionScale(0.3);
   // How light becomes the colours of the screen: worked out once (look.js), and only looked up here
-  const chart = new THREE.Data3DTexture(Uint16Array.from(table(), THREE.DataUtils.toHalfFloat), SIZE, SIZE, SIZE);
+  const chart = new THREE.Data3DTexture(Uint16Array.from(colours(), THREE.DataUtils.toHalfFloat), SIZE, SIZE, SIZE);
   chart.type = THREE.HalfFloatType;
   chart.minFilter = chart.magFilter = THREE.LinearFilter;
   chart.needsUpdate = true;

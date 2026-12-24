@@ -119,3 +119,6 @@ export function table(size = SIZE) {
       }
   return out;
 }
+// The table for the picture. It takes about 0.1 s, so the start asks for it while it waits for the map anyway (main.js).
+let made;
+export const chart = () => (made ??= table());
