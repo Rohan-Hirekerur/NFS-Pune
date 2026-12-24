@@ -49,8 +49,12 @@ const read = (f) => {
   // opens a part of the city, as the page does
   open = async (id) => {
     const area = list.find((a) => a.id === id),
-      { map } = await builder.open(area, read(`public/${area.map}.json`), read(`public/${area.map}.bin`));
-    map.boards = JSON.parse(fs.readFileSync(`public/${area.boards}`));
+      { map } = await builder.open(
+        area,
+        read(`public/${area.map}.json`),
+        read(`public/${area.map}.bin`),
+        JSON.parse(fs.readFileSync(`public/${area.boards}`)),
+      );
     return city.add(area, map);
   };
 const scene = new THREE.Scene(),
@@ -123,58 +127,65 @@ const tri = () => ({
   uv: new Float32Array(6),
   g: new Float32Array(3),
 });
-test('squares come and go with the car, and nothing of those that left stays behind', { timeout: 120000 }, async () => {
-  const [a, b] = [
-      [-5000, 1450],
-      [-3050, 1600],
-    ],
-    stand = async ([x, z]) => {
-      const there = city.ready(x, z, 210),
-        pump = setInterval(hear, 1);
-      await there;
-      clearInterval(pump);
+test(
+  'squares come and go with the car, and nothing of those that left stays behind',
+  { timeout: 120000 },
+  async (q) => {
+    const [a, b] = [
+        [-5000, 1450],
+        [-3050, 1600],
+      ],
+      stand = async ([x, z]) => {
+        const there = city.ready(x, z, 210),
+          pump = setInterval(hear, 1);
+        await there;
+        clearInterval(pump);
+        await settle(x, z);
+        check(x, z);
+        return count();
+      };
+    const pump = setInterval(hear, 1);
+    q.after(() => clearInterval(pump)); // or a test that fails never ends
+    const { map } = await open('kothrud');
+    clearInterval(pump);
+    const start = await stand(a);
+    assert.ok(start.squares.split(',').length < map.tiles.length, 'not the whole area stands');
+    const painted = [...city.tiles.values()].filter((t) => t.meshes.some((o) => o.name === 'board')).length;
+    assert.ok(painted > 5, `only ${painted} squares have road boards, notices or hoardings`); // they once got lost on the way to the worker, and nobody noticed
+    city.group.children.forEach((o) => o.geometry.addEventListener('dispose', () => freed++));
+    // to the other end, with stops, and back the same way
+    for (let k = 1; k <= 5; k++) {
+      const x = a[0] + ((b[0] - a[0]) * k) / 5,
+        z = a[1] + ((b[1] - a[1]) * k) / 5;
       await settle(x, z);
       check(x, z);
-      return count();
-    };
-  const pump = setInterval(hear, 1);
-  const { map } = await open('kothrud');
-  clearInterval(pump);
-  const start = await stand(a);
-  assert.ok(start.squares.split(',').length < map.tiles.length, 'not the whole area stands');
-  city.group.children.forEach((o) => o.geometry.addEventListener('dispose', () => freed++));
-  // to the other end, with stops, and back the same way
-  for (let k = 1; k <= 5; k++) {
-    const x = a[0] + ((b[0] - a[0]) * k) / 5,
-      z = a[1] + ((b[1] - a[1]) * k) / 5;
-    await settle(x, z);
-    check(x, z);
-  }
-  assert.ok(freed > 100, `only ${freed} meshes were freed`);
-  for (let k = 4; k >= 0; k--) await settle(a[0] + ((b[0] - a[0]) * k) / 5, a[1] + ((b[1] - a[1]) * k) / 5);
-  check(...a);
-  // farther squares may be other ones than at the start, but what stands is whole and nothing else is left
-  const end = count(),
-    own = new Set(city.tiles.keys());
-  assert.ok(end.meshes === [...city.tiles.values()].reduce((n, t) => n + t.meshes.length, 0));
-  for (const [what, keys] of Object.entries({
-    props: props.chunks.keys(),
-    trees: city.trees.squares.keys(),
-    solid: colliders.cells.keys(),
-    lights: streaks.squares.map((s) => s.key),
-  }))
-    for (const k of keys) assert.ok(own.has(k), `${what} of square ${k} stayed behind`);
-  for (const k of own) city.drop(k);
-  city.free();
-  const gone = count();
-  assert.deepEqual(
-    { ...gone, squares: '' },
-    { squares: '', bytes: 0, meshes: 0, solid: 0, cells: 0, props: 0, trees: 0, lights: 0 },
-  );
-  // and the first place looks as it did
-  city.mid = [1e9, 0];
-  assert.deepEqual(await stand(a), start);
-});
+    }
+    assert.ok(freed > 100, `only ${freed} meshes were freed`);
+    for (let k = 4; k >= 0; k--) await settle(a[0] + ((b[0] - a[0]) * k) / 5, a[1] + ((b[1] - a[1]) * k) / 5);
+    check(...a);
+    // farther squares may be other ones than at the start, but what stands is whole and nothing else is left
+    const end = count(),
+      own = new Set(city.tiles.keys());
+    assert.ok(end.meshes === [...city.tiles.values()].reduce((n, t) => n + t.meshes.length, 0));
+    for (const [what, keys] of Object.entries({
+      props: props.chunks.keys(),
+      trees: city.trees.squares.keys(),
+      solid: colliders.cells.keys(),
+      lights: streaks.squares.map((s) => s.key),
+    }))
+      for (const k of keys) assert.ok(own.has(k), `${what} of square ${k} stayed behind`);
+    for (const k of own) city.drop(k);
+    city.free();
+    const gone = count();
+    assert.deepEqual(
+      { ...gone, squares: '' },
+      { squares: '', bytes: 0, meshes: 0, solid: 0, cells: 0, props: 0, trees: 0, lights: 0 },
+    );
+    // and the first place looks as it did
+    city.mid = [1e9, 0];
+    assert.deepEqual(await stand(a), start);
+  },
+);
 test('a square is drawn once before it can be seen, a little at a time', async () => {
   const [x, z] = [-5000, 1450];
   for (const k of [...city.tiles.keys()].filter((k) => near(city.tiles.get(k), x, z) < 200)) city.drop(k);
@@ -219,10 +230,11 @@ test('in the garage its own lamps are in the window, and the street gets its pla
   assert.equal(kerb(), before);
   assert.ok(KEEP + BUILD <= WINDOW - TILE, 'no two squares that stand near the car share a place');
 });
-test('another part of the city opens beside the first one, and leaves nothing behind when it closes', async () => {
+test('another part of the city opens beside the first one, and leaves nothing behind when it closes', async (q) => {
   const pump = setInterval(hear, 1),
     here = [-5000, 1450],
     there = [-481, 404];
+  q.after(() => clearInterval(pump));
   await settle(...here);
   const garage = { meshes: [], props: [], glow: new Float32Array(0) };
   city.stand('garage', { ...garage, meshes: [{ ...tri(), mat: 'board' }] }, 0, 5000, 20);
@@ -232,10 +244,14 @@ test('another part of the city opens beside the first one, and leaves nothing be
   await settle(...there);
   check(...there);
   const boards = (id) => city.sheets.find((q) => q.part === id).mats.board;
+  let seen = 0;
   for (const [k, t] of city.tiles)
     for (const o of t.meshes)
-      if (o.name === 'board' && t.part)
+      if (o.name === 'board' && t.part) {
         assert.equal(o.material, boards(t.part), `${k} shows the boards of another part`);
+        seen++;
+      }
+  assert.ok(seen > 5, `${seen} squares with road boards, notices or hoardings`);
   assert.equal(city.tiles.get('garage').meshes[0].material, boards('kothrud'));
   city.close('kothrud');
   await settle(...there);

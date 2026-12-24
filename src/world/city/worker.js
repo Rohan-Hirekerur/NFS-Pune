@@ -7,8 +7,9 @@ let parts = [], // those that give way to others first: { id, rank, map, bin, G,
   queue = [],
   busy = false;
 const key = (i, j) => `${i},${j}`;
-function open({ id, rank, json, bin }) {
-  const map = JSON.parse(new TextDecoder().decode(json)),
+function open({ id, rank, json, bin, boards }) {
+  if (!boards?.items) throw Error('its boards are missing'); // the city would stand there without road boards, notices and hoardings, and say nothing
+  const map = { ...JSON.parse(new TextDecoder().decode(json)), boards },
     G = new Ground(map, bin),
     lights = new Map();
   for (const l of cityLights(map, G)) {

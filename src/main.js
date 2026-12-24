@@ -91,13 +91,11 @@ async function boot() {
     builder = new Builder(),
     files = async (a) => {
       const [json, bin, boards] = await Promise.all([
-          get(`/${a.map}.json`, 'arrayBuffer'),
-          get(`/${a.map}.bin`, 'arrayBuffer'),
-          get(`/${a.boards}`, 'json').catch(() => ({ size: [4096, 2048], items: {} })),
-        ]),
-        { map, land } = await builder.open(a, json, bin);
-      map.boards = boards;
-      return { map, land };
+        get(`/${a.map}.json`, 'arrayBuffer'),
+        get(`/${a.map}.bin`, 'arrayBuffer'),
+        get(`/${a.boards}`, 'json').catch(() => ({ size: [4096, 2048], items: {} })),
+      ]);
+      return builder.open(a, json, bin, boards);
     };
   let { here } = loaded; // the part of the city the car is in
   const [{ map, land }, net, lanes] = await Promise.all([

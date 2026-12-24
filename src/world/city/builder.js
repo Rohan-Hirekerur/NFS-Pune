@@ -19,11 +19,12 @@ export class Builder {
     };
   }
   // area: its line in public/areas/index.json. json, bin: its map as it was loaded; they are given away.
+  // boards: where on its sheet the road boards, notices and hoardings are painted
   // Resolves with map, all of it that the page needs, and land, what CityMap needs of the ground
-  open(area, json, bin) {
+  open(area, json, bin, boards) {
     return new Promise((ok, no) => {
       this.asked.set(area.id, { ok, no });
-      this.worker.postMessage({ open: { id: area.id, rank: area.rank, json, bin } }, [json, bin]);
+      this.worker.postMessage({ open: { id: area.id, rank: area.rank, json, bin, boards } }, [json, bin]);
     });
   }
   close(id) {
