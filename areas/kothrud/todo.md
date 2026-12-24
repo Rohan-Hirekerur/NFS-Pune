@@ -75,10 +75,12 @@ Look at it in the game and compare with photos on Wikimedia Commons. Would someo
 
 For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json places a model that exists already, for example `{"k": "shrine", "x": 0, "z": 0, "h": 0}`:
 
-- [ ] **Auditorium, theatre.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-3079,1796,0) · [on the map](https://www.openstreetmap.org/way/235117502) · x -3079, z 1796 <!-- place-way-235117502 -->
+- [x] **Auditorium, theatre.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-3079,1796,0) · [on the map](https://www.openstreetmap.org/way/235117502) · x -3079, z 1796 <!-- place-way-235117502 -->
+  - 51 m from the nearest street, behind houses.
 - [ ] **Chhatrapati Shivaji Maharaj, memorial.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3464,2032,0) · [on the map](https://www.openstreetmap.org/way/218697382) · x -3464, z 2032 <!-- place-way-218697382 -->
   - Looked up on 24 December 2026: on horseback, on the median of Balbhim Mokate Path (बलभीम मोकाटे पथ), on an oval base of about 21 x 6.5 m that lies east to west. No free photo was found: sword, pedestal and which way it faces are open.
-- [ ] **Metrocity Sports Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3153,1351,0) · [on the map](https://www.openstreetmap.org/way/1119771442) · x -3153, z 1351 <!-- place-way-1119771442 -->
+- [x] **Metrocity Sports Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3153,1351,0) · [on the map](https://www.openstreetmap.org/way/1119771442) · x -3153, z 1351 <!-- place-way-1119771442 -->
+  - A private club, 29 m from the street.
 - [ ] **Metrocity Sports and Health Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3197,986,0) · [on the map](https://www.openstreetmap.org/way/235290387) · x -3197, z 986 <!-- place-way-235290387 -->
 - [ ] **Yashwantrao Chavan Art Gallery (यशवंतराव चव्हाण कलादालन), arts centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3586,1937,0) · [on the map](https://www.openstreetmap.org/node/2455119465) · x -3586, z 1937 <!-- place-node-2455119465 -->
   - Perhaps the block with the orange frame to the left of the theatre. A guess from one photo of August 2025, which shows the changed front: https://commons.wikimedia.org/wiki/File:Altered_facade_of_Yashwantrao_Chavan_Natya_Gruha.jpg (CC BY 4.0)
