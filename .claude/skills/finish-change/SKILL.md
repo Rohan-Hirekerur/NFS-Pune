@@ -20,7 +20,7 @@ description: Bring a finished piece of work home in this project - check, notes,
    - there `git apply`, `npm run check -- --no-phone`, commit;
    - back here, if `HEAD` has not moved: `git fetch <scratchpad>/clean HEAD`, `git reset --soft FETCH_HEAD`, `git reset -- <my files>`. No file in the folder changes. Then tell the other session (`SendMessage`).
 4. **Commit** one thing at a time: a line that says what changed, then why, and `(#5)` for its card. The repository is public: nothing private, and never the name of the racing series.
-5. **The card:** `npm run board -- 5 "To try"`, and tick its boxes. The user closes it.
+5. **The card:** `npm run board -- 5 "To try"`, and tick its boxes. The user closes it, or says that it is good: then `npm run board -- 5 Done "what the user said"`, which closes the issue too. Look for such words in every message of the user, also in passing ("New horns are better"): on 24 December 2026, 28 cards waited under To try, and 20 of them had their answer already.
 6. **Before every release, one round over all notes** (asked by the user). `git log --oneline $(git describe --tags --abbrev=0)..HEAD` lists what is new; add what was only decided in talk. Hold against it:
    - `README.md`: what the game can do, screens, controls, commands, sizes;
    - `CLAUDE.md`: "Playable now", wishes and rules of the user. Take out what is no longer true;

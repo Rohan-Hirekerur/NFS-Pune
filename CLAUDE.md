@@ -55,7 +55,7 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 
 - **Start of a session:** `npm run board` lists the columns. Read the issue that is worked on: `.tools/gh/bin/gh issue view 5`. `gh` is GitHub's own tool, in `.tools/` (not in git); the login is described in `tools/board.mjs`.
 - **A new wish, idea or fault** becomes an issue: `npm run board -- new Later city "Title" "Text"`. Labels: driving, graphics, city, menus, races, release, bug; several with commas, `city,menus`. A new card can take some seconds to show up in the list. The user's own words matter: quote them. Issues are public, so nothing private, and never the name of the racing series.
-- **When something is built,** say `(#5)` in the commit, move the card (`npm run board -- 5 "To try"`), and write what was learned into `docs/history.md`. The user closes it, or says that it is good.
+- **When something is built,** say `(#5)` in the commit, move the card (`npm run board -- 5 "To try"`), and write what was learned into `docs/history.md`. The user closes it, or says that it is good: `npm run board -- 5 Done "their words"` closes the issue too. What only the user can answer is collected in #62.
 - What the user prefers stays in this file. What is easy to get wrong in one part of the code goes into `.claude/rules/`.
 
 ## Who does the work: the model, and how much it thinks
