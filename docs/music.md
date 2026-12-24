@@ -434,6 +434,7 @@ For [acemusic.ai](https://acemusic.ai/create/?mode=cover), rewritten on 24 Decem
 
 - **At most 512 characters for the style** ([ACE-Step's guide](https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/INFERENCE.md)). The first version of this prompt had 904, and the long prompts above do not fit there either.
 - **It wants the finished sound described, not orders** such as "keep" or "improve only". Tempo and key belong into their own fields, if there are any: 124, F minor, 4/4. How much stays as it is, is decided by the strength of the cover: 0.8 to begin with, less if too little changes.
+- **The site fills in words of its own** from the uploaded track. Replace them: for C5 it asked for a "shehnai-style synth lead" and "electronic claps", which is the computed sound we want to lose, and for temple bells where C5 has strings and a tasha alone.
 - **Only the model ACE-Step v1.5 (XL).** Songs from the other models on the free plan may not be used in a public game. New accounts meet the other models first.
 
 > Instrumental Marathi festival house for a street racing game menu at night. Raw live dhol-tasha procession drums: a lone tasha speeds up from single strokes into a roll, a breath of silence, then huge dhols drop with a four-on-the-floor kick. Expressive sanai (shehnai) lead with long slides, distant brass tutari calls, round warm bass, wide modern synth chords, cinematic strings, crisp claps, zanj cymbals. Dark, proud, goosebumps, confident street swagger. Punchy, clean, wide club mix, tight low end.
