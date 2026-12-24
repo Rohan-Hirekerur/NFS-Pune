@@ -1,6 +1,6 @@
 # Kothrud: what is left to do
 
-A first draft, built by `npm run area -- kothrud` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 55.45 km of road, 3319 buildings, 441 buildings with shops and 7 junctions with signals. 51 of 51 streets have a Marathi name, 105 road boards and 23 name boards of public places are up.
+A first draft, built by `npm run area -- kothrud` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 55.45 km of road, 3319 buildings, 417 buildings with shops and 7 junctions with signals. 51 of 51 streets have a Marathi name, 108 road boards and 23 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 

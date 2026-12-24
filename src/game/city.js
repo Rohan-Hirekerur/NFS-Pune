@@ -313,6 +313,7 @@ export const along = (x, z, g) => {
 };
 const HAIR = 2.45,
   BIG = 4.95,
+  BIG_ONE = 2.7, // half the width of a road that buses use, and of one half of a main road: about five metres for each direction
   tiny = (hw) => clamp(hw * 1.9, 4, 11);
 export class Net {
   constructor(map) {
@@ -566,7 +567,7 @@ export class Net {
       }
     for (const d of dirs) for (const t of d.turns) t.w = t.like * (t.d.core ? 1 : 0.03);
     // Buses and trucks stay on wide roads. rest = how much wide road is left ahead.
-    for (const d of dirs) d.rest = d.hw >= BIG && open(d) ? d.L : 0;
+    for (const d of dirs) d.rest = d.hw >= (d.one && !d.imp ? BIG_ONE : BIG) && open(d) ? d.L : 0;
     const wide = dirs.filter((d) => d.rest);
     for (let k = 0, more = true; more && k < 80; k++) {
       more = false;

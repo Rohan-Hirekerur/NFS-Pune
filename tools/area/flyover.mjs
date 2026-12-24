@@ -11,6 +11,7 @@ const STEP = 4, // metres between two points of the line
   RISE = 6.8, // the road up there above the ground
   SOLID = 5.7, // up to this height a ramp stands on earth between walls
   KERB = 0.6, // between its wall and the tarmac
+  TWO = 3.4, // half the width that two lanes need
   EASE = 28, // metres in which a road gives way
   UNDER = 7.3, // from the road up there to the track of a metro above it
   WALL = 0.42, // how much of its width the wall at each side takes
@@ -179,7 +180,7 @@ export function makeRoom(fly, edges) {
           k = soft(1 - Math.max(0, far) / EASE),
           from = f.half + KERB;
         if (!k || along < 0.9 || off < 1 || off - e.hw[i] > from || off > from + 9) return;
-        const hw = Math.max(2.6, (off + e.hw[i] - from) / 2),
+        const hw = Math.max(e.c[2] ? 2.6 : TWO, (off + e.hw[i] - from) / 2), // the houses give way (giveway.mjs)
           by = (lerp(off, from + hw, k) - off) * Math.sign(w.o);
         e.p[i] = [q[0] - w.t[1] * by, q[1] + w.t[0] * by];
         e.hw[i] = lerp(e.hw[i], hw, k); // not e.room: that says what the houses leave

@@ -12,6 +12,8 @@ import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, gameDir
 import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
 import { neighbours, leaveSeam, toEdge } from './area/seam.mjs';
 import { flyovers, groundUnder, makeRoom, lanesOver, addLanes } from './area/flyover.mjs';
+import { giveWay } from './area/giveway.mjs';
+import { overDecks, overMetro, prune } from './area/trees.mjs';
 import { UPSTAIRS } from '../src/world/city/tile.js';
 import { NEIGHBOUR } from '../src/world/city/grid.js';
 import {
@@ -510,6 +512,22 @@ for (const e of edges) {
     .reduce((s, q, i) => s + dist(q, e.p[i]), 0);
 }
 makeRoom(FLY, edges);
+if (AUTO) {
+  const moved = giveWay(buildings, edges);
+  for (const { was } of moved) fill([was], 0);
+  for (const { b, was } of moved) {
+    // its walls keep as many shopfronts as they had, or other shops would be open everywhere after it
+    b.walls = was.map((q, i) => dist(q, was[(i + 1) % was.length]));
+    b.c = centroid(b.p);
+    b.a = area(b.p);
+    b.y = Math.min(...b.p.map((q) => ground(...q)));
+  }
+  if (moved.length) for (const p of [...buildings.map((b) => b.p), ...OLD.houses]) fill([p], 3);
+  if (moved.length)
+    console.log(
+      `${moved.length} houses moved back from a street, up to ${Math.max(...moved.map((q) => q.by)).toFixed(1)} m`,
+    );
+}
 for (const f of FLY) for (const r of f.ramps) fill([r], 3);
 // a new area: dividers between the two halves of a road that the map draws as two one-way lines. They open only where a road really crosses; a lane that joins one half does not open them.
 const dividers = AUTO
@@ -1017,12 +1035,12 @@ for (const b of buildings) {
     }
     const imp = st ? st.e.c[2] : 9;
     b.e.push(d);
-    if (st && L > 3.2 && d < (imp === 0 ? 24 : imp === 1 ? 14 : 8))
+    if (st && (b.walls?.[i] ?? L) > 3.2 && d < (imp === 0 ? 24 : imp === 1 ? 14 : 8))
       fronts.push({ b, i, a, c, L, nx, nz, d, imp, name: st.e.name, u: [] });
   }
 }
 for (const f of fronts) {
-  const n = Math.max(1, Math.round(f.L / (f.imp === 0 ? 5 : 4.4))),
+  const n = Math.max(1, Math.round((f.b.walls?.[f.i] ?? f.L) / (f.imp === 0 ? 5 : 4.4))),
     w = f.L / n;
   for (let k = 0; k < n; k++) {
     const t = (k + 0.5) / n;
@@ -1061,6 +1079,10 @@ for (const [x, z, id] of A.chosen.shops) {
     throw Error(`areas/${ID}/shops.json: no shopfront for "${id}" at ${x}, ${z}`);
   chosen.set(u, s);
 }
+// A street that was gone through by hand is on the list with every shop it has, so there the list says which shops are open, and not the dice: a house that moves
+// or goes would otherwise open and close others all over the area. In the older part the list names only some of a street.
+const byHand = new Set(AUTO ? [...chosen.keys()].map((u) => u.f.name).filter(Boolean) : []),
+  listed = AUTO ? new Set(chosen.keys()) : new Set();
 const boardFor = (u) => chosen.get(u) ?? (twinOf(u.poi, SIGNS) >= 0 ? twinOf(u.poi, SIGNS) : u.s);
 const street = (f) => (A.shops[f.name] ? A.shops[f.name] : f.imp === 0 ? 'jm' : f.imp === 1 ? 'mid' : 'lane');
 let shopCount = 0;
@@ -1070,9 +1092,12 @@ for (const f of fronts) {
     P = f.b.k || f.b.a > 5200 ? 0 : { fc: 0.97, jm: 0.94, mid: has ? 0.75 : 0.42, lane: has ? 0.35 : 0.07 }[street(f)],
     go = has || rnd() < P;
   let prev = -1;
+  for (const u of f.u)
+    if (listed.has(u)) u.s = chosen.get(u);
+    else if (byHand.has(f.name)) u.s = -1;
   const seen = (f.b.seen ??= new Set());
   for (const u of f.u) {
-    if (u.s < 0 && go && P > 0 && rnd() < P) {
+    if (u.s < 0 && go && P > 0 && rnd() < P && !byHand.has(f.name)) {
       for (let k = 0; k < 24; k++) {
         u.s = fillerSign(street(f), rnd(), rnd(), SIGNS);
         if (!seen.has(u.s)) break;
@@ -1179,7 +1204,24 @@ for (const f of FUEL) {
       v: landmarks.length % 2,
       side: (q[0] - best.x) * -best.t[1] + (q[1] - best.z) * best.t[0] < 0 ? -1 : 1,
     });
-    /* which side the road is on */ for (let u = -8; u <= 8; u += 2.5)
+    /* which side the road is on */ const l = landmarks.at(-1),
+      board = (u, w) => {
+        // the frame of the model: u along the street, w towards it
+        const [tx, tz] = best.t;
+        return [best.x + (tx * u - tz * w) * l.side, best.z + (tz * u + tx * w) * l.side];
+      },
+      stands = (u, w) => ring(...board(u, w), 1.5, [0, 1, 4, 5]);
+    // the tower with the prices stands beside the tarmac, as near as it can to where the model has it
+    if (AUTO && !stands(9.9, 6.1)) {
+      let m = null;
+      for (let u = -13; u <= 13; u += 0.5)
+        for (let w = -6; w <= 8; w += 0.5) {
+          const d = Math.hypot(Math.abs(u) - 9.9, w - 6.1);
+          if ((Math.abs(u) > 7.5 || Math.abs(w) > 5) && (!m || d < m.d) && stands(u, w)) m = { d, t: [u, w] };
+        }
+      if (m) l.t = m.t;
+    }
+    for (let u = -8; u <= 8; u += 2.5)
       for (let v = -5; v <= 5; v += 2.5)
         take(best.x + best.t[0] * u - best.t[1] * v, best.z + best.t[1] * u + best.t[0] * v, 1.6);
   }
@@ -1417,13 +1459,19 @@ for (const [n, l] of deg)
     for (let i = 1; i < p.length - 1; i++) {
       if (nearEdges(...p[i], 14).some((q) => q.e !== e && q.d < q.hw + 1.5)) continue;
       const t = tangent(p, i),
-        hw = e.hw[e.a === n ? i : e.hw.length - 1 - i],
-        x = p[i][0] + t[1] * (hw + 0.9),
-        z = p[i][1] - t[0] * (hw + 0.9);
-      if (inPlay(...p[i]) && !theirs(x, z) && [0, 1, 5].includes(at(x, z)) && !hitAny(x, z, 0.8)) {
+        hw = e.hw[e.a === n ? i : e.hw.length - 1 - i];
+      // the board is two metres wide: on a narrow divider it would hang into the lane beyond, so then it stands on the other side
+      for (const o of AUTO ? [0.9, -0.9, 1.4, -1.4] : [0.9]) {
+        const far = o + Math.sign(o) * hw,
+          x = p[i][0] + t[1] * far,
+          z = p[i][1] - t[0] * far,
+          clear = (k) => !nearEdges(x + t[1] * k, z - t[0] * k, 14).some((q) => q.e !== e && q.d < q.hw + 0.3);
+        if (!inPlay(...p[i]) || theirs(x, z) || ![0, 1, 5].includes(at(x, z)) || hitAny(x, z, 0.8)) continue;
+        if (AUTO && !(clear(1) && clear(-1))) continue;
         take(x, z, 0.8);
         boards.push({ k, c: nodes.get(n) });
         tileOf(x, z).misc.push(['road', x, z, Math.atan2(-t[1], -t[0]), k]);
+        break;
       }
       break;
     }
@@ -1956,6 +2004,19 @@ const put = (arr) => {
     return [o, arr.length];
   },
   cm = (v, o) => Math.round((v - o) * 200);
+// the crowns of trees stay out of the flyovers and the metro. At the very end, so that nothing else changes its place
+{
+  const metro = landmarks.filter((l) => l.k === 'metro'),
+    spans = [...overDecks(FLY.map((f) => f.deck)), ...overMetro(metro, ground)];
+  const sum = { turned: 0, palms: 0, gone: 0 };
+  for (const t of spans.length ? tiles.values() : []) {
+    const { trees, said } = prune(t.tree, spans, ground);
+    t.tree = trees;
+    for (const k in sum) sum[k] += said[k];
+  }
+  treeCount -= sum.gone;
+  console.log(`crowns kept out of flyovers and the metro: ${JSON.stringify(sum)}`);
+}
 const outTiles = [];
 for (const t of [...tiles.values()].sort((a, b) => a.j - b.j || a.i - b.i)) {
   const L = t.g.map((g, k) => ({

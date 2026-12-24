@@ -45,6 +45,19 @@ test('a gate in the middle of the road is found', () => {
   assert.equal(near(CHECKS.solid(good), x, z).length, 0);
   assert.ok(near(CHECKS.solid(withLandmark({ k: 'hklane', x, z, h })), x, z).length);
 });
+test('a house in a lane is found', () => {
+  const { x, z, n } = spot,
+    wall = (from, to) => [x + n[0] * from, z + n[1] * from, x + n[0] * to, z + n[1] * to, 'building'];
+  CHECKS.solid(good); // the squares are built
+  assert.equal(near(CHECKS.lane(good), x, z).length, 0);
+  assert.ok(near(CHECKS.lane({ ...good, solids: [...good.solids, wall(-12, 0)] }), x, z).length);
+});
+test('a tree that grows through the metro is found', () => {
+  const [l] = json.landmarks.filter((q) => q.k === 'metro'),
+    tiles = json.tiles.map((t, i) => (i ? t : { ...t, tree: [...t.tree, [l.p[0] + 3, l.p[1] + 3, 0, 0.5]] }));
+  assert.equal(CHECKS.crowns(good).length, 0);
+  assert.equal(CHECKS.crowns({ ...good, json: { ...json, tiles } }).length, 1);
+});
 test('a flyover that joins the road under it is found', () => {
   const { x, z, d, n } = spot,
     nodes = [

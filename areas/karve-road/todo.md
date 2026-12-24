@@ -1,6 +1,6 @@
 # Karve Road: what is left to do
 
-A first draft, built by `npm run area -- karve-road` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 27.95 km of road, 1210 buildings, 283 buildings with shops and 12 junctions with signals. 53 of 53 streets have a Marathi name, 77 road boards and 13 name boards of public places are up.
+A first draft, built by `npm run area -- karve-road` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 27.95 km of road, 1210 buildings, 294 buildings with shops and 12 junctions with signals. 53 of 53 streets have a Marathi name, 80 road boards and 13 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 
@@ -111,8 +111,8 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
   - Fix: A larger sheet, or shared ones. Without a board: Bhalba Kelkar Path, Yashwantrao Chavan Bridge, Shantabai Kalmadi Path, Major K. G. Pawar Path, Lane No 5, Dhondumama Sathe Path, Jagannath Tarte Path, Mahadev Ghorpade Path, Keshavrao Sadoba Padale Chowk, Lakdi Pul, Pa. Pu. Vasudevashram Path, Manohar Mahadev More Path and 12 more.
 - [ ] **9 kinds of shop are unknown to the game.** They became offices. <!-- shop-kinds -->
   - Fix: Add them to `KIND` in tools/city/brands.mjs: photo (1), hardware (1), pet (1), dry_cleaning (1), car_parts (1), internet_cafe (1), events_venue (1), mobile_phone_accessories (1), mall (1).
-- [ ] **5 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
-  - Fix: Lane 7, Shantisheela Society Lane, Gulwani Maharaj Path, P. S. Kale Path, Vasantrao Kane Path. Free a spot with `"clear"`, or leave it.
+- [ ] **4 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
+  - Fix: Lane 7, Shantisheela Society Lane, Gulwani Maharaj Path, P. S. Kale Path. Free a spot with `"clear"`, or leave it.
 
 ## Smaller things
 

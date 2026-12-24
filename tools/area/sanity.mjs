@@ -1,5 +1,5 @@
-// What every built area has to pass before it opens ("ready": true): nothing solid on a drivable road, roads of different heights
-// never joined, nothing low overhead, and a way from every signal and start place to every other. Each fault: { kind, what, x, z }.
+// What every built area has to pass before it opens ("ready": true): nothing solid on a drivable road or in a lane, roads of different heights
+// never joined, nothing low overhead, a way from every signal and start place to every other, and no tree through a flyover or the metro. Each fault: { kind, what, x, z }.
 // Used by npm run area and tests/sanity.test.mjs.
 import fs from 'node:fs';
 import { ROOT, readArea, toXZ } from './world.mjs';
@@ -7,6 +7,9 @@ import { ROADLIKE } from './auto.mjs';
 import { Ground, buildTile } from '../../src/world/city/tile.js';
 import { CityMap } from '../../src/game/city.js';
 import { NEIGHBOUR } from '../../src/world/city/grid.js';
+import { Colliders } from '../../src/world/colliders.js';
+import { UP } from '../../src/game/deck.js';
+import { overDecks, overMetro, reaches } from './trees.mjs';
 
 const EDGE = 0.5, // metres: a post or wall this little inside a road stands at its edge
   CAR = 1.9,
@@ -67,6 +70,54 @@ function solid(w) {
     if (hit) out.push(fault('solid', ...hit, `Something solid (${tag}) stands on ${street(w, ...hit)}`));
   }
   return once(out);
+}
+
+// Where cars really drive on main and secondary streets and on flyovers: a house whose corner stands in a lane counts there as no road at all, so the
+// check above does not see it. A street so tight that no car fits is a fault too.
+function lane(w) {
+  const net = w.map.net,
+    walls = new Colliders(),
+    out = [];
+  for (const c of solids(w))
+    if (!FINE.has(c.at(-1)) || c.at(-1) === 'rail') c.length === 5 ? walls.segment(...c) : walls.post(...c);
+  for (const d of net.dirs) {
+    if (d.imp > 1) continue;
+    const { left, right } = d,
+      name = (x, z) => w.map.road(x, z, {}, d.up ? UP : undefined)?.name?.[1] || 'a lane',
+      shut = left ? left.findIndex((v, i) => right[i] - v < 0.5 && w.map.inPlay(d.x[i], d.z[i])) : -1; // the middle of a car has no room left
+    if (shut >= 0) {
+      const [x, z] = [d.x[shut], d.z[shut]];
+      out.push(fault('lane', x, z, `No car gets through ${name(x, z)}`));
+    }
+    if (d.shut) continue; // tight at one side: the traffic stays away, a player gets past
+    let hit = null;
+    for (let i = 0; i < d.n && !hit; i++)
+      for (const l of d.lanes) {
+        const o = left ? Math.max(left[i], Math.min(right[i], l)) : l,
+          x = d.x[i] - d.tz[i] * o,
+          z = d.z[i] + d.tx[i] * o;
+        if (w.map.inPlay(x, z)) walls.query(x, z, CAR / 2 - 0.05, (nx, nz, deep, c) => (hit ??= [x, z, c.tag]), !!d.up);
+      }
+    if (hit)
+      out.push(
+        fault('lane', hit[0], hit[1], `Something solid (${hit[2]}) stands where cars drive on ${name(hit[0], hit[1])}`),
+      );
+  }
+  return once(out);
+}
+
+// Trees that grow through a flyover or the metro, or over the lanes up there. The build turns or swaps them (tools/area/trees.mjs), so this finds what was put there later.
+function crowns(w) {
+  const { json, ground } = w,
+    y = (x, z) => ground.y(x, z),
+    metro = json.landmarks.filter((l) => l.k === 'metro'),
+    spans = [...overDecks(json.decks ?? [], 0.2), ...overMetro(metro, y, 0.2)],
+    out = [];
+  for (const t of spans.length ? json.tiles : [])
+    for (const [x, z, kind, v] of t.tree)
+      if (reaches(spans, x, y(x, z) + 0.15, z, v, kind))
+        out.push(fault('crowns', x, z, 'A tree reaches into a flyover or the metro'));
+  return once(out, 3);
 }
 
 // Roads that cross at different heights in the map data must not both be streets on the ground where they cross
@@ -242,7 +293,7 @@ function cutoff(w) {
     .map((t) => fault('cutoff', t.x, t.z, `There is no way to ${t.name}`));
 }
 
-export const CHECKS = { solid, levels, low, cutoff };
+export const CHECKS = { solid, lane, levels, low, cutoff, crowns };
 export const sanity = (w) => Object.values(CHECKS).flatMap((f) => f(w));
 export const refusal = (id, faults) =>
   `"${id}" cannot be "ready": true while ${faults.length === 1 ? 'a fault is' : `${faults.length} faults are`} open. Put them right, or set "ready": false in areas/${id}/area.json.\n${faults.map((f) => `  - ${f.what} (x ${f.x}, z ${f.z})`).join('\n')}`;

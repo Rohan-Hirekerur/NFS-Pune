@@ -188,9 +188,15 @@ test('the street under a flyover is still a street', () => {
           if (s < r.t0 || s > r.e1 || (r === row[0] && s < r.L - 30) || (r === row[2] && s > 30)) continue;
           way.push(spot(r, i, r.one ? 0 : -r.hw / 2));
         }
+      // points close together, or the driver would cut across the island with the pillars where cars turn round
+      for (let i = way.length - 1; i > 0; i--) {
+        const [a, b] = [way[i - 1], way[i]],
+          k = Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.4);
+        way.splice(i, 0, ...Array.from({ length: k }, (_, j) => a.map((v, c) => v + ((b[c] - v) * (j + 1)) / (k + 1))));
+      }
       const sim = new City(town, solid, { seed: 3, density: 0 });
       sim.place(...way[0], Math.atan2(way[2][1] - way[0][1], way[2][0] - way[0][0]));
-      const r = drive(sim, way, 7, 30),
+      const r = drive(sim, way, 5, 40),
         name = town.road(...way[way.length >> 1], {}).name?.[1];
       assert.ok(r.at >= way.length - 3, `${name}: came only to point ${r.at} of ${way.length}`);
       assert.equal(r.up, 0, `${name}: lifted onto the deck`);

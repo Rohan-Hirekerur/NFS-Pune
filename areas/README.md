@@ -34,8 +34,14 @@ All areas share one origin (JM Road at Sambhaji Park), one height above the sea 
    - businesses get an invented twin of the same kind in the same spot, with a name that makes a local smile;
    - habits and jokes become notices, signs or small scenes.
 3. **Refine:** work through the list, the most important first. Show pictures on the way, above all of signs and places.
-4. **Sanity checks** (`tools/area/sanity.mjs`), then a drive on the phone at 60 fps. `npm run area -- <id>` runs them and puts each fault on the to-do list: something solid on a road, roads of different heights joined, less than 4.5 m under a deck, beam or roof, and a start place or signal that no car can reach.
+4. **Sanity checks** (`tools/area/sanity.mjs`), then a drive on the phone at 60 fps. `npm run area -- <id>` runs them and puts each fault on the to-do list: something solid on a road or in a lane, a main or secondary street too tight for a car, roads of different heights joined, less than 4.5 m under a deck, beam or roof, a start place or signal that no car can reach, and a tree that grows through a flyover or the metro.
 5. **Open it:** `"ready": true`. A test and `npm run area` refuse this while there are faults, and a test while the key places are not ticked.
+
+**What gives way by itself in a new area.** The map draws houses and streets a little apart from how wide they are here, and nobody has to clear that by hand:
+
+- Corners of houses move back from streets: 1.2 m behind the kerb of a main road, 0.9 m on a secondary street, just out of the way in a lane (`tools/area/giveway.mjs`). A house keeps its walls and shopfronts, so boards chosen by hand move with it. The build says how many moved. When a rule for streets or houses changes after `shops.json` was made, the positions in it have to follow; the build names every board that has lost its shopfront.
+- Crowns of rain trees keep out of flyovers and the metro. The tree is turned or gets another shape, otherwise a palm stands there (`tools/area/trees.mjs`).
+- A road name board stands on the other side where a divider is too narrow for it, and the price board of a petrol pump keeps off the tarmac.
 
 **One rule:** the tools must not know any area by name. If something is special about one area, it goes into its `area.json`. If the script cannot do it, it goes on the to-do list.
 
@@ -45,6 +51,7 @@ The script gives every shop a board: the twin of a famous one if the map knows i
 
 - `shops`: `[x, z, "board"]`, one for each shopfront. The board is the `id` in `tools/city/street.mjs`, or the English line of one in `tools/city/brands.mjs`.
 - `upstairs`: the boards that may hang over the shops, such as classes and clinics.
+- In a draft, a named street that has at least one shop in the list has only those that are listed. So go through the whole street, or leave it to the script. Streets that are not in the list keep the shops that the script deals out.
 
 `data/areas/<id>/shopfronts.json` lists all shopfronts after `npm run map` or `npm run area`: x, z, street, board, real name. A place without a shop, or a board that does not exist, stops the build and says which.
 
