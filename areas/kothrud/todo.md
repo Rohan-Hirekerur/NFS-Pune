@@ -1,6 +1,6 @@
 # Kothrud: what is left to do
 
-A first draft, built by `npm run area -- kothrud` on 23 December 2026 from OpenStreetMap (state of 2026-12-23). It has 55.45 km of road, 3319 buildings, 441 buildings with shops and 7 junctions with signals. 51 of 51 streets have a Marathi name, 105 road boards and 23 name boards of public places are up.
+A first draft, built by `npm run area -- kothrud` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 55.45 km of road, 3319 buildings, 441 buildings with shops and 7 junctions with signals. 51 of 51 streets have a Marathi name, 105 road boards and 23 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 
@@ -44,7 +44,7 @@ If the street is not that steep, add the opposite bump with `"rises"` (h may be 
   - Sources: https://mr.wikipedia.org/wiki/कोथरूड, https://bolbhidu.com/kotharud-history/, https://marathiplanet.com/puneri-jokes/, https://en.wikipedia.org/wiki/Yashwantrao_Chavan_Natya_Gruha, positions from OpenStreetMap. Food: https://www.district.in/dining/pune/hotel-durga-1-kothrud, https://lbb.in/pune/cafe-durga-pune/, https://yappe.in/maharashtra/pune/sudamache-pohe-kothrud/2053152, https://magicpin.in/blog/category/food-and-beverage/top-misal-pav-spots-pune. Mandals: https://www.esakal.com/pune/ganesh-chaturthi-kothrud-celebrations, https://www.esakal.com/image-story/image-story-214452, https://www.dainikprabhat.com/inauguration-of-the-khandoba-mahatmya-live-tableau-by-the-sanyukta-bhelkenagar-mitra-mandal-in-kothrud, https://www.punekarnews.in/pune-hamraj-mitra-mandal-in-kothrud-recreates-vaishno-devi-temple-for-ganeshotsav-2025/.
 - [ ] **Kumbre Park Bus Depot, place.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-5105,1819,0) · [on the map](https://www.openstreetmap.org/way/815921871) · x -5105, z 1819 <!-- place-way-815921871 -->
   - Fix: These are worth a model of their own, in tools/landmarks/parts, with their position in sites_hand.js there. Photos: Wikimedia Commons.
-- [ ] **The metro line was built from the map: 22 pieces and 2 stations.** 10 pillars had no room beside the tarmac and are missing. The stations have the usual blue-green shell, without what is special about each. The lifts are missing. [in the game](http://localhost:5199/?area=kothrud&at=-4855,1446,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50742&mlon=73.80030#map=19/18.50742/73.80030) · x -4855, z 1446 <!-- metro -->
+- [ ] **The metro line was built from the map: 22 pieces and 2 stations.** 10 pillars had no room beside the tarmac and are missing. The usual blue-green shell, without what is special about the station: Vanaz, Anandnagar. The lifts are missing. [in the game](http://localhost:5199/?area=kothrud&at=-4855,1446,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50742&mlon=73.80030#map=19/18.50742/73.80030) · x -4855, z 1446 <!-- metro -->
   - Fix: Compare with photos. Entrances are placed with `metrogate` under `landmarks` in area.json: n is the Marathi name of the station, h the way out to the street, side where the road runs (1 right, -1 left).
 - [ ] **Water is not drawn: 7 streams and ponds.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=kothrud&at=-5145,1609,0) · [on the map](https://www.openstreetmap.org/way/211087202) · x -5145, z 1609 <!-- water -->
   - Fix: Needs new work in the game: a ditch or a water surface, and railings on the small bridges.
@@ -82,8 +82,8 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
   - Fix: Edit `"places"` in area.json (`mr`, `en`, `line`, and `x, z, h` if the spot is dull).
 - [ ] **6 public places have no Marathi name on the map.** They have no name board. <!-- public-names -->
   - Fix: Add those worth a board to `"public"` in area.json as `{"mr": "", "en": "", "x": 0, "z": 0, "c": 1}`: Kothrud Police Station (-4626, 1534), Vishwas Library (-3373, 1113), Darshan Library (-3897, 1353), Maharashtra Abhyasika (Study Rooms) (-2990, 1558), Auditorium (-3079, 1796), vishwas library (-3378, 1117).
-- [ ] **7 well-known shops here have no parody yet.** Each became a general shop of the same kind. <!-- parodies -->
-  - Fix: Invent one for the best of them in `HEROES` (tools/city/brands.mjs), then paint it: `node tools/build-signs.mjs signs`. They are: Reliance Fresh, Domino's, Vodafone Idea, More, TVS, Ather Energy, Bolt.
+- [ ] **3 well-known shops here have no parody yet.** Each became a general shop of the same kind. <!-- parodies -->
+  - Fix: Invent one for the best of them in `HEROES` (tools/city/brands.mjs), then paint it: `node tools/build-signs.mjs signs`. They are: TVS, Ather Energy, Bolt.
 - [ ] **21 streets have no road board: only the 33 biggest fit on the sheet.** Their names still appear on screen. <!-- road-boards -->
   - Fix: A larger sheet, or shared ones. Without a board: Lane Number 3, Lane 3, V. K. Dhamankar Path, Alkapuri Society Road, Swami Samarth Marg, Lane 10, Bhelke Chowk, Vasant Divekar Path, Lane 5, Mrutyunjay Society Road, Lane 2, Bhakti Marg and 9 more.
 - [ ] **4 kinds of shop are unknown to the game.** They became offices. <!-- shop-kinds -->
@@ -95,13 +95,12 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 - [ ] **1 bus stop without a shelter.** No footpath wide enough was found next to them. [in the game](http://localhost:5199/?area=kothrud&at=-3472,2273,0) · [on the map](https://www.openstreetmap.org/?mlat=18.49994&mlon=73.81341#map=19/18.49994/73.81341) · x -3472, z 2273 <!-- bus-stops -->
   - Fix: Kothrud Stand. Free a spot with `"clear"`.
-- [ ] **The edge of the area is a plain rectangle: 81 streets end at a barricade.** It is not where one would stop, for example at a river or a main road. <!-- edge -->
-  - Fix: Draw a better edge: `"play"` in area.json is a list of corners [x, z].
 - [ ] **10 playgrounds and pitches are plain grass.** Grass and trees. <!-- pitches -->
   - Fix: Goal posts, nets and floodlights would be new small models.
 
 ## Done
 
+- [x] **The edge of the area is a plain rectangle: 81 streets end at a barricade.** It is not where one would stop, for example at a river or a main road. <!-- edge -->
 - [x] **Nanasaheb Dharmadhikari Path is squeezed to 5.9 m for 20 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-4655,1846,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50381&mlon=73.80220#map=19/18.50381/73.80220) · x -4655, z 1846 <!-- narrow-9170961719-1240766337 -->
 - [x] **An unnamed road near Rahul Gangavane Path is squeezed to 4.1 m for 33 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-5251,1596,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50607&mlon=73.79655#map=19/18.50607/73.79655) · x -5251, z 1596 <!-- narrow-10241518246-4703535747 -->
 - [x] **An unnamed road near Rahul Gangavane Path is squeezed to 5.9 m for 19 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-5251,1615,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50589&mlon=73.79655#map=19/18.50589/73.79655) · x -5251, z 1615 <!-- narrow-4703535747-7990819034 -->

@@ -59,6 +59,7 @@ export const BOARDS = [
 
 - Give up a board that the area does not need, such as the twin of a shop that is somewhere else. It is then neither painted nor hung there, and `shops.json` cannot name it.
 - Every other board keeps its number on the sheet.
+- Letters that light up drown in their own glow at night, and one reads the English name first (#45). Outlined, painted or metal letters stay readable.
 - Paint and look: `node tools/build-signs.mjs signs --area=<id> --only=newid --png=<folder>`.
 - Then paint the sheet with `node tools/build-signs.mjs signs --area=<id>` and build the map again. `npm run area` does not paint it.
 - The sheet goes to `public/areas/<id>/signs.webp`, with `signs.json` beside it. A test fails when `boards.mjs` or the general list has changed since. It does not see a change in the drawing code, so paint again after one.
@@ -71,7 +72,7 @@ Every map is built 85 m beyond its barricades. When a newer area names an older 
 1. **`play` of the newer area must reach into that of the older one,** by 20 m or more on every street that should go through. The barricades of the older area inside it are the ones that open.
 2. **`box` must hold the whole strip** where the two meet.
 3. **Build the older area first,** then the newer one. After a change of the older one, build the newer one again.
-4. **Look at the fit:** `node tools/area/seamcheck.mjs <newer> <older>` lists edges of streets, heights, houses and barricades that do not match. `tests/join.test.mjs` checks every pair, lets a car drive across and sends five minutes of traffic over the seam.
+4. **Look at the fit:** `node tools/area/seamcheck.mjs <newer> <older>` lists edges of streets, heights, houses and barricades that do not match. `tests/join.test.mjs` checks every pair, lets a car drive across and sends five minutes of traffic over the seam. `tests/across.test.mjs` drives the whole way from Goodluck Chowk to Karve Putala between the real walls: extend it when the city grows.
 5. **Better no junction on the line.** The older part does not round a corner that lies beyond it. The newer one then lays a kerb along the line and follows a bend of the older street for 12 m more, which is enough for lanes. For a main road move `play` instead, but only that of an area without `shops.json`: 8 m more of Kothrud would have emptied 132 shopfronts chosen by hand.
 
 Streets that the older area has not built end at the line and stand on the to-do list.

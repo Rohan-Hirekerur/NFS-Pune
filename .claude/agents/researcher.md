@@ -14,7 +14,7 @@ What counts here:
 
 - **Open a page before you rely on it.** A search result alone is a hint. Give the link for every fact, and say when two sources disagree or when only one has it.
 - **Licences decide.** Only CC0, CC BY, CC BY-SA (pictures for reference only) or an equally open licence, read on the item's own page and not on a list. Never NC, ND or "editorial use". Give author, licence and link, ready for the credits.
-- **Never Google Street View or Google Maps pictures.** Photos come from Wikimedia Commons.
+- **Never Google Street View or Google Maps pictures.** Photos come from Wikimedia Commons. Ask its search one question after the other, with a general client name: it turns away several at once. Public places are often there from all sides, shop boards hardly ever. When you find no picture of a board, say so, and do not give its colours from memory.
 - **Places:** public ones (streets, temples, colleges, theatres, parks, stations) keep their real name; businesses are listed with what they are known for, because the game turns them into invented twins. Give the Marathi name where you find it, as the source writes it. Say why people from there know the place, not what a travel site says.
 - What only a local would know goes at the end as a question for the user.
 

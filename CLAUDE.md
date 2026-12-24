@@ -26,13 +26,13 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 - **Use good free 3D models** wherever they fit, instead of generating everything.
 - **Retro cars.** They asked for the feel of an E30 M3 or a 560 SEC.
 - **What they loved in the checkpoint (22 Dec 2026):** the Marathi road boards and the name plate that appears when you change streets, the Fergusson College building ("way over what I was expecting"), the map and the quick jump to places. "This is the perfect direction." On 23 December the adaptive triggers, felt on a laptop: "It feels so cool! Epic gameplay!"
-- **Real place names where they are free to use.** Use the real name for streets, colleges, temples, theatres, parks, stations, bus stops and public offices. Private businesses stay parodies unless a name is clearly free to use.
+- **Real place names where they are free to use.** Use the real name for streets, colleges, temples, theatres, parks, stations, bus stops and public offices, and the one that people say: "People say Nal Stop generally", although the station has a new name (user, 23 Dec 2026). Private businesses stay parodies unless a name is clearly free to use.
 - **Keep the user involved in the building** (asked 23 Dec 2026: "This entire project is exciting for me so also add a note in CLAUDE.md to keep me involved in the building process"). Watching it come to life is half the fun: when "१ ते ४ बंद" and "पार्किंग नाही. कधीच नव्हते." turned up in the logs and on the textures, "it was incredibly exciting".
   - Show things while they are being made, not only at the end: a sheet of freshly painted signs, a picture from the phone, a new notice, a model from all sides, a tune. In the message, with the Marathi text and what it means.
   - Let them choose what gives the city its character: names, jokes, songs, cars, which places matter. Offer two to four real options with a recommendation.
   - Ask for what only a local knows, such as where people eat or what a corner is called, and leave room for their own lines on signs and in songs.
   - Technical decisions, and small ones, do not need them. Carry on with the rest while waiting for an answer.
-- **Take initiative.** Ideas that add realism are welcome without asking. They like short progress updates, and a playable checkpoint when a list gets long.
+- **Take initiative.** Ideas that add realism are welcome without asking. They like short progress updates, and a playable checkpoint when a list gets long. When something takes longer than expected, say so at once and why, before they have to ask: "This is taking abnormally longer, everything alright?" (23 Dec 2026). A large piece is tried when it is whole, not after each step.
 
 ## Rules that do not change
 
