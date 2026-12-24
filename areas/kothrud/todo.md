@@ -60,8 +60,9 @@ If the street is not that steep, add the opposite bump with `"rises"` (h may be 
   - The boards on the platforms read वनाज and आनंद नगर, in the colours of the metro logo. Photos from 2022, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Vanaz_metro_station.jpg, https://commons.wikimedia.org/wiki/File:Anand_Nagar_(Pune)_metro_station.jpg
 - [ ] **Water is not drawn: 7 streams and ponds.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=kothrud&at=-5145,1609,0) · [on the map](https://www.openstreetmap.org/way/211087202) · x -5145, z 1609 <!-- water -->
   - Fix: Needs new work in the game: a ditch or a water surface, and railings on the small bridges.
-- [ ] **24 smaller places have nothing of their own yet.** Vrunda-Kerur garden, park (-4573, 1218), Ganesh Temple, temple (-3922, 1131), Ramkrishna Paramhansnagar Sarvajanik Ganeshotsav Mandal, temple (-4543, 1123), Bedekar Ganapati Mandir, temple (-3043, 994), Maruti Mandir, temple (-4257, 887), Datta Mandir, temple (-3717, 1689), Nilu Phule Udyan (निळू फुले उद्यान), park (-3554, 1716), D. V. Bal Udyan (दि. वि. बाळ उद्यान), park (-3253, 1009), Ekalavya Shikshan Sanstha, college (-5364, 1983), Sahyadri Hospital, hospital (-4271, 1437), Krishna Hospital, Pune, hospital (-3534, 1249), Vinayak Netralaya - Pune, hospital (-2989, 1096), Kulkarni Endo Surgery Institute and Reconstructive Urology Centre, hospital (-4572, 1185), Ambekar Hospital, hospital (-3036, 1669), Suyash Hospital, hospital (-3578, 2246), Rode Hospital, hospital (-3308, 1252) and 8 more. <!-- places-more -->
+- [ ] **23 smaller places have nothing of their own yet.** Vrunda-Kerur garden, park (-4573, 1218), Ganesh Temple, temple (-3922, 1131), Ramkrishna Paramhansnagar Sarvajanik Ganeshotsav Mandal, temple (-4543, 1123), Bedekar Ganapati Mandir, temple (-3043, 994), Datta Mandir, temple (-3717, 1689), Nilu Phule Udyan (निळू फुले उद्यान), park (-3554, 1716), D. V. Bal Udyan (दि. वि. बाळ उद्यान), park (-3253, 1009), Ekalavya Shikshan Sanstha, college (-5364, 1983), Sahyadri Hospital, hospital (-4271, 1437), Krishna Hospital, Pune, hospital (-3534, 1249), Vinayak Netralaya - Pune, hospital (-2989, 1096), Kulkarni Endo Surgery Institute and Reconstructive Urology Centre, hospital (-4572, 1185), Ambekar Hospital, hospital (-3036, 1669), Suyash Hospital, hospital (-3578, 2246), Rode Hospital, hospital (-3308, 1252), Sathe Multispeciality Hospital, hospital (-4493, 1516) and 7 more. <!-- places-more -->
   - Fix: Optional. A wall, a gate or a sign where you pass close by.
+  - Maruti Mandir (-4257, 887) stands: `shrine` in orange, on the corner.
 
 Look at it in the game and compare with photos on Wikimedia Commons. Would someone from here recognise it? If not, it needs a gate, a sign or a model of its own:
 
@@ -84,7 +85,7 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 - [ ] **Rajpath Society ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4712,1191,0) · [on the map](https://www.openstreetmap.org/way/259865842) · x -4712, z 1191 <!-- place-way-259865842 -->
 - [ ] **Shikshaknagar ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4719,1112,0) · [on the map](https://www.openstreetmap.org/way/259866051) · x -4719, z 1112 <!-- place-way-259866051 -->
 - [ ] **Shantiban Ganesh Mandir (शांतीबन गणेश मंदिर), temple.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-5134,1950,0) · [on the map](https://www.openstreetmap.org/way/651758956) · x -5134, z 1950 <!-- place-way-651758956 -->
-- [ ] **Tuljabhavani Mata Mandir (तुळजाभवानी माता मंदिर), temple.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-3512,2008,0) · [on the map](https://www.openstreetmap.org/way/317550157) · x -3512, z 2008 <!-- place-way-317550157 -->
+  - Tried `shrine` here and at Bedekar Ganpati Mandir (24 December 2026): taking away the house shuffles which shops are open, and boards chosen by hand lose their place. Do it together with the next round of boards.
 - [ ] **PMC - Late. Jayabai Nanasaheb Sutar Maternity Home (सुतार दवाखाना), hospital.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-4077,1864,0) · [on the map](https://www.openstreetmap.org/way/279403631) · x -4077, z 1864 <!-- place-way-279403631 -->
 - [ ] **Late Sachin Agre udyan, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4191,1574,0) · [on the map](https://www.openstreetmap.org/way/660432949) · x -4191, z 1574 <!-- place-way-660432949 -->
 
@@ -108,13 +109,15 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 ## Smaller things
 
 - [x] **1 bus stop without a shelter.** No footpath wide enough was found next to them. [in the game](http://localhost:5199/?area=kothrud&at=-3472,2273,0) · [on the map](https://www.openstreetmap.org/?mlat=18.49994&mlon=73.81341#map=19/18.49994/73.81341) · x -3472, z 2273 <!-- bus-stops -->
-  - The stand itself is there (`landmarks`), so the stop needs no shelter.
   - Fix: Kothrud Stand. Free a spot with `"clear"`.
+  - The stand itself is there (`landmarks`), so the stop needs no shelter.
 - [ ] **10 playgrounds and pitches are plain grass.** Grass and trees. <!-- pitches -->
   - Fix: Goal posts, nets and floodlights would be new small models.
 
 ## Done
 
+- [x] **Tuljabhavani Mata Mandir (तुळजाभवानी माता मंदिर), temple.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-3512,2008,0) · [on the map](https://www.openstreetmap.org/way/317550157) · x -3512, z 2008 <!-- place-way-317550157 -->
+  - A small temple of our own (`shrine` with its name and colours) on the lawn beside the shops, 20 m west of the real one. How the real one looks is not known.
 - [x] **The edge of the area is a plain rectangle: 81 streets end at a barricade.** It is not where one would stop, for example at a river or a main road. <!-- edge -->
 - [x] **Nanasaheb Dharmadhikari Path is squeezed to 5.9 m for 20 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-4655,1846,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50381&mlon=73.80220#map=19/18.50381/73.80220) · x -4655, z 1846 <!-- narrow-9170961719-1240766337 -->
 - [x] **An unnamed road near Rahul Gangavane Path is squeezed to 4.1 m for 33 m.** Houses on the map stand in the way, so the road became narrower than the usual 9 m. [in the game](http://localhost:5199/?area=kothrud&at=-5251,1596,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50607&mlon=73.79655#map=19/18.50607/73.79655) · x -5251, z 1596 <!-- narrow-10241518246-4703535747 -->

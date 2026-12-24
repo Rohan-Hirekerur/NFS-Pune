@@ -1043,10 +1043,10 @@ const kalash = (F, u, w, v, s, t = GOLD) =>
     t,
   );
 function shrine(g, l, ctx) {
-  // Dnyaneshwar Paduka Mandir: terracotta-pink hall with cusped arches and a tiered shikhara
+  // Dnyaneshwar Paduka Mandir: terracotta-pink hall with cusped arches and a tiered shikhara. For other small temples: n is the name over the door, wall and trim the colours
   const F = frame(g, l, ctx, 0.15, l.h || 0.3),
-    K = [0.62, 0.24, 0.17],
-    R = [0.36, 0.06, 0.045],
+    K = l.wall ?? [0.62, 0.24, 0.17],
+    R = l.trim ?? [0.36, 0.06, 0.045],
     X = 3.1,
     D = 7.6,
     H = 3.9,
@@ -1162,7 +1162,7 @@ function shrine(g, l, ctx) {
   F.q([-a, H - 0.2, z1], [a, H - 0.2, z1], [a, H - 0.2, z0], [-a, H - 0.2, z0], mul(K, 0.7), undefined, [0, -1, 0]);
   F.q([-X, E, 0], [X, E, 0], [X, E, -D], [-X, E, -D], [0.3, 0.2, 0.17]);
   F.bx(-2.5, 2.5, E - 0.1, E + 0.62, 0.02, 0.1, [0.72, 0.68, 0.6], 'b');
-  F.txt('dny', 0, E + 0.14, 0.12, 0.46, R, { fit: 4.7 });
+  F.txt(l.n ?? 'dny', 0, E + 0.14, 0.12, 0.46, R, { fit: 4.7 });
   const c = -D + 2.6,
     tier = (r, v0, v1, n, rr, t) => {
       F.lathe(
