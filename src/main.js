@@ -14,7 +14,7 @@ import {
   positionWorldDirection,
   atan,
 } from 'three/tsl';
-import { TOUCH, WEBGL, LIGHT, ULTRA, STEPS, GPU, pixelRatio, sceneScale, share, setQuality } from './quality.js';
+import { TOUCH, WEBGL, LIGHT, ULTRA, STEPS, GPU, pixelRatio, sceneScale, setQuality } from './quality.js';
 import { noise2 } from './world/noise.js';
 import { StreetLighting } from './render/streetlights.js';
 import { BAKED, BakedLight } from './render/light.js';
@@ -403,15 +403,9 @@ async function boot() {
     P = sim.player.phys;
   let player = (G.car = await model(choices.car));
   const fx = new Effects(scene),
-    pipe = makePipeline(renderer, scene, camera, sceneScale(innerWidth, innerHeight), Q.get('tone')),
+    pipe = makePipeline(renderer, scene, camera, sceneScale(innerWidth, innerHeight)),
     steady = new Steady(STEPS),
-    mirror = refl.reflector.resolutionScale,
-    sharpen = () => {
-      const s = share(innerWidth, innerHeight);
-      pipe.resize(sceneScale(innerWidth, innerHeight) * steady.steps[steady.at], s);
-      refl.reflector.resolutionScale = mirror * s;
-    };
-  sharpen();
+    sharpen = () => pipe.scenePass.setResolutionScale(sceneScale(innerWidth, innerHeight) * steady.steps[steady.at]);
   {
     const paint = pipe.rp.render.bind(pipe.rp);
     pipe.rp.render = () => {

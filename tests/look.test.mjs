@@ -1,11 +1,8 @@
-// The looks behind `?tone=` (src/render/look.js): today's picture stays as it is, and the others are as bright, never turn round, and keep the colour of neon and lamps.
+// The film look (src/render/look.js): as bright as the curve before it, never turns round, and keeps the colour of neon and lamps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { FOOT, LOOKS, PEAK, SIZE, look, lookNamed, place, table } from '../src/render/look.js';
-const names = Object.keys(LOOKS),
-  others = names.filter((n) => n !== 'aces'),
-  clip = (o) => o.map((v) => Math.min(1, Math.max(0, v))),
+import { FOOT, PEAK, SIZE, look, place, table } from '../src/render/look.js';
+const clip = (o) => o.map((v) => Math.min(1, Math.max(0, v))),
   times = (c, v) => c.map((q) => q * v),
   luma = ([r, g, b]) => r * 0.299 + g * 0.587 + b * 0.114,
   apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))) * 255,
@@ -43,10 +40,10 @@ function read(t, c) {
   }
   return o;
 }
-const tables = Object.fromEntries(names.map((n) => [n, table(n)]));
+const chart = table();
 
-// Written out once more after three.js (ToneMappingFunctions.js, ColorSpaceFunctions.js) and the last lines of pipeline.js
-function today([r, g, b]) {
+// The curve that the game had until 25 December 2026, ACES as in three.js with a stronger colour and a split tone
+function before([r, g, b]) {
   const [x, y, z] = [r / 0.6, g / 0.6, b / 0.6],
     fit = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081),
     R = fit(0.59719 * x + 0.35458 * y + 0.04823 * z),
@@ -63,28 +60,12 @@ function today([r, g, b]) {
   return o.map((v, i) => l + (v - l) * 1.14 + [-0.012, 0.012, 0.022][i] * (1 - s) + [0.022, 0.008, -0.02][i] * s);
 }
 
-test("aces is today's picture, and what the game shows without being asked", () => {
-  for (const c of many) assert.ok(apart(look('aces', c), today(c)) < 0.01, `${c}`);
-  for (const n of [null, undefined, '', 'nonsense', 'toString']) assert.equal(lookNamed(n), 'aces');
-  // the numbers in the shader are still the ones compared with here
-  const shader = fs.readFileSync(new URL('../src/render/pipeline.js', import.meta.url), 'utf8');
-  for (const part of [
-    'ACESFilmicToneMapping, THREE.SRGBColorSpace',
-    'mix(vec3(l), o, 1.14)',
-    'mix(vec3(-0.012, 0.012, 0.022), vec3(0.022, 0.008, -0.02), smoothstep(0.05, 0.6, l))',
-  ])
-    assert.ok(shader.includes(part), part);
-});
-
 test('the table shows what the arithmetic says', () => {
-  for (const n of names) {
-    const off = many.map((c) => apart(clip(read(tables[n], c)), clip(look(n, c)))).sort((a, b) => a - b),
-      dark = many.filter((c) => Math.max(...c) < 0.1).map((c) => apart(clip(read(tables[n], c)), clip(look(n, c))));
-    assert.ok(dark.length > 500);
-    assert.ok(Math.max(...dark) < 1, `${n}: ${Math.max(...dark)} of 255 off in the dark`);
-    assert.ok(off[Math.floor(off.length * 0.95)] < 2, `${n}: ${off[Math.floor(off.length * 0.95)]} of 255 off`);
-  }
-  assert.ok(many.every((c) => apart(clip(read(tables.aces, c)), clip(today(c))) < 1));
+  const off = many.map((c) => apart(clip(read(chart, c)), clip(look(c)))).sort((a, b) => a - b),
+    dark = many.filter((c) => Math.max(...c) < 0.1).map((c) => apart(clip(read(chart, c)), clip(look(c))));
+  assert.ok(dark.length > 500);
+  assert.ok(Math.max(...dark) < 1, `${Math.max(...dark)} of 255 off in the dark`);
+  assert.ok(off[Math.floor(off.length * 0.95)] < 2, `${off[Math.floor(off.length * 0.95)]} of 255 off`);
   // as the shader finds its place in it
   assert.equal(place(0), 0);
   assert.equal(place(PEAK), 1);
@@ -92,59 +73,53 @@ test('the table shows what the arithmetic says', () => {
 });
 
 test('nothing breaks at no light, very strong light and pure colours', () => {
-  for (const n of names)
-    for (const c of Object.values(colours))
-      for (const v of [0, 1e-9, 1e-4, 1, 64, 1e3, 1e6]) {
-        const o = look(n, times(c, v));
-        assert.ok(
-          o.every((q) => Number.isFinite(q) && q > -0.2 && q < 1.3),
-          `${n} ${c} x ${v}: ${o}`,
-        );
-      }
-  for (const n of names) assert.ok(tables[n].every(Number.isFinite));
+  for (const c of Object.values(colours))
+    for (const v of [0, 1e-9, 1e-4, 1, 64, 1e3, 1e6]) {
+      const o = look(times(c, v));
+      assert.ok(
+        o.every((q) => Number.isFinite(q) && q > -0.2 && q < 1.3),
+        `${c} x ${v}: ${o}`,
+      );
+    }
+  assert.ok(chart.every(Number.isFinite));
 });
 
 test('more light is never darker', () => {
-  for (const n of names)
-    for (const [k, c] of Object.entries(colours)) {
-      let last = [-1, -1];
-      for (const v of [0, ...ramp(0.0005, 60, 700)]) {
-        const light = times(c, v),
-          now = [look(n, light), read(tables[n], light)].map((o) => {
-            const [r, g, b] = clip(o).map(shines);
-            return r * 0.2126 + g * 0.7152 + b * 0.0722;
-          });
-        // of the light of white, a fraction that the eye does not notice in either
-        now.forEach((l, i) =>
-          assert.ok(l > last[i] - [0.0002, 0.006][i], `${n} ${k} falls at ${v}: ${last[i]} to ${l}`),
-        );
-        last = now.map((l, i) => Math.max(l, last[i]));
-      }
+  for (const [k, c] of Object.entries(colours)) {
+    let last = [-1, -1];
+    for (const v of [0, ...ramp(0.0005, 60, 700)]) {
+      const light = times(c, v),
+        now = [look(light), read(chart, light)].map((o) => {
+          const [r, g, b] = clip(o).map(shines);
+          return r * 0.2126 + g * 0.7152 + b * 0.0722;
+        });
+      // of the light of white, a fraction that the eye does not notice in either
+      now.forEach((l, i) => assert.ok(l > last[i] - [0.0002, 0.006][i], `${k} falls at ${v}: ${last[i]} to ${l}`));
+      last = now.map((l, i) => Math.max(l, last[i]));
     }
+  }
 });
 
-test('dark road and lit wall are as bright as today, and black is at least as deep', () => {
+test('dark road and lit wall are as bright as before, and black is at least as deep', () => {
   const lamps = [
       [1, 1, 1],
       [1, 0.8, 0.55],
       [0.8, 0.95, 1.1],
     ],
-    grey = (n, v) => luma(clip(look(n, [v, v, v]))),
-    mean = (n, from, to) => {
-      const l = ramp(from, to, 16).flatMap((v) => lamps.map((c) => luma(clip(look(n, times(c, v))))));
+    grey = (f, v) => luma(clip(f([v, v, v]))),
+    mean = (f, from, to) => {
+      const l = ramp(from, to, 16).flatMap((v) => lamps.map((c) => luma(clip(f(times(c, v))))));
       return (l.reduce((s, v) => s + v, 0) / l.length) * 255;
     };
-  for (const n of others) {
-    for (const [what, from, to] of [
-      ['road', 0.01, 0.05],
-      ['wall', 0.1, 0.4],
-    ]) {
-      const off = mean(n, from, to) - mean('aces', from, to);
-      assert.ok(Math.abs(off) < 1, `${n}: the ${what} is ${off} of 255 off`);
-    }
-    for (const v of [0, 0.002, 0.005, 0.01]) assert.ok(grey(n, v) <= grey('aces', v), `${n} at ${v}`);
-    assert.ok(grey(n, 0.02) > 15 / 255, `${n} shows nothing in the shadows`);
+  for (const [what, from, to] of [
+    ['road', 0.01, 0.05],
+    ['wall', 0.1, 0.4],
+  ]) {
+    const off = mean(look, from, to) - mean(before, from, to);
+    assert.ok(Math.abs(off) < 1, `the ${what} is ${off} of 255 off`);
   }
+  for (const v of [0, 0.002, 0.005, 0.01]) assert.ok(grey(look, v) <= grey(before, v), `at ${v}`);
+  assert.ok(grey(look, 0.02) > 15 / 255, 'nothing shows in the shadows');
 });
 
 // Hue and strength of a colour on the screen as the eye sees it (Oklab)
@@ -160,17 +135,17 @@ function seen(o) {
 test('neon and lamps keep their colour', () => {
   // how far the hue may turn; a colour that is nearly white has none to keep
   const allowed = { 0.5: 6, 2: 12, 8: 25 },
-    turn = (n, c, v) => {
+    turn = (f, c, v) => {
       const light = times(c, v),
-        is = seen(look(n, light)),
+        is = seen(f(light)),
         // the same colour at a strength that no curve has to bend
         was = seen(c.map((q) => (q * 0.5 <= 0.0031308 ? q * 6.46 : 1.055 * (q * 0.5) ** (1 / 2.4) - 0.055))),
         d = is.hue - was.hue;
       return is.chroma < 0.06 ? 0 : Math.abs(d - 360 * Math.round(d / 360));
     },
-    worst = (n, v) => Math.max(...['red', 'green', 'blue', 'sodium'].map((k) => turn(n, colours[k], v)));
+    worst = (f, v) => Math.max(...['red', 'green', 'blue', 'sodium'].map((k) => turn(f, colours[k], v)));
   for (const v of [0.5, 2, 8]) {
-    for (const n of others) assert.ok(worst(n, v) < allowed[v], `${n} at ${v}: ${worst(n, v)} degrees`);
-    if (v > 1) assert.ok(worst('aces', v) > allowed[v], `aces at ${v} is no worse: ${worst('aces', v)}`);
+    assert.ok(worst(look, v) < allowed[v], `at ${v}: ${worst(look, v)} degrees`);
+    if (v > 1) assert.ok(worst(before, v) > allowed[v], `the curve before is no worse at ${v}: ${worst(before, v)}`);
   }
 });

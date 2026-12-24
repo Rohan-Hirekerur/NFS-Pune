@@ -1,15 +1,9 @@
 // Puts the city into the scene. Squares arrive from the worker nearest first, always well before they can be seen, and the farthest ones leave again
 // when many are standing. So the city can be as large as it likes. Far squares show less.
 import * as THREE from 'three/webgpu';
-import {
-  groundMaterials,
-  toneMaterial,
-  wallMaterial,
-  shopMaterial,
-  Sheet,
-  hazeMaterial,
-  shadeMaterial,
-} from './materials.js';
+import { groundMaterials } from './ground.js';
+import { wallMaterial } from './walls.js';
+import { toneMaterial, shopMaterial, Sheet, hazeMaterial, shadeMaterial } from './materials.js';
 import { CityTrees } from './trees.js';
 import { still } from '../../render/still.js';
 import { within } from '../../game/survey.js';

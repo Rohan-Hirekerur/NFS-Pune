@@ -9,10 +9,9 @@ The game shows the map, car and model credits under Settings, About. They must s
 | Streets, buildings, trees, places, metro line and footprints | © OpenStreetMap contributors, through Overpass API, 22 December 2026 | ODbL 1.0. `public/map/pune.json`, `public/map/pune.bin`, `public/map/jm.json` and everything in `public/areas/` are derived from this database and stay under ODbL |
 | Building heights | © Google, [Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/), 2023, one height taken for each building | CC BY 4.0 or ODbL 1.0, as the user of the data prefers ([terms](https://developers.google.com/earth-engine/datasets/catalog/GOOGLE_Research_open-buildings-temporal_v1), read 22 December 2026) |
 | Terrain | [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles). Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration | Free to use with this credit ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), read 22 December 2026) |
-| Asphalt, paving, plaster, soil, bark, night sky | [Poly Haven](https://polyhaven.com) | CC0 |
+| Asphalt, paving, soil, bark, night sky | [Poly Haven](https://polyhaven.com) | CC0 |
 | Engine | Three.js | MIT |
-| Film looks on trial (`src/render/look.js`) | AgX: Troy Sobotka, Benjamin Wrensch, through three.js. [Tony McMapface](https://github.com/h3r2tic/tony-mc-mapface): © 2023 Tomasz Stachowiak, reduced table. [GT7 tone mapping](https://blog.selfshadow.com/publications/s2025-shading-course/): © 2025 Polyphony Digital Inc., changed | MIT; Tony McMapface MIT or Apache-2.0 |
-| Sharper enlarging of the picture, on trial (`src/render/upscale.js`) | [Snapdragon Game Super Resolution 1](https://github.com/SnapdragonGameStudios/snapdragon-gsr), © 2025 Qualcomm Innovation Center, Inc., changed | BSD-3-Clause |
+| Film look (`src/render/look.js`) | [GT7 tone mapping](https://blog.selfshadow.com/publications/s2025-shading-course/), © 2025 Polyphony Digital Inc., changed | MIT |
 
 ## Music
 

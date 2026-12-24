@@ -8,7 +8,6 @@ import {
   vec3,
   float,
   mix,
-  positionLocal,
   positionWorld,
   positionGeometry,
   positionViewDirection,
@@ -27,7 +26,6 @@ import {
   context,
 } from 'three/tsl';
 import { tex } from './materials.js';
-import { noise2 } from '../noise.js';
 import { GeoBuilder, rng } from '../geo.js';
 import { UV, SEED, makeTree, pose } from './tree-shape.js';
 import { LIGHT } from '../../quality.js';
@@ -38,8 +36,6 @@ const SHAPES = LIGHT ? 3 : 4,
   FAR = 400,
   BUSH_NEAR = 34,
   BUSH_FAR = LIGHT ? 90 : 150;
-// `?leaves=1` in the address: leaves and bark lit as at night, to compare with the old ones
-const LEAVES = new URLSearchParams(globalThis.location?.search).get('leaves') === '1';
 // Lamps cast no shadows, so how much light gets through the other leaves is worked out once for each shape: from every corner a few straight lines
 // go out through the crown, and each spray on the way takes some light. What is left becomes one main direction, kept as the normal, and `gaps`:
 // the light from all around on average, how much more comes from that direction, and the light from the sky.
@@ -226,7 +222,7 @@ function nightLeaves(lm, leaf, shade, wood, petal) {
     e2 = edge.mul(edge);
   lm.emissiveNode = vec3(0.02, 0.027, 0.04).mul(e2.mul(e2)).mul(gaps.z).mul(leaf.g.mul(4)).mul(wood.oneMinus());
 }
-// Trunks just after rain. Heights are measured on the tree itself, from its foot
+// Trunks just after rain. Along Pune's roads they are painted white with a red band. Heights are measured on the tree itself, from its foot
 function wetBark(wm) {
   const y = positionGeometry.y,
     raw = texture(tex('bark_diff', 1), uv().mul(vec2(2, 0.9))).rgb,
@@ -251,28 +247,13 @@ function wetBark(wm) {
 export class CityTrees {
   constructor(scene, most = LIGHT ? 26 : 40, mostFar = 130) {
     const wm = new THREE.MeshLambertNodeMaterial(),
-      y = positionLocal.y,
-      bark = texture(tex('bark_diff', 1), uv().mul(vec2(2, 0.9))).rgb.mul(vec3(0.5, 0.46, 0.44));
-    wm.colorNode = mix(
-      mix(bark, vec3(0.62, 0.6, 0.55), step(y, 1.25)),
-      vec3(0.42, 0.1, 0.05),
-      step(y, 1.0).mul(step(0.72, y)),
-    ); // trunks along Pune's roads are painted white with a red band
-    if (LEAVES) wetBark(wm);
-    const lm = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.36 }),
+      lm = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.36 }),
       lt = texture(leafTexture()),
       shade = attribute('shade', 'float'),
       wood = step(shade, 0),
-      petal = step(1.7, shade),
-      hue = noise2(positionWorld.xz.mul(0.045));
-    lm.colorNode = mix(
-      mix(lt.rgb.mul(shade), vec3(0.62, 0.05, 0.27).mul(lt.g.mul(1.5).add(0.25)).mul(shade.sub(2)).mul(1.6), petal).mul(
-        mix(vec3(0.42, 0.5, 0.5), vec3(0.62, 0.52, 0.36), hue.mul(0.5).add(0.5)),
-      ),
-      vec3(0.075, 0.062, 0.052),
-      wood,
-    );
-    if (LEAVES) nightLeaves(lm, lt.rgb, shade, wood, petal);
+      petal = step(1.7, shade);
+    wetBark(wm);
+    nightLeaves(lm, lt.rgb, shade, wood, petal);
     lm.opacityNode = max(lt.a, wood);
     // Leaves overlap many times over, and lighting every layer cost more than all the buildings. So first only their outline goes into the depth buffer, and then the lamps light just the leaf that is seen.
     const cut = new THREE.MeshBasicNodeMaterial({
@@ -315,10 +296,8 @@ export class CityTrees {
     };
     for (let i = 0; i < SHAPES; i++) {
       const t = makeTree(SEED(i), LIGHT);
-      if (LEAVES) {
-        shadeCrown(t.far, t.leaf);
-        shadeCrown(t.leaf);
-      }
+      shadeCrown(t.far, t.leaf);
+      shadeCrown(t.leaf);
       const a = mesh(t.wood, wm, most, 'trunks'),
         b = mesh(t.leaf, lm, most, 'leaves'),
         f = mesh(t.far, lm, mostFar, 'far trees');
@@ -328,10 +307,8 @@ export class CityTrees {
     }
     this.bushes = [31, 47].map((s, i) => {
       const b = makeBush(s, i === 1);
-      if (LEAVES) {
-        shadeCrown(b.far, b.near, 0.2);
-        shadeCrown(b.near, b.near, 0.2);
-      }
+      shadeCrown(b.far, b.near, 0.2);
+      shadeCrown(b.near, b.near, 0.2);
       return { near: [mesh(b.near, lm, 60, 'bushes')], far: [mesh(b.far, lm, 160, 'far bushes')] };
     });
     this.tris = this.sets.map(({ near, far }) => [...near, ...far].map((o) => o.geometry.index.count / 3));

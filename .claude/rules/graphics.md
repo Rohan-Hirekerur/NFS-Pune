@@ -2,7 +2,7 @@
 paths:
   - "src/render/**"
   - "src/world/*.js"
-  - "src/world/city/{materials,emitters,trees,world,worker,tile}.js"
+  - "src/world/city/{materials,walls,ground,emitters,trees,world,worker,tile}.js"
   - "src/vehicle/car*.js"
   - "src/quality.js"
   - "src/main.js"

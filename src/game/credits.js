@@ -49,6 +49,7 @@ export const CREDITS = [
   'BEEP BEEP.mp3 — Anzbot — CC0 — https://freesound.org/s/563346/ — horns of rickshaws and two-wheelers: one beep',
   'Bus horn long.wav — arundasstp — CC BY 4.0 — https://freesound.org/s/403981/ — horns of buses: made into a loop, played a little lower',
   'school bus truck int horn honk.flac — kyles — CC0 — https://freesound.org/s/451697/ — horns of trucks: made into a loop, played lower',
+  'GT7 Tone Mapping — Polyphony Digital Inc. — MIT, © 2025 — https://blog.selfshadow.com/publications/s2025-shading-course/ — how light becomes the colours of the screen: colour fades more softly around lamps. The licence is in licences.txt',
   'Lettering — Ek Type, Indian Type Foundry, Catherine Leigh Schmidt and other Google Fonts authors — SIL OFL 1.1 — https://fonts.google.com — drawn into textures, no font files included',
 ];
 // The map, the terrain and the first car, in their own words

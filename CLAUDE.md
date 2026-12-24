@@ -17,6 +17,7 @@ Night driving in tuner cars on the real streets of Pune, in the browser, in the 
 
 ## The user's taste
 
+- **No monotony in walls, roads and trees either** (user, 25 Dec 2026): "better or more (diverse) textures for buildings, roads and trees scattered across the map ... will create good variation and reduce monotony while also improving the visual quality".
 - **Quality is never traded away.** Not for the laptop, not for speed of delivery. Find savings that leave the picture the same.
 - **The more curated for Pune, the better.** What they praised most: Marathi name plates, Bal Gandharva Ranga Mandir, and "other touches like that". Marathi comes first on signs, English second. Dry Puneri humour is welcome (rude house notices, "bun maska at Cafe FoodLuck").
 - **Parody shops, placed from map data.** A real shop becomes an invented one of the same kind in the same spot: a Nike store becomes "Check Sports" with a check mark, Starbucks becomes "Starpaisa".
