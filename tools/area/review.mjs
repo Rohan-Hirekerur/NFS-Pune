@@ -369,7 +369,7 @@ export function review(o) {
       'names',
       2,
       'road-boards',
-      `${plural(unboarded.length, 'street has', 'streets have')} no road board: only the 33 biggest fit on the sheet`,
+      `${plural(unboarded.length, 'street has', 'streets have')} no road board: only the ${o.ROADS_MOST} biggest fit on the sheet`,
       'Their names still appear on screen.',
       `A larger sheet, or shared ones. Without a board: ${some(
         unboarded.map((n) => nameFor(n)[1]),

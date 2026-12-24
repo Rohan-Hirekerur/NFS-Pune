@@ -58,6 +58,19 @@ test('an area with boards of its own has a sheet painted from them, and its map 
     assert.equal(key, await sheetKey(id), `the boards have changed since the sheet was painted, run: ${paint}`);
   }
 });
+test('the sheet of road boards is as high as its list says, in whole strips, with every board on it once', () => {
+  for (const id of ids.filter((d) => fs.existsSync(at(`${gameDir(d)}boards.json`)))) {
+    const { size, items } = JSON.parse(fs.readFileSync(at(`${gameDir(id)}boards.json`))),
+      b = fs.readFileSync(at(`${gameDir(id)}boards.webp`)),
+      i = b.indexOf('VP8 '),
+      names = JSON.parse(fs.readFileSync(at(`${readArea(id).out}.json`))).boardNames,
+      spots = names.map((_, k) => items[`road_${k}`]);
+    assert.deepEqual([b.readUInt16LE(i + 14) & 0x3fff, b.readUInt16LE(i + 16) & 0x3fff], size, id);
+    assert.equal(size[1] % 256, 0, `${id}: src/render/pack.js brings it in strips of 256`);
+    assert.ok(names.length > 33 && spots.every((r) => r && r[1] + r[3] <= size[1]), id);
+    assert.equal(new Set(spots.map(String)).size, names.length, id);
+  }
+});
 test('a board of an area takes the place of a general one, and that one is never dealt out', () => {
   const board = (id, over, o) =>
       shop(id, 'tea', 'चहा', id, 'tin', 'A', '#000000', '#ffffff', '#ffffff', '', 'baloo8', 'mont8', '', {

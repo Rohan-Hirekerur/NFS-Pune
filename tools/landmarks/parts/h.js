@@ -369,7 +369,7 @@ function stationPlain(g, l, ctx) {
     const f = F.at(0, 0, 0, s * PI),
       skin = SKIN[l.look]; // j.js
     skin?.(f, s, X, prof);
-    for (let k = 0; k + 1 < prof.length && l.look !== 'film'; k++) {
+    for (let k = 0; k + 1 < prof.length && !LINED.includes(l.look); k++) {
       const [w0, v0] = prof[k],
         [w1, v1] = prof[k + 1],
         up = (v) => 0.3 + 0.9 * Math.max(0, 1 - (v + 7) / 14);

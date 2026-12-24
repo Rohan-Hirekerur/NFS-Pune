@@ -1,6 +1,6 @@
 # Karve Road: what is left to do
 
-A first draft, built by `npm run area -- karve-road` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 27.95 km of road, 1210 buildings, 294 buildings with shops and 12 junctions with signals. 53 of 53 streets have a Marathi name, 80 road boards and 13 name boards of public places are up.
+A first draft, built by `npm run area -- karve-road` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 27.84 km of road, 1209 buildings, 292 buildings with shops and 12 junctions with signals. 53 of 53 streets have a Marathi name, 112 road boards and 9 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 
@@ -9,13 +9,6 @@ This list is what the script could not build, or had to guess. Tick what is done
 - [x] **Flyover left out: Chavan Bridge, 396 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-530,930,0) · [on the map](https://www.openstreetmap.org/way/23016238) · x -530, z 930 <!-- flyover-23016238 -->
   - Fix: If the road underneath can be left out: lift the ground with `"rises"` in area.json, as for Garware Bridge in areas/deccan. To drive over and under it: `"flyovers"`, see areas/README.md.
   - Left out on purpose: it leads over the river, where the city ends for now.
-
-Usually a missing link in the map data, or a road that only joins outside the area. Move the edge (`"play"`) to include the link or to leave the piece out:
-
-- [x] **57 m of street around an unnamed lane near ARAI Road is cut off from the rest.** No traffic reaches it and you cannot drive to it. [in the game](http://localhost:5199/?area=karve-road&at=-2452,1333,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50844&mlon=73.82307#map=19/18.50844/73.82307) · x -2452, z 1333 <!-- island-1090666270-4704786334 -->
-  - Its other end lies outside the edge. The lane is left out (`special.skip`).
-- [x] **51 m of street around an unnamed lane near Vaman Niwas Road is cut off from the rest.** No traffic reaches it and you cannot drive to it. [in the game](http://localhost:5199/?area=karve-road&at=-2134,1776,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50444&mlon=73.82608#map=19/18.50444/73.82608) · x -2134, z 1776 <!-- island-2192940912-10230273309 -->
-  - A society lane that joins nothing inside the edge. Left out (`special.skip`).
 
 Check on the map which is wrong. A house that is in the way: `"clear": [["house", x, z, radius]]`. A road that really is narrow: `"widths": {"Road name": [half width, footpath, importance]}`:
 
@@ -40,13 +33,17 @@ Leave it if the place looks right. Otherwise move the `play` outline of this are
 - [x] **Decide together what Karve Road is known for.** Wikidata knows Film and Television Institute of India, Bhaskaracharya Pratishthana, Dashabhuja Temple, Abasaheb Garware College, Deenanath Mangeshkar Hospital, Joshi's Museum of Miniature Railway, Deccan Gymkhana Ground, Chitale Bandhu Mithaiwale, Abhinava Vidyalaya, MES Garware College of Commerce, Sahyadri Hospital, Ovale. It does not know where people eat, meet and stroll. Just outside the edge: National Film Archive of India, 87 m; ILS Law College (आय.एल.एस. विधी महाविद्यालय), 260 m; Kamala Nehru Park, Pune, 268 m; Cafe Good Luck, 273 m; Stella Maris English School, 270 m; Pune Ganesh Visarajan Procession (पुण्यातील गणेश विसर्जन मिरवणूक), 162 m; New English School, Pune (न्यू इंग्लिश स्कूल, पुणे), 267 m; Panditrao Agashe School, 275 m; Kusumbai Motichand Planetarium, 267 m; Jayakar Bungalow, 86 m; Lakdi Pul Vitthal Mandir, 145 m; Sambhaji Bridge, 99 m; Golden Rock House, 112 m; LIC Building, 238 m; Gopal Krishna Gokhale Road, 279 m; Baba Bhide Bridge, 244 m; Kakasaheb Gadgil Bridge, 172 m. Moving the edge (`"play"` in area.json) would take them in. <!-- key-places -->
   - Fix: Search the web for what people come here for: food and tea, shops, temples, theatres, gardens, hills, statues, festivals, old stories and local jokes. Show the user the list with a suggestion for each (real name for a public place, an invented twin for a business, a sign, or a joke), agree on it, and write it down as notes here. An area cannot be opened before this is ticked.
   - Agreed on 23 December 2026: Nal Stop under its three levels, SNDT station with the film strip, Paud Phata with the Savarkar flyover, Garware College, Dashabhuja Mandir, and कटकट मिसळ for the famous misal place. People say "Nal Stop".
-- [x] **The metro line was built from the map: 26 pieces and 3 stations.** 10 pillars had no room beside the tarmac and are missing. Paud Phata has fewer legs than it should, with road on both sides. The usual blue-green shell, without what is special about the station: Paud Phata. The lifts are missing. [in the game](http://localhost:5199/?area=karve-road&at=-2733,1123,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51034&mlon=73.82041#map=19/18.51034/73.82041) · x -2733, z 1123 <!-- metro -->
+- [x] **The metro line was built from the map: 26 pieces and 3 stations.** 10 pillars had no room beside the tarmac and are missing. Paud Phata has fewer legs than it should, with road on both sides. The lifts are missing. [in the game](http://localhost:5199/?area=karve-road&at=-2733,1123,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51034&mlon=73.82041#map=19/18.51034/73.82041) · x -2733, z 1123 <!-- metro -->
   - Fix: Compare with photos. Entrances are placed with `metrogate` under `landmarks` in area.json: n is the Marathi name of the station, h the way out to the street, side where the road runs (1 right, -1 left).
   - SNDT with its film strip and Garware with its copper panels are done by hand, entrances too.
-- [ ] **Water is not drawn: 1 stream or pond.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=karve-road&at=-2608,1508,0) · [on the map](https://www.openstreetmap.org/way/211087205) · x -2608, z 1508 <!-- water -->
+  - Paud Phata too, on 24 December 2026 (`look: "pieces"`): steel-blue ribbed sheets in pieces with pale edges, a slit with rungs beside each edge, a sand-coloured strip between them. The photo shows one end of the station; that the pieces go on like this to the other end is a guess. The station was called Ideal Colony until December 2025, so the photos have that name.
+  - No photo shows a lift tower.
+- [x] **Water is not drawn: 1 stream or pond.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=karve-road&at=-2608,1508,0) · [on the map](https://www.openstreetmap.org/way/211087205) · x -2608, z 1508 <!-- water -->
   - Fix: Needs new work in the game: a ditch or a water surface, and railings on the small bridges.
+  - 24 Dec 2026: parapets with yellow and black posts where the streets cross the stream (landmark `odha`), some with a tin notice. The water itself stays undrawn: it lies behind houses and walls.
 - [ ] **13 smaller places have nothing of their own yet.** Centro Mall (सेंट्रो मॉल), mall (-817, 1102), Bal Tarun Mandal (बाल तरुण मंडळ), temple (-2200, 1647), Maruti Mandir (मारुती मंदिर), temple (-2725, 1885), Sahyadri Hospital (सह्याद्री रुग्णालय), hospital (-740, 823), Jog Hospital (जोग हॉस्पिटल), hospital (-2650, 1226), Karishma Health Club, sports centre (-2508, 1920), Poona Laser Center, hospital (-858, 899), Nachiket Hospital Pvt Ltd, hospital (-1608, 1417), Lokmanya Hospital, Pune, hospital (-1287, 1282), Deodhar Eye Hospital, hospital (-1037, 1001), MyGyne Clinic, hospital (-2546, 1356), Metropolis Healthcare Ltd, hospital (-2089, 1399), Galaxy Care Laparoscopy Institute Pvt. Ltd., hospital (-971, 1050). <!-- places-more -->
   - Fix: Optional. A wall, a gate or a sign where you pass close by.
+  - Done on 24 December 2026: Bal Tarun Mandal (`mandir`) and Maruti Mandir (`shrine`).
 
 Look at it in the game and compare with photos on Wikimedia Commons. Would someone from here recognise it? If not, it needs a gate, a sign or a model of its own:
 
@@ -66,7 +63,8 @@ Look at it in the game and compare with photos on Wikimedia Commons. Would someo
   - Beside the streets that can be driven, so there is nothing to see of it.
 - [x] **Well known: Chitale Bandhu Mithaiwale (चितळे बंधू मिठाईवाले), retail outlet.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-714,1726,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50489&mlon=73.83954#map=19/18.50489/73.83954) · x -714, z 1726 <!-- known-Q94237293 -->
   - 520 m from the nearest street that can be driven, so there is nothing to see of it.
-- [ ] **Well known: Abhinava Vidyalaya, school.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-2227,1754,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50464&mlon=73.82520#map=19/18.50464/73.82520) · x -2227, z 1754 <!-- known-Q4667437 -->
+- [x] **Well known: Abhinava Vidyalaya, school.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-2227,1754,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50464&mlon=73.82520#map=19/18.50464/73.82520) · x -2227, z 1754 <!-- known-Q4667437 -->
+  - `gate`, see below.
 - [x] **Well known: MES Garware College of Commerce (म.ए.सो. गरवारे कॉलेज ऑफ कॉमर्स), university.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-736,1042,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51108&mlon=73.83933#map=19/18.51108/73.83933) · x -736, z 1042 <!-- known-Q105038127 -->
   - 120 m from the nearest street that can be driven, so there is nothing to see of it.
 - [x] **Well known: Sahyadri Hospital, hospital.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-742,790,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51336&mlon=73.83927#map=19/18.51336/73.83927) · x -742, z 790 <!-- known-Q7399769 -->
@@ -75,11 +73,13 @@ Look at it in the game and compare with photos on Wikimedia Commons. Would someo
   - Not a place in Pune that can be shown.
 - [x] **Well known: Deccan Gymkhana Sub Post Office, sub post office.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-447,597,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51510&mlon=73.84207#map=19/18.51510/73.84207) · x -447, z 597 <!-- known-Q69703309 -->
   - In Deccan's part of the city.
-- [ ] **Well known: Savarkar Smarak, memorial.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-578,838,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51292&mlon=73.84082#map=19/18.51292/73.84082) · x -578, z 838 <!-- known-Q98801535 -->
+- [x] **Well known: Savarkar Smarak, memorial.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-578,838,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51292&mlon=73.84082#map=19/18.51292/73.84082) · x -578, z 838 <!-- known-Q98801535 -->
+  - `savarkar`, see below.
 - [x] **Well known: St. Crispin's Home, church building.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-1522,1296,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50878&mlon=73.83188#map=19/18.50878/73.83188) · x -1522, z 1296 <!-- known-Q98801543 -->
   - `church` in tools/landmarks/parts/k.js.
 - [x] **Well known: SNDT Pune campus, college.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-1959,1296,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50878&mlon=73.82774#map=19/18.50878/73.82774) · x -1959, z 1296 <!-- known-Q98801540 -->
   - 90 m from the nearest street that can be driven, so there is nothing to see of it.
+  - The gate with its blue boards stands (`gate`, below).
 - [x] **Well known: Mrutyunjayeshwar Temple, Hindu temple.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-2963,1982,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50258&mlon=73.81823#map=19/18.50258/73.81823) · x -2963, z 1982 <!-- known-Q98802461 -->
   - `mrutyunjay` in tools/landmarks/parts/h.js, in Kothrud's part of the city.
 - [x] **Well known: Prabhat Studio Complex, media studio facility.** Somebody wrote an article about it, so a visitor may look for it. Positions there can be some way off. [in the game](http://localhost:5199/?area=karve-road&at=-2045,780,0) · [on the map](https://www.openstreetmap.org/?mlat=18.51345&mlon=73.82693#map=19/18.51345/73.82693) · x -2045, z 780 <!-- known-Q98802507 -->
@@ -101,23 +101,30 @@ Look at it in the game and compare with photos on Wikimedia Commons. Would someo
 
 These are worth a model of their own, in tools/landmarks/parts, with their position in sites_hand.js there. Photos: Wikimedia Commons:
 
-- [ ] **SNDT Women's University, university.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-1906,1251,0) · [on the map](https://www.openstreetmap.org/way/208588882) · x -1906, z 1251 <!-- place-way-208588882 -->
+- [x] **SNDT Women's University, university.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-1906,1251,0) · [on the map](https://www.openstreetmap.org/way/208588882) · x -1906, z 1251 <!-- place-way-208588882 -->
+  - `gate` in tools/landmarks/parts/l.js, after a photo of 2012: stone wall, two blue boards. Behind it `sndthall`, the old white portico after an early photograph; where on the campus it stands is guessed.
 - [x] **Abasaheb Garware College (आबासाहेब गरवारे महाविद्यालय), college.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-802,995,0) · [on the map](https://www.openstreetmap.org/way/207872390) · x -802, z 995 <!-- place-way-207872390 -->
   - The station with the copper panels stands at its gate.
+  - `garwareclg`: the main building with its porch, and `gate`: the blue board over the way in. Both after photos.
 
 For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json places a model that exists already, for example `{"k": "shrine", "x": 0, "z": 0, "h": 0}`:
 
-- [ ] **Abhinava Vidyalaya, school.** A plain building without its own look. [in the game](http://localhost:5199/?area=karve-road&at=-2193,1858,0) · [on the map](https://www.openstreetmap.org/node/4452524320) · x -2193, z 1858 <!-- place-node-4452524320 -->
-- [ ] **Savarkar Memorial (सावरकर स्मारक), memorial.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-568,824,0) · [on the map](https://www.openstreetmap.org/way/214161057) · x -568, z 824 <!-- place-way-214161057 -->
-- [ ] **Dhondumama Sathe Homoeopathic Medical College, college.** A plain building without its own look. [in the game](http://localhost:5199/?area=karve-road&at=-1029,1200,0) · [on the map](https://www.openstreetmap.org/way/251878753) · x -1029, z 1200 <!-- place-way-251878753 -->
-- [ ] **Tilak Tank (टिळक टँक), sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-716,773,0) · [on the map](https://www.openstreetmap.org/way/217271039) · x -716, z 773 <!-- place-way-217271039 -->
+- [x] **Abhinava Vidyalaya, school.** A plain building without its own look. [in the game](http://localhost:5199/?area=karve-road&at=-2193,1858,0) · [on the map](https://www.openstreetmap.org/node/4452524320) · x -2193, z 1858 <!-- place-node-4452524320 -->
+  - `gate` with an arch on the corner at -2233, 1759. No photo, so colours and shape are guessed.
+- [x] **Savarkar Memorial (सावरकर स्मारक), memorial.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-568,824,0) · [on the map](https://www.openstreetmap.org/way/214161057) · x -568, z 824 <!-- place-way-214161057 -->
+  - `savarkar` in tools/landmarks/parts/l.js, after photos of 2012: pavilion, bronze relief, flame, orange gate.
+- [x] **Dhondumama Sathe Homoeopathic Medical College, college.** A plain building without its own look. [in the game](http://localhost:5199/?area=karve-road&at=-1029,1200,0) · [on the map](https://www.openstreetmap.org/way/251878753) · x -1029, z 1200 <!-- place-way-251878753 -->
+  - `gate` with an arch. No photo, so colours and shape are guessed.
+- [x] **Tilak Tank (टिळक टँक), sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-716,773,0) · [on the map](https://www.openstreetmap.org/way/217271039) · x -716, z 773 <!-- place-way-217271039 -->
+  - `tilaktank`: gate, pool under floodlights, diving tower. No photo, so all but the size of the pool is guessed.
 - [x] **Solaris Fitness Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-2840,1655,0) · [on the map](https://www.openstreetmap.org/way/235130680) · x -2840, z 1655 <!-- place-way-235130680 -->
   - A private club, 57 m from the street.
 - [x] **Solaris, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-2817,1653,0) · [on the map](https://www.openstreetmap.org/way/235130681) · x -2817, z 1653 <!-- place-way-235130681 -->
   - A private club, behind houses.
 - [x] **Amruteshwar Mandir (अमृतेश्वर मंदिर), temple.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-1413,1558,0) · [on the map](https://www.openstreetmap.org/way/281844133) · x -1413, z 1558 <!-- place-way-281844133 -->
   - 38 m from the street, behind houses.
-- [ ] **Jain Temple, Jain temple.** A plain building without its own look. [in the game](http://localhost:5199/?area=karve-road&at=-2656,1584,0) · [on the map](https://www.openstreetmap.org/way/479980734) · x -2656, z 1584 <!-- place-way-479980734 -->
+- [x] **Jain Temple, Jain temple.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-2656,1584,0) · [on the map](https://www.openstreetmap.org/way/479980734) · x -2656, z 1584 <!-- place-way-479980734 -->
+  - `mandir` in white marble, in place of the house of the map. No photo, so the look is guessed.
 - [x] **Sanjeevan Hospital, Pune (संजीवन रुग्णालय), hospital.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-975,1135,0) · [on the map](https://www.openstreetmap.org/way/255661295) · x -975, z 1135 <!-- place-way-255661295 -->
   - A private hospital, 38 m from the street.
 - [x] **Raja Mantri Udyan (राजा मंत्री उद्यान), park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=karve-road&at=-1380,1580,0) · [on the map](https://www.openstreetmap.org/way/208958215) · x -1380, z 1580 <!-- place-way-208958215 -->
@@ -125,18 +132,20 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 ## Names and signs
 
-- [ ] **Check the real names on 13 public places.** Taken from the map as they are: आबासाहेब गरवारे महाविद्यालय / ABASAHEB GARWARE COLLEGE, विमलाबाई गरवारे प्रशाला / VIMLABAI GARWARE PRASHALA, स्वातंत्र्यवीर सावरकर स्मारक / SAVARKAR SMARAK, डेक्कन जिमखाना पोलीस चौकी / DECCAN GYMKHANA POLICE CHOWKI, धोंडूमामा साठे होमिओपॅथिक महाविद्यालय / DHONDUMAMA SATHE HOMOEOPATHIC COLLEGE, कलमाडी शामराव हायस्कूल / KALMADI SHAMRAO HIGH SCHOOL, एरंडवणे अग्निशमन केंद्र / ERANDWANE FIRE STATION, सेंट क्रिस्पिन्स चर्च / ST. CRISPIN'S CHURCH, एरंडवणे माध्यमिक विद्यालय / ERANDWANE MADHYAMIK VIDYALAYA, एसएनडीटी महिला विद्यापीठ / SNDT WOMEN'S UNIVERSITY, पौड फाटा पोलीस चौकी / PAUD PHATA POLICE CHOWKI, मारुती मंदिर / MARUTI MANDIR, एक्स सर्व्हिसमन कॉलनी पोस्ट ऑफिस / EX-SERVICEMEN COLONY POST OFFICE. <!-- public-check -->
+- [ ] **Check the real names on 9 public places.** Taken from the map as they are: विमलाबाई गरवारे प्रशाला / VIMLABAI GARWARE PRASHALA, डेक्कन जिमखाना पोलीस चौकी / DECCAN GYMKHANA POLICE CHOWKI, कलमाडी शामराव हायस्कूल / KALMADI SHAMRAO HIGH SCHOOL, एरंडवणे अग्निशमन केंद्र / ERANDWANE FIRE STATION, सेंट क्रिस्पिन्स चर्च / ST. CRISPIN'S CHURCH, एरंडवणे माध्यमिक विद्यालय / ERANDWANE MADHYAMIK VIDYALAYA, पौड फाटा पोलीस चौकी / PAUD PHATA POLICE CHOWKI, मारुती मंदिर / MARUTI MANDIR, एक्स सर्व्हिसमन कॉलनी पोस्ट ऑफिस / EX-SERVICEMEN COLONY POST OFFICE. <!-- public-check -->
   - Fix: Correct them under `"public"` in area.json. Remove any that turns out to be a private business.
+  - Checked on the web on 24 December 2026: गरवारे, एरंडवणे, पौड फाटा, धोंडूमामा साठे (Marathi Wikipedia has धोंडूमामा for the college and धोंडुमामा for the man; the street says धोंडुमामा), भालबा केळकर, जयराम शिलेदार and गुळवणी महाराज agree with Marathi Wikipedia. Corrected: जयंत पांडुरंग नाईक पथ (the map had पाडुरंग). Doubtful, no source found: अ. भी. शहा पथ, जगन्नाथ तरटे पथ.
 - [ ] **The 8 start places need a check and a line with some humour.** Nal Stop: "Road, flyover, metro: three floors, and the jam is on yours"; Karve Road: "Deccan behind you, Kothrud 3 km ahead, the metro overhead"; Garware College: "The metro stops at the gate. Attendance is still low"; Paud Phata: "Left for Karve Road, right for Paud Road. Decide early"; Dashabhuja Mandir: "A quick namaskar without letting go of the wheel"; Law College Road: "Future lawyers, future film stars, the same red light"; Prabhat Road: "Old bungalows, and lanes that are counted, not named"; Khilare Path: "How locals get past Nal Stop. Tell nobody". [in the game](http://localhost:5199/?area=karve-road&at=-1463,1255,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50915&mlon=73.83244#map=19/18.50915/73.83244) · x -1463, z 1255 <!-- places-lines -->
   - Fix: Edit `"places"` in area.json (`mr`, `en`, `line`, and `x, z, h` if the spot is dull).
 - [ ] **3 public places have no Marathi name on the map.** They have no name board. <!-- public-names -->
   - Fix: Add those worth a board to `"public"` in area.json as `{"mr": "", "en": "", "x": 0, "z": 0, "c": 1}`: Manoranjan Library (-2825, 1918), SNDT Women's University (-1906, 1251), Dhondumama Sathe Homoeopathic Medical College (-1029, 1200).
-- [ ] **24 streets have no road board: only the 33 biggest fit on the sheet.** Their names still appear on screen. <!-- road-boards -->
-  - Fix: A larger sheet, or shared ones. Without a board: Bhalba Kelkar Path, Yashwantrao Chavan Bridge, Shantabai Kalmadi Path, Major K. G. Pawar Path, Lane No 5, Dhondumama Sathe Path, Jagannath Tarte Path, Mahadev Ghorpade Path, Keshavrao Sadoba Padale Chowk, Lakdi Pul, Pa. Pu. Vasudevashram Path, Manohar Mahadev More Path and 12 more.
-- [ ] **9 kinds of shop are unknown to the game.** They became offices. <!-- shop-kinds -->
-  - Fix: Add them to `KIND` in tools/city/brands.mjs: photo (1), hardware (1), pet (1), dry_cleaning (1), car_parts (1), internet_cafe (1), events_venue (1), mobile_phone_accessories (1), mall (1).
-- [ ] **4 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
-  - Fix: Lane 7, Shantisheela Society Lane, Gulwani Maharaj Path, P. S. Kale Path. Free a spot with `"clear"`, or leave it.
+  - Manoranjan Library not added: it is a private lending library, "C/O Sarang Tea Depo", and a private business gets no real name here. SNDT and Sathe College are done with their gates.
+- [x] **2 streets have no road board: only the 73 biggest fit on the sheet.** Their names still appear on screen. <!-- road-boards -->
+  - Fix: A larger sheet, or shared ones. Without a board: Lakdi Pul, J. P. Naik Road.
+  - The sheet of an area now grows with its streets, up to 73 (ROADS_MOST in tools/city/brands.mjs). Streets that lie behind the barricades are no longer counted.
+- [x] **2 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
+  - Fix: Vaman Niwas Road, Keshavrao Sadoba Padale Chowk. Free a spot with `"clear"`, or leave it.
+  - The first four lay behind the barricades. Left: Padale Chowk. A square that is only a few metres of road, between lanes on every side, has no footpath for a board.
 
 ## Smaller things
 
@@ -148,6 +157,12 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 ## Done
 
+- [x] **57 m of street around an unnamed lane near ARAI Road is cut off from the rest.** No traffic reaches it and you cannot drive to it. [in the game](http://localhost:5199/?area=karve-road&at=-2452,1333,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50844&mlon=73.82307#map=19/18.50844/73.82307) · x -2452, z 1333 <!-- island-1090666270-4704786334 -->
+  - Its other end lies outside the edge. The lane is left out (`special.skip`).
+- [x] **51 m of street around an unnamed lane near Vaman Niwas Road is cut off from the rest.** No traffic reaches it and you cannot drive to it. [in the game](http://localhost:5199/?area=karve-road&at=-2134,1776,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50444&mlon=73.82608#map=19/18.50444/73.82608) · x -2134, z 1776 <!-- island-2192940912-10230273309 -->
+  - A society lane that joins nothing inside the edge. Left out (`special.skip`).
+- [x] **9 kinds of shop are unknown to the game.** They became offices. <!-- shop-kinds -->
+  - Added to KIND in tools/city/brands.mjs.
 - [x] **3 well-known shops here have no parody yet.** Each became a general shop of the same kind. <!-- parodies -->
 - [x] **Saint Crispin's Church (सेंट क्रिस्पीन्स चर्च), church.** Nothing marks it. [in the game](http://localhost:5199/?area=karve-road&at=-1500,1363,0) · [on the map](https://www.openstreetmap.org/way/250116195) · x -1500, z 1363 <!-- place-way-250116195 -->
 - [x] **Flyover left out: Bharatratna Atal Bihari Vajpayee Flyover, 972 m.** The road stops at both ends of it, behind barricades or as a dead end. [in the game](http://localhost:5199/?area=karve-road&at=-1361,1185,0) · [on the map](https://www.openstreetmap.org/way/1043506209) · x -1361, z 1185 <!-- flyover-1043506209 -->

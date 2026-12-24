@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 const ROOT = path.join(import.meta.dirname, '..');
-// dots along and down each kind of sheet: four along a shop board, two along a room, and 64 pixels of the sheet for each on the other one
+// dots along and down each kind of sheet: four along a shop board, two along a room, and 64 pixels of the sheet for each on the other one, whose height is in its .json
 const DOTS = { signs: [20, 42], boards: [64, 32], rooms: [8, 4] };
 export const keyOf = (file) =>
   createHash('sha1')
@@ -33,7 +33,12 @@ if (process.argv[1] === import.meta.filename) {
   const old = process.argv.includes('--all') ? null : await import('../src/world/city/hues.js').catch(() => null);
   let done = 0;
   for (const [name, file] of sheets()) {
-    const [W, H] = DOTS[path.basename(name, '.webp')],
+    const kind = path.basename(name, '.webp'),
+      W = DOTS[kind][0],
+      H =
+        kind === 'boards'
+          ? JSON.parse(fs.readFileSync(path.join(ROOT, file.replace('.webp', '.json')))).size[1] / 64
+          : DOTS[kind][1], // an area with many streets has a higher one
       had = old?.DOTS[name];
     keys[name] = keyOf(file);
     if (had?.[0] === W && had[1] === H && old.KEYS[name] === keys[name]) {

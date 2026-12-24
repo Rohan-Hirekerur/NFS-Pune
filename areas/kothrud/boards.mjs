@@ -528,4 +528,78 @@ export const BOARDS = [
     'हे सागवानच आहे. शपथ.',
     { over: 'royaltea', flat: 1 },
   ),
+  // --- dealers and charging points on Paud Road, asked for with the opening
+  // TVS: blue letters and a red emblem on white. A टीव्ही is a television.
+  shop(
+    'teeveez',
+    'bikes',
+    'टीव्हीज',
+    'TEEVEEZ MOTORS',
+    'acp',
+    'A',
+    '#f4f5f7',
+    '#1c3f94',
+    '#d8122a',
+    '',
+    'anekx',
+    'audio',
+    'टीव्ही नाहीत. गाड्याच आहेत.',
+    {
+      of: /TVS/i,
+      over: 'UNITED COLOURS OF SHANIWAR',
+      eng: '#d8122a',
+      draw: own(
+        '<path d="M58 40L36 8M100 40L122 8" stroke="#d8122a" stroke-width="8" stroke-linecap="round"/><rect x="8" y="36" width="142" height="92" rx="18" fill="#d8122a"/><rect x="22" y="50" width="88" height="64" rx="10" fill="#fff"/><path d="M34 100L52 66H70L60 84H92L74 104z" fill="#1c3f94"/><circle cx="130" cy="66" r="8" fill="#fff"/><circle cx="130" cy="94" r="8" fill="#fff"/><circle cx="42" cy="142" r="21" fill="#1c3f94"/><circle cx="42" cy="142" r="8" fill="#fff"/><circle cx="116" cy="142" r="21" fill="#1c3f94"/><circle cx="116" cy="142" r="8" fill="#fff"/>',
+      ),
+    },
+  ),
+  // Ather Energy, on the map a charging point: electric scooters. अधीर is impatient, धीर patience.
+  shop(
+    'adheer',
+    'bikes',
+    'अधीर एनर्जी',
+    'ADHEER ENERGY',
+    'acp',
+    'A',
+    '#0f1513',
+    '#ffffff',
+    '#3ddc6a',
+    '',
+    'hind7',
+    'audio',
+    'चार्ज होईपर्यंत तरी धीर धरा.',
+    {
+      of: /^Ather/i,
+      over: 'Anna Solly',
+      eng: '#3ddc6a',
+      jc: '#c9f5d6',
+      draw: own(
+        '<rect x="72" y="2" width="28" height="18" rx="5" fill="#3ddc6a"/><path d="M134 34L148 48" stroke="#3ddc6a" stroke-width="12" stroke-linecap="round"/><circle cx="86" cy="92" r="66" fill="none" stroke="#3ddc6a" stroke-width="12"/><path d="M98 44L54 100H82L72 142 118 82H90z" fill="#3ddc6a"/>',
+      ),
+    },
+  ),
+  // Bolt, on the map eight sockets for scooters: green with a flash. बोलतो: he talks, and also "I will call you".
+  shop(
+    'bolto',
+    'electronics',
+    'बोलतो',
+    'BOLTO CHARGING',
+    'acp',
+    'A',
+    '#128a34',
+    '#ffffff',
+    '#ffe14d',
+    '',
+    'baloo8',
+    'mont8',
+    'चार्जर बोलतो. मालक बोलत नाही.',
+    {
+      of: /^Bolt$/i,
+      over: 'LOUIS PHADKE',
+      eng: '#ffe14d',
+      draw: own(
+        '<path d="M28 10H144Q162 10 162 28V112Q162 130 144 130H82L44 164V130H28Q10 130 10 112V28Q10 10 28 10z" fill="#fff"/><path d="M98 22L48 80H80L70 120 124 60H92z" fill="#128a34"/>',
+      ),
+    },
+  ),
 ];

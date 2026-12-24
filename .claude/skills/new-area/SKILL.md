@@ -19,7 +19,7 @@ Areas now: !`npm run -s area`
 4. **Work through `todo.md`,** the most important first. Read the list, not the map data. Each kind of work has its own skill: `add-landmark`, `add-signs`, `add-model`.
    When the streets are right, choose the shops of the main streets by hand (`shops.json`, and `boards.mjs` for the area's own twins; skill `add-signs`). The script leaves many repeats, on purpose, and hangs a Ganpati board on every temple.
    `node tools/build-city.mjs --area=<id>` builds only the map, in half the time, for trying out. Name boards of stations and public places stay empty until a whole `npm run area -- <id>`.
-   Landmarks can be modelled at the same time by several `builder` agents, each in its own copy (`npm run copy -- <name>`) and with a parts file of its own.
+   Landmarks can be modelled at the same time by several `builder` agents, each in its own copy (`npm run copy -- <name>`) and with a parts file of its own. They look at shapes with `tools/preview.mjs` only. Bring all pieces here first, then make letters, landmarks and maps once: every agent building for itself overheated the laptop. Both sides add at the end of the same lists in `area.json`, so compare the lists afterwards, not only the lines.
 5. **Show pictures on the way,** above all of signs and places.
 6. **Sanity tests, then a drive** on the phone at 60 fps: `npm run check -- --area=<id>`.
    Add its main street to the way in `tests/across.test.mjs`, which drives between the real walls and pillars. On Karve Road it found a house in the lane that no list and no picture had shown. When the area touches another one, fly over the seam at top speed too (`WAY`, skill `phone-test`).

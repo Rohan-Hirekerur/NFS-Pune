@@ -27,6 +27,7 @@ import {
   twinOf,
   boardOf,
   ROADS,
+  ROADS_MOST,
   HOUSES,
   PATYA,
 } from './city/brands.mjs';
@@ -587,7 +588,11 @@ const solid = [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) =
   inset = grow(solid, 0.7),
   // a divider ends a little before an older part that has none
   plain = OLD.old.filter((o) => !o.dividers).flatMap((o) => o.scene.map((r) => toC(ccw(r)))),
-  islets = [...dividers, ...FLY.flatMap((f) => f.noses)],
+  islets = [
+    ...dividers,
+    ...A.islands.map((q) => ({ p: q.p, hw: q.p.map(() => q.half) })),
+    ...FLY.flatMap((f) => f.noses),
+  ],
   whole = islets.length
     ? op(
         U,
@@ -1000,7 +1005,7 @@ const pois = osm
         e.tags.office ||
         e.tags.tourism === 'hotel' ||
         e.tags.leisure === 'fitness_centre') &&
-      !/school|college|university|parking|toilets|police|library|kindergarten|community|social|monitoring|fuel|post_office|theatre/.test(
+      !/school|college|university|parking|toilets|police|library|kindergarten|community|social|monitoring|fuel|post_office|fire_station|theatre/.test(
         e.tags.amenity ?? '',
       ),
   )
@@ -1435,47 +1440,55 @@ const mine = (e) => e.p.filter((q) => !theirs(...q)).length / e.p.length; // wha
 const keys = AUTO
     ? [
         ...edges
-          .filter((e) => nameFor(e.name)[0] && e.name)
+          .filter((e) => e.name && nameFor(e.name)[0] && e.p.some((q) => inPlay(...q))) // nobody gets to read a board behind the barricades
           .reduce((m, e) => m.set(e.name, (m.get(e.name) ?? 0) + e.len * mine(e) * [4, 2, 1, 0.3][e.c[2]]), new Map()),
       ]
         .filter((q) => q[1] > 0)
         .sort((a, b) => b[1] - a[1])
         .map((q) => q[0])
         .filter((n, i, l) => l.findIndex((o) => nameFor(o)[0] === nameFor(n)[0]) === i)
-        .slice(0, 33)
+        .slice(0, ROADS_MOST)
     : Object.keys(ROADS),
   boards = [];
-for (const [n, l] of deg)
-  for (const e of l) {
-    const k = keys.indexOf(e.name);
-    if (
-      k < 0 ||
-      l.length < 3 ||
-      l.every((q) => q.name === e.name) ||
-      boards.some((q) => q.k === k && dist(q.c, nodes.get(n)) < 90)
-    )
-      continue;
-    const p = e.a === n ? e.p : [...e.p].reverse();
-    for (let i = 1; i < p.length - 1; i++) {
-      if (nearEdges(...p[i], 14).some((q) => q.e !== e && q.d < q.hw + 1.5)) continue;
-      const t = tangent(p, i),
-        hw = e.hw[e.a === n ? i : e.hw.length - 1 - i];
-      // the board is two metres wide: on a narrow divider it would hang into the lane beyond, so then it stands on the other side
-      for (const o of AUTO ? [0.9, -0.9, 1.4, -1.4] : [0.9]) {
-        const far = o + Math.sign(o) * hw,
-          x = p[i][0] + t[1] * far,
-          z = p[i][1] - t[0] * far,
-          clear = (k) => !nearEdges(x + t[1] * k, z - t[0] * k, 14).some((q) => q.e !== e && q.d < q.hw + 0.3);
-        if (!inPlay(...p[i]) || theirs(x, z) || ![0, 1, 5].includes(at(x, z)) || hitAny(x, z, 0.8)) continue;
-        if (AUTO && !(clear(1) && clear(-1))) continue;
-        take(x, z, 0.8);
-        boards.push({ k, c: nodes.get(n) });
-        tileOf(x, z).misc.push(['road', x, z, Math.atan2(-t[1], -t[0]), k]);
+// halves: the other half of a divided street is not in the way
+const title = (e) => e.name && nameFor(e.name)[0];
+const nameBoards = (skip, halves) => {
+  for (const [n, l] of deg)
+    for (const e of l) {
+      const k = keys.indexOf(e.name);
+      if (
+        k < 0 ||
+        skip.has(k) ||
+        l.length < 3 ||
+        l.every((q) => q.name === e.name) ||
+        boards.some((q) => q.k === k && dist(q.c, nodes.get(n)) < 90)
+      )
+        continue;
+      const p = e.a === n ? e.p : [...e.p].reverse();
+      for (let i = 1; i < p.length - 1; i++) {
+        if (nearEdges(...p[i], 14).some((q) => q.e !== e && q.d < q.hw + 1.5 && !(halves && title(q.e) === title(e))))
+          continue;
+        const t = tangent(p, i),
+          hw = e.hw[e.a === n ? i : e.hw.length - 1 - i];
+        // the board is two metres wide: on a narrow divider it would hang into the lane beyond, so then it stands on the other side
+        for (const o of AUTO ? [0.9, -0.9, 1.4, -1.4] : [0.9]) {
+          const far = o + Math.sign(o) * hw,
+            x = p[i][0] + t[1] * far,
+            z = p[i][1] - t[0] * far,
+            clear = (k) => !nearEdges(x + t[1] * k, z - t[0] * k, 14).some((q) => q.e !== e && q.d < q.hw + 0.3);
+          if (!inPlay(...p[i]) || theirs(x, z) || ![0, 1, 5].includes(at(x, z)) || hitAny(x, z, 0.8)) continue;
+          if (AUTO && !(clear(1) && clear(-1))) continue;
+          take(x, z, 0.8);
+          boards.push({ k, c: nodes.get(n) });
+          tileOf(x, z).misc.push(['road', x, z, Math.atan2(-t[1], -t[0]), k]);
+          break;
+        }
         break;
       }
-      break;
     }
-  }
+};
+nameBoards(new Set(), false);
+if (AUTO) nameBoards(new Set(boards.map((q) => q.k)), true); // a street that has none yet
 // lamps
 let lampCount = 0;
 const lamp = (x, z, tx, tz, reach, kind) => {
@@ -2316,6 +2329,7 @@ if (AUTO) {
         CLASS,
         isHero: (n) => isHero(n) || twinOf(n, SIGNS) >= 0, // invented for the whole city, or for this area
         KNOWN: KIND,
+        ROADS_MOST,
         km: r2(gEdges.reduce((s, e) => s + edges[e.id].len, 0) / 1000),
       }),
       null,

@@ -32,7 +32,14 @@ export async function paintArea(id, cfg, map) {
   const T = [];
   for (const p of cfg.public) if (p.mr) T.push([p.mr, p.mr, 'mukta', 1.7], [`${p.mr}E`, p.en, 'mukta', 1.9]);
   for (const l of map.landmarks)
-    if (l.k === 'station' && l.auto) T.push([l.n, l.n, 'mukta', 2.6], [`${l.n}E`, l.en.toUpperCase(), 'mukta', 2.6]);
+    if (l.k === 'station') {
+      if (l.auto) T.push([l.n, l.n, 'mukta', 2.6], [`${l.n}E`, l.en.toUpperCase(), 'mukta', 2.6]);
+    } else if (l.en) {
+      // a gate brings its own lettering: name, English name, single lines in Marathi, and in "say" lines with a key of their own
+      T.push([l.n, l.n, 'mukta', 1.7], [`${l.n}E`, l.en, 'mukta', 1.9]);
+      for (const t of [l.sub, l.short, l.rule]) if (t) T.push([t, t, 'mukta', 2]);
+      for (const [k, t] of Object.entries(l.say ?? {})) T.push([k, t, 'mukta', 1.9]);
+    }
   const L = path.join(D, 'letters.json'),
     K = path.join(D, 'letters.texts.json'),
     old = fs.existsSync(L) ? JSON.parse(fs.readFileSync(L)) : {},

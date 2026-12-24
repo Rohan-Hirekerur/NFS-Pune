@@ -23,6 +23,9 @@ let js = [
   R('i.js').trimEnd(),
   R('j.js').trimEnd(),
   R('k.js').trimEnd(),
+  R('n.js').trimEnd(),
+  R('l.js').trimEnd(),
+  R('m.js').trimEnd(),
   R('sites_head.js').trimEnd(),
   'export const SITES = [',
   hand.trimEnd(),
@@ -36,6 +39,9 @@ let js = [
   '};',
   `const STATUE = '${J('statue.json')}';`,
   `const KARVE = '${J('karve.json')}';`,
+  `const SHIVAJI_HORSE = '${J('shivaji-horse.json')}';`,
+  `const SHIVAJI_RIDER = '${J('shivaji-rider.json')}';`,
+  `const SHIVAJI_HEAD = '${J('shivaji-head.json')}';`,
   '',
 ].join('\n');
 const out = process.argv[2] ?? new URL('../../src/world/city/landmarks.js', import.meta.url);

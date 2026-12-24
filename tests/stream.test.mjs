@@ -237,7 +237,13 @@ test('another part of the city opens beside the first one, and leaves nothing be
   q.after(() => clearInterval(pump));
   await settle(...here);
   const garage = { meshes: [], props: [], glow: new Float32Array(0) };
-  city.stand('garage', { ...garage, meshes: [{ ...tri(), mat: 'board' }] }, 0, 5000, 20);
+  city.stand(
+    'garage',
+    { ...garage, meshes: [{ ...tri(), mat: 'board', uv: new Float32Array(6).fill(0.75) }] },
+    0,
+    5000,
+    20,
+  );
   await open('deccan');
   assert.deepEqual([...city.parts.keys()], ['kothrud', 'deccan']);
   await city.ready(...there, 210);
@@ -253,7 +259,13 @@ test('another part of the city opens beside the first one, and leaves nothing be
       }
   assert.ok(seen > 5, `${seen} squares with road boards, notices or hoardings`);
   assert.equal(city.tiles.get('garage').meshes[0].material, boards('kothrud'));
+  // the picture in the garage is as many pixels below the top of either sheet, though the sheets differ in height
+  const down = (id) =>
+      (1 - city.tiles.get('garage').meshes[0].geometry.attributes.uv.getY(0)) * city.parts.get(id).map.boards.size[1],
+    hung = down('kothrud');
+  assert.notEqual(city.parts.get('kothrud').map.boards.size[1], city.parts.get('deccan').map.boards.size[1]);
   city.close('kothrud');
+  assert.ok(Math.abs(down('deccan') - hung) < 0.01, `${down('deccan')} pixels down instead of ${hung}`);
   await settle(...there);
   check(...there);
   assert.ok([...city.tiles.values()].every((t) => t.part !== 'kothrud'));

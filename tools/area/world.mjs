@@ -27,6 +27,7 @@ const EMPTY = {
   chosen: { shops: [] },
   paved: [],
   lanes: [],
+  islands: [],
   find: [],
   landmarks: [],
   public: [],

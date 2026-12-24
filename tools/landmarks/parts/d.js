@@ -1110,6 +1110,16 @@ const KINDS = {
   dashabhuja,
   prashala,
   church,
+  odha,
+  gate,
+  savarkar,
+  garwareclg,
+  depot,
+  tilaktank,
+  sportshall,
+  mandir,
+  sndthall,
+  shivaji,
 };
 // the list below is the last word on where a landmark stands, so a correction here works before the map is built again
 export const LANDMARKS = Object.fromEntries(

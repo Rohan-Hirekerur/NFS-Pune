@@ -109,14 +109,30 @@ export class CityWorld {
     this._again(p.map.play);
     this.waiting = this.waiting.filter((t) => t.part !== id || ((this.bytes -= t.bytes), false));
     for (const [k, t] of this.tiles) if (t.part === id) this.drop(k);
-    // the boards in the garage are the same on every sheet
+    // the boards in the garage are the same on every sheet, at the same place from the top, but not every sheet is as high
     const other = this.parts.values().next().value;
     for (const t of this.tiles.values())
       if (t.sheet === p.sheet && other) {
         t.sheet = other.sheet;
         for (const o of t.meshes) if (other.sheet.mats[o.name]) o.material = other.sheet.mats[o.name];
+        this._stretch(t, p.map.boards.size[1] / other.map.boards.size[1]);
       }
     p.sheet.clear();
+  }
+  // Fits the boards of a square to a sheet of another height. They become new meshes, because three.js does not look at the corners of a mesh that never moves again
+  _stretch(t, k) {
+    if (k === 1) return;
+    t.meshes = t.meshes.map((o) => {
+      if (o.name !== 'board') return o;
+      const n = o.clone(),
+        uv = (n.geometry = o.geometry.clone()).attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (1 - uv.getY(i)) * k);
+      n.static = o.static;
+      this.group.remove(o);
+      this.gone.push(o);
+      this.group.add(n);
+      return n;
+    });
   }
   // Around a part that came or went, lamps and kerbs are worked out again. What is there stays until the new ones arrive.
   _forget(box) {

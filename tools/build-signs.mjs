@@ -2953,7 +2953,11 @@ const seal = (x, y, r, c, bg) =>
 const roadSpot = (n) =>
   n < 15
     ? [2048 + (n % 5) * 384, 1024 + Math.floor(n / 5) * 124]
-    : [((n - 15) % 6) * 384, 1664 + Math.floor((n - 15) / 6) * 124]; // room for 33
+    : n < 33
+      ? [((n - 15) % 6) * 384, 1664 + Math.floor((n - 15) / 6) * 124]
+      : [((n - 33) % 10) * 384, 2048 + Math.floor((n - 33) / 10) * 124]; // below the general sheet, only for areas
+// how high a sheet with n road boards is: whole strips of 256, because the game loads it in such pieces (src/render/pack.js)
+const roadsHigh = (n) => 2048 + Math.ceil(Math.max(0, n - 33) / 20) * 256;
 const roadBoard = ([mr, en], i, w, h) => {
   const bg = i % 5 === 3 ? '#0a6a3c' : i % 7 === 5 ? '#0b3f7c' : '#0c4aa6';
   return (
@@ -3548,10 +3552,10 @@ const place = () => {
 };
 const roads = (names) => ({
   w: 4096,
-  h: 2048,
+  h: roadsHigh(names.length),
   html:
     DEFS() +
-    `<div style="position:relative;overflow:hidden;width:4096px;height:2048px">${names
+    `<div style="position:relative;overflow:hidden;width:4096px;height:${roadsHigh(names.length)}px">${names
       .map((v, i) => {
         const [x, y] = roadSpot(i);
         seed = 77 + i * 977;
@@ -6486,6 +6490,7 @@ if (!inNode)
   window.draw = {
     roads,
     roadSpot,
+    roadsHigh,
     signs,
     boards,
     boardsJson,
@@ -6642,11 +6647,9 @@ async function main() {
         document.getElementById('o').innerHTML = draw.roads(n).html;
       }, names);
       const spots = await p.evaluate((n) => n.map((_, i) => draw.roadSpot(i)), names),
+        high = await p.evaluate((n) => draw.roadsHigh(n), names.length),
         pics = [];
-      for (const [y0, h] of [
-        [1024, 372],
-        [1664, 372],
-      ]) {
+      for (const [y0, h] of [[1024, 372], [1664, 372], ...(high > 2048 ? [[2048, high - 2048]] : [])]) {
         await p.setViewportSize({ width: 4096, height: h });
         await p.evaluate((y) => {
           document.getElementById('o').style.marginTop = `-${y}px`;
@@ -6655,16 +6658,19 @@ async function main() {
         pics.push([y0, (await p.screenshot({ timeout: 100000, omitBackground: true })).toString('base64')]);
       }
       const d = await p.evaluate(
-        async ([pics, spots]) => {
+        async ([pics, spots, high]) => {
           const c = document.createElement('canvas');
           c.width = 4096;
-          c.height = 2048;
+          c.height = high;
           const g = c.getContext('2d'),
             img = async (u) => createImageBitmap(await (await fetch(u)).blob());
+          g.fillStyle = '#1a1a1a'; // as between the boards of the general sheet
+          g.fillRect(0, 0, 4096, high);
           g.drawImage(await img('/public/tex/boards.webp'), 0, 0);
           for (const [y, b] of pics) {
             const i = await img(`data:image/png;base64,${b}`);
-            for (const [x, t] of spots) if (t >= y && t < y + 372) g.drawImage(i, x, t - y, 384, 120, x, t, 384, 120);
+            for (const [x, t] of spots)
+              if (t >= y && t < y + i.height) g.drawImage(i, x, t - y, 384, 120, x, t, 384, 120);
           }
           const blob = await new Promise((f) => c.toBlob(f, 'image/webp', 0.88));
           return await new Promise((f) => {
@@ -6673,7 +6679,7 @@ async function main() {
             r.readAsDataURL(blob);
           });
         },
-        [pics, spots],
+        [pics, spots, high],
       );
       fs.writeFileSync(path.join(opt.area, 'boards.webp'), Buffer.from(d, 'base64'));
       names.forEach((_, i) => {
@@ -6682,7 +6688,7 @@ async function main() {
       fs.writeFileSync(
         path.join(opt.area, 'boards.json'),
         JSON.stringify({
-          size: [4096, 2048],
+          size: [4096, high],
           items,
           file: `/${path.relative(path.join(root, 'public'), path.join(opt.area, 'boards.webp'))}`,
         }),

@@ -303,6 +303,17 @@ export const KIND = {
   bicycle: 'bikes',
   bicycle_rental: 'bikes',
   bicycle_repair_station: 'bikes',
+  car_parts: 'bikes',
+  photo: 'copy',
+  internet_cafe: 'copy',
+  hardware: 'hardware',
+  pet: 'grocery',
+  dry_cleaning: 'laundry',
+  mobile_phone_accessories: 'phones',
+  mall: 'clothes',
+  events_venue: 'hotel',
+  arts_centre: 'office',
+  travel_agency: 'office',
 };
 export const isHero = (name) => HEROES.some(([re]) => re.test(name ?? ''));
 export function signFor(name, kind, r, list = SIGNS) {
@@ -379,6 +390,8 @@ export const PATYA = [
   ['वर्गणी मागू नये.', 'दिली जाणार नाही.'],
   ['येथे थुंकू नये.', 'घरी थुंकता का?'],
 ];
+// How many streets of a new area get a road board, the biggest first. Its sheet grows by 256 pixels for each 20 above the 33 that fit on the general one (roadsHigh in tools/build-signs.mjs)
+export const ROADS_MOST = 73;
 export const ROADS = {
   'Gopal Krushna Gokhale Path': ['फर्ग्युसन रस्ता', 'FC Road'],
   'Jangli Maharaj Path': ['जंगली महाराज रस्ता', 'JM Road'],

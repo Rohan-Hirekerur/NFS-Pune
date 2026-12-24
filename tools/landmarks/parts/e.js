@@ -1,4 +1,4 @@
-// ===== figures sculpted as distance fields offline (statue.mjs, karve.mjs), about 1.7k vertices each, front = +w =====
+// ===== figures sculpted as distance fields offline (statue.mjs, karve.mjs, shivaji.mjs), about 1.7k vertices each, front = +w =====
 // packed by sculpt.mjs -> points and normals in metres, triangles
 function unpackFigure(data, S) {
   const B = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),

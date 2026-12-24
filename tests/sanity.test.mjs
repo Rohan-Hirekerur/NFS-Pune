@@ -82,21 +82,21 @@ test('a flyover that joins the road under it is found', () => {
 test('a beam that hangs too low is found', () => {
   const { x, z, n, h } = spot,
     p = [-12, 12].flatMap((s) => [x + n[0] * s, z + n[1] * s]),
-    over = (up) =>
-      withLandmark({
-        k: 'flyover',
-        x,
-        z,
-        h: h + Math.PI / 2,
-        half: 4,
-        p,
-        top: [ground.y(x, z) + up, ground.y(x, z) + up],
-        n: 1,
-        solid: [0, 1],
-        piers: [],
-        arms: [],
-        signs: [],
-      });
+    beam = (up) => ({
+      k: 'flyover',
+      x,
+      z,
+      h: h + Math.PI / 2,
+      half: 4,
+      p,
+      top: [ground.y(x, z) + up, ground.y(x, z) + up],
+      n: 1,
+      solid: [0, 1],
+      piers: [],
+      arms: [],
+      signs: [],
+    }),
+    over = (up) => ({ ...good, json: { ...json, landmarks: [beam(up)] } }); // the beam alone: each landmark is looked at by itself, and all others have been above
   assert.equal(near(CHECKS.low(over(7)), x, z, 20).length, 0);
   assert.ok(near(CHECKS.low(over(4.5)), x, z, 20).length);
 });

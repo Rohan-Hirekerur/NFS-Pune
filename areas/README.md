@@ -1,6 +1,6 @@
 # Areas
 
-One folder for each part of the city. `deccan` is the map of the game itself. The others are first drafts, made by a script and refined by hand.
+One folder for each part of the city. `deccan` is the map of the game itself. The others began as first drafts, made by a script, and are refined by hand; `kothrud` and `karve-road` are open since 24 December 2026.
 
 ```bash
 npm run area -- "Kothrud"                  # downloads the map data, builds a draft, writes the list of what is left to do (about a minute and a half)
@@ -108,6 +108,7 @@ Positions are in metres: x is east, z is south. Every link in `todo.md` shows th
 | `find` | A model at a place found by its name on the map: `["name", "model", radius]` |
 | `shops` | Which mix of shops a street has: `{"Name": "fc"}`. Mixes: `fc`, `jm`, `mid`, `lane` |
 | `stalls`, `paved` | Clothes stalls along a street, paved forecourts |
+| `islands` | Raised islands in the middle of a street, wider than its divider, for a statue: `{"p": [[x, z], [x, z]], "half": 2.3}`. `p` is the middle line, `half` half the width; the ends are round and reach that much further. The tarmac gives way, the lanes stay where they are, so leave them room |
 | `lanes` | Lanes for walking only: `{"p": [[x, z], [x, z]], "gate": "hklane", "stalls": true}`. `p` is the line on the map; the gates and stalls begin where the footpath of the street at each end stops |
 | `busStops`, `lamps`, `parking`, `props`, `crowds` | Single things placed by hand. Without `busStops` they come from the map |
 | `trees` | Trees planted by hand: `[[x, z], [x, z]]` |

@@ -1,6 +1,6 @@
 # Kothrud: what is left to do
 
-A first draft, built by `npm run area -- kothrud` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 55.45 km of road, 3319 buildings, 417 buildings with shops and 7 junctions with signals. 51 of 51 streets have a Marathi name, 108 road boards and 23 name boards of public places are up.
+A first draft, built by `npm run area -- kothrud` on 24 December 2026 from OpenStreetMap (state of 2026-12-23). It has 55.45 km of road, 3319 buildings, 419 buildings with shops and 7 junctions with signals. 51 of 51 streets have a Marathi name, 138 road boards and 21 name boards of public places are up.
 
 This list is what the script could not build, or had to guess. Tick what is done, and write notes under an item as `  - text`: both stay when the script runs again. Settings are in [area.json](area.json), explained in [areas/README.md](../README.md). The links into the game need `npm run dev`.
 
@@ -54,16 +54,22 @@ If the street is not that steep, add the opposite bump with `"rises"` (h may be 
   - Evenings: Nilu Phule Udyan निळू फुले उद्यान (-3559, 1716), D. V. Bal Udyan दि. वि. बाळ उद्यान (-3252, 1002), the grounds of Rajpath Society (-4703, 1198) and Shikshaknagar (-4741, 1113). "Gujrati Gully", a cheap shopping lane, place not found.
   - Stories: Nana Phadnavis had a guava garden here; legend puts Mastani's palace of mirrors beside Mrutyunjayeshwar; the fare joke (32 on the meter, 40 paid, no change: "then drive round the statue until it says 40"); "Kothrud" misheard as khatrud (खत्रूड, cranky). Retell, do not copy.
   - Sources: https://mr.wikipedia.org/wiki/कोथरूड, https://bolbhidu.com/kotharud-history/, https://marathiplanet.com/puneri-jokes/, https://en.wikipedia.org/wiki/Yashwantrao_Chavan_Natya_Gruha, positions from OpenStreetMap. Food: https://www.district.in/dining/pune/hotel-durga-1-kothrud, https://lbb.in/pune/cafe-durga-pune/, https://yappe.in/maharashtra/pune/sudamache-pohe-kothrud/2053152, https://magicpin.in/blog/category/food-and-beverage/top-misal-pav-spots-pune. Mandals: https://www.esakal.com/pune/ganesh-chaturthi-kothrud-celebrations, https://www.esakal.com/image-story/image-story-214452, https://www.dainikprabhat.com/inauguration-of-the-khandoba-mahatmya-live-tableau-by-the-sanyukta-bhelkenagar-mitra-mandal-in-kothrud, https://www.punekarnews.in/pune-hamraj-mitra-mandal-in-kothrud-recreates-vaishno-devi-temple-for-ganeshotsav-2025/.
-- [ ] **Kumbre Park Bus Depot, place.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-5105,1819,0) · [on the map](https://www.openstreetmap.org/way/815921871) · x -5105, z 1819 <!-- place-way-815921871 -->
+- [x] **Kumbre Park Bus Depot, place.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-5105,1819,0) · [on the map](https://www.openstreetmap.org/way/815921871) · x -5105, z 1819 <!-- place-way-815921871 -->
   - Fix: These are worth a model of their own, in tools/landmarks/parts, with their position in sites_hand.js there. Photos: Wikimedia Commons.
-- [ ] **The metro line was built from the map: 22 pieces and 2 stations.** 10 pillars had no room beside the tarmac and are missing. The usual blue-green shell, without what is special about the station: Vanaz, Anandnagar. The lifts are missing. [in the game](http://localhost:5199/?area=kothrud&at=-4855,1446,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50742&mlon=73.80030#map=19/18.50742/73.80030) · x -4855, z 1446 <!-- metro -->
+  - `depot` in tools/landmarks/parts/l.js: board, shed, five buses. No photo of this depot, so it is a plain one of the usual kind.
+- [ ] **The metro line was built from the map: 22 pieces and 2 stations.** 10 pillars had no room beside the tarmac and are missing. The lifts are missing. [in the game](http://localhost:5199/?area=kothrud&at=-4855,1446,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50742&mlon=73.80030#map=19/18.50742/73.80030) · x -4855, z 1446 <!-- metro -->
   - Fix: Compare with photos. Entrances are placed with `metrogate` under `landmarks` in area.json: n is the Marathi name of the station, h the way out to the street, side where the road runs (1 right, -1 left).
   - The boards on the platforms read वनाज and आनंद नगर, in the colours of the metro logo. Photos from 2022, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Vanaz_metro_station.jpg, https://commons.wikimedia.org/wiki/File:Anand_Nagar_(Pune)_metro_station.jpg
-- [ ] **Water is not drawn: 7 streams and ponds.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=kothrud&at=-5145,1609,0) · [on the map](https://www.openstreetmap.org/way/211087202) · x -5145, z 1609 <!-- water -->
+  - Done on 24 December 2026, from the photos of the platforms: Vanaz is open beside the platforms, with a grey steel frame, a glass railing and the view of the hills (`look: "open"`). Anand Nagar has openings between closed bays and pale grey sheets inside (`look: "windows"`), and its boards now say आनंद नगर in two words, as the real ones do.
+  - Open: Wikimedia Commons has one photo of each station, both taken on the platform. Nobody has seen the outside, so its blue-green is still a guess, and so is how far the openings reach. The metro's own page says of Anand Nagar only that its design comes from "the vibrant hues of the Pune Metro logo". Ask somebody who passes there. No photo shows a lift tower.
+  - Vanaz has two concourses in reality, the lower one unfinished (Wikipedia). The model has one.
+- [x] **Water is not drawn: 7 streams and ponds.** Dry land, and the small bridges over it look like ordinary street. [in the game](http://localhost:5199/?area=kothrud&at=-5145,1609,0) · [on the map](https://www.openstreetmap.org/way/211087202) · x -5145, z 1609 <!-- water -->
   - Fix: Needs new work in the game: a ditch or a water surface, and railings on the small bridges.
+  - 24 Dec 2026: parapets with yellow and black posts where the streets cross the stream (landmark `odha`), some with a tin notice. The water itself stays undrawn: it lies behind houses and walls.
 - [ ] **23 smaller places have nothing of their own yet.** Vrunda-Kerur garden, park (-4573, 1218), Ganesh Temple, temple (-3922, 1131), Ramkrishna Paramhansnagar Sarvajanik Ganeshotsav Mandal, temple (-4543, 1123), Bedekar Ganapati Mandir, temple (-3043, 994), Datta Mandir, temple (-3717, 1689), Nilu Phule Udyan (निळू फुले उद्यान), park (-3554, 1716), D. V. Bal Udyan (दि. वि. बाळ उद्यान), park (-3253, 1009), Ekalavya Shikshan Sanstha, college (-5364, 1983), Sahyadri Hospital, hospital (-4271, 1437), Krishna Hospital, Pune, hospital (-3534, 1249), Vinayak Netralaya - Pune, hospital (-2989, 1096), Kulkarni Endo Surgery Institute and Reconstructive Urology Centre, hospital (-4572, 1185), Ambekar Hospital, hospital (-3036, 1669), Suyash Hospital, hospital (-3578, 2246), Rode Hospital, hospital (-3308, 1252), Sathe Multispeciality Hospital, hospital (-4493, 1516) and 7 more. <!-- places-more -->
   - Fix: Optional. A wall, a gate or a sign where you pass close by.
   - Maruti Mandir (-4257, 887) stands: `shrine` in orange, on the corner.
+  - Done on 24 December 2026: Vrunda-Kerur garden and Nilu Phule Udyan (`gate`), Ganesh Temple, Ramkrishna Paramhansnagar and Datta Mandir (`mandir`), Bedekar Ganapati Mandir (`shrine`, on the lawn south of the house that carries its name).
 
 Look at it in the game and compare with photos on Wikimedia Commons. Would someone from here recognise it? If not, it needs a gate, a sign or a model of its own:
 
@@ -77,37 +83,41 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 - [x] **Auditorium, theatre.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-3079,1796,0) · [on the map](https://www.openstreetmap.org/way/235117502) · x -3079, z 1796 <!-- place-way-235117502 -->
   - 51 m from the nearest street, behind houses.
-- [ ] **Chhatrapati Shivaji Maharaj, memorial.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3464,2032,0) · [on the map](https://www.openstreetmap.org/way/218697382) · x -3464, z 2032 <!-- place-way-218697382 -->
+- [x] **Chhatrapati Shivaji Maharaj, memorial.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3464,2032,0) · [on the map](https://www.openstreetmap.org/way/218697382) · x -3464, z 2032 <!-- place-way-218697382 -->
   - Looked up on 24 December 2026: on horseback, on the median of Balbhim Mokate Path (बलभीम मोकाटे पथ), on an oval base of about 21 x 6.5 m that lies east to west. No free photo was found: sword, pedestal and which way it faces are open.
+  - Built on 24 December 2026 (`shivaji` in `tools/landmarks/parts/m.js`) on an island of its own: on horseback, 8 m high with its plinth, the flag at the west end, as the map says. Pose, plinth and lettering follow other statues in Pune, and that he looks east is a guess: a photo from the spot would settle it.
 - [x] **Metrocity Sports Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3153,1351,0) · [on the map](https://www.openstreetmap.org/way/1119771442) · x -3153, z 1351 <!-- place-way-1119771442 -->
   - A private club, 29 m from the street.
 - [ ] **Metrocity Sports and Health Club, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3197,986,0) · [on the map](https://www.openstreetmap.org/way/235290387) · x -3197, z 986 <!-- place-way-235290387 -->
 - [ ] **Yashwantrao Chavan Art Gallery (यशवंतराव चव्हाण कलादालन), arts centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3586,1937,0) · [on the map](https://www.openstreetmap.org/node/2455119465) · x -3586, z 1937 <!-- place-node-2455119465 -->
   - Perhaps the block with the orange frame to the left of the theatre. A guess from one photo of August 2025, which shows the changed front: https://commons.wikimedia.org/wiki/File:Altered_facade_of_Yashwantrao_Chavan_Natya_Gruha.jpg (CC BY 4.0)
-- [ ] **Anandnagar Badminton Hall, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3337,1292,0) · [on the map](https://www.openstreetmap.org/way/359938318) · x -3337, z 1292 <!-- place-way-359938318 -->
-- [ ] **Rajpath Society ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4712,1191,0) · [on the map](https://www.openstreetmap.org/way/259865842) · x -4712, z 1191 <!-- place-way-259865842 -->
-- [ ] **Shikshaknagar ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4719,1112,0) · [on the map](https://www.openstreetmap.org/way/259866051) · x -4719, z 1112 <!-- place-way-259866051 -->
-- [ ] **Shantiban Ganesh Mandir (शांतीबन गणेश मंदिर), temple.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-5134,1950,0) · [on the map](https://www.openstreetmap.org/way/651758956) · x -5134, z 1950 <!-- place-way-651758956 -->
+- [x] **Anandnagar Badminton Hall, sports centre.** Nothing marks it. [in the game](http://localhost:5199/?area=kothrud&at=-3337,1292,0) · [on the map](https://www.openstreetmap.org/way/359938318) · x -3337, z 1292 <!-- place-way-359938318 -->
+  - `sportshall`. No photo, so the look is guessed.
+- [x] **Rajpath Society ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4712,1191,0) · [on the map](https://www.openstreetmap.org/way/259865842) · x -4712, z 1191 <!-- place-way-259865842 -->
+  - `gate` on the street east of it.
+- [x] **Shikshaknagar ground, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4719,1112,0) · [on the map](https://www.openstreetmap.org/way/259866051) · x -4719, z 1112 <!-- place-way-259866051 -->
+  - `gate` on the street east of it.
+- [x] **Shantiban Ganesh Mandir (शांतीबन गणेश मंदिर), temple.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-5134,1950,0) · [on the map](https://www.openstreetmap.org/way/651758956) · x -5134, z 1950 <!-- place-way-651758956 -->
   - Tried `shrine` here and at Bedekar Ganpati Mandir (24 December 2026): taking away the house shuffles which shops are open, and boards chosen by hand lose their place. Do it together with the next round of boards.
-- [ ] **PMC - Late. Jayabai Nanasaheb Sutar Maternity Home (सुतार दवाखाना), hospital.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-4077,1864,0) · [on the map](https://www.openstreetmap.org/way/279403631) · x -4077, z 1864 <!-- place-way-279403631 -->
-- [ ] **Late Sachin Agre udyan, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4191,1574,0) · [on the map](https://www.openstreetmap.org/way/660432949) · x -4191, z 1574 <!-- place-way-660432949 -->
+  - `shrine` on the open corner 27 m north of it. The house of the temple stays, because taking it away would shuffle the shops.
+- [x] **PMC - Late. Jayabai Nanasaheb Sutar Maternity Home (सुतार दवाखाना), hospital.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-4077,1864,0) · [on the map](https://www.openstreetmap.org/way/279403631) · x -4077, z 1864 <!-- place-way-279403631 -->
+  - `gate` of a PMC clinic with its name.
+- [x] **Late Sachin Agre udyan, park.** Grass and trees, without its own gate or statues. [in the game](http://localhost:5199/?area=kothrud&at=-4191,1574,0) · [on the map](https://www.openstreetmap.org/way/660432949) · x -4191, z 1574 <!-- place-way-660432949 -->
+  - `gate` of a garden with its name.
 
 ## Names and signs
 
-- [ ] **Check the real names on 23 public places.** Taken from the map as they are: वनाझ कॉर्नर / Vanaz Corner, परमहंस कॉर्नर / Paramhans Corner, भेलके चौक / Bhelke Chowk, कर्वे पुतळा / Karve Putala, कोथरूड स्टँड / Kothrud Stand, आनंदनगर / Anandnagar, आयडियल कॉलनी / Ideal Colony, शिवतीर्थ नगर / Shivtirth Nagar, जय भवानी नगर / Jay Bhavani Nagar, गुरुगणेश नगर / Guruganesh Nagar, विवेकानंद सोसायटी / Vivekanand Society, कचरा डेपो / Kachra Depot, तात्यासाहेब थोरात उद्यान / Tatyasaheb Thorat Udyan, निळू फुले उद्यान / Nilu Phule Udyan, दि. वि. बाळ उद्यान / D. V. Bal Udyan, कोथरूड पोलीस ठाणे / Kothrud Police Station, कोथरूड टपाल कार्यालय / Kothrud Post Office, तुळजाभवानी माता मंदिर / Tuljabhavani Mata Mandir, दत्त मंदिर / Datta Mandir, मारुती मंदिर / Maruti Mandir and 3 more. <!-- public-check -->
+- [ ] **Check the real names on 21 public places.** Taken from the map as they are: वनाज कॉर्नर / Vanaz Corner, परमहंस कॉर्नर / Paramhans Corner, भेलके चौक / Bhelke Chowk, कर्वे पुतळा / Karve Putala, कोथरूड स्टँड / Kothrud Stand, आनंदनगर / Anandnagar, आयडियल कॉलनी / Ideal Colony, शिवतीर्थ नगर / Shivtirth Nagar, जय भवानी नगर / Jay Bhavani Nagar, गुरुगणेश नगर / Guruganesh Nagar, विवेकानंद सोसायटी / Vivekanand Society, कचरा डेपो / Kachra Depot, तात्यासाहेब थोरात उद्यान / Tatyasaheb Thorat Udyan, दि. वि. बाळ उद्यान / D. V. Bal Udyan, कोथरूड पोलीस ठाणे / Kothrud Police Station, कोथरूड टपाल कार्यालय / Kothrud Post Office, तुळजाभवानी माता मंदिर / Tuljabhavani Mata Mandir, दत्त मंदिर / Datta Mandir, मारुती मंदिर / Maruti Mandir, बेडेकर गणपती मंदिर / Bedekar Ganpati Mandir and 1 more. <!-- public-check -->
   - Fix: Correct them under `"public"` in area.json. Remove any that turns out to be a private business.
+  - Checked on the web on 24 December 2026: वनाझ कॉर्नर is now वनाज कॉर्नर, as Pune Metro writes it (punemetrorail.org, pune-metro-project-update-marathi.pdf) and as the station here says; Marathi Wikipedia has both. कोथरूड, पौड फाटा, आयडियल कॉलनी, कुंबरे पार्क and निळू फुले agree with Marathi Wikipedia. Streets: जयंत पांडुरंग नाईक पथ (the map had पाडुरंग; Marathi Wikipedia, विठ्ठल हरी घोटगे) and राहुल instead of राहूल, as on the other two Rahul streets. Nothing was found on the temples, the gardens, Sutar Dawakhana, भेलके चौक, कुंकूलोळ or भागुजीबुवा मरे.
 - [ ] **The 9 start places need a check and a line with some humour.** Vanaz: "Last stop of the metro, first jam of the day"; Chavan Natyagruha: "900 seats, and parking for nine"; Karve Putala: "Round the statue until the meter says forty"; Cafe Durmil: "Cold coffee so thick that the straw gives up"; Ideal Colony: "Hotel Durgam has no other branch. Find this one first"; Bhelke Chowk: "Five roads, one signal, everybody first"; Anandnagar: "Under the metro, between two signals"; Kothrud Stand: "Every bus to everywhere, in ten minutes"; Kachra Depot: "The rubbish left in 1999, the name stayed". [in the game](http://localhost:5199/?area=kothrud&at=-4427,1473,0) · [on the map](https://www.openstreetmap.org/?mlat=18.50718&mlon=73.80436#map=19/18.50718/73.80436) · x -4427, z 1473 <!-- places-lines -->
   - Fix: Edit `"places"` in area.json (`mr`, `en`, `line`, and `x, z, h` if the spot is dull).
 - [ ] **6 public places have no Marathi name on the map.** They have no name board. <!-- public-names -->
   - Fix: Add those worth a board to `"public"` in area.json as `{"mr": "", "en": "", "x": 0, "z": 0, "c": 1}`: Kothrud Police Station (-4626, 1534), Vishwas Library (-3373, 1113), Darshan Library (-3897, 1353), Maharashtra Abhyasika (Study Rooms) (-2990, 1558), Auditorium (-3079, 1796), vishwas library (-3378, 1117).
-- [ ] **3 well-known shops here have no parody yet.** Each became a general shop of the same kind. <!-- parodies -->
-  - Fix: Invent one for the best of them in `HEROES` (tools/city/brands.mjs), then paint it: `node tools/build-signs.mjs signs`. They are: TVS, Ather Energy, Bolt.
-- [ ] **21 streets have no road board: only the 33 biggest fit on the sheet.** Their names still appear on screen. <!-- road-boards -->
-  - Fix: A larger sheet, or shared ones. Without a board: Lane Number 3, Lane 3, V. K. Dhamankar Path, Alkapuri Society Road, Swami Samarth Marg, Lane 10, Bhelke Chowk, Vasant Divekar Path, Lane 5, Mrutyunjay Society Road, Lane 2, Bhakti Marg and 9 more.
-- [ ] **4 kinds of shop are unknown to the game.** They became offices. <!-- shop-kinds -->
-  - Fix: Add them to `KIND` in tools/city/brands.mjs: fire_station (2), events_venue (2), arts_centre (1), travel_agency (1).
-- [ ] **4 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
-  - Fix: ARDE Road, Vasantrao Kane Path, Mangaldham Society, Jayant Pandurang Naik Path. Free a spot with `"clear"`, or leave it.
+  - Not added: Vishwas Library is a lending library of one owner, Darshan Library is in "Shop No-7", the study rooms are private too, and a private business gets no real name here. The police station has its board. CSIR-URDIP has moved to the NCL estate on Pashan Road (urdip.res.in), so Paud Road gets none.
+- [x] **2 road boards found no corner to stand on.** Painted, but not standing anywhere. <!-- board-spots -->
+  - Fix: ARDE Road, Bhelke Chowk. Free a spot with `"clear"`, or leave it.
+  - The first four lay behind the barricades. Left: ARDE Road, of which only the first metres are in the drivable part, and Bhelke Chowk, which has its blue name board. A square that is only a few metres of road, between lanes on every side, has no footpath for a board.
 
 ## Smaller things
 
@@ -119,6 +129,12 @@ For these a gate, a sign or a small shrine is enough. `"landmarks"` in area.json
 
 ## Done
 
+- [x] **3 well-known shops here have no parody yet.** Each became a general shop of the same kind. <!-- parodies -->
+  - टीव्हीज (Shelar TVS), अधीर एनर्जी (Ather) and बोलतो (Bolt), in boards.mjs. Ather and Bolt are charging points on the map and not shops, so theirs hang on the nearest shopfront, 10 and 50 m away.
+- [x] **21 streets have no road board: only the 33 biggest fit on the sheet.** Their names still appear on screen. <!-- road-boards -->
+  - The sheet of an area now grows with its streets, up to 73 (ROADS_MOST in tools/city/brands.mjs). Streets that lie behind the barricades are no longer counted.
+- [x] **4 kinds of shop are unknown to the game.** They became offices. <!-- shop-kinds -->
+  - Added to KIND. A fire station is no shop and gets no board.
 - [x] **Tuljabhavani Mata Mandir (तुळजाभवानी माता मंदिर), temple.** A plain building without its own look. [in the game](http://localhost:5199/?area=kothrud&at=-3512,2008,0) · [on the map](https://www.openstreetmap.org/way/317550157) · x -3512, z 2008 <!-- place-way-317550157 -->
   - A small temple of our own (`shrine` with its name and colours) on the lawn beside the shops, 20 m west of the real one. How the real one looks is not known.
 - [x] **The edge of the area is a plain rectangle: 81 streets end at a barricade.** It is not where one would stop, for example at a river or a main road. <!-- edge -->

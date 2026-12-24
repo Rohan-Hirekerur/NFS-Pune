@@ -1,4 +1,4 @@
-// ===== stations with a face of their own: the film strip at Nal Stop, the copper and silver shell at Garware College =====
+// ===== stations with a face of their own: the film strip at Nal Stop, the copper and silver shell at Garware College, the blue pieces at Paud Phata, the openings at Vanaz and Anand Nagar =====
 // Each skin draws one long side of stationPlain (h.js), from the foot of the concourse to the roof: f is its frame, s the side, X half its length.
 // pictures on a wavy wall: at(u, v, out) is a point of the wall, everything drawn is one flat colour
 const onWall = (f, at, out, t) => {
@@ -443,6 +443,69 @@ const FILM = {
       D.note(u, y(u, i), k, p);
   },
 };
+// a piece of the corrugated shell with its pale inside, from u0 to u1. k0 and k1 count along the outline prof: 0 is its foot, 5.5 lies halfway between points 5 and 6
+const shellAt = (prof, k) => {
+  const i = Math.min(prof.length - 2, Math.floor(k));
+  return [lerp(prof[i][0], prof[i + 1][0], k - i), lerp(prof[i][1], prof[i + 1][1], k - i)];
+};
+const kOf = (prof, v) => {
+  const i = prof.findIndex((p, j) => v <= prof[j + 1][1]);
+  return i + (v - prof[i][1]) / (prof[i + 1][1] - prof[i][1]);
+};
+const sheets = (f, prof, u0, u1, k0, k1, n, c, { out = 0, inside = 0.055 } = {}) => {
+  const ks = [k0, ...range(prof.length, (i) => i).filter((i) => i > k0 && i < k1), k1],
+    up = (v) => 0.3 + 0.9 * Math.max(0, 1 - (v + 7) / 14),
+    pale = (v) => lit(...[0.9, 1, 1.02].map((x) => x * (inside + inside * 0.36 * (v + 7))));
+  for (let j = 0; j + 1 < ks.length; j++) {
+    const [w0, v0] = shellAt(prof, ks[j]),
+      [w1, v1] = shellAt(prof, ks[j + 1]),
+      at = (u, v, w) => [u, v, w + out];
+    for (let i = 0; i < n; i++) {
+      const a = lerp(u0, u1, i / n),
+        b = lerp(u0, u1, (i + 1) / n),
+        q = i % 2 ? 0.8 : 1,
+        t = (v) => (ks[j] >= 6 ? c.map((x) => x * 0.85 * q) : lit(...c.map((x) => x * up(v) * q)));
+      f.q(at(a, v0, w0), at(b, v0, w0), at(b, v1, w1), at(a, v1, w1), t(v0), t(v1));
+    }
+    const m = Math.max(1, Math.round((u1 - u0) / 12)),
+      e = 0.1 - out;
+    for (let i = 0; i < m; i++) {
+      const a = lerp(u0, u1, i / m),
+        b = lerp(u0, u1, (i + 1) / m);
+      f.q(
+        [b, v0 - 0.08, w0 - e],
+        [a, v0 - 0.08, w0 - e],
+        [a, v1 - 0.08, w1 - e],
+        [b, v1 - 0.08, w1 - e],
+        pale(v0),
+        pale(v1),
+      );
+    }
+  }
+};
+// the edge of a shell: a strip that follows the outline
+const rim = (f, prof, u, r, t) =>
+  f.tube(
+    prof.map(([w, v]) => [u, v, w, r]),
+    3,
+    t,
+  );
+// the steel frame in an opening of the shell: posts at us, rails at the heights rs
+const frames = (f, prof, us, v0, v1, rs) => {
+  const at = (v) => shellAt(prof, kOf(prof, v))[0];
+  for (const u of us)
+    f.tube(
+      [v0, (v0 + v1) / 2, v1].map((v) => [u, v, at(v) - 0.12, 0.16]),
+      4,
+      GREYSTEEL,
+    );
+  for (const v of rs) f.bx(us[0], us.at(-1), v - 0.08, v + 0.08, at(v) - 0.2, at(v) - 0.05, GREYSTEEL, 'lr');
+};
+const TEAL = [0.035, 0.21, 0.27],
+  TEALRIM = lit(0.22, 0.62, 0.72),
+  GREYSTEEL = lit(0.17, 0.165, 0.155);
+// skins that draw their inside themselves, because the light of the platforms shows through them
+const LINED = ['film', 'pieces', 'windows', 'open'];
 const SKIN = {
   // a strip of film that waves above the road: dark frame, two rows of holes, five pictures in pierced sheet metal with the lights of the station behind
   film(f, s, X) {
@@ -577,5 +640,99 @@ const SKIN = {
           lit(0.3, 0.27, 0.24),
         );
     }
+  },
+  // Paud Phata: ribbed steel-blue sheets in pieces with pale blue edges, a slit with rungs beside each edge, and a narrow sand-coloured piece between two of them
+  pieces(f, s, X, prof) {
+    const BLUE = [0.055, 0.15, 0.285],
+      SAND = [0.3, 0.215, 0.125],
+      EDGE = lit(0.17, 0.42, 0.72),
+      SLIT = 1.1,
+      lo = kOf(prof, -5.4),
+      hi = kOf(prof, 6.2);
+    // from the middle of one blue piece to its edges, with an open slit beside each edge that is not the end of the station
+    for (const [a, b] of [
+      [-X, -30],
+      [-21, 21],
+      [30, X],
+    ]) {
+      const l = a > -X ? a + 0.7 : a,
+        r = b < X ? b - 0.7 : b,
+        l1 = a > -X ? l + SLIT : l,
+        r1 = b < X ? r - SLIT : r;
+      sheets(f, prof, l1, r1, 0, prof.length - 1, Math.round((r1 - l1) / 1.9), BLUE);
+      for (const [p, q, open] of [
+        [a, l, l > a],
+        [l, l1, l > a],
+        [r1, r, r < b],
+        [r, b, r < b],
+      ]) {
+        if (!open) continue;
+        if (q - p < 1) sheets(f, prof, p, q, 0, prof.length - 1, 1, BLUE);
+        else {
+          sheets(f, prof, p, q, 0, lo, 1, BLUE);
+          sheets(f, prof, p, q, hi, prof.length - 1, 1, BLUE);
+          for (let i = 1; i < 12; i++) {
+            const [w, v] = shellAt(prof, lerp(lo, hi, i / 12));
+            f.bx(p, q, v - 0.09, v + 0.09, w - 0.12, w, EDGE, 'klr');
+          }
+        }
+      }
+      for (const u of [a, b]) rim(f, prof, u, 0.2, EDGE);
+    }
+    for (const u of [-25.5, 25.5]) {
+      sheets(f, prof, u - 2.7, u + 2.7, 0, prof.length - 1, 3, SAND, { out: 0.25 });
+      for (const e of [-2.7, 2.7])
+        rim(
+          f,
+          prof.map(([w, v]) => [w + 0.25, v]),
+          u + e,
+          0.14,
+          lit(0.16, 0.2, 0.25),
+        );
+    }
+  },
+  // Anand Nagar: every second bay beside the platform is open between grey posts, with one rail across; pale grey sheets inside
+  windows(f, s, X, prof) {
+    const N = 22,
+      W = (2 * X) / N,
+      lo = kOf(prof, 1.0),
+      hi = kOf(prof, 4.0),
+      top = prof.length - 1;
+    sheets(f, prof, -X, X, 0, lo, N * 2, TEAL, { inside: 0.1 });
+    sheets(f, prof, -X, X, hi, top, N * 2, TEAL, { inside: 0.1 });
+    for (let i = 0; i < N; i++) {
+      const a = -X + W * i,
+        b = a + W;
+      if (i % 2 === s) {
+        sheets(f, prof, a, b, lo, hi, 2, TEAL, { inside: 0.1 });
+        continue;
+      }
+      frames(f, prof, [a, b], 1.0, 4.0, [2.7]);
+    }
+    for (const u of [-X, X]) rim(f, prof, u, 0.17, TEALRIM);
+  },
+  // Vanaz: beside the platforms there is only the grey steel frame and a glass railing, and the hills behind
+  open(f, s, X, prof) {
+    const lo = kOf(prof, 1.0),
+      hi = kOf(prof, 5.6),
+      top = prof.length - 1,
+      E = 54;
+    sheets(f, prof, -X, X, 0, lo, 44, TEAL, { inside: 0.1 });
+    sheets(f, prof, -X, X, hi, top, 44, TEAL, { inside: 0.1 });
+    for (const [a, b] of [
+      [-X, -E],
+      [E, X],
+    ])
+      sheets(f, prof, a, b, lo, hi, 4, TEAL, { inside: 0.1 });
+    frames(
+      f,
+      prof,
+      range(19, (i) => lerp(-E, E, i / 18)),
+      1.0,
+      5.6,
+      [3.4, 4.9],
+    );
+    f.bx(-E, E, 2.12, 2.2, 11.05, 11.15, lit(0.42, 0.42, 0.4), 'kb');
+    for (const u of [-X, X]) rim(f, prof, u, 0.17, TEALRIM);
   },
 };

@@ -36,8 +36,8 @@ export const ell = (x, y, z, c, r) => {
   return k1 < 1e-6 ? -min(...r) : (k0 * (k0 - 1)) / k1;
 };
 
-// sdf(x, y, z): distance to the surface, front = +z. bx, size: the box it stands in. Above `neck` the figure counts 1 + head times as large, so the face keeps more triangles.
-export function sculpt(sdf, out, { bx, size, neck, head, step = 0.0135, tris = 3300 }) {
+// sdf(x, y, z): distance to the surface, front = +z. bx, size: the box it stands in. Above `neck` the figure counts 1 + head times as large, so the face keeps more triangles. e: over what distance a normal is measured.
+export function sculpt(sdf, out, { bx, size, neck, head, step = 0.0135, tris = 3300, e = 0.006 }) {
   // --- surface nets
   const st = step,
     N = size.map((v) => Math.ceil(v / st)),
@@ -112,8 +112,7 @@ export function sculpt(sdf, out, { bx, size, neck, head, step = 0.0135, tris = 3
   }
   const nor = [];
   for (let i = 0; i < op.length; i += 3) {
-    const e = 0.006,
-      [x, y, z] = [op[i], op[i + 1], op[i + 2]],
+    const [x, y, z] = [op[i], op[i + 1], op[i + 2]],
       n = [
         sdf(x + e, y, z) - sdf(x - e, y, z),
         sdf(x, y + e, z) - sdf(x, y - e, z),
