@@ -7,6 +7,7 @@
 // The last result is kept in data/check/, and the next one is compared with it. Pictures: data/check/phone.jpg
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { drive } from './drive.mjs';
 import { obstacle, state } from './phone-usb.mjs';
@@ -46,8 +47,14 @@ const lines = [],
     if (r.code) process.exit(1);
   }
 }
+// One after the other, and the tests on a quarter of the processor: the laptop crashed with a processor error while all of it ran at once (24 Dec 2026)
 const code = stamp(),
-  [tests, build] = await Promise.all([run('npm', ['test']), run('npm', ['run', 'build'])]);
+  tests = await run(process.execPath, [
+    '--test',
+    `--test-concurrency=${Math.max(2, os.cpus().length >> 2)}`,
+    'tests/*.test.mjs',
+  ]),
+  build = await run('npm', ['run', 'build']);
 {
   const pass = num(tests.out, /pass (\d+)/),
     fail = num(tests.out, /fail (\d+)/),

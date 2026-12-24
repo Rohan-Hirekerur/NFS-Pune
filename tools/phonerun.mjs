@@ -126,7 +126,8 @@ try {
       `const T=G.THREE.MathUtils,w=(a)=>Math.atan2(Math.sin(a),Math.cos(a));G.autopilot=(P)=>{const L=9+P.speed*.55,q=G.ground.nearestRoadPoint(P.x+Math.cos(P.h)*L,P.z+Math.sin(P.h)*L,P.h),e=w(Math.atan2(q.z-P.z,q.x-P.x)-P.h);G.stuck=P.speed<2?(G.stuck??0)+1:0;if(G.stuck>150){G.stuck=0;G.sim.respawn()}return{steer:T.clamp(e*2.4,-1,1),throttle:P.speed<(Math.abs(e)>.35?9:21)?1:0,brake:Math.abs(e)>.5&&P.speed>12?.6:0,handbrake:0,nitro:0}}`,
     );
     for (const [n, at] of places.entries()) {
-      await ev(`await G.travel('${at}');G.drive()`);
+      // always from behind the car, the view that costs most, not the one the player used last. CAM=1 further back, CAM=2 bonnet
+      await ev(`await G.travel('${at}');G.drive();G.S.cam=${Number(process.env.CAM ?? 0)}`);
       await sleep(700);
       console.log(
         `${q || '(default)'} ${at}`.padEnd(34),

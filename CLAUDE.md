@@ -94,4 +94,4 @@ The user, 23 Dec 2026: "Depending on nature of task, the agents can be given a s
 - **Several files are generated** and say so in their first lines or in `.claude/rules/city-map.md`. Edit what they are made from.
 - **Nobody but the user can judge music.** Claude measures loudness, tempo and spectrum, but does not hear.
 - **Code is committed only after `npm run check` has passed on it.** The hook in `.githooks/` refuses it otherwise. Notes alone need no check.
-- **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430.
+- **Heavy jobs take turns.** Several helpers rendering at once once pushed the laptop's load to 430. On 24 December 2026 it crashed with a processor error while the check was running, so the check does one thing after the other.

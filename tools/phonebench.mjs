@@ -3,6 +3,7 @@
 // Usage: node tools/phonebench.mjs [variants.json] [query] [screenshot-prefix]      ROUNDS=6
 // variants.json: [["name", "code that turns it on", "code that turns it off"], ...]. They run in turn within one page, a few frames each, which is the only fair way
 // to compare: two page loads differ by more than most savings. Without it, the picture is measured without each of its parts, one after the other.
+// A first entry ["prepare", "code"] runs once before all others and may wait for something, such as another model to compare with.
 import fs from 'node:fs';
 import { adb, sh, state, obstacle, heat, server } from './phone-usb.mjs';
 const [file = '', qs = 'area=deccan', shot] = process.argv.slice(2),
@@ -58,6 +59,7 @@ const VARIANTS = file
       ],
       ['no vehicles or people', 'G.pool.group.visible=false', 'G.pool.group.visible=true'],
     ];
+const PREPARE = VARIANTS[0][0] === 'prepare' ? VARIANTS.shift()[1] : '';
 try {
   sh(
     'am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.android.chrome/com.google.android.apps.chrome.Main',
@@ -136,6 +138,7 @@ try {
     await ev(
       `await Promise.race([document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation.lock('landscape')).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);await new Promise(r=>setTimeout(r,900))`,
     );
+    if (PREPARE) await ev(PREPARE);
     const out =
       await ev(`const NF=G.renderer._nodes.nodeFrame,B=G.renderer.backend,rp=G.pipe.rp,dev=B.device,names=new Map();G.menus.start('home');G.freeCam=1;G.S.view='menu';
       const V=${JSON.stringify(VARIANTS)}.map(([n,on,off])=>({n,on:new Function(on),off:new Function(off??''),cpu:[],gpu:new Map(),f:0,wall:0}));
