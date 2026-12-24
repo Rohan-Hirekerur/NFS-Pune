@@ -1632,7 +1632,8 @@ kbd path {
   top: calc(var(--t) + 8px);
   display: grid;
   justify-items: center;
-  max-width: 44vw;
+  width: max-content;
+  max-width: 50vw;
   padding: 7px 30px 8px;
   border-radius: 5px;
   background: #0b3f9c;
@@ -1655,18 +1656,18 @@ kbd path {
   transform: translate(-50%, 0);
 }
 .plate span {
-  font-size: 34px;
+  font-size: calc(34px * var(--fit, 1));
   font-weight: 700;
   line-height: 1.35;
 }
 .plate b {
-  font-size: 20px;
+  font-size: calc(20px * var(--fit, 1));
   font-weight: 600;
   letter-spacing: 0.03em;
   line-height: 1.2;
 }
 .plate span[hidden] + b {
-  font-size: 28px;
+  font-size: calc(28px * var(--fit, 1));
   line-height: 1.5;
 }
 
@@ -1996,13 +1997,13 @@ kbd path {
   padding: 5px 24px 6px;
 }
 .is-touch .plate span {
-  font-size: 25px;
+  font-size: calc(25px * var(--fit, 1));
 }
 .is-touch .plate b {
-  font-size: 15px;
+  font-size: calc(15px * var(--fit, 1));
 }
 .is-touch .plate span[hidden] + b {
-  font-size: 21px;
+  font-size: calc(21px * var(--fit, 1));
 }
 .is-touch .works {
   top: 8px;

@@ -94,6 +94,12 @@ export class Hud {
       e.mr.textContent = mr;
       e.mr.hidden = !mr;
       e.en.textContent = en;
+      // a long name is written smaller, as on a real board
+      e.plate.style.setProperty('--fit', 1);
+      const css = getComputedStyle(e.plate),
+        room = e.plate.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight),
+        wide = Math.max(e.mr.scrollWidth, e.en.scrollWidth);
+      if (wide > room + 1) e.plate.style.setProperty('--fit', Math.max(0.6, (room / wide) * 0.99).toFixed(3));
       e.plate.classList.add('show');
       this.pt = setTimeout(() => e.plate.classList.remove('show'), 2500);
     };
@@ -155,7 +161,8 @@ export class Hud {
       dpr = Math.min(3, devicePixelRatio || 1),
       css = this.mini.clientWidth || 116,
       k = Math.min(1.15, 0.58 * dpr);
-    c.width = c.height = Math.round(css * dpr);
+    const size = Math.round(css * dpr);
+    if (c.width !== size || c.height !== size) c.width = c.height = size; // setting it empties the map until it is drawn again
     // every open part of the city is painted once; each frame only copies turned pieces of them
     const had = this.M?.k === k ? this.M.bases : new Map(),
       bases = new Map();

@@ -911,6 +911,20 @@ for (const e of nodesT)
       t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
     if (clearOf(n.e, ...q, 2)) zebra(...q, ...t, n.hw);
   }
+// Where the way to a ramp has left its street, the lines of the street do not run on across it. l: metres to the right of the street, c: colour
+const toRamp = (x, z, l, c) =>
+  FLY.some((f) => {
+    for (const { p, hw } of f.mouths)
+      for (let i = 1; i < p.length; i++) {
+        const [a, b] = [p[i - 1], p[i]];
+        if (segNear(x, z, a, b).d > hw[i] - 0.1) continue;
+        const o = ((z - a[1]) * (b[0] - a[0]) - (x - a[0]) * (b[1] - a[1])) / (dist(a, b) || 1);
+        if (Math.abs(l - o) > 1.2) return true;
+      }
+    if (f.mouths.length || !c) return false;
+    const w = f.where(x, z); // a street that leads straight up: no yellow lines of others in the middle of it
+    return Math.abs(w.o) < f.half - 1.3 && Math.max(-w.s, w.s - f.L) > 0 && Math.max(-w.s, w.s - f.L) < 40;
+  });
 const onZebra = (x, z) => zebras.some((q) => dist(q, [x, z]) < 3.4);
 for (const e of edges) {
   const imp = e.c[2];
@@ -934,7 +948,7 @@ for (const e of edges) {
       put = (l, w, c, len = L + 0.02) => {
         const x = m[0] - t[1] * l,
           z = m[1] + t[0] * l;
-        if (clearOf(e, x, z) && !onZebra(x, z)) mark(x, z, ...t, len, w, c);
+        if (clearOf(e, x, z) && !onZebra(x, z) && !toRamp(x, z, l, c)) mark(x, z, ...t, len, w, c);
       };
     if (imp < 2) {
       for (const sd of [-1, 1]) put(sd * (hw - 0.45), 0.13, imp === 0 && sd > 0 ? 1 : 0);
