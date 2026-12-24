@@ -164,10 +164,51 @@ dd {
 .ready #bootmsg {
   visibility: hidden;
 }
-.failed #bootmsg {
+/* the start failed or stands still (src/start.js) */
+.halted {
+  cursor: default;
+}
+.halted :is(.ask, .notice, .load) {
+  display: none;
+}
+.halt {
+  position: absolute;
+  z-index: 2;
+  left: var(--sx);
+  right: var(--sr);
+  top: max(var(--t), 7vh);
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.halt :is(b, span) {
+  display: block;
+}
+.halt p b {
+  font-size: clamp(22px, 2.6vw, 38px);
+  line-height: 1.35;
+  color: var(--lime);
+}
+.halt p span {
+  font-size: clamp(16px, 1.5vw, 22px);
+}
+.halt .go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 26px;
   font-size: 20px;
-  color: var(--ink);
-  padding-bottom: 28px;
+}
+.halt .go b {
+  font-style: normal;
+}
+.halt small {
+  max-width: min(620px, 60vw); /* over the dark side of the picture, so that a photo of it can be read */
+  font-size: 14px;
+  text-shadow: 0 0 4px #000;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 .notice {
   position: absolute;

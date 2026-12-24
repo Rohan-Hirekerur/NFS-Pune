@@ -13,16 +13,20 @@ export class Builder {
       this.took = d.ms;
       a.ok({ map: d.map, land: d.land });
     };
-    this.worker.onerror = (e) => {
-      this.failed = `The city builder stopped: ${e.message}`;
+    const stopped = (why) => {
+      this.failed = `The city builder stopped: ${why}`;
       for (const { no } of this.asked.values()) no(new Error(this.failed));
+      this.asked.clear();
     };
+    this.worker.onerror = (e) => stopped(e.message ?? 'its file did not start');
+    this.worker.onmessageerror = () => stopped('its answer could not be read');
   }
   // area: its line in public/areas/index.json. json, bin: its map as it was loaded; they are given away.
   // boards: where on its sheet the road boards, notices and hoardings are painted
   // Resolves with map, all of it that the page needs, and land, what CityMap needs of the ground
   open(area, json, bin, boards) {
     return new Promise((ok, no) => {
+      if (this.failed) return no(new Error(this.failed)); // it stopped before it was asked, and would never answer
       this.asked.set(area.id, { ok, no });
       this.worker.postMessage({ open: { id: area.id, rank: area.rank, json, bin, boards } }, [json, bin]);
     });

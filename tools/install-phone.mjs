@@ -390,7 +390,7 @@ if (whole) {
     let r = null;
     while (Date.now() - t0 < 120000) {
       r = await ev(
-        `return{ready:!!(window.G&&G.ready),sw:!!navigator.serviceWorker.controller,text:(document.getElementById('bootmsg')?.textContent??document.body?.innerText??'').slice(0,160),title:document.title}`,
+        `return{ready:!!(window.G&&G.ready),sw:!!navigator.serviceWorker.controller,text:((document.querySelector('.halt small')??document.getElementById('bootmsg'))?.textContent??document.body?.innerText??'').slice(0,160),title:document.title}`,
       ).catch(() => null);
       if (r?.ready) break;
       await sleep(1000);

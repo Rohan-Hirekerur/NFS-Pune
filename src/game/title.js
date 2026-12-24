@@ -69,6 +69,7 @@ export class Title {
   }
   // Everything is loaded: on to `next` now, or as soon as the player has tapped
   ready(next) {
+    if (this.failed) return;
     this.loaded = true;
     this.done = next;
     this.progress(1, 'Ready');

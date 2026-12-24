@@ -149,7 +149,7 @@ try {
     let fail = '';
     while (
       !(await ev(
-        `const f=document.getElementById('bootmsg')?.textContent??'';return !!(window.G&&G.ready)||(/^Could|^This browser/.test(f)&&f)`,
+        `const f=document.getElementById('bootmsg')?.textContent??'';return !!(window.G&&G.ready)||document.querySelector('.halt small')?.textContent||(/^Could|^This browser/.test(f)&&f)`,
       )
         .then((v) => {
           if (typeof v === 'string') fail = v;

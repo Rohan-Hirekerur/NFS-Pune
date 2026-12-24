@@ -238,7 +238,8 @@ export class Packer {
     if (!how) return false;
     const got = await fetch(url);
     if (!got.ok) throw new Error(`${url} is missing`);
-    const cutter = new Worker(new URL('./cutter.js', import.meta.url), { type: 'module' }),
+    const blob = await got.blob(), // first, because nobody would hear the worker fail during this wait
+      cutter = new Worker(new URL('./cutter.js', import.meta.url), { type: 'module' }),
       ask = (m) =>
         new Promise((yes, no) => {
           cutter.onmessage = ({ data }) => (data.error ? no(new Error(data.error)) : yes(data));
@@ -246,7 +247,7 @@ export class Packer {
           cutter.postMessage(m);
         });
     try {
-      return await this._strips(url, t, how, pause, await ask({ blob: await got.blob() }), ask);
+      return await this._strips(url, t, how, pause, await ask({ blob }), ask);
     } finally {
       cutter.terminate();
     }

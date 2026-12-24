@@ -6,9 +6,11 @@ const Q = new URLSearchParams(globalThis.location?.search);
 export const TOUCH =
   Q.get('touch') !== '0' /* lets a phone stand in for a computer in tests */ &&
   (Q.has('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches));
-const adapter = Q.has('gl')
+const asked = Q.has('gl')
   ? null
-  : await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
+  : navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null);
+if (asked) globalThis.startWatch?.wait('the graphics chip', asked); // everything else waits for this answer
+const adapter = await asked;
 export const GPU =
   adapter && !adapter.info?.isFallbackAdapter
     ? [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description].filter(Boolean).join(' ')

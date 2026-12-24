@@ -59,8 +59,10 @@ function shim() {
         k,
         (async () => {
           let e;
-          while (!(e = document.getElementById(`f:${k}`)) || (!e.nextSibling && document.readyState === 'loading'))
+          while (!(e = document.getElementById(`f:${k}`)) || (!e.nextSibling && document.readyState === 'loading')) {
+            if (!e && document.readyState !== 'loading') throw new Error(`${k} is missing from this file`);
             await sleep();
+          }
           const b = await (await real(`data:${e.dataset.t};base64,${e.textContent}`)).blob();
           e.remove();
           files.set(k, URL.createObjectURL(b));
@@ -81,7 +83,10 @@ function shim() {
     set(u) {
       const k = key(u);
       if (!k) return src.set.call(this, u);
-      blob(k).then(() => src.set.call(this, files.get(k)));
+      blob(k).then(
+        () => src.set.call(this, files.get(k)),
+        () => this.dispatchEvent(new Event('error')),
+      );
     },
   });
   const W = globalThis.Worker;
@@ -89,17 +94,22 @@ function shim() {
     constructor(u) {
       /* a page opened from storage may not start module workers, and the built worker needs no imports */ this.q = [];
       const k = key(u);
-      blob(k).then(() => {
-        const w = (this.w = new W(files.get(k)));
-        w.onmessage = (e) => this.onmessage?.(e);
-        w.onerror = (e) => this.onerror?.(e);
-        for (const m of this.q.splice(0)) w.postMessage(...m);
-      });
+      blob(k)
+        .then(() => {
+          if (this.ended) return;
+          const w = (this.w = new W(files.get(k)));
+          w.onmessage = (e) => this.onmessage?.(e);
+          w.onmessageerror = (e) => this.onmessageerror?.(e);
+          w.onerror = (e) => this.onerror?.(e);
+          for (const m of this.q.splice(0)) w.postMessage(...m);
+        })
+        .catch((e) => this.onerror?.(e));
     }
     postMessage(...m) {
       this.w ? this.w.postMessage(...m) : this.q.push(m);
     }
     terminate() {
+      this.ended = true;
       this.w?.terminate();
     }
   };
@@ -124,7 +134,7 @@ for (const n of pack)
   put(
     `<script type="text/plain" id="f:${n}" data-t="${TYPE[path.extname(n)] ?? 'application/octet-stream'}">${read(n).toString('base64')}</script>\n`,
   );
-put(`<script type="module">${code}</script>\n</body></html>\n`);
+put(`<script type="module">${code}</script>\n<script>startWatch.whole = true;</script>\n</body></html>\n`);
 fs.closeSync(fd);
 console.log(
   `${out}: ${(fs.statSync(out).size / 1e6).toFixed(1)} MB, ${pack.length} files inside, version ${list.version}`,

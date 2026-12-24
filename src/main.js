@@ -59,20 +59,30 @@ import { loadAreas } from './areas.js';
 import { baton, reopen } from './keep.js';
 const Q = new URLSearchParams(location.search),
   marks = (window.bootMarks = []),
-  mark = (t) => marks.push([t, Math.round(performance.now())]);
+  { startWatch } = window, // src/start.js. Whatever the start waits for goes through its wait()
+  mark = (t) => {
+    marks.push([t, Math.round(performance.now())]);
+    startWatch.step(t);
+  };
+startWatch.step('game');
 let title;
-const fail = (t) => {
+const fail = (t, error = t, kind) => {
   if (title) title.fail(t);
   else document.getElementById('bootmsg').textContent = t;
+  startWatch.fail(error, kind);
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
   wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
   calm = matchMedia('(prefers-reduced-motion: reduce)'),
-  get = async (u, kind) => {
-    const r = await fetch(u);
-    if (!r.ok) throw new Error(`${u} is missing`);
-    return r[kind]();
-  };
+  get = (u, kind) =>
+    startWatch.wait(
+      u,
+      (async () => {
+        const r = await fetch(u);
+        if (!r.ok) throw new Error(`${u} is missing`);
+        return r[kind]();
+      })(),
+    );
 
 async function boot() {
   const pad = new Pad(),
@@ -81,7 +91,11 @@ async function boot() {
   addEventListener('gamepadconnected', () => {});
   pad.poll(); // from the first moment, so that the phone gives the buttons to the game
   if (WEBGL && !document.createElement('canvas').getContext('webgl2'))
-    return fail('This browser has no WebGPU or WebGL 2. Please open the game in a current version of Chrome.');
+    return fail(
+      'This browser has no WebGPU or WebGL 2. Please open the game in a current version of Chrome.',
+      'no WebGPU or WebGL 2',
+      'browser',
+    );
   const audio = new Audio();
   title = new Title({ pressed: () => audio.start() });
   const early = setInterval(() => {
@@ -97,7 +111,7 @@ async function boot() {
         get(`/${a.map}.bin`, 'arrayBuffer'),
         get(`/${a.boards}`, 'json').catch(() => ({ size: [4096, 2048], items: {} })),
       ]);
-      return builder.open(a, json, bin, boards);
+      return startWatch.wait(`the map of ${a.id}`, builder.open(a, json, bin, boards));
     };
   let { here } = loaded; // the part of the city the car is in
   const [{ map, land }, net, lanes] = await Promise.all([
@@ -236,12 +250,24 @@ async function boot() {
       ); /* the stylesheet stretches the canvas, so no gap shows while a phone hides its browser bar */
     };
   fit();
-  await renderer.init();
+  {
+    // without it the game would go on to its menu over a black city
+    const lost = renderer.onDeviceLost;
+    renderer.onDeviceLost = (i) => {
+      lost.call(renderer, i);
+      if (!title.loaded)
+        fail(`Could not start: the graphics chip stopped: ${i.message}`, `the graphics chip stopped: ${i.message}`);
+    };
+    const compile = renderer.compileAsync;
+    renderer.compileAsync = (scene, camera, target = null) =>
+      compile.call(renderer, scene, camera, target, () => startWatch.alive());
+  }
+  await startWatch.wait('the graphics chip', renderer.init());
   const drawn = async () => {
     if (WEBGL) {
       renderer.backend.gl.finish();
       await new Promise((r) => setTimeout(r));
-    } else await renderer.backend.device.queue.onSubmittedWorkDone();
+    } else await startWatch.wait('the picture', renderer.backend.device.queue.onSubmittedWorkDone());
   }; // resolves once the GPU has caught up
   const packer = new Packer(renderer);
   const G = (window.G = {
@@ -297,7 +323,7 @@ async function boot() {
   scene.add(new THREE.HemisphereLight(0x55628a, 0x40301f, 1.55));
 
   // --- the city, nearest streets first
-  const props = await loadProps(),
+  const props = await startWatch.wait('/props/', loadProps()),
     pool = props.pool({ scene, max: LIGHT ? 110 : 170, near: LIGHT ? 26 : 40, far: LIGHT ? 150 : 210 }),
     refl = makeReflection(scene, camera),
     streaks = new Streaks(ground.surface.bind(ground)),
@@ -313,14 +339,14 @@ async function boot() {
     roomLamps = bakeSquares(room.lights);
   city.stand('garage', room, room.x, room.z, room.size); // the garage, beyond the edge of the city
   city.request(home.x, home.z);
-  const env = new HDRLoader().loadAsync('/env/night.hdr'),
+  const env = startWatch.wait('/env/night.hdr', new HDRLoader().loadAsync('/env/night.hdr')),
     cars = new Map(),
     built = [],
     model = (id) => {
       if (!cars.has(id))
         cars.set(
           id,
-          loadCar(id).then((data) => {
+          startWatch.wait(`/car/${id}.glb`, loadCar(id)).then((data) => {
             const U = { brake: uniform(2.2) },
               c = buildCar(data, U, surround, { main: choices.paint });
             const at = carById(id).lights;
@@ -350,8 +376,16 @@ async function boot() {
         );
       return cars.get(id);
     };
-  await city.ready(home.x, home.z, 210, (f) => title.progress(0.04 + f * 0.36));
-  await city.parts.get(here.id).painted;
+  {
+    let far = 0;
+    const more = (f) => {
+      title.progress(0.04 + f * 0.36);
+      if (f > far) startWatch.alive();
+      far = Math.max(far, f);
+    };
+    await startWatch.wait('the streets', city.ready(home.x, home.z, 210, more));
+    await startWatch.wait('/tex/ boards', city.parts.get(here.id).painted);
+  }
   mark('streets');
   {
     const e = await env;
@@ -999,6 +1033,7 @@ async function boot() {
   pipe.rp.render();
   await drawn();
   mark('ready');
+  startWatch.done();
   clearInterval(early);
   G.ready = true;
   title.ready(() => {
@@ -1081,7 +1116,9 @@ async function boot() {
     }).catch(() => {});
   };
 }
-boot().catch((e) => {
-  console.error(e);
-  fail(`Could not start: ${e.message}`);
-});
+// a message that is still there now stays until the player starts again
+if (!startWatch.shown)
+  boot().catch((e) => {
+    console.error(e);
+    fail(`Could not start: ${e.message}`, e);
+  });
