@@ -420,7 +420,7 @@ Hinjawadi is where the software companies of Pune are.
 | Google's generator (Gemini, Lyria) | Google [claims no ownership](https://policies.google.com/terms) of what is generated, but it must not be passed off as the work of people alone, so the credits say how it was made. Nothing found that forbids a free game (general terms and AI rules read 23 December 2026). For music made through the developer API, several people have asked Google about passing it on, and no answer was found. The sound carries a watermark (SynthID). A song has up to about three minutes, and a full one needs the Pro model ([Google's help](https://support.google.com/gemini/answer/16901237?hl=en-gb), 23 December 2026) | Not checked. The user chooses the takes by ear |
 | [Suno](https://help.suno.com/en/articles/9601601), [ElevenLabs](https://elevenlabs.io/archived-eleven-music-v1-terms), free plans | No | |
 
-The first row was read again on 23 December 2026: section 4.2 of the terms covers v1.5 and v1.5 XL only. The list of languages in the model's code has Hindi and no Marathi, so listen for ळ (हळू, वेळेत), which Hindi does not have.
+The first row was read again on 24 December 2026, in the terms of 1 November 2026: section 4.2 covers v1.5 and v1.5 XL only. What is uploaded may be used to train their models. The list of languages in the model's code has Hindi and no Marathi, so listen for ळ (हळू, वेळेत), which Hindi does not have.
 
 ### Prompt, with our track attached
 
@@ -430,9 +430,41 @@ Agreed with the user, 23 December 2026: the finished track is attached, and the 
 
 ### Prompt for the menu track, with C5 attached
 
-Here "cover" or "remix" is right, with as much influence of the attached sound as the tool allows, because the computed instruments should be played anew. The drums are the only real recording in the track, and a generator is likely to spoil them. So the most useful result is a file without drums, to be laid over our own.
+For [acemusic.ai](https://acemusic.ai/create/?mode=cover), rewritten on 24 December 2026. Here "cover" is right, with much influence of the attached sound, because the computed instruments should be played anew.
 
-> Instrumental, no vocals. Refine the attached track, do not rewrite it. Marathi festival house, 124 BPM, 4/4, F minor with a flat second (Bhairavi). Keep the arrangement, the timing and the dhol-tasha rhythm exactly: a tasha plays alone, slow single strokes getting faster into a roll, a short silence, then all dhols drop together with the kick. Keep the drums raw and real, like a Ganpati procession in a Pune street, not a drum machine or an EDM snare roll. Improve only the sound of the rest: a real, expressive sanai (shehnai) with slides for the lead tune, a brass tutari in the distance, a warm round bass, wide modern synth chords, cinematic strings, crisp claps. Big, proud, goosebumps at the drop, then a confident groove for a street racing game menu. Light low end, no deep sub bass. Clean, wide, punchy mix. No sitar, no tabla, no flute, no lo-fi, no new melody, no crowd voices, no fade out.
+- **At most 512 characters for the style** ([ACE-Step's guide](https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/INFERENCE.md)). The first version of this prompt had 904, and the long prompts above do not fit there either.
+- **It wants the finished sound described, not orders** such as "keep" or "improve only". Tempo and key belong into their own fields, if there are any: 124, F minor, 4/4. How much stays as it is, is decided by the strength of the cover: 0.8 to begin with, less if too little changes.
+- **Only the model ACE-Step v1.5 (XL).** Songs from the other models on the free plan may not be used in a public game. New accounts meet the other models first.
+
+> Instrumental Marathi festival house for a street racing game menu at night. Raw live dhol-tasha procession drums: a lone tasha speeds up from single strokes into a roll, a breath of silence, then huge dhols drop with a four-on-the-floor kick. Expressive sanai (shehnai) lead with long slides, distant brass tutari calls, round warm bass, wide modern synth chords, cinematic strings, crisp claps, zanj cymbals. Dark, proud, goosebumps, confident street swagger. Punchy, clean, wide club mix, tight low end.
+
+Into the field for the words, the sections of C5 in their order:
+
+```
+[Intro - solo tasha]
+
+[Build - tasha roll]
+
+[Silence]
+
+[Drop - dhol and sanai]
+
+[Main Theme - bass and claps]
+
+[Instrumental - sanai and synth chords]
+
+[Main Theme - bass and claps]
+
+[Breakdown - distant dhol]
+
+[Interlude - strings]
+
+[Drop - dhol and sanai]
+
+[Outro - sudden stop]
+```
+
+C5 has 57 bars, 110.3 seconds: tasha alone, drop at 0:15.5, quieter from 0:31, chords and sanai from 0:46.5, quieter from 1:02, far away from 1:17, strings from 1:33, the drop once more at 1:40.6. A take that keeps these times can use the same repeat as now. The drums are the only real recording in the track, and a generator is likely to spoil them. Then render C5 without drums, have that covered, and lay the group from Thane over it.
 
 ## Putting a track into the game
 
