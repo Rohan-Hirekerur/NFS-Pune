@@ -9,8 +9,8 @@ import { G, clamp, lerp, torque, scale, revs, gearbox, limiter, breath, keep, se
 const DEG = Math.PI / 180;
 // What a car is like in this way of driving. Angles in degrees, times in seconds, grip in g.
 const STYLE = {
-  // planted: slides only when told to, and is quick to come back
-  concept: {
+  // rivals and any car without a line of its own: planted, slides only when told to, and is quick to come back
+  default: {
     grip: 1.39,
     air: 0.11 /* extra grip at 130 km/h, as a share */,
     power: 1 /* share of the engine that reaches the road */,
@@ -67,8 +67,6 @@ const STYLE = {
     hz: 1.3,
   },
 };
-// rivals and any car without an id of its own
-STYLE.default = STYLE.concept;
 const LOCK = 0.27 /* tightest bend of the front wheels, 1/m */,
   SLOW = 6.5 /* m/s, below this no drift lives */,
   WHIRL = 3 /* radians per second in a handbrake turn */,

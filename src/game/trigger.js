@@ -17,7 +17,8 @@ export const SONY = 0x054c,
 // --- the feeling
 // How hard each pedal pushes back over its way, in ten steps from loose to pressed: 0 not at all, 8 as hard as it can.
 const PEDALS = {
-  concept: { brake: [0, 3, 5, 7, 7, 8, 8, 8, 8, 8], gas: [0, 1, 1, 1, 2, 2, 2, 2, 3, 3], beat: 16 },
+  // any car that has none of its own: firm at once
+  default: { brake: [0, 3, 5, 7, 7, 8, 8, 8, 8, 8], gas: [0, 1, 1, 1, 2, 2, 2, 2, 3, 3], beat: 16 },
   retro: { brake: [0, 0, 1, 1, 1, 2, 2, 3, 4, 5], gas: [0, 1, 1, 1, 1, 1, 1, 2, 2, 2], beat: 11 },
   maval: { brake: [0, 1, 1, 2, 2, 3, 3, 4, 5, 6], gas: [0, 1, 1, 2, 2, 2, 3, 3, 3, 4], beat: 7 },
 };
@@ -53,7 +54,7 @@ export function signs(car, hands, memo, now) {
 }
 export function feel(s, level) {
   if (level === 'off') return { left: FREE, right: FREE };
-  const pedal = PEDALS[s.id] ?? PEDALS.concept,
+  const pedal = PEDALS[s.id] ?? PEDALS.default,
     hard = (n) => (level === 'light' ? Math.ceil(n / 2) : n),
     push = (zones) => ({ kind: 'push', zones: zones.map(hard) }),
     // from the first step on, so that a resting finger feels it too

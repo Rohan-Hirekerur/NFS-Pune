@@ -1,6 +1,6 @@
 # Pune Underground
 
-Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them, and on down Karve Road to Kothrud, both as first drafts. Built with Three.js on WebGPU, and tuned on a Samsung S26.
+Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them, and on down Karve Road, still a first draft, to Kothrud. Built with Three.js on WebGPU, and tuned on a Samsung S26.
 
 ## Run it
 
@@ -85,7 +85,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Drive or pause | Esc | Options | Start |
 | Sound | M | In the settings | In the settings |
 
-Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a firm brake in the Sahyadri and a soft one in the Dakkhan, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
+Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a brake with a weight of its own in each car, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two small buttons below the map are the horn and the headlamps: tap to flash, hold for full beam. The two at the top in the middle change the song. Slides refill nitrous.
 
@@ -117,7 +117,7 @@ Back, Esc, ○ and the phone's own Back button always go one step up. With a con
 
 The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Going to another part takes about two seconds in the dark. Parts that touch are opened while you drive, long before you reach them, so the streets simply go on: from Goodluck Chowk down Karve Road to Karve Putala it is 3.8 km without a stop. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
 
-There are three cars: the Maval 4x4, tall and heavy, with a diesel and headlamps that nobody overlooks, the Dakkhan 88, a light 1980s coupe, and the Sahyadri GT, wide and fast. A new player starts in the Maval. Honk or flash at the traffic ahead and some of it makes room, some of it honks back, and a bus stays where it is. The figures in the garage are measured with the driving model, so they are true for this game.
+There are two cars: the Maval 4x4, tall and heavy, with a diesel and headlamps that nobody overlooks, and the Dakkhan 88, a light 1980s coupe. More will come. A new player starts in the Maval. Honk or flash at the traffic ahead and some of it makes room, some of it honks back, and a bus stays where it is. The figures in the garage are measured with the driving model, so they are true for this game.
 
 ## What is real and what is not
 
@@ -141,10 +141,10 @@ There are three cars: the Maval 4x4, tall and heavy, with a diesel and headlamps
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
 | `tools/music/build.mjs`, `fit.mjs` | Renders the game's own music into `public/music/`, or fits any other recording for it (both need ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |
 | `src/game/music.js` | The music: a track for the menus, and the songs for driving, which take turns and can be skipped |
-| `src/game/audio.js`, `roar.js`, `squeal.js` | All sounds: the engine and the tyres of the car from recordings, the rest computed |
-| `tools/sound/build.mjs`, `listen.mjs` | Cuts recordings of engines and tyres into loops for `public/sound/` (needs ffmpeg), and records a few scenes as the game plays them, to measure them. Which recording speaks for which car: `cast.mjs` |
-| `tools/build-retro.mjs`, `build-maval.mjs`, `strip-car.mjs` | Make the cars, `public/car/retro.glb`, `maval.glb` and `concept.glb` |
-| `tools/car-parts.mjs` | Tyres, brake discs, calipers and lamps with depth, used by all three |
+| `src/game/audio.js`, `roar.js`, `squeal.js`, `horn.js` | All sounds: the engine, the tyres and all horns from recordings, the rest computed |
+| `tools/sound/build.mjs`, `listen.mjs` | Cuts recordings of engines, tyres and horns into loops for `public/sound/` (needs ffmpeg), and records a few scenes as the game plays them, to measure them. Which recording speaks for which car: `cast.mjs` |
+| `tools/build-retro.mjs`, `build-maval.mjs` | Make the cars, `public/car/retro.glb` and `maval.glb` |
+| `tools/car-parts.mjs` | Tyres, brake discs, calipers and lamps with depth, used by both |
 | `tools/build-signs.mjs` | Draws shop signs, road boards and shop interiors into `public/tex/` |
 | `tools/fetch-assets.mjs` | Downloads the raw textures. `npm run area -- deccan` downloads the building heights, which are not in git |
 | `src/world/city/tile.js` | Builds one 128 m square of the city: ground, buildings, shops, signs, lamps, signals |

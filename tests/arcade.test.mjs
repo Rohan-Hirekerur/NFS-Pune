@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/handling.mjs';
 import { CARS, carById } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
-  [GT, DAK, MAV] = ['concept', 'retro', 'maval'].map(carById),
+  // a car without values of its own: what every new one starts from, and what the rivals drive
+  GT = { id: 'plain', name: 'the plain car', spec: {} },
+  [DAK, MAV] = ['retro', 'maval'].map(carById),
   make = (car, tune) => build(car, 'arcade', tune),
   figure = (name, car, tune) => TESTS[name](make(car, tune)),
   within = (v, a, b, what) => assert.ok(v >= a && v <= b, `${what}: ${v.toFixed(2)}, should be ${a} to ${b}`),
@@ -518,7 +520,7 @@ test('the two cars are not the same car', () => {
     run(p, 3, (s, q) => pedals({ steer: 1, throttle: cruise(q, 80) }));
     return -p.sway.roll * DEG;
   });
-  within(lean[0], 2.5, 3.5, 'lean of the Sahyadri');
+  within(lean[0], 2.5, 3.5, 'lean of the plain car');
   within(lean[1], 4, 5, 'lean of the Dakkhan');
 });
 test('stands still, pulls away, and reverses the right way round', () => {

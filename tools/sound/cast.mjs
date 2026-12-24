@@ -2,18 +2,6 @@
 // way: [second in the recording, explosions per second], read off a picture of its frequencies
 // play: goes to the game. k: revs of the recording for one of the car, so that both reach their limit together; red: the red line of the car, if it is not REDLINE (roar.js); coast: how loud it is off the throttle; turbo, pops: how much of each
 export const VOICES = {
-  // Straight six with a turbo, pulling on a dynamometer
-  concept: {
-    file: 'turbo-six.mp3',
-    fire: 6,
-    on: [
-      { from: 0.6, to: 2.2, way: [[0.6, 105], [2.2, 103]], room: 0.2 }, // prettier-ignore
-      { from: 2.2, to: 4.3, way: [[2.2, 104], [3, 131], [3.6, 174], [4.3, 215]], room: 0.15 }, // prettier-ignore
-      { from: 11.8, to: 25.6, way: [[11.8, 160], [18, 180], [22, 252], [25.6, 424]] }, // prettier-ignore
-    ],
-    revs: [2080, 3280, 3650, 4300, 5000, 5800, 6700, 7600, 8200],
-    play: { k: 1.08, gain: 1.45, coast: 0.62, turbo: 1, pops: 1 },
-  },
   // BMW M3 on the road, through the gears, then rolling out in gear
   retro: {
     file: 'm3-road.mp3',
@@ -61,3 +49,17 @@ export const BANGS = [1.225, 1.58, 1.775, 1.98, 2.185, 2.59, 5.285, 6.74, 7.11, 
   at,
   long: 0.1,
 }));
+// Horns. from: where the horn sets in; a, b: the steady stretch in which the loop is looked for, so that it can be held for any time; without them it only sounds once, up to `to`.
+// low: what is left out above, in hertz. rate: how much faster or slower it is played. gain: next to the others, all of which are cut equally loud to the ear.
+export const HORNS = {
+  // the player's cars, by their id. The Maval: two horns of a pickup, bright and a little lower than recorded. The Dakkhan: a big saloon of the old kind.
+  maval: { file: 'pickup-horn.mp3', from: 18.645, a: 18.72, b: 20.36, rate: 0.9, gain: 1.25 },
+  retro: { file: 'sedan-horn.mp3', from: 0.462, a: 0.54, b: 0.88, rate: 0.88, gain: 1.1 },
+  // the traffic
+  small: { file: 'small-car-horn.mp3', from: 5.2, a: 5.3, b: 7.15, rate: 1, gain: 0.9 },
+  saloon: { file: 'saloon-horn.mp3', from: 0.04, a: 0.14, b: 0.42, low: 4200, rate: 1, gain: 0.9 },
+  scooter: { file: 'scooter-horn.mp3', from: 0.215, a: 0.28, b: 0.7, low: 6000, rate: 1, gain: 0.85 },
+  beep: { file: 'beep-horn.mp3', from: 0.49, to: 0.6, low: 6000, rate: 0.9, gain: 0.85 }, // from a street in India
+  bus: { file: 'bus-horn.mp3', from: 0.625, a: 0.8, b: 3.1, rate: 0.95, gain: 0.95 },
+  truck: { file: 'truck-horn.mp3', from: 1.305, a: 1.5, b: 2.4, rate: 0.72, gain: 0.95 },
+};

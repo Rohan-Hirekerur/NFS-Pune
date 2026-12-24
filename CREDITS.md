@@ -23,22 +23,28 @@ The game shows the map, car and model credits under Settings, About. They must s
 
 ## Sounds of the cars
 
-From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/`, `tools/sound/build.mjs` makes `public/sound/` from them. Everything else that is heard, such as horns, nitrous and wind, is computed in `src/game/audio.js`.
+From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/`, `tools/sound/build.mjs` makes `public/sound/` from them. Everything else that is heard, such as nitrous and wind, is computed in `src/game/audio.js`.
 
 | Recording | Author | Licence | Used for |
 | --- | --- | --- | --- |
-| [Import car revs on Chassis Dyno with Turbo.wav](https://freesound.org/s/496171/) (`turbo-six.mp3`) | editboy23 | CC0 | engine of the Sahyadri GT: loops at fixed revs, fans removed |
 | [BMWM3_01.wav](https://freesound.org/s/415276/) (`m3-road.mp3`) | ikbenraar | CC BY 4.0 | engine of the Dakkhan 88: loops at fixed revs, wind and road removed |
 | [audi a4 b8 20tdi update engine set1 idle acceleration early gear shifting mono.wav](https://freesound.org/s/425397/) (`diesel-road.mp3`) | Soundholder | CC BY 3.0 | engine of the Maval 4x4: loops at fixed revs, wind and road removed, played lower |
 | [Chrysler LHS tire squeal 04 (04-25-2009).wav](https://freesound.org/s/71739/) (`circles.mp3`) | audible-edge | CC0 | tyres in a drift, and darker for wheels spinning on the spot: two loops, engine removed |
 | [G39-21-Tire Squeals.wav](https://freesound.org/s/438638/) (`skids.mp3`) | craigsmith | CC0 | tyres under braking and pushing wide: a loop |
 | [Car Antilag (No cleanup, 32float)](https://freesound.org/s/797835/) (`anti-lag.mp3`) | modusmogulus | CC0 | bangs in the exhaust |
+| [truck pickup horn honk aggressive annoyed various1.wav](https://freesound.org/s/450821/) (`pickup-horn.mp3`) | kyles | CC0 | horn of the Maval 4x4: a loop, played lower |
+| [Car Horn Mercury Marquis.mp3](https://freesound.org/s/558842/) (`sedan-horn.mp3`) | DigPro120 | CC0 | horn of the Dakkhan 88: a loop, played lower |
+| [Car Horn](https://freesound.org/s/431841/) (`small-car-horn.mp3`) | Audy_Leonard | CC0 | cars in the traffic: a loop |
+| [CAR HORN_EU2.wav](https://freesound.org/s/563898/) (`saloon-horn.mp3`) | ebuzer | CC0 | cars in the traffic: a loop |
+| [horn, hooter.WAV](https://freesound.org/s/571317/) (`scooter-horn.mp3`) | specrad1 | CC0 | two-wheelers and rickshaws: a loop |
+| [BEEP BEEP.mp3](https://freesound.org/s/563346/) (`beep-horn.mp3`) | Anzbot | CC0 | rickshaws and two-wheelers, from a street in India |
+| [Bus horn long.wav](https://freesound.org/s/403981/) (`bus-horn.mp3`) | arundasstp | CC BY 4.0 | buses: a loop, played a little lower |
+| [school bus truck int horn honk.flac](https://freesound.org/s/451697/) (`truck-horn.mp3`) | kyles | CC0 | trucks: a loop, played lower |
 
 ## Cars you can drive
 
 | Model | Author | Licence | Changes |
 | --- | --- | --- | --- |
-| ["Car Concept"](https://github.com/KhronosGroup/glTF-Sample-Assets) | Eric Chadwick, Darmstadt Graphics Group GmbH | CC BY 4.0 | base of the Sahyadri GT: materials merged, repainted, plate replaced, logos removed, tyres, brakes and lamps modelled anew |
 | [Low Poly Car - BMW E30 1985 White](https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158) | ROH3D | CC BY 4.0 | base of the Dakkhan 88: badges, roundels, lettering, number plates and the maker's grille removed; body re-meshed with its normal map worked in, panel gaps and trim cut from its texture, no textures kept; new grille, headlamps, tail lamp lenses, wheels, tyres, brakes, exhaust, wipers and plates; steering wheel moved to the right; lowered |
 | [Mahindra - Thar Roxx](https://sketchfab.com/3d-models/mahindra-thar-roxx-f85210fe98774b7fab1199d8ee151ead) | ansari_studios | CC BY 4.0 | base of the Maval 4x4: all names, badges and number plates removed, hidden faces left out, new lamps, tyres, brakes and cabin, names in Marathi added |
 

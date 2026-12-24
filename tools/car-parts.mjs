@@ -1,4 +1,4 @@
-// Tyres, brake discs and calipers for all cars, and the file they go into, used by build-retro.mjs, build-maval.mjs and strip-car.mjs. No textures: every ring, groove, letter and hole is a shape.
+// Tyres, brake discs and calipers for all cars, and the file they go into, used by build-retro.mjs and build-maval.mjs. No textures: every ring, groove, letter and hole is a shape.
 // Everything is made in the space of a wheel, axle along z with the outside at +z, and `frame(p, n)` puts it where it belongs.
 import fs from 'node:fs';
 import earcut from 'earcut';

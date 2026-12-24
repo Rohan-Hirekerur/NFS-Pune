@@ -53,7 +53,7 @@ import { Bay } from './game/bay.js';
 import { Setup } from './game/setup.js';
 import { Settings } from './game/settings.js';
 import { Menus, PadMenu } from './game/menus.js';
-import { Choices, CAMERAS } from './game/choices.js';
+import { Choices, CAMERAS, behind } from './game/choices.js';
 import { screenful } from './screen.js';
 import { setupOffline } from './offline.js';
 import { loadAreas } from './areas.js';
@@ -852,7 +852,12 @@ async function boot() {
           audio.thump(e.v);
         } else if (e.type === 'honk') {
           const d = Math.hypot(e.x - P.x, e.z - P.z);
-          if (d < 60) audio.honk(e.kind, e.v / (1 + d * 0.12));
+          if (d < 60)
+            audio.honk(e.kind, e.v / (1 + d * 0.12), {
+              who: e.who,
+              far: d,
+              side: Math.sin(Math.atan2(e.z - P.z, e.x - P.x) - P.h) * Math.min(1, d / 6),
+            });
         } else if (e.type === 'road') hud.road(e.name);
       }
     fx.update(step, bodies, camera);
@@ -923,8 +928,10 @@ async function boot() {
         S.camH += wrap(mixH - S.camH) * Math.min(1, dt * W.turn);
         S.pull = (S.pull ?? 0) + (clamp(P.ax, -10, 7) * W.pull - (S.pull ?? 0)) * Math.min(1, dt * 3.5);
         const b = pipe.U.boost.value,
-          D = [5.5 + P.speed * 0.016 + b * 0.5 + S.pull, 8.2 + P.speed * 0.02 + S.pull, -player.info.eye[0]][S.cam],
-          H = [1.62, 2.7, player.info.eye[1]][S.cam],
+          [ex, ey] = player.info.eye,
+          [near, high] = behind(player.size.H),
+          D = [near.back + P.speed * 0.016 + b * 0.5 + S.pull, high.back + P.speed * 0.02 + S.pull, -ex][S.cam],
+          H = [near.up, high.up, ey][S.cam],
           h = (S.cam === 2 ? P.h : S.camH) + (back ? Math.PI : 0) + V.yaw,
           far = 7 - 5.5 * Math.min(1, Math.abs(V.yaw) * 1.2),
           j = (S.shake * 0.12 + b * 0.012 + Math.max(0, P.speed - 45) * 0.0003) * (calm.matches ? 0 : 1),
@@ -948,7 +955,7 @@ async function boot() {
         look.set(
           P.x + ch * far,
           y +
-            [0.95, 0.9, player.info.eye[1] - 0.2][S.cam] -
+            [near.aim, high.aim, ey - 0.2][S.cam] -
             Math.min(0, V.pitch) * 7 -
             (S.cam === 2 ? Math.max(0, V.pitch) * 3 - P.sway.pitch * far * 0.7 : 0) +
             ry +

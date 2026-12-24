@@ -90,18 +90,5 @@ export const CARS = [
     eye: [0.9, 1.15],
     half: [2.18, 0.86],
   },
-  {
-    id: 'concept',
-    name: 'Sahyadri GT',
-    marathi: 'सह्याद्री',
-    year: 2026,
-    line: 'Wide, planted and fast',
-    spec: { id: 'concept' },
-    colours: [0],
-    lights: { x: 1.975, y: 0.68, z: 0.68 },
-    lamp: { lens: [0.75, 0.88, 1], glow: 14, beam: 0xdfeaff, power: 1, full: 5, quick: 45 },
-    eye: [1.33, 1.05],
-    half: [2.25, 1],
-  },
 ];
 export const carById = (id) => CARS.find((c) => c.id === id) ?? CARS[0];

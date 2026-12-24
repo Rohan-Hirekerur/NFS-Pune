@@ -1,6 +1,6 @@
 // Records the car as the game plays it: the real driving model and the real sound code, driven through a few scenes in a browser without a window. Nothing of it is audible.
 // node tools/sound/listen.mjs <folder> [car=retro] [mode=real] [scene ...]      writes <folder>/<car>-<scene>.wav and prints how loud each part is
-// Scenes: pull (through the gears, then off the throttle), drift, burnout, spin (on the spot, held on the brake), donut (turning on the spot), brakes, bend (an ordinary one: the tyres must be silent), rev (standing on the brake), horn (a tap, held, and at speed), garage
+// Scenes: pull (through the gears, then off the throttle), drift, burnout, spin (on the spot, held on the brake), donut (turning on the spot), brakes, bend (an ordinary one: the tyres must be silent), rev (standing on the brake), horn (a tap, held, and at speed), street (the horns of the traffic one after the other: two-wheeler, rickshaw, car, bus, truck, near and then 30 m away), garage
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -10,7 +10,7 @@ import { SR, read, rms, spectrum } from './dsp.mjs';
 const ROOT = path.join(import.meta.dirname, '../..'),
   [out, ...words] = process.argv.slice(2),
   opt = Object.fromEntries(words.filter((w) => w.includes('=')).map((w) => w.split('='))),
-  car = opt.car ?? 'concept',
+  car = opt.car ?? 'maval',
   mode = opt.mode ?? 'arcade',
   chosen = words.filter((w) => !w.includes('=')),
   CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -25,6 +25,7 @@ const SCENES = {
   donut: [[0.3, {}], [4, { throttle: 1, handbrake: 1, steer: 1 }], [0.5, {}]], // prettier-ignore
   rev: [[0.5, { brake: 1 }], [0.5, { brake: 1, throttle: 1 }], [0.6, { brake: 1 }], [1.6, { brake: 1, throttle: 1 }], [1.4, { brake: 1 }]], // prettier-ignore
   horn: [[0.6, {}], [0.06, { horn: 1 }], [0.5, {}], [0.9, { horn: 1 }], [0.6, {}], [3, { throttle: 1 }], [0.8, { throttle: 1, horn: 1 }], [0.8, { throttle: 1 }]], // prettier-ignore
+  street: [[15, {}]],
   garage: [[4.8, {}]],
 };
 fs.mkdirSync(out, { recursive: true });
@@ -37,17 +38,19 @@ try {
   for (const [name, list] of J.scenes) {
     const long = list.reduce((n, [s]) => n + s, 0), c = new OfflineAudioContext(1, Math.round(long * ${SR}), ${SR}), a = new Audio();
     a.music.start = () => {}; a.volume(1); a.voice(J.car); a.start(c);
-    await a.roar.bank[J.car]; await a.squeal.ready; await new Promise((r) => setTimeout(r, 30));
+    await a.roar.bank[J.car]; await a.squeal.ready; await a.hooter.ready; await new Promise((r) => setTimeout(r, 30));
     if (J.solo) { a[J.solo === 'roar' ? 'squeal' : 'roar'].update = () => {}; }
     const p = new CarPhysics(info.spec, { mode: J.mode, tune: { ...info.tune, ...J.tune } });
     if (name === 'garage') { a.show(J.car); await new Promise((r) => setTimeout(r, 30)); }
-    const N = Math.floor(long * 60), log = [];
+    const N = Math.floor(long * 60), log = [], kinds = ['scooter_r', 'auto', 'car', 'bus', 'truck'], due = [];
+    if (name === 'street') for (let i = 0; i < 10; i++) due.push([0.3 + i * 1.45, kinds[i % 5], i < 5 ? 5 : 30, i]);
     for (let i = 1; i < N; i++)
       c.suspend(i / 60).then(() => {
         let t = i / 60, k = 0;
         while (k < list.length - 1 && t > list[k][0]) t -= list[k++][0];
         const inp = { throttle: 0, brake: 0, steer: 0, handbrake: 0, nitro: 0, ...list[k][1] };
         if (name === 'garage') a.parade(); else { p.update(1 / 60, inp); a.update(p, true, inp.throttle); a.horn(inp.horn > 0, J.car); }
+        if (due.length && i / 60 >= due[0][0]) { const [, kind, far, who] = due.shift(); a.honk(kind, (/bus|truck/.test(kind) ? 1 : /_r/.test(kind) ? 0.5 : 0.75) / (1 + far * 0.12), { far, who }); }
         if (i % 6 === 0) log.push([i / 60, name === 'garage' ? (a.demo?.rpm ?? 0) : p.rpm, p.gear, Math.max(...p.skid), p.wheelspin, p.speed * 3.6]);
         c.resume();
       });

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Trail } from '../src/game/menus.js';
-import { Choices, TRAFFIC, CAMERAS } from '../src/game/choices.js';
+import { Choices, TRAFFIC, CAMERAS, behind } from '../src/game/choices.js';
 import { NOTICES } from '../src/game/title.js';
 import { hints, table, reminder } from '../src/game/keys.js';
 import { CARS, COLOURS } from '../src/vehicle/cars.js';
@@ -85,14 +85,21 @@ test('choices survive a reload, and nonsense falls back to something that works'
   assert.equal(bad.shake, true);
 });
 
-test('a new player gets the Maval, and the Sahyadri comes last in the garage', () => {
+test('a new player gets the Maval, and so does whoever last drove a car that is gone', () => {
   assert.equal(new Choices(PLACES, store()).car, 'maval');
   assert.deepEqual(
     CARS.map((c) => c.id),
-    ['maval', 'retro', 'concept'],
+    ['maval', 'retro'],
   );
   // whoever has chosen a car keeps it
-  assert.equal(new Choices(PLACES, store({ car: 'concept' })).car, 'concept');
+  assert.equal(new Choices(PLACES, store({ car: 'retro' })).car, 'retro');
+  // the Sahyadri, taken out on 24 Dec 2026
+  const old = new Choices(
+    PLACES,
+    store({ car: 'concept', paints: { concept: 2 }, setups: { concept: { balance: 3 } } }),
+  );
+  assert.equal(old.car, 'maval');
+  assert.equal(old.own, false);
 });
 
 test('every car keeps its own handling, and nonsense falls back to how it was built', () => {
@@ -200,6 +207,16 @@ test('the notices on the title are in both languages and short enough', () => {
     assert.match(mr, /[\u0900-\u097f]/);
     assert.match(en, /^[\x20-\x7e’]+$/);
     assert.ok(mr.length < 60 && en.length < 60);
+  }
+});
+
+test('from behind, the road is seen over the roof of any car', () => {
+  for (const tall of [1.2, 1.34, 1.6, 1.85, 2]) {
+    // where the line from the camera over the front edge of the roof meets the road, in metres ahead of the car's middle
+    const [close, high] = behind(tall).map(({ back, up }) => (up * (back + 0.3)) / (up - tall) - back);
+    assert.ok(close > 8 && close < 22 && high < close, `${tall} m: ${close.toFixed(1)} and ${high.toFixed(1)}`);
+    const [a, b] = behind(tall);
+    assert.ok(b.up - a.up > 0.6 && b.back - a.back > 2, 'the two are clearly different');
   }
 });
 

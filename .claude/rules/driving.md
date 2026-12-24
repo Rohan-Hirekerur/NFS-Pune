@@ -26,3 +26,4 @@ paths:
 - **Who asks for the ground says how high they are** (`src/game/deck.js`): `height`, `slope`, `surface`, `road` and `deck` take `y` as the last value. Without it the answer is about the street, `UP` asks for the flyover. A forgotten `y` shows only on a flyover: the car or the camera drops through it, or a car below is lifted up. `tests/flyover.test.mjs` drives over and under all of them.
 - **Vehicles on two levels must not see each other.** Every new check of distance between vehicles needs the height too (`LEVEL` in `src/game/city.js`), and walls are asked for with `world.up`.
 - **How it feels is for the user to judge.** Numbers show delay, wobble and spins, not whether it is fun.
+- **The cameras behind the car stand above its roof,** not at a fixed height (`behind` in `src/game/choices.js`), or a tall car hides the road (user, 24 Dec 2026).

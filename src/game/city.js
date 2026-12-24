@@ -1322,7 +1322,7 @@ export class City {
   }
 
   _honk(t) {
-    this.events.push({ type: 'honk', x: t.x, z: t.z, v: t.k.big ? 1 : t.k.bike ? 0.5 : 0.75, kind: t.kind });
+    this.events.push({ type: 'honk', x: t.x, z: t.z, v: t.k.big ? 1 : t.k.bike ? 0.5 : 0.75, kind: t.kind, who: t.id });
   }
   // The player honks, or flashes the headlamps. Some of those ahead make room, some honk back, and the rest take no notice, as everywhere in Pune. A bus hardly ever moves.
   // force: how much this car impresses the others

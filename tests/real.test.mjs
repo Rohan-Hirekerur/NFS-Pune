@@ -5,7 +5,9 @@ import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/han
 import { CARS, carById } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
   G = 9.81,
-  [GT, DAK, MAV] = ['concept', 'retro', 'maval'].map(carById),
+  // a car without values of its own: what every new one starts from
+  GT = { id: 'plain', name: 'the plain car', spec: {} },
+  [DAK, MAV] = ['retro', 'maval'].map(carById),
   BARE = { traction: 'off', stability: 'off', abs: 'off' },
   make = (car, tune) => build(car, 'real', tune),
   figure = (name, car, tune) => TESTS[name](make(car, tune)),
@@ -79,9 +81,9 @@ const chaos = (seed, { handbrake = false } = {}) => {
 };
 
 test('real: pulls away, stops and runs out of breath like the cars they are', () => {
-  within(figure('0-100 s', GT), 4.2, 5, 'Sahyadri 0-100');
+  within(figure('0-100 s', GT), 4.2, 5, 'plain 0-100');
   within(figure('0-100 s', DAK, { traction: 'on' }), 6.4, 7.4, 'Dakkhan 0-100');
-  within(figure('top', GT), 250, 265, 'Sahyadri top');
+  within(figure('top', GT), 250, 265, 'plain top');
   within(figure('top', DAK), 220, 235, 'Dakkhan top');
   for (const [car, a, b] of [
     [GT, 40, 46],
@@ -155,11 +157,11 @@ test('real: the weight moves, and the line follows it', () => {
     assert.ok(p.sway.pitch < -0.01, 'the nose goes down');
     const l = p.real.load;
     assert.ok(l[0] + l[1] > 1.6 * (l[2] + l[3]), 'the tail goes light');
-    // four degrees for each g in the Dakkhan, a little over two in the Sahyadri, and six in the Maval
+    // four degrees for each g in the Dakkhan, and six in the Maval
     rolling(p, 80);
     run(p, 3, (s, q) => pedals({ steer: 1, throttle: cruise(q, 80) }));
     assert.ok(p.sway.roll < 0, 'turning right, the left side goes down');
-    const [a, b] = { concept: [1.8, 2.8], retro: [3.4, 4.6], maval: [5.4, 6.6] }[car.id];
+    const [a, b] = { retro: [3.4, 4.6], maval: [5.4, 6.6] }[car.id];
     within((-p.sway.roll * DEG * G) / p.ay, a, b, `${car.name} leans`);
   }
 });
@@ -169,7 +171,7 @@ test('real: the Dakkhan slides on the throttle, can be held there, and spins whe
     gt = power(GT, tune);
   within(dak.at, 0.4, 1.2, 'seconds to 15 degrees');
   assert.ok(dak.max > 90, `spins: ${dak.max}`);
-  assert.ok(gt.max < dak.max / 2 && (gt.at === 0 || gt.at > dak.at), `the Sahyadri slides less: ${gt.max}`);
+  assert.ok(gt.max < dak.max / 2 && (gt.at === 0 || gt.at > dak.at), `the plain car slides less: ${gt.max}`);
   for (const angle of [25, 30]) {
     const p = rolling(make(DAK, tune), 50);
     let lost = 0,

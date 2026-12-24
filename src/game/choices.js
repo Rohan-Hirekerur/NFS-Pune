@@ -10,10 +10,18 @@ export const TRAFFIC = [
   ['rush', 'Rush hour', 1, 'Half past six on JM Road. You were warned'],
 ];
 export const CAMERAS = [
-  ['close', 'Close', 'Low, right behind the car'],
+  ['close', 'Close', 'Right behind the car, just over its roof'],
   ['high', 'High', 'Farther back, sees over the traffic'],
   ['bonnet', 'Bonnet', 'From the car itself'],
 ];
+// Where the first two stand behind a car that is `tall` metres high: how far back, how high, and the height they look at 7 m ahead of the car. They go by the roof, or a tall car hides the road.
+export const behind = (tall) => {
+  const more = Math.max(0, tall - 1.4);
+  return [
+    { back: 5.5 + more * 0.8, up: tall + 0.62, aim: 0.95 + more * 0.5 },
+    { back: 8.2 + more * 0.8, up: tall + 1.35, aim: 0.9 + more * 0.5 },
+  ];
+};
 const one = (list, v, other) => (list.some((q) => q[0] === v) ? v : other),
   yes = (v, other = true) => (typeof v === 'boolean' ? v : other),
   part = (v, other) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : other);

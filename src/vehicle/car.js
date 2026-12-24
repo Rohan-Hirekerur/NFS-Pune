@@ -37,7 +37,6 @@ import { carById } from './cars.js';
 import { LIGHT } from '../quality.js';
 import { tamed } from '../render/reflection.js';
 import { lampsOf } from '../render/streaks.js';
-const LENGTH = { concept: 4.45 }; // cars not in it are stored at real size
 // A reflection that jumps from pixel to pixel is drawn as wide and as dim as it is on average there; otherwise it flickers, and the glow makes a large blot of it.
 const duller = (rough, bend) => {
   const x = dFdx(normalWorldGeometry),
@@ -125,15 +124,14 @@ export const rained = () => {
     bend: all.w,
   };
 };
-export const loadCar = async (id = 'concept', onProgress) =>
+export const loadCar = async (id, onProgress) =>
   measure(id, await new GLTFLoader().loadAsync(`/car/${id}.glb`, onProgress));
 export function measure(id, gltf) {
   const src = gltf.scene;
   src.updateMatrixWorld(true);
-  // measured point by point: the box round a wheel that had rolled in the model is larger than the wheel, and the Sahyadri hung 16 cm above the road
+  // measured point by point: the box round a wheel that had rolled in the model is larger than the wheel, and a car once hung 16 cm above the road
   const box = new THREE.Box3().setFromObject(src, true),
     size = box.getSize(new THREE.Vector3()),
-    scale = LENGTH[id] ? LENGTH[id] / Math.max(size.x, size.z) : 1,
     alongZ = size.z > size.x;
   const wheels = [];
   src.traverse((o) => {
@@ -152,9 +150,9 @@ export function measure(id, gltf) {
     if (!parts.has(k)) parts.set(k, { w, spin, mat: o.material, list: [] });
     parts.get(k).list.push(o);
   });
-  return { id, gltf, src, box, size, scale, alongZ, wheels, parts };
+  return { id, gltf, src, box, size, alongZ, wheels, parts };
 }
-// How far a wheel is turned away from straight ahead in the model, as the rotation that undoes it. The Sahyadri was modelled with its front wheels steered by 30 degrees;
+// How far a wheel is turned away from straight ahead in the model, as the rotation that undoes it. A free model may come with its front wheels steered, one had 30 degrees;
 // steering and rolling on top of that made them wobble. The axle is the axis of the wheel that points most to the side. toGame: from the model to the game, where the car looks along x.
 export function straighten(wheel, toGame) {
   const m = toGame.clone().multiply(wheel.matrixWorld),
@@ -178,18 +176,14 @@ export function bolted(points, front) {
 }
 // U: { brake }, how bright the tail lamps are. around: what the car mirrors (src/render/surround.js)
 export function buildCar(data, U, around, paint = {}) {
-  const { id, box, scale, alongZ, parts, wheels } = data,
+  const { id, box, alongZ, parts, wheels } = data,
     root = new THREE.Group(),
     body = new THREE.Group();
   root.add(body);
-  const centre = LENGTH[id] ? box.getCenter(new THREE.Vector3()) : new THREE.Vector3(),
-    front = wheels.find((w) => /FrontL/.test(w.name)).getWorldPosition(new THREE.Vector3());
-  // model space -> game space: +x forward, y up, wheels on the ground
-  const ang = alongZ ? (front.z > centre.z ? Math.PI / 2 : -Math.PI / 2) : front.x > centre.x ? 0 : Math.PI;
-  const M = new THREE.Matrix4()
-    .makeRotationY(ang)
-    .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
-    .multiply(new THREE.Matrix4().makeTranslation(-centre.x, -box.min.y, -centre.z));
+  const front = wheels.find((w) => /FrontL/.test(w.name)).getWorldPosition(new THREE.Vector3());
+  // model space -> game space: +x forward, y up, wheels on the ground. The build tools store every car at its real size, with its middle at 0
+  const ang = alongZ ? (front.z > 0 ? Math.PI / 2 : -Math.PI / 2) : front.x > 0 ? 0 : Math.PI;
+  const M = new THREE.Matrix4().makeRotationY(ang).multiply(new THREE.Matrix4().makeTranslation(0, -box.min.y, 0));
   const hubs = {},
     turns = {}; // from the car to the hub of a wheel that points straight ahead
   for (const w of wheels) {
@@ -277,7 +271,7 @@ export function buildCar(data, U, around, paint = {}) {
   plateM.colorNode = texture(plateTexture(paint.plate ?? 'MH 12 PU 2004')).rgb.mul(0.32);
   const lin = (h) => new THREE.Color(h).toArray(),
     LOOK = [
-      [/^Paint 1|Panel Sides/, 'paint', [1, 0, 0]],
+      [/^Paint 1/, 'paint', [1, 0, 0]],
       [/^Paint 2/, 'paint', [0, 0, 0]],
       [/Glass/, 'glass', WINDOW],
       [/^Cover clear/, 'glass', [0.01, 0.011, 0.012, 0.14]],
@@ -300,20 +294,19 @@ export function buildCar(data, U, around, paint = {}) {
       [/^Disc/, 'rest', [0.35, 0.35, 0.36], [0.3, 1, 0]],
       [/^Brake$/, 'rest', [0.45, 0.02, 0.02], [0.4, 0.2, 0]],
       [/Mirror/, 'rest', [0.8, 0.8, 0.85], [0.03, 1, 0]],
-      [/Interior 3/, 'rest', lin(paint.main ?? 0x1d4dff).map((v) => v * 0.25), [0.7, 0, 0]],
-      [/Interior|Floormat|Dash/, 'rest', [0.02, 0.02, 0.022], [0.8, 0, 0]],
+      [/Interior/, 'rest', [0.02, 0.02, 0.022], [0.8, 0, 0]],
       [/./, 'rest', [0.03, 0.03, 0.034], [0.5, 0.6, 0]],
     ];
   const lookOf = (n) => LOOK.find(([re]) => re.test(n || 'x')),
     groups = new Map(),
     MATS = { paint: paintM, glass: glassM, rest: restM, plate: plateM };
   for (const { w, spin, mat, list } of parts.values()) {
-    if (paint.rival && /Interior|Floormat|Dash|Mechanical|Hardware/.test(mat.name)) continue; // never seen inside a rival's dark glass
+    if (paint.rival && /Interior|Mechanical/.test(mat.name)) continue; // never seen inside a rival's dark glass
     const [, kind, col = [0, 0, 0], r3 = [0.3, 0, 0]] = lookOf(mat.name),
       hidden =
         kind === 'glass' ||
         kind === 'plate' ||
-        /Interior|Floormat|Dash|Mechanical|Hardware|Brake$/.test(mat.name) ||
+        /Interior|Mechanical|Brake$/.test(mat.name) ||
         (/^Disc/.test(mat.name) && !spin),
       k = `${w ? w.name : 'body'}|${spin ? 1 : 0}|${kind}|${hidden ? 1 : 0}`;
     if (!groups.has(k)) groups.set(k, { w, spin, kind, hidden, geos: [] });
@@ -387,10 +380,6 @@ export function buildCar(data, U, around, paint = {}) {
     hubs,
     lamps,
     setPaint: (c) => uPaint.value.set(c),
-    size: {
-      L: LENGTH[id] ?? data.size.x * scale,
-      W: (alongZ ? data.size.x : data.size.z) * scale,
-      H: data.size.y * scale,
-    },
+    size: { L: alongZ ? data.size.z : data.size.x, W: alongZ ? data.size.x : data.size.z, H: data.size.y },
   };
 }

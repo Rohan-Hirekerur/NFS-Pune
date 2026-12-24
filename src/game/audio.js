@@ -1,10 +1,10 @@
-// All sounds of the game. The car is made of recordings: the engine in roar.js, the tyres in squeal.js. The music is in music.js; nitrous, wind, impacts, horns and beeps are computed here.
+// All sounds of the game. The car is made of recordings: the engine in roar.js, the tyres in squeal.js, the horns, also those of the traffic, in horn.js. The music is in music.js; nitrous, wind, impacts and beeps are computed here.
 // Pulling in a gear must not hiss, as the player asked: only nitrous does, and the turbo for half a second when it lets go of its air.
 import { Music } from './music.js';
 import { Roar, REDLINE } from './roar.js';
 import { Squeal } from './squeal.js';
 import { Horn } from './horn.js';
-import { VOICES, TYRES } from './voices.js';
+import { VOICES, TYRES, HORNS } from './voices.js';
 const CAR = 0.62; // engine and tyres next to everything else
 export class Audio {
   constructor() {
@@ -68,7 +68,7 @@ export class Audio {
     this.squeal = new Squeal(c, mine, TYRES);
     this.roar = new Roar(c, mine, VOICES, buf, () => this.squeal.pops);
     this.roar.car(this.car);
-    this.hooter = new Horn(c, mine);
+    this.hooter = new Horn(c, mine, out, HORNS);
     this.scrub = noise('bandpass', 950, 1.2);
     this.wind = noise('lowpass', 500, 0.5);
     this.nos = noise('highpass', 2600, 0.8);
@@ -179,39 +179,9 @@ export class Audio {
   horn(on, id) {
     this.hooter?.set(on && !this.muted, id);
   }
-  // Pune's other language. Two notes a little apart; scooters are thin and high, buses deep.
-  honk(kind, v) {
-    if (!this.ctx || this.muted || v < 0.02) return;
-    const c = this.ctx,
-      t = c.currentTime,
-      [f, d] = /bus|truck/.test(kind)
-        ? [210, 0.6]
-        : /_r$/.test(kind)
-          ? [520, 0.18]
-          : kind === 'auto'
-            ? [430, 0.22]
-            : [370, 0.32],
-      n = /_r$|auto/.test(kind) ? 2 : 1,
-      lp = c.createBiquadFilter(),
-      g = c.createGain();
-    lp.type = 'lowpass';
-    lp.frequency.value = 1900;
-    g.gain.value = 0;
-    for (let i = 0; i < n; i++) {
-      const a = t + i * (d + 0.07);
-      g.gain.setTargetAtTime(Math.min(0.12, v * 0.16), a, 0.008);
-      g.gain.setTargetAtTime(0, a + d, 0.02);
-    }
-    for (const m of [1, 1.26]) {
-      const o = c.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = f * m;
-      o.connect(lp);
-      o.start(t);
-      o.stop(t + n * (d + 0.1) + 0.2);
-    }
-    lp.connect(g);
-    g.connect(this.out);
+  // Somebody in the traffic honks, v: how loud, at: { who, far, side } as in horn.js
+  honk(kind, v, at) {
+    if (this.ctx && !this.muted && v > 0.02) this.hooter.honk(kind, Math.min(0.75, v), at);
   }
   // the menus: a dry little tick when moving, a deeper one when choosing, and one that falls when going back
   tick(kind) {

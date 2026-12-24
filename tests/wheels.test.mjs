@@ -49,7 +49,7 @@ function wheelsOf(id) {
 }
 const middle = (list) => new THREE.Box3().setFromPoints(list).getCenter(new THREE.Vector3());
 
-for (const id of ['concept', 'retro', 'maval'])
+for (const id of ['retro', 'maval'])
   test(`${id}: every wheel points straight ahead and rolls about its own axle`, () => {
     const wheels = wheelsOf(id),
       front = middle(wheels.find((w) => w.name === 'WheelFrontL').tyre),
@@ -90,13 +90,13 @@ for (const id of ['concept', 'retro', 'maval'])
     }
   });
 
-for (const id of ['concept', 'retro', 'maval'])
+for (const id of ['retro', 'maval'])
   test(`${id}: stands on the road with all four wheels`, async () => {
     const b = fs.readFileSync(new URL(`../public/car/${id}.glb`, import.meta.url)),
       file = b.buffer.slice(b.byteOffset, b.byteOffset + b.length),
-      { box, scale } = measure(id, await new GLTFLoader().parseAsync(file, ''));
+      { box } = measure(id, await new GLTFLoader().parseAsync(file, ''));
     for (const w of wheelsOf(id)) {
-      const gap = (Math.min(...w.tyre.map((v) => v.y)) - box.min.y) * scale;
+      const gap = Math.min(...w.tyre.map((v) => v.y)) - box.min.y;
       assert.ok(Math.abs(gap) < 0.01, `${w.name} hangs ${gap.toFixed(3)} m above the road`);
     }
   });

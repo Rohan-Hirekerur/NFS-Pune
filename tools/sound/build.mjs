@@ -1,12 +1,13 @@
 // Makes the sounds of the car: public/sound/*.mp3 and src/game/voices.js, from the recordings in tools/sound/raw/ (where they come from: CREDITS.md). Needs ffmpeg.
 // node tools/sound/build.mjs            everything, about half a minute
-// node tools/sound/build.mjs concept    one voice, with what was measured on every loop
+// node tools/sound/build.mjs retro      one voice, with what was measured on every loop; `tyres` and `horns` work too
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SR, read, rms, smooth } from './dsp.mjs';
 import { filter, voice } from './voice.mjs';
-const { VOICES, TYRES, BANGS } = await import(process.env.CAST ?? './cast.mjs'); // another list, to try voices out
+import { hoot } from './hoot.mjs';
+const { VOICES, TYRES, BANGS, HORNS } = await import(process.env.CAST ?? './cast.mjs'); // another list, to try voices out
 const HERE = import.meta.dirname,
   ROOT = path.join(HERE, '../..'),
   RAW = `${process.env.RAW ?? path.join(HERE, 'raw')}/`,
@@ -21,10 +22,14 @@ function pack(name, sounds, rate) {
     spots = [];
   parts[0][Math.round(MARK * SR)] = 0.98;
   let at = parts[0].length;
-  for (const { y, loop } of sounds) {
+  // loop: the sound goes round. lead: it goes round from this sample on, after a beginning that is heard once
+  for (const { y, loop, lead = 0 } of sounds) {
     const n = y.length,
       z = new Float32Array(n + 2 * E);
-    for (let i = 0; i < z.length; i++) z[i] = loop ? y[(i - E + 4 * n) % n] : (y[i - E] ?? 0);
+    for (let i = 0; i < z.length; i++) {
+      const j = i - E;
+      z[i] = !loop ? (y[j] ?? 0) : lead ? (y[j < n ? j : lead + (j - n)] ?? 0) : y[(j + 4 * n) % n];
+    }
     parts.push(z);
     spots.push([round((at + E) / SR), round(n / SR)]);
     at += z.length;
@@ -104,12 +109,27 @@ if (!only || only === 'tyres') {
   };
   console.log(`tyres.mp3: ${Math.round(fs.statSync(path.join(OUT, 'tyres.mp3')).size / 1024)} kB`);
 }
+if (!only || only === 'horns') {
+  const names = Object.keys(HORNS),
+    all = names.map((k) => hoot(HORNS[k], RAW)),
+    spots = pack('horns.mp3', all, '112k');
+  index.horns = {
+    file: '/sound/horns.mp3',
+    // [second in the file, length, where the loop begins in it (0: there is none), speed, loudness]
+    ...Object.fromEntries(
+      names.map((k, i) => [k, [...spots[i], round(all[i].lead / SR), HORNS[k].rate, HORNS[k].gain]]),
+    ),
+  };
+  for (const [i, k] of names.entries())
+    if (only) console.log(`  ${k}: ${(all[i].y.length / SR).toFixed(2)} s, ${all[i].said}`);
+  console.log(`horns.mp3: ${Math.round(fs.statSync(path.join(OUT, 'horns.mp3')).size / 1024)} kB`);
+}
 if (!only) {
-  const { tyres, ...voices } = index,
+  const { tyres, horns, ...voices } = index,
     out = process.env.OUT ? path.join(OUT, 'voices.js') : path.join(ROOT, 'src/game/voices.js');
   fs.writeFileSync(
     out,
-    `// Written by tools/sound/build.mjs. Change tools/sound/cast.mjs instead.\n// Loops: [second in the file, length in seconds, revs, how well it fits the one before]. k: revs of the recording for one of the car\nexport const VOICES = ${JSON.stringify(voices)};\nexport const TYRES = ${JSON.stringify(tyres)};\n`,
+    `// Written by tools/sound/build.mjs. Change tools/sound/cast.mjs instead.\n// Loops: [second in the file, length in seconds, revs, how well it fits the one before]. k: revs of the recording for one of the car\nexport const VOICES = ${JSON.stringify(voices)};\nexport const TYRES = ${JSON.stringify(tyres)};\nexport const HORNS = ${JSON.stringify(horns)};\n`,
   );
   execFileSync('npx', ['prettier', '--write', '--log-level', 'warn', out], { cwd: ROOT });
 }

@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { Dipper, LONG, FLASH, DARK } = await import('../src/game/signals.js'),
-  { HORNS, Horn, overtones } = await import('../src/game/horn.js'),
+  { Horn, manner } = await import('../src/game/horn.js'),
+  { HORNS } = await import('../src/game/voices.js'),
   { CARS, carById } = await import('../src/vehicle/cars.js'),
-  { City, CityMap } = await import('../src/game/city.js'),
+  { City, CityMap, KINDS } = await import('../src/game/city.js'),
   { Colliders } = await import('../src/world/colliders.js');
 const DT = 1 / 60;
 // held: how long the button is down, in seconds. Returns when the lamps changed
@@ -62,51 +63,84 @@ test('the Maval flashes twice for one press, the others once', () => {
   assert.equal(got.filter((g) => g[0]).length, 3);
   assert.ok(FLASH + DARK < 0.3);
 });
-test('every car has a horn of its own, and that of the Maval is the lowest and the roughest', () => {
-  const m = HORNS.maval;
+test('every car has a horn of its own that can be held, and that of the Maval is the loudest', () => {
   for (const { id } of CARS) {
-    const h = HORNS[id];
-    assert.ok(h, id);
-    if (id !== 'maval') assert.ok(Math.min(...m.notes) < Math.min(...h.notes) && m.rough > h.rough, id);
-    for (const f of h.notes) {
-      const a = overtones(f, h.ring);
-      assert.ok(a.every((v) => v > 0 && Number.isFinite(v)));
-      assert.ok(a.at(-1) < a[0] * 0.1, 'nothing left at the very top, which would hiss');
-    }
+    const [at, long, loop, rate, gain] = HORNS[id];
+    assert.ok(at > 0 && loop > 0.05 && long - loop > 0.2 && rate > 0.6 && rate < 1.2, id);
+    if (id !== 'maval') assert.ok(HORNS.maval[4] > gain, id);
   }
+  assert.ok(fs.statSync('public/sound/horns.mp3').size < 160e3);
 });
-test('the horn sounds while it is held, and a tap is still a honk', () => {
+test('in the traffic everybody keeps to one horn, and buses do not sound like scooters', () => {
+  const kinds = [...new Set(Object.keys(KINDS))],
+    heard = new Set();
+  for (const kind of kinds)
+    for (let who = 0; who < 30; who++) {
+      const a = manner(kind, who, 0),
+        b = manner(kind, who, 0.99);
+      assert.deepEqual([a.id, a.rate], [b.id, b.rate]);
+      assert.ok(HORNS[a.id] && a.rate > 0.9 && a.rate < 1.1 && b.beats.length % 2 === 1, kind);
+      // one that cannot be held must not be asked for more than it has
+      if (!HORNS[a.id][2])
+        for (const r of [0, 0.3, 0.6, 0.99])
+          assert.ok(
+            manner(kind, who, r).beats.every((s, i) => i % 2 || s <= 0.25),
+            kind,
+          );
+      assert.ok(!CARS.some((c) => c.id === a.id), 'the horns of the own cars are theirs alone');
+      heard.add(a.id);
+    }
+  assert.ok(heard.size >= 6, [...heard].join());
+  assert.equal(manner('bus', 3, 0).id, 'bus');
+});
+test('the horn sounds while it is held, a tap is still a honk, and nothing breaks before it is loaded', async () => {
   const made = [],
     param = () => ({ value: 0, setValueAtTime() {}, setTargetAtTime() {} }),
-    node = (o = {}) => ({ gain: param(), detune: param(), frequency: param(), delayTime: param(), connect: (n) => n, ...o }), // prettier-ignore
+    node = (o = {}) => ({ gain: param(), frequency: param(), delayTime: param(), pan: param(), playbackRate: param(), connect: (n) => n, ...o }), // prettier-ignore
     c = {
       currentTime: 0,
       createGain: node,
       createDelay: node,
       createBiquadFilter: node,
-      createPeriodicWave: () => ({}),
-      createOscillator: () => {
-        const o = node({ setPeriodicWave() {}, start: (t) => (o.from = t), stop: (t) => (o.to = t) });
+      createStereoPanner: node,
+      decodeAudioData: async () => ({
+        sampleRate: 48000,
+        getChannelData: () => new Float32Array(9600).fill(0.5, 1440, 1441),
+      }),
+      createBufferSource: () => {
+        const o = node({ start: (t, at, long) => Object.assign(o, { from: t, at, long }), stop: (t) => (o.to = t) });
         made.push(o);
         return o;
       },
     },
-    h = new Horn(c, node());
+    was = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+  const h = new Horn(c, node(), node(), HORNS);
   h.set(true, 'retro');
-  const n = made.length;
-  assert.ok(n >= HORNS.retro.notes.length);
+  h.honk('auto', 0.5);
+  assert.equal(made.length, 0, 'not loaded yet');
+  await h.ready;
+  globalThis.fetch = was;
+  h.set(true, 'retro');
+  assert.equal(made.length, 1);
+  assert.ok(made[0].loop && made[0].loopEnd - made[0].loopStart > 0.2 && Math.abs(made[0].at - HORNS.retro[0]) < 1e-3);
   c.currentTime = DT;
   h.set(true, 'retro');
-  assert.equal(made.length, n, 'it is not started again in every picture');
+  assert.equal(made.length, 1, 'it is not started again in every picture');
   h.set(false, 'retro');
-  assert.ok(made.every((o) => o.to - o.from > 0.1 && o.to - o.from < 0.4));
+  assert.ok(made[0].to > 0.11 && made[0].to < 0.4);
   h.set(true, 'maval');
-  h.set(true, 'concept');
-  assert.equal(made.filter((o) => o.to === undefined).length, HORNS.concept.notes.length, 'another car, another horn');
+  h.set(true, 'retro');
+  assert.equal(made.filter((o) => o.to === undefined).length, 1, 'another car, another horn');
+  h.set(false, 'retro');
+  const n = made.length;
+  for (const kind of Object.keys(KINDS)) h.honk(kind, 0.5, { who: 3, far: 12, side: -1 });
+  assert.ok(made.length >= n + Object.keys(KINDS).length);
+  assert.ok(made.every((o) => o.to > o.from && o.to - o.from < 1.5));
 });
 test('dipped and full beam: more light, never another number of lights', () => {
   for (const c of CARS) assert.ok(c.lamp.full > 3 && c.lamp.full < 7 && c.lamp.quick > 10, c.id);
-  assert.ok(carById('maval').lamp.power * carById('maval').lamp.full > 1.3 * carById('concept').lamp.full);
+  assert.ok(carById('maval').lamp.power * carById('maval').lamp.full > 1.3 * carById('retro').lamp.full);
   const main = fs.readFileSync('src/main.js', 'utf8'),
     shine = main.slice(main.indexOf('function shine('), main.indexOf('function signals('));
   assert.ok(!/visible/.test(shine));

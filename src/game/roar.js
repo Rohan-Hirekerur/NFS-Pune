@@ -186,7 +186,7 @@ export class Roar {
     if (!off) this.bark *= Math.exp(-dt / 0.22);
     this.blip *= Math.exp(-dt / 0.11);
     // The limiter cuts the ignition ten times a second: the revs fall, and it catches again with a crack in the exhaust.
-    // Held on one note instead, an engine on the spot sounds like a scream. At top speed the Sahyadri turns at 7590, which must not set it off.
+    // Held on one note instead, an engine on the spot sounds like a scream. A car may turn close to its red line at top speed, which must not set it off.
     const limit = rev > LIMIT && foot > 0.3;
     this.beat = limit ? this.beat + dt * 10.5 : 0;
     const dead = limit && this.beat % 1 < 0.45,

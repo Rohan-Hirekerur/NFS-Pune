@@ -60,13 +60,13 @@ const { Audio } = await import('../src/game/audio.js'),
   { CarPhysics } = await import('../src/vehicle/physics.js');
 const a = new Audio(),
   c = new Context();
-a.voice('concept');
+a.voice('retro');
 a.start(c);
 await a.squeal.ready;
-await a.voice('concept');
-await a.roar.bank.concept;
+await a.voice('retro');
+await a.roar.bank.retro;
 await new Promise((r) => setTimeout(r, 5));
-const car = (o) => ({ k: { id: 'concept' }, mode: 'arcade', rpm: 6000, gear: 3, speed: 40, vf: 40, skid: [0, 0], wheelspin: 0, driftAngle: 0, boosting: false, ...o }), // prettier-ignore
+const car = (o) => ({ k: { id: 'retro' }, mode: 'arcade', rpm: 6000, gear: 3, speed: 40, vf: 40, skid: [0, 0], wheelspin: 0, driftAngle: 0, boosting: false, ...o }), // prettier-ignore
   // some pictures one after another, 60 in a second
   drive = (o, foot = 1, n = 40) => {
     for (let i = 0; i < n; i++) {
@@ -102,7 +102,11 @@ test('nitrous still does', () => {
   assert.ok(hiss({ boosting: true }) > 0.1);
   assert.equal(hiss({}), 0);
 });
-test('the turbo breathes out once at a change up, and only when it had pressure', () => {
+test('the turbo breathes out once at a change up, and only when it had pressure', (t) => {
+  // the voice that is loaded has no turbo, so it borrows one
+  const { v } = a.roar.now;
+  a.roar.now.v = { ...v, turbo: 1 };
+  t.after(() => (a.roar.now.v = v));
   drive({ rpm: 7000 }, 1, 120);
   assert.equal(breaths({ gear: 4 }), 1);
   assert.equal(breaths({ gear: 3 }), 0); // changing down
@@ -148,7 +152,7 @@ test('flat out at top speed no car reaches the limiter', () => {
       for (let i = 0; i < 50 * 60; i++) p.update(1 / 60, { throttle: 1, brake: 0, steer: 0, handbrake: 0, nitro: 1 });
       assert.ok(p.rpm < p.k.redline * LIMIT, `${id} ${mode}: ${p.rpm}`);
       assert.equal(VOICES[id].red ?? REDLINE, p.k.redline, `${id}: the voice knows the red line of the car`);
-      if (id === 'concept') assert.equal(watch({ rpm: p.rpm, gear: p.gear }).cuts, 0);
+      if (id === 'retro') assert.equal(watch({ rpm: p.rpm, gear: p.gear }).cuts, 0);
     }
 });
 test('lifting off at high revs crackles, at low revs it does not', () => {
@@ -205,7 +209,7 @@ test('the car has a volume of its own, which leaves horns and menus alone', () =
   assert.ok(master > 0);
 });
 test('setting the volume of the car lets it be heard, once and not again with every press', async () => {
-  a.sample('concept');
+  a.sample('retro');
   await new Promise((r) => setTimeout(r, 5));
   const d = a.demo;
   assert.ok(d);
@@ -214,7 +218,7 @@ test('setting the volume of the car lets it be heard, once and not again with ev
     a.parade();
   }
   assert.ok(a.roar.level.gain.value > 0.1);
-  a.sample('concept');
+  a.sample('retro');
   assert.equal(a.demo, d);
   a.hush();
   assert.equal(a.roar.level.gain.value, 0);
@@ -224,7 +228,7 @@ test('the silence that a decoder puts in front is found', async () => {
 });
 // What the tyres say while the real driving model drives
 const heard = (list, mode) => {
-  const info = carById('concept'),
+  const info = { spec: {} },
     p = new CarPhysics(info.spec, { mode, tune: info.tune }),
     top = { howl: 0, lock: 0, burn: 0 };
   for (const [s, o] of list)
@@ -250,7 +254,7 @@ test('full brakes are heard in the arcade mode', () => {
 });
 test('held on the brake, the engine revs freely', () => {
   for (const mode of ['arcade', 'real']) {
-    const p = new CarPhysics(carById('concept').spec, { mode });
+    const p = new CarPhysics({}, { mode });
     let slow = 0;
     for (let i = 0; i < 90; i++) {
       p.update(1 / 60, { throttle: 1, brake: 1, steer: 0, handbrake: 0, nitro: 0 });

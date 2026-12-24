@@ -290,7 +290,7 @@ test('manual: one gear for each press, a press during a change waits, and nothin
 });
 test('manual: the pictures in a second do not matter to a press', () => {
   for (const hz of [30, 60, 120]) {
-    const c = manual('arcade', carById('concept'), 80, 3);
+    const c = manual('arcade', { spec: {} }, 80, 3);
     c.update(1 / hz, I({ shift: 1 }));
     for (let i = 0; i < hz; i++) c.update(1 / hz, I({ shift: 0 }));
     assert.equal(c.gear, 4, `${hz} pictures`);
@@ -357,7 +357,8 @@ test('manual: changes up in the middle of a drift', () => {
   }
 });
 test('manual: another way to drive keeps the gear, if it is there and the engine can take it', () => {
-  const [gt, dak] = ['concept', 'retro'].map(carById),
+  const gt = { spec: {} },
+    dak = carById('retro'),
     c = manual('arcade', dak, 90, 6),
     tune = { gearbox: 'manual' };
   c.setup(dak.spec, { mode: 'real', tune });

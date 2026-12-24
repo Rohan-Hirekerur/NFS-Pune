@@ -81,7 +81,7 @@ async function rig({ d = device(), known = true, level = 'strong', ...more } = {
   return { T, d, hid, page, root, clock };
 }
 const car = (o = {}) => ({
-    k: { id: 'concept', wheelR: 0.33 },
+    k: { id: 'plain', wheelR: 0.33 },
     mode: 'real',
     gear: 2,
     speed: 20,
@@ -141,7 +141,7 @@ test('over Bluetooth: counted and signed, and vibration, lamp and sound are left
 test('each car has its own pedal, and light is softer than strong', () => {
   const s = (id, o = {}) => signs(car({ k: { id, wheelR: 0.33 }, ...o }), hands({ brake: 0.5 }), {}, 0),
     sum = (e) => e.zones.reduce((a, b) => a + b);
-  const gt = feel(s('concept'), 'strong').left,
+  const gt = feel(s('plain'), 'strong').left,
     old = feel(s('retro'), 'strong').left;
   assert.ok(sum(gt) > 2 * sum(old));
   assert.ok(gt.zones[2] >= 5 && old.zones[2] <= 1, 'firm at once against a long soft way');
@@ -152,7 +152,7 @@ test('each car has its own pedal, and light is softer than strong', () => {
       assert.ok(sum(soft) < sum(hard) && sum(soft) > 0);
       hard.zones.forEach((z, i) => assert.ok(z <= 8 && (!i || z >= hard.zones[i - 1])));
     }
-  assert.deepEqual(feel(s('concept'), 'off'), { left: { kind: 'free' }, right: { kind: 'free' } });
+  assert.deepEqual(feel(s('plain'), 'off'), { left: { kind: 'free' }, right: { kind: 'free' } });
 });
 test('ABS pulses, a locked wheel goes slack, spinning wheels take the spring away', () => {
   const f = (c, h, m = {}) => feel(signs(car(c), hands(h), m, 0), 'strong');
@@ -218,7 +218,7 @@ test('driven for real: both cars, both ways', () => {
       assert.ok(a.taps >= 1, `${id} ${mode}: ${a.taps} changes of gear`);
       assert.ok(!a.up.has('shake'), 'the brake is quiet while accelerating');
       assert.ok(a.left.has('shake'), `${id} ${mode}: pulses at the limit`);
-      // the Sahyadri and the Maval drive all four wheels, and in realistic driving they hold even without traction control
+      // the Maval drives all four wheels, and in realistic driving they hold even without traction control
       assert.equal(a.right.has('free'), id === 'retro' || mode === 'arcade', `${id} ${mode}: spins when it starts`);
       if (mode === 'real') assert.ok(run({ abs: 'off' }).left.has('free'), `${id}: locks without ABS`);
     }
