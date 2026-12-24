@@ -2,7 +2,7 @@
 //   npm run area -- "Kothrud"                 finds it, downloads its data, builds it
 //   npm run area -- "Kothrud" --at=18.5074,73.8077 --size=1200     the middle (from any map) and the size in metres, if the default is not the part you want
 //   npm run area -- kothrud                   builds it again after a change in areas/kothrud/area.json. Add --download for fresh map data
-//   npm run area                              lists the areas, and brings the city map up to date after "ready" was changed in an area.json
+//   npm run area                              lists the areas, and brings the city map and the network of streets up to date after "ready" was changed in an area.json
 // A finished area has to pass the checks of tools/area/sanity.mjs, or both refuse.
 // The draft is part of the game at once, under thin clouds on the city map. `"ready": true` in its area.json takes the clouds away.
 // Afterwards: npm run dev and open http://localhost:5199/?area=kothrud, or npm run check -- --area=kothrud for pictures and speed on the phone.
@@ -73,6 +73,7 @@ if (!name) {
     });
   if (refused.length) stop(refused.join('\n'));
   writeIndex();
+  (await import('./area/join.mjs')).writeNet(); // the network counts the areas in the order of the list, and a finished one moves up
   for (const d of fs.readdirSync('areas', { withFileTypes: true })) {
     if (!d.isDirectory()) continue;
     const a = J(`areas/${d.name}/area.json`),

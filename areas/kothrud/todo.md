@@ -36,8 +36,9 @@ If the street is not that steep, add the opposite bump with `"rises"` (h may be 
 
 ## Places people would recognise
 
-- [ ] **Decide together what Kothrud is known for.** Wikidata knows Yashwantrao Chavan Natya Gruha, Unit for Research and Development of Information Products, Mrutyunjayeshwar Temple. It does not know where people eat, meet and stroll. <!-- key-places -->
+- [x] **Decide together what Kothrud is known for.** Wikidata knows Yashwantrao Chavan Natya Gruha, Unit for Research and Development of Information Products, Mrutyunjayeshwar Temple. It does not know where people eat, meet and stroll. <!-- key-places -->
   - Fix: Search the web for what people come here for: food and tea, shops, temples, theatres, gardens, hills, statues, festivals, old stories and local jokes. Show the user the list with a suggestion for each (real name for a public place, an invented twin for a business, a sign, or a joke), agree on it, and write it down as notes here. An area cannot be opened before this is ticked.
+  - **Opened by the user, 24 Dec 2026,** after driving there: "We can also mark kothrud as non experimental and open". What is not ticked below goes on as ordinary work.
   - **Decided by the user, 23 Dec 2026.** Edge: "Larger the better, but just include nearby hotspots as opposed to going all in." So it grows to the hotspots listed here, not to all of Kothrud. Corners get the names people use ("the local names are still used"). Food matters: "lots of places where people queue, Pune people are foodies". Which place becomes what is settled with the user while building, so show the choices then.
   - Edge to start from: `"play"` from x -5280 to -2950 and z 864 to 2300. That takes in the depot and the food places on Paud Road, the theatre, the park, both statues, Kothrud Stand, Cafe Durga and Mrutyunjayeshwar. It needs a wider `"bbox"` in the east, and is 2.3 times today's area.
   - Candidates. Distances are to the edge of today's area.
