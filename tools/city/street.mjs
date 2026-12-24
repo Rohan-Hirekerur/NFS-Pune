@@ -1773,7 +1773,11 @@ export function painters(k, list) {
       k.flat(s.hi),
       age(w, h, 0.9, 1),
     ],
-    tube: (s, w, h) => [S.box(w, h, s.bg, { tubes: 5 }), k.flat(s.fg), k.flat(s.hi)],
+    tube: (s, w, h) => [
+      S.box(w, h, s.bg, { tubes: 5 }),
+      lum(s.fg) > 0.62 && lum(s.bg) > 0.45 ? k.outl(s.fg, dark(s.bg, 0.6), 7) : k.flat(s.fg), // light on a light box needs an edge
+      k.flat(s.hi),
+    ],
     neon: (s, w, h) => [S.brick(w, h, s.bg, { dim: 0.5 }), k.neon(s.fg, 5), k.neonfill(s.hi)],
     wood: (s, w, h) => [
       S.wood(w, h, s.bg, { planks: 1 + (s.id.length % 4) }) +

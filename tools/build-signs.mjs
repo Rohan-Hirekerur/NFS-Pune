@@ -178,13 +178,16 @@ const arcT = (t, cx, cy, r, a0, o = {}) => {
   return `<path id="${id}" fill="none" d="M${p(a0 + (s ? -half : half))} A${r} ${r} 0 1 ${s} ${p(a0 + (s ? half : -half))}"/><text font-family="${f}" font-size="${fs}" fill="${c}" letter-spacing="${ls}em" text-anchor="middle"><textPath href="#${id}" startOffset="50%">${esc(t)}</textPath></text>`;
 };
 // letter treatments
-const flat = (c) => [[0, 0, `fill="${c}"`]];
+// The game shows a board 1.7 times as bright and adds a glow to whatever is then above 1. Pure white letters burn out, and from the car only a blot is left of a Marathi name, whose strokes lie
+// close together. So the face of a light letter stays just above that limit. Emblems, tubes and halos may glow as they like.
+const lamp = (c, k = 0.42) => (/^#/.test(c) && lum(c) > 0.62 ? dark(c, (lum(c) - 0.62) * k) : c);
+const flat = (c) => [[0, 0, `fill="${lamp(c)}"`]];
 const block = (c, sh, d = 5, ax = 1, ay = 1) => [
   ...Array.from({ length: d }, (_, i) => [(d - i) * ax, (d - i) * ay, `fill="${sh}"`]),
-  [0, 0, `fill="${c}"`],
+  [0, 0, `fill="${lamp(c)}"`],
 ];
 const outl = (c, o, w = 5) => [
-  [0, 0, `fill="${c}" stroke="${o}" stroke-width="${w}" stroke-linejoin="round" paint-order="stroke"`],
+  [0, 0, `fill="${lamp(c)}" stroke="${o}" stroke-width="${w}" stroke-linejoin="round" paint-order="stroke"`],
 ];
 const outblock = (c, o, w, sh, d) => [
   ...Array.from({ length: d }, (_, i) => [
@@ -199,31 +202,36 @@ const channel = (c, side = dark(c.startsWith('#') ? c : '#cccccc', 0.55), d = 6,
     ? [[0, 2, `fill="${halo}" stroke="${halo}" stroke-width="10" filter="url(#b9)" opacity=".85"`]]
     : [[4, d + 5, 'fill="#000" opacity=".5" filter="url(#b4)"']]),
   ...Array.from({ length: d }, (_, i) => [(d - i) * 0.45, d - i, `fill="${side}"`]),
-  [0, 0, `fill="${c}" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"`],
+  [0, 0, `fill="${lamp(c)}" stroke="#fff" stroke-opacity=".35" stroke-width="1.2"`],
+];
+// Letters that light up: their light starts beyond a dark edge around every stroke, or it would fill the gaps between them.
+const rim = (d, w = 9) => [
+  [d * 0.15, d * 0.5, `fill="#000" stroke="#000" stroke-width="${w + d}" stroke-linejoin="round" opacity=".72"`],
 ];
 const haloed = (face, halo, d = 4) => [
-  [0, 0, `fill="${halo}" stroke="${halo}" stroke-width="16" filter="url(#b14)"`],
-  [0, 0, `fill="${halo}" stroke="${lite(halo, 0.45)}" stroke-width="6" filter="url(#b4)"`],
+  [0, 0, `fill="${halo}" stroke="${halo}" stroke-width="26" filter="url(#b9)" opacity=".8"`],
+  ...rim(d, 8),
   ...Array.from({ length: d }, (_, i) => [0, d - i, `fill="${dark('#888888', 0.6)}"`]),
-  [0, 0, `fill="${face}"`],
+  [0, 0, `fill="${lamp(face)}"`],
 ];
 const litl = (c, d = 5) => [
-  [0, 3, `fill="${c}" stroke="${c}" stroke-width="12" filter="url(#b14)" opacity=".9"`],
+  [0, 3, `fill="${c}" stroke="${c}" stroke-width="24" filter="url(#b9)" opacity=".48"`],
+  ...rim(d),
   ...Array.from({ length: d }, (_, i) => [(d - i) * 0.3, d - i, `fill="${dark(c, 0.62)}"`]),
-  [0, 0, `fill="${lite(c, 0.12)}" stroke="${dark(c, 0.35)}" stroke-width="1.5"`],
-  [0, 0, `fill="${lite(c, 0.55)}" filter="url(#core)"`],
+  [0, 0, `fill="${lamp(c)}"`],
+  [0, 0, `fill="${lite(c, 0.4)}" filter="url(#core)" opacity=".45"`],
 ];
 const neon = (c, w = 4.5) => [
-  [0, 0, `fill="none" stroke="${c}" stroke-width="${w * 4}" filter="url(#b14)" opacity=".9"`],
-  [0, 0, `fill="none" stroke="${c}" stroke-width="${w * 1.8}" filter="url(#b4)"`],
+  [0, 0, `fill="none" stroke="${c}" stroke-width="${w * 4}" filter="url(#b14)" opacity=".5"`],
+  [0, 0, `fill="#000" fill-opacity=".6" stroke="${c}" stroke-width="${w * 1.8}" filter="url(#b2)"`],
   [2, 4, `fill="none" stroke="#000" stroke-opacity=".5" stroke-width="${w}"`],
   [0, 0, `fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"`],
   [0, 0, `fill="none" stroke="${lite(c, 0.8)}" stroke-width="${w * 0.42}" stroke-linejoin="round"`],
 ];
 const neonfill = (c) => [
-  [0, 0, `fill="${c}" stroke="${c}" stroke-width="12" filter="url(#b14)" opacity=".85"`],
-  [0, 0, `fill="${c}" filter="url(#b4)"`],
-  [0, 0, `fill="${lite(c, 0.72)}"`],
+  [0, 0, `fill="${c}" stroke="${c}" stroke-width="16" filter="url(#b9)" opacity=".5"`],
+  ...rim(0, 7),
+  [0, 0, `fill="${lamp(lite(c, 0.25), 0.5)}"`],
 ];
 const metal = (g, d = 5, side = '#3a2a10') => [
   [5, d + 6, 'fill="#000" opacity=".55" filter="url(#b4)"'],
@@ -232,7 +240,7 @@ const metal = (g, d = 5, side = '#3a2a10') => [
 ];
 const sticker = (c) => [
   [1, 1.5, 'fill="#000" opacity=".35"'],
-  [0, 0, `fill="${c}"`],
+  [0, 0, `fill="${lamp(c)}"`], // a second line never outshines the name above it
 ];
 
 const DEFS = () => {
