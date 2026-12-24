@@ -284,3 +284,5 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Letting buses into every one-way street was wrong: the test of five minutes in Deccan found one in a lane.
   - The test driver under the flyovers cut across the island with the pillars where cars turn round, which showed when people stood there. It now follows the turn.
   - Balconies and cables over a lane stay, 2.1 m and more above it: that is what lanes look like here.
+  - Seen on the phone at night: both flyovers free of crowns, the pump's price board off the lane, Paud Road open at Vanaz.
+  - Speed is not settled. One drive over Nal Stop, with the Honda City already in the traffic, gave 57.3 fps while the phone warmed up from 39.7 to 40.9 °C (307 draws, 1.2 million triangles), against 59.6 and 59.9 before at 39.5 to 40.8 °C. It was not repeated on a cool phone, and the Savarkar flyover was not measured again: the page loaded anew because another session changed files that the test server watches. Measure from a working copy (`npm run copy`) while others work in the folder.
