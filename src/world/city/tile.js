@@ -4,6 +4,7 @@ import { GeoCore, rng } from '../geo-core.js';
 import { LANDMARKS, addLetters } from './landmarks.js';
 import { moods, MAIN, WINDOWS } from './mood.js';
 import { GIVES } from '../give.js';
+import { lives } from '../folk.js';
 import { paving, pave, placed, Paving, CONCRETE, TURNS, DECK } from './paving.js';
 export const KERB = 0.15,
   GLOW = 64,
@@ -361,7 +362,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     shade = new GeoCore();
   const seg = (ax, az, bx, bz, tag) => collide.push([ax, az, bx, bz, tag]),
     post = (x, z, r, tag) => collide.push([x, z, r, tag]);
-  // What gives way when a car hits it (src/world/give.js), each { kind, x, y, z, posts, tris, ... }: which of `collide` are its posts, and for each mesh from where to where
+  // What gives way when a car hits it (src/world/give.js) and who leaps aside (src/world/folk.js), each { kind, x, y, z, posts, tris, ... }: which of `collide` are its posts, and for each mesh from where to where
   // the corners of its triangles are listed in `i`. prop: its number in `props`. light: where its light on the ground comes from. ropes: what hangs between it and
   // another post, { a, b: where its two ends are, posts: the numbers of the things that hold them, tris }
   const things = [],
@@ -1337,7 +1338,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       }
     };
   t.prop.forEach(([kind, x, z, h], i) => {
-    if (GIVES[kind]) own(kind, x, y(x, z) + KERB, z, () => stand(kind, x, z, h), { h, prop: first + i });
+    if (GIVES[kind] || lives(kind)) own(kind, x, y(x, z) + KERB, z, () => stand(kind, x, z, h), { h, prop: first + i });
     else stand(kind, x, z, h);
   });
   for (const [x, z, kind, v] of t.tree) {

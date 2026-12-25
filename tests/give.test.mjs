@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GIVES } from '../src/world/give.js';
+import { lives } from '../src/world/folk.js';
 import { CarPhysics } from '../src/vehicle/physics.js';
 import { CARS } from '../src/vehicle/cars.js';
 import { E } from '../src/world/city/emitters.js';
@@ -43,8 +44,9 @@ test('every kind that gives way stands in the city, with posts of its own', () =
   const n = new Map();
   for (const o of solid) if (o.thing) n.set(o.thing, (n.get(o.thing) ?? 0) + 1);
   for (const q of things) {
+    if (q.kind === 'dog') continue; // the car never met them, and they leap aside anyway
     assert.ok(n.get(q) >= 1, `${q.kind} at ${q.x},${q.z} has no post`);
-    assert.ok(q.kg > 0 && q.of, q.kind);
+    if (!lives(q.kind)) assert.ok(q.kg > 0 && q.of, q.kind);
   }
   for (const o of solid)
     if (o.thing) assert.ok(Math.hypot(o.ax - o.thing.x, o.az - o.thing.z) < 1.8, `${o.thing.kind}: a post far from it`);
@@ -53,7 +55,8 @@ test('trees, houses, walls and the edge of the map stand whatever happens', () =
   const hard = new Map();
   for (const o of solid) if (!o.thing) hard.set(o.tag, (hard.get(o.tag) ?? 0) + 1);
   for (const tag of ['tree', 'building', 'wall']) assert.ok(hard.get(tag) > 50, `${tag}: ${hard.get(tag)}`);
-  for (const tag of ['lamp', 'signal', 'bike', 'car']) assert.ok(!hard.has(tag), `a ${tag} that belongs to nothing`);
+  for (const tag of ['lamp', 'signal', 'bike', 'car', 'person'])
+    assert.ok(!hard.has(tag), `a ${tag} that belongs to nothing`);
 });
 test('the triangles of a thing are its own, and no two things share any', () => {
   for (const t of tiles) {

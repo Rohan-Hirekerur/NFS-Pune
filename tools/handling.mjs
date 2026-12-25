@@ -208,8 +208,8 @@ export const thing = (kind) => ({ kind, ...GIVES[kind] }),
 export function bump(p, kmh, kind) {
   rolling(p, kmh);
   const k = KINDS[kind],
-    t = { k, kind, half: k.half, wide: k.wide, balls: [0], d: {}, x: 1.35 + 0.95 + k.wide - 0.05, y: 0, z: 0, h: 0, tx: 1, tz: 0, v: 0, push: 0, spinV: 0 }; // prettier-ignore
-  City.prototype._contact.call({ player: { phys: p, y: 0 }, traffic: [t], events: [] });
+    t = { k, kind, half: k.half, wide: k.wide, balls: [0], d: {}, x: 1.35 + 0.95 + k.wide - 0.05, y: 0, z: 0, h: 0, tx: 1, tz: 0, v: 0, push: 0, back: 0, daze: 0, wob: 0, reply: 0, spinV: 0 }; // prettier-ignore
+  Object.assign(Object.create(City.prototype), { player: { phys: p, y: 0 }, traffic: [t], events: [] })._contact();
   return { left: Math.hypot(p.vx, p.vz) * 3.6, other: Math.hypot(t.v, t.push) * 3.6 };
 }
 export const CRASHES = {

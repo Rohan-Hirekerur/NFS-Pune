@@ -105,7 +105,7 @@ const crash = (page) =>
     G.autopilot = () => ({ throttle: 0.6, brake: 0, steer: 0, handbrake: 0, nitro: 0 });
     for (const t of city.tiles.values())
       for (const q of t.things) {
-        if (Math.hypot(q.x - P.x, q.z - P.z) > 200) continue;
+        if (!q.kg || Math.hypot(q.x - P.x, q.z - P.z) > 200) continue; // people and dogs leap aside
         by.set(q.of, [...(by.get(q.of) ?? []), q]);
       }
     const met = [];

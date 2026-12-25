@@ -10,6 +10,8 @@ paths:
 
 - **Two models, one car.** `physics.js` holds the car and the kerbs; `arcade.js` and `real.js` decide how it grips and slides, and each has a table at the top that says what every car is like in that way of driving. `spec` in `cars.js` counts for both.
 - **One collision for everything** (`src/vehicle/contact.js`; user, 25 Dec 2026: "Let's keep one logic & behavior that will feel natural"): the same for every car, in arcade and realistic, for walls, traffic and things in the street. Everything has a weight, and the car, which always counts as 1,300 kg, shares its momentum with it. To make something cost more or less, change its weight in `src/world/give.js`, not the rule. `node tools/handling.mjs` prints what crashes at 80 km/h leave.
+- **Hit traffic stays described relative to its lane** (`off`, `spin`, `push`, `back`, `daze` in `src/game/city.js`), or queues and signals would lose it. It slides until its tyres hold, honks, and comes back only as fast as it drives. Riders wobble and never fall (user, 25 Dec 2026).
+- **People and dogs always get away** (`src/world/folk.js`): they leap 0.7 s ahead of the car and of whatever it knocks loose. Anything new that moves through the street and is not on a lane hands its `way` to them (`_people` in `src/world/wreck.js`).
 - **Take `vf`, `vr` and `r` afresh in every step.** Crashes with traffic and walls change them from outside.
 - **The choice between the two counts in free roam only.** A race brings its own (`handle` in `src/main.js`).
 - **Measure before and after:** `node tools/handling.mjs`, also with settings: `node tools/handling.mjs retro real traction=off balance=5`. Look at a whole manoeuvre over time as well; a good final number can hide a snap or a wobble.

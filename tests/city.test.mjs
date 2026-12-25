@@ -555,7 +555,7 @@ test('traffic can be thinned and filled again while driving', () => {
     );
   }
 });
-test('bumps shove both, are reported, and traffic goes back to its lane', () => {
+test('bumps shove both, are reported, and traffic brakes, honks and drives back to its lane', () => {
   let tried = 0;
   for (const seed of [1, 2, 3, 4]) {
     const c = new City(map, solid, { seed, start: on('JM Road', 0.6) });
@@ -578,9 +578,17 @@ test('bumps shove both, are reported, and traffic goes back to its lane', () => 
     p.vx = Math.cos(p.h) * 12;
     p.vz = Math.sin(p.h) * 12;
     let hit = null,
-      off = 0;
+      off = 0,
+      honks = 0,
+      slow = 99;
+    const v0 = t.v;
+    const look = () => {
+      honks += c.events.some((e) => e.type === 'honk' && e.who === t.id);
+      if (hit) slow = Math.min(slow, t.v);
+    };
     for (let k = 0; k < 40; k++) {
       c.update(DT, I());
+      look();
       hit ??= c.events.find((e) => e.type === 'hit') ?? null;
       off = Math.max(off, Math.abs(t.off));
     }
@@ -588,8 +596,15 @@ test('bumps shove both, are reported, and traffic goes back to its lane', () => 
     assert.ok(off > 0.08, `pushed ${off}`);
     p.reset(t.x - 60 * t.tx, t.z - 60 * t.tz, 0);
     let k = 0;
-    for (; k < 900 && (Math.abs(t.off) > 0.1 || Math.abs(t.spin) > 0.05); k++) c.update(DT, I());
-    assert.ok(k < 900, `still ${t.off} off`);
+    for (; k < 1500 && (Math.abs(t.off) > 0.1 || Math.abs(t.spin) > 0.05); k++) {
+      const was = Math.abs(t.off);
+      c.update(DT, I());
+      look();
+      // it never moves sideways by itself while it stands
+      if (t.v === 0 && !t.push) assert.ok(Math.abs(Math.abs(t.off) - was) < 1e-6);
+    }
+    assert.ok(k < 1500, `still ${t.off} off after ${k} pictures: ${tell(t)}`);
+    assert.ok(honks > 0 && slow < v0 * 0.5, `${honks} honks, from ${v0} to ${slow} m/s`);
   }
   assert.ok(tried > 1);
 });

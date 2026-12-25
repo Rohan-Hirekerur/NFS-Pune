@@ -152,7 +152,7 @@ export class CarPhysics {
         oz = Math.sin(this.h) * o;
       const touch = (nx, nz, depth, obj) => {
         const { thing } = obj,
-          gives = thing && closing(this, ox, oz, nx, nz) > GIVE;
+          gives = thing?.kg && closing(this, ox, oz, nx, nz) > GIVE;
         if (!gives) {
           this.x += nx * depth;
           this.z += nz * depth;

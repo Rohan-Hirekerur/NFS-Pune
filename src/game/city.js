@@ -779,6 +779,7 @@ export const COUNT = 34,
 const NEARBY = 120,
   RING = 230,
   BRAKE = 4,
+  SLIDE = 6, // m/s², how fast tyres that slide sideways or are pushed stop a vehicle
   REACT = 0.5,
   STEP = 2,
   MAXP = 26,
@@ -967,7 +968,11 @@ export class City {
       turn: 0,
       slant: 0.2,
       off: 0,
-      push: 0,
+      push: 0, // how fast it is shoved sideways, and back: how fast backwards
+      back: 0,
+      daze: 0, // seconds until somebody who was hit drives on
+      wob: 0, // how much a two-wheeler wobbles, 0 to 1
+      tilt: 0,
       spin: 0,
       spinV: 0,
       lift: 0,
@@ -1053,7 +1058,7 @@ export class City {
       t.seg = 0;
       t.u = 0;
       t.lat = t.want = t.home = lat;
-      t.latV = t.off = t.push = t.spin = t.spinV = 0;
+      t.latV = t.off = t.push = t.back = t.daze = t.wob = t.spin = t.spinV = 0;
       t.P.node = -1;
       t.v = this._pace(t, d) * 0.75;
       t.stuck = t.wait = t.nudge = t.blocked = t.give = t.reply = t.heed = 0;
@@ -1373,6 +1378,10 @@ export class City {
       vt *= 1.12;
     }
     if (t.reply > 0 && (t.reply -= dt) <= 0) this._honk(t);
+    if (t.daze > 0) {
+      t.daze -= dt;
+      hold(0, YIELD, null);
+    }
     let line = 1e9;
     if (!t.seg) {
       if (d.stop) {
@@ -1549,12 +1558,18 @@ export class City {
     t.lead = lead;
     t.root = cause === LEAD ? (lead.cause === LEAD ? lead.root : lead.cause || LEAD) : cause;
     const v0 = t.v;
-    t.v = Math.max(0, t.v + clamp(vt - t.v, -9 * dt, k.acc * dt));
+    t.v = Math.max(0, t.v + clamp(vt - t.v, -(t.daze > 0 ? SLIDE : 9) * dt, k.acc * dt));
     const slow = (v0 - t.v) / dt;
     if (slow > 0.7 || t.v < 0.3) {
       t.brake = 1;
       t.lit = 0.25;
     } else if ((t.lit -= dt) < 0) t.brake = 0;
+    if (t.back > 0) {
+      const m = t.back * dt;
+      t.back = Math.max(0, t.back - SLIDE * dt);
+      if (t.seg) t.u = Math.max(0, t.u - m);
+      else t.s = Math.max(Math.min(t.s, d.t0), t.s - m);
+    }
     // along the path, then across it
     t.s += t.v * dt;
     if (t.P.node >= 0 && t.s - t.half > t.pin && !t.seg) t.P.node = -1;
@@ -1603,29 +1618,39 @@ export class City {
       ease = Math.min(1, dt * 8);
     t.tx = O.tx;
     t.tz = O.tz;
+    // Shoved off its lane, it slides until its tyres hold. Then it drives back, and only as fast as it goes forward.
+    let veer = 0;
     if (t.off || t.push) {
-      const b = 0.05 + t.v * 0.2,
-        was = t.off;
-      t.off = clamp(t.off + (t.push - clamp(t.off * 0.9, -b, b)) * dt, -4, 4);
-      t.push *= 1 - Math.min(1, dt * 2.5);
+      const was = t.off;
+      if (!t.push && !(t.daze > 0)) veer = -clamp(t.off * 0.35, -0.3, 0.3) * t.v;
+      t.off = clamp(t.off + (t.push + veer) * dt, -4, 4);
+      t.push -= clamp(t.push, -SLIDE * dt, SLIDE * dt);
       if (S.surface(O.x - O.tz * t.off, O.z + O.tx * t.off, t.y) === 3) {
         t.off = was;
         t.push = 0;
       }
-      if (Math.abs(t.off) < 0.01 && Math.abs(t.push) < 0.01) t.off = t.push = 0;
+      if (Math.abs(t.off) < 0.01 && !t.push) t.off = 0;
     }
     if (t.spin || t.spinV) {
-      t.spinV += (-t.spin * 9 - t.spinV * 5) * dt;
-      t.spin = clamp(t.spin + t.spinV * dt, -0.9, 0.9);
-      if (Math.abs(t.spin) < 1e-3 && Math.abs(t.spinV) < 1e-3) t.spin = t.spinV = 0;
+      t.spin = clamp(t.spin + t.spinV * dt, -1.2, 1.2);
+      t.spinV -= clamp(t.spinV, -5 * dt, 5 * dt);
+      if (!t.spinV) t.spin *= 1 - Math.min(1, t.v * dt * 0.45);
+      if (Math.abs(t.spin) < 1e-3 && !t.spinV) t.spin = 0;
     }
     t.x = O.x - O.tz * t.off;
     t.z = O.z + O.tx * t.off;
     const was = t.h;
-    t.h = Math.atan2(O.tz, O.tx) + Math.atan2(t.latV, Math.max(1.5, t.v)) + t.spin;
+    t.h = Math.atan2(O.tz, O.tx) + Math.atan2(t.latV + veer, Math.max(1.5, t.v)) + t.spin;
     if (t.k.bike) {
       const w = wrap(t.h - was) / dt;
-      t.roll += (clamp(Math.abs(w) < 3 ? (t.v * w) / 9.81 : 0, -0.5, 0.5) - t.roll) * ease;
+      t.tilt += (clamp(Math.abs(w) < 3 ? (t.v * w) / 9.81 : 0, -0.5, 0.5) - t.tilt) * ease;
+      t.roll = t.tilt;
+      // a rider who was hit wobbles, but never falls (user, 25 Dec 2026)
+      if (t.wob > 0) {
+        t.wob = Math.max(0, t.wob - dt * 0.4);
+        t.roll += Math.sin(this.time * 12 + t.id) * 0.34 * t.wob;
+        t.h += Math.sin(this.time * 12 + t.id + 1.2) * 0.1 * t.wob;
+      }
     } // bikes lean into bends
     const c = Math.cos(t.h) * 3,
       s = Math.sin(t.h) * 3;
@@ -1677,12 +1702,17 @@ export class City {
             nz = dz / d;
           a.x -= nx * (r - d);
           a.z -= nz * (r - d);
-          const c = collide(a, ax, az, -nx, -nz, CAR * t.k.g, t.tx * t.v - t.tz * t.push, t.tz * t.v + t.tx * t.push);
+          const along = t.v - t.back,
+            c = collide(a, ax, az, -nx, -nz, CAR * t.k.g, t.tx * along - t.tz * t.push, t.tz * along + t.tx * t.push);
           if (!c) continue;
           const turn = (ch * q * nz - sh * q * nx) / (t.half * t.half + t.wide * t.wide); // hit at its end, it turns
-          t.v = Math.max(0, c.ux * t.tx + c.uz * t.tz);
-          t.push = clamp(c.uz * t.tx - c.ux * t.tz, -9, 9);
-          t.spinV = clamp(t.spinV + (turn * c.force) / t.k.g, -5, 5);
+          const on = c.ux * t.tx + c.uz * t.tz,
+            most = t.k.bike ? 5 : 9;
+          t.v = Math.max(0, on);
+          t.back = clamp(-on, 0, 9);
+          t.push = clamp(c.uz * t.tx - c.ux * t.tz, -most, most);
+          t.spinV = clamp(t.spinV + (turn * c.force * (t.k.bike ? 0.3 : 1)) / t.k.g, -3, 3);
+          this._stun(t, c.v);
           if (c.v > 1.5)
             this.events.push({
               type: 'hit',
@@ -1696,23 +1726,42 @@ export class City {
         }
     }
     // whoever gets shoved shoves the next one
-    for (const t of this.traffic)
-      if (t.d && Math.abs(t.push) > 0.4)
-        for (const o of this.traffic) {
-          if (o === t || !o.d || Math.abs(o.y - t.y) > LEVEL) continue;
-          const dx = o.x - t.x,
-            dz = o.z - t.z,
-            b = dz * t.tx - dx * t.tz;
-          if (
-            Math.abs(dx * t.tx + dz * t.tz) < t.half + o.half &&
-            Math.abs(b) < t.wide + o.wide + 0.1 &&
-            b * t.push > 0
-          ) {
-            const v = t.push * 0.6 * (t.tx * o.tx + t.tz * o.tz > 0 ? 1 : -1);
-            t.push *= 0.4;
-            if (Math.abs(o.push) < Math.abs(v)) o.push = v;
-          }
+    for (const t of this.traffic) {
+      if (!t.d || (Math.abs(t.push) < 0.4 && !(t.daze > 0))) continue;
+      for (const o of this.traffic) {
+        if (o === t || !o.d || Math.abs(o.y - t.y) > LEVEL) continue;
+        const dx = o.x - t.x,
+          dz = o.z - t.z,
+          f = dx * t.tx + dz * t.tz,
+          b = dz * t.tx - dx * t.tz,
+          same = t.tx * o.tx + t.tz * o.tz > 0 ? 1 : -1;
+        if (Math.abs(f) > t.half + o.half || Math.abs(b) > t.wide + o.wide + 0.1) continue;
+        if (Math.abs(t.push) > 0.4 && b * t.push > 0 && Math.abs(b) > (t.wide + o.wide) * 0.5) {
+          const v = t.push * 0.6 * same;
+          t.push *= 0.4;
+          if (Math.abs(o.push) < Math.abs(v)) o.push = v;
+          this._stun(o, Math.abs(v));
+        } else if (Math.abs(b) < (t.wide + o.wide) * 0.8) {
+          // into the one before it or behind it: they share what is left
+          const v = t.v - t.back,
+            u = (o.v - o.back) * same;
+          if ((v - u) * f < 1) continue;
+          const both = (v * t.k.g + u * o.k.g) / (t.k.g + o.k.g);
+          for (const [q, w] of [[t, both], [o, both * same]]) {
+            q.v = Math.max(0, w);
+            q.back = clamp(-w, 0, 9);
+          } // prettier-ignore
+          this._stun(o, Math.abs(v - u));
         }
+      }
+    }
+  }
+  // Whoever was hit at this speed stands for a moment, scolds with the horn and drives on. A rider wobbles
+  _stun(t, v) {
+    if (v < 1.5) return;
+    if (t.k.bike) t.wob = Math.min(1, Math.max(t.wob, 0.25 + v * 0.07));
+    t.daze = Math.max(t.daze ?? 0, clamp(0.6 + v * 0.11, 0.7, 2.4) * (t.k.bike ? 0.6 : 1));
+    if (!(t.reply > 0)) t.reply = 0.45 + ((t.id * 0.37) % 1) * 0.7;
   }
   _limits(c) {
     const p = c.phys,

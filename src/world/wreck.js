@@ -4,6 +4,7 @@
 // the ground; everything else is thrown, with corners that touch the ground one by one. Nothing here is random and nothing is drawn, so tests can watch.
 import * as THREE from 'three/webgpu';
 import { collide } from '../vehicle/contact.js';
+import { Folk, way } from './folk.js';
 const G = 9.81,
   MOVING = 24, // as many can be in motion at the same time
   BACK = 450, // metres from the car. Beyond that everything stands again: nobody sees it happen, because the city is drawn up to 430 m
@@ -47,6 +48,8 @@ export class Wreck {
     this.due = []; // two-wheelers that are about to be pushed over by their neighbour
     this.shapes = []; // for Pool.update
     this.shadows = []; // for Effects.update
+    this.folk = new Folk({ city, colliders, ground });
+    this.ways = []; // where whatever moves will be in a moment, for the people
     this.events = []; // of this picture: { type: 'thud', of, v, x, y, z }, or 'alarm'
     this.time = 0;
     this.tick = 0;
@@ -55,6 +58,7 @@ export class Wreck {
   clear() {
     for (const o of [...this.bodies.values()]) this._mend(o);
     this.due.length = 0;
+    this.folk.clear();
   }
   _mend(o) {
     this.city.mend(o.thing);
@@ -151,6 +155,8 @@ export class Wreck {
       vx: ux * 0.3,
       vz: uz * 0.3,
     });
+    // whoever stands where it comes down
+    this.ways.push(Array.from({ length: Math.ceil(L) }, (_, k) => ({ x: thing.x + o.dx * (k + 1), z: thing.z + o.dz * (k + 1), t: 0.8, r: 0.5 }))); // prettier-ignore
   }
   // Up to 60 corners of what is drawn, to find out when it touches the ground
   _points(meshes) {
@@ -302,6 +308,7 @@ export class Wreck {
       this.time += dt;
       for (const e of breaks) if (e.type === 'break') this.hit(e.thing, e);
       for (let i = 0; i < this.due.length; i++) if (this.due[i].at <= this.time) this._fall(this.due.splice(i--, 1)[0]);
+      for (const t of traffic) this._strays(t);
       const n = Math.max(1, Math.ceil(dt / STEP - 0.01));
       for (const o of this.bodies.values()) {
         if (o.gone) continue;
@@ -313,12 +320,50 @@ export class Wreck {
         this._place(o);
       }
       for (const [r, l] of this.ropes) this._hang(r, l);
+      this._people(dt, car, y, traffic);
       if ((this.tick += dt) > LOOK) {
         this.tick = 0;
         this._look(car, eye);
       }
     }
     this._show(car);
+  }
+  // People and dogs get out of the way of the car, of whatever flies about, and of vehicles that were shoved off their lane
+  _people(dt, car, y, traffic) {
+    const l = this.ways;
+    if (car && Math.abs(y - this.ground.height(car.x, car.z)) < 2)
+      if (Math.hypot(car.vx, car.vz) + Math.abs(car.r) > 0.4)
+        for (const arm of car.k.axles)
+          l.push(way(car.x, car.z, car.vx, car.vz, car.k.radius, { turn: car.r, h: car.h, arm }));
+    for (const o of this.bodies.values()) {
+      if (o.rest || o.gone || o.how === 'tip') continue;
+      const [vx, vz] = o.how === 'throw' ? [o.v.x, o.v.z] : [o.vx, o.vz];
+      if (Math.hypot(vx, vz) > 1.5) for (const [x, z] of this._balls(o)) l.push(way(x, z, vx, vz, o.r));
+    }
+    for (const t of traffic)
+      if (t.d && Math.abs(t.push) > 0.6) l.push(way(t.x, t.z, t.tx * t.v - t.tz * t.push, t.tz * t.v + t.tx * t.push, t.wide)); // prettier-ignore
+    this.folk.eye = car;
+    this.folk.update(dt, l);
+    l.length = 0;
+  }
+  // A vehicle that was shoved off its lane takes along what stands there
+  _strays(t) {
+    if (!t.d || !(t.daze > 0) || Math.abs(t.push) + t.back < 1) return;
+    const vx = t.tx * (t.v - t.back) - t.tz * t.push,
+      vz = t.tz * (t.v - t.back) + t.tx * t.push,
+      mass = 1300 * t.k.g;
+    for (const k of t.balls) {
+      const x = t.x + Math.cos(t.h) * k,
+        z = t.z + Math.sin(t.h) * k,
+        l = [];
+      this.colliders.query(x, z, t.wide, (nx, nz, deep, { thing: q }) => {
+        const share = q?.kg ? (mass * -(vx * nx + vz * nz)) / (mass + q.kg) : 0;
+        if (share < (q?.foot ? 2.5 : 0.8)) return;
+        q.off = true;
+        l.push([q, { ux: -nx * share, uz: -nz * share, x: x - nx * t.wide, z: z - nz * t.wide }]);
+      });
+      for (const p of l) this.hit(...p);
+    }
   }
   _tips(o, dt) {
     const { thing, L } = o,
@@ -461,7 +506,7 @@ export class Wreck {
           const v = -(vx * nx + vz * nz),
             q = hit.thing;
           if (q) {
-            const share = (thing.kg * Math.max(0, v)) / (thing.kg + q.kg);
+            const share = q.kg ? (thing.kg * Math.max(0, v)) / (thing.kg + q.kg) : 0;
             if (share > (q.foot ? 4 : 0.9)) {
               vx += (nx * share * q.kg) / thing.kg;
               vz += (nz * share * q.kg) / thing.kg;
@@ -665,6 +710,7 @@ export class Wreck {
       this.shapes.push(s);
       if (d < 60) this._shadow(o);
     }
+    this.shapes.push(...this.folk.show(car, SHOWN));
   }
   _shadow(o) {
     const [x0, , z0, x1, , z1] = this.box[o.thing.kind],
@@ -713,6 +759,7 @@ export class Wreck {
       o.alarm = 0;
       for (const m of o.meshes) m.visible = false;
     }
+    this.folk.tidy(car, BACK);
     for (const [r, l] of this.ropes) {
       const far = car ? Math.hypot(r.a[0] - car.x, r.a[2] - car.z) : 0;
       for (const m of l.meshes) m.visible = far < SHOWN && !r.posts.some((q) => this.bodies.get(q)?.gone);

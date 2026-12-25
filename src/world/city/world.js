@@ -294,7 +294,7 @@ export class CityWorld {
     this.tiles.get(t.key).things = things;
     for (const q of things) if (q.off) this._set(q);
   }
-  // What gives way on a square: { kind, x, y, z, h, off: it does not stand any more, and what src/world/give.js says about it }. When the square was built again,
+  // What gives way on a square, and people and dogs, who do so by themselves: { kind, x, y, z, h, off: it does not stand any more, and what src/world/give.js says about it }. When the square was built again,
   // these are the same objects, so what lay on the ground still does
   _things(t, old) {
     const l = t.things.map((q, n) => {
