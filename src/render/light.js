@@ -1,158 +1,112 @@
 // The light that was worked out beforehand (tools/area/light.mjs), for a window of eight squares of the city around the car: what shops, boards, neon, the sky and lit
 // walls give, and how much of the lamps' own light arrives. The lamps themselves are computed in streetlights.js. Only flat pictures, because phones read
 // 3D textures slowly: one for the ground, and one with four layers for whatever stands up, at 1, 4, 9 and 16 m above the ground.
+// Squares arrive ready from the worker (`light` in src/world/city/worker.js), and only the piece that is new goes to the graphics chip.
 import * as THREE from 'three/webgpu';
-import {
-  Fn,
-  If,
-  texture,
-  uniform,
-  renderGroup,
-  positionWorld,
-  normalWorld,
-  normalWorldGeometry,
-  varying,
-  vec2,
-  vec4,
-  float,
-  int,
-  mix,
-} from 'three/tsl';
+import { If, texture, positionWorld, positionView, normalWorld, normalWorldGeometry, varying, vec2, vec4, float, int, mix } from 'three/tsl'; // prettier-ignore
 import { GRID, TILE } from '../world/city/grid.js';
-export const BAKED = new URLSearchParams(globalThis.location?.search).has('light'); // a trial: ?light=1
-const WIDE = 8, // squares along the window. Squares that share a place are 1,024 m apart, and one sees 430 m
-  SOFT = 128,
-  SHADE = 256,
-  AIR = 64,
-  LAYERS = 4,
-  MOST = 12,
+import { SHADE, AIR, LAYERS, LEVELS } from '../world/city/light-file.js';
+export const BAKED = new URLSearchParams(globalThis.location?.search).get('light') === '1'; // a trial: ?light=1
+export const WIDE = 8; // squares along the window. Squares that share a place are 1,024 m apart, and one sees 430 m
+const MOST = 12, // the strongest light that can be written down
   SPAN = WIDE * TILE,
-  REP = THREE.RepeatWrapping,
-  mod = (v) => ((v % WIDE) + WIDE) % WIDE,
-  OPEN = [29, 35, 45]; // what an open field at night gets from the sky, as it is written down
+  NEAR = 48, // metres up to which the light at two heights is always mixed
+  mod = (v) => ((v % WIDE) + WIDE) % WIDE;
+export const placeOf = (i, j) => mod(j) * WIDE + mod(i); // where a square lies in the window
+// Nothing is kept on this side: the graphics chip makes the picture empty, and write() fills it piece by piece
+const empty = (t, minFilter) => {
+  Object.assign(t, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter }); // prettier-ignore
+  t.source.dataReady = false;
+  t.needsUpdate = true;
+  return t;
+};
 export class BakedLight {
-  constructor() {
+  constructor(renderer) {
+    this.renderer = renderer;
     const G = WIDE * SHADE,
-      A = WIDE * AIR,
-      fill = (n) => {
-        const d = new Uint8Array(n * 4);
-        for (let i = 0; i < d.length; i += 4) d.set([...OPEN, 255], i);
-        return d;
-      };
-    this.ground = Object.assign(new THREE.DataTexture(fill(G * G), G, G), {
-      wrapS: REP,
-      wrapT: REP,
-      magFilter: THREE.LinearFilter,
-      minFilter: THREE.LinearMipmapLinearFilter,
-      generateMipmaps: true,
-      needsUpdate: true,
-    });
-    this.air = Object.assign(new THREE.DataArrayTexture(fill(A * A * LAYERS), A, A, LAYERS), {
-      wrapS: REP,
-      wrapT: REP,
-      magFilter: THREE.LinearFilter,
-      minFilter: THREE.LinearFilter,
-      needsUpdate: true,
-    });
-    this.high = Object.assign(
-      new THREE.DataTexture(new Uint16Array(A * A), A, A, THREE.RedFormat, THREE.HalfFloatType),
-      { wrapS: REP, wrapT: REP, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true },
+      A = WIDE * AIR;
+    this.dots = new THREE.DataTexture(null, G, G);
+    this.dots.mipmaps = Array.from({ length: LEVELS }, (_, l) => ({ data: null, width: G >> l, height: G >> l }));
+    empty(this.dots, THREE.LinearMipmapLinearFilter);
+    this.layers = empty(new THREE.DataArrayTexture(null, A, A, LAYERS), THREE.LinearFilter);
+    this.high = empty(new THREE.DataTexture(null, A, A, THREE.RedFormat, THREE.HalfFloatType), THREE.LinearFilter);
+  }
+  // One square of the city takes its place in the window: ground, air and high as the worker gives them
+  put(i, j, { ground, air, high }) {
+    const [x, y] = [mod(i), mod(j)];
+    ground.forEach((d, l) =>
+      this.write(this.dots, (x * SHADE) >> l, (y * SHADE) >> l, 0, l, SHADE >> l, SHADE >> l, d),
     );
-    const set = (v) => uniform(v).setGroup(renderGroup);
-    this.on = set(1);
-    this.gain = set(1.3); // how strong the soft light is
-    this.city = set(1); // how much of the glow of the city around stays (the sky photo), where the place is open
-    this.least = set(0.35); // what always arrives of a lamp: light that finds a way through leaves and round corners
+    this.write(this.layers, x * AIR, y * AIR, 0, 0, AIR, AIR, air, LAYERS);
+    this.write(this.high, x * AIR, y * AIR, 0, 0, AIR, AIR, high);
   }
-  // One square of the city takes its place in the window
-  put(i, j, { soft, shade, air, high }) {
-    const g = this.ground.image.data,
-      G = WIDE * SHADE,
-      A = WIDE * AIR,
-      gx = mod(i) * SHADE,
-      gz = mod(j) * SHADE;
-    for (let r = 0; r < SHADE; r++)
-      for (let c = 0; c < SHADE; c++) {
-        // the soft light is known for every metre only: between two of its dots, a mix of both
-        const o = ((gz + r) * G + gx + c) * 4,
-          y = Math.max(0, Math.min(SOFT - 1.001, r / 2 - 0.25)),
-          x = Math.max(0, Math.min(SOFT - 1.001, c / 2 - 0.25)),
-          a = Math.floor(y),
-          b = Math.floor(x),
-          v = y - a,
-          u = x - b,
-          k = (a * SOFT + b) * 3;
-        for (let q = 0; q < 3; q++)
-          g[o + q] =
-            (soft[k + q] * (1 - u) + soft[k + 3 + q] * u) * (1 - v) +
-            (soft[k + SOFT * 3 + q] * (1 - u) + soft[k + SOFT * 3 + 3 + q] * u) * v;
-        g[o + 3] = shade[r * SHADE + c];
-      }
-    for (let l = 0; l < LAYERS; l++)
-      for (let r = 0; r < AIR; r++) {
-        const from = (l * AIR + r) * AIR * 4;
-        this.air.image.data.set(
-          air.subarray(from, from + AIR * 4),
-          (l * A * A + (mod(j) * AIR + r) * A + mod(i) * AIR) * 4,
-        );
-      }
-    for (let r = 0; r < AIR; r++)
-      for (let c = 0; c < AIR; c++)
-        this.high.image.data[(mod(j) * AIR + r) * A + mod(i) * AIR + c] = THREE.DataUtils.toHalfFloat(
-          high[r * AIR + c],
-        );
-    this.ground.needsUpdate = this.air.needsUpdate = this.high.needsUpdate = true;
+  // Writes a piece of a texture, w x h dots at x, y, on n layers from z. three.js only knows how to send all of it
+  write(t, x, y, z, level, w, h, data, n = 1) {
+    const { renderer } = this,
+      B = renderer.backend;
+    if (!B.get(t).textureGPU && !B.get(t).texture) renderer.initTexture(t);
+    const d = B.get(t);
+    if (B.device)
+      return B.device.queue.writeTexture(
+        { texture: d.texture, mipLevel: level, origin: [x, y, z] },
+        data,
+        { bytesPerRow: data.byteLength / (h * n), rowsPerImage: h },
+        [w, h, n],
+      );
+    const { gl, state } = B;
+    state.bindTexture(d.glTextureType, d.textureGPU);
+    state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    state.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    if (t.isDataArrayTexture) gl.texSubImage3D(d.glTextureType, level, x, y, z, w, h, n, d.glFormat, d.glType, data);
+    else gl.texSubImage2D(d.glTextureType, level, x, y, w, h, d.glFormat, d.glType, data);
+    state.unbindTexture();
   }
-  async load(file) {
-    const b = await (await fetch(file)).arrayBuffer(),
-      { squares } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 0, 4096)));
-    let o = 4096;
-    const take = (n) => new Uint8Array(b, (o += n) - n, n);
-    for (const [i, j] of squares)
-      this.put(i, j, {
-        soft: take(SOFT * SOFT * 3),
-        shade: take(SHADE * SHADE),
-        air: take(AIR * AIR * LAYERS * 4),
-        high: new Float32Array(take(AIR * AIR * 4).slice().buffer),
-      });
-    return squares.length;
+  // --- in the shader: soft light (rgb) and the share of the lamps' light (a) at the place that is being drawn
+  _place(p) {
+    return p.xz.sub(vec2(GRID.x0, GRID.z0)).div(SPAN);
   }
-  // Soft light (rgb) and the share of the lamps' light (a) at the place that is being drawn. flat: it lies on the ground, or on a flyover
-  here(flat) {
-    const place = (p) => p.xz.sub(vec2(GRID.x0, GRID.z0)).div(SPAN),
-      light = (v) => vec4(v.rgb.mul(v.rgb).mul(MOST), v.a),
-      above = positionWorld.y.sub(varying(texture(this.high, place(positionWorld)).level(0).r));
-    // the light in the air, between the two layers beside this height
-    const air = () => {
-      // a step away from the wall, so that the dark inside of the house does not count
-      const at = positionWorld.add(normalWorldGeometry.mul(1.2)),
-        t = above
-          .add(normalWorld.y.mul(1.2))
-          .max(0)
-          .sqrt()
-          .sub(1)
-          .clamp(0, LAYERS - 1)
-          .toVar(),
-        low = t
-          .floor()
-          .min(LAYERS - 2)
-          .toVar(),
-        layer = (k) =>
-          texture(this.air, place(at))
-            .depth(int(low.add(k)))
-            .level(0),
-        v = light(mix(layer(0), layer(1), t.sub(low))).toVar();
-      // what faces the sky gets a little more of it than what faces the ground
-      return vec4(v.rgb.mul(normalWorld.y.mul(0.25).add(float(0.95))), v.a);
-    };
-    return Fn(() => {
-      if (!flat) return air();
-      const v = light(texture(this.ground, place(positionWorld))).toVar();
-      // with braces: what the function gives back would count as a return out of the shader
-      If(above.greaterThan(2), () => {
-        v.assign(air());
-      });
-      return v;
-    })();
+  _above() {
+    return positionWorld.y.sub(varying(texture(this.high, this._place(positionWorld)).level(0).r));
+  }
+  _light(v) {
+    return vec4(v.rgb.mul(v.rgb).mul(MOST), v.a);
+  }
+  ground() {
+    return this._light(texture(this.dots, this._place(positionWorld)));
+  }
+  // of the ground, what lies on a flyover has the light of the air there. ground: what ground() gave
+  deck(ground) {
+    const above = this._above().toVar();
+    If(above.greaterThan(2), () => {
+      ground.assign(this.air(above));
+    });
+    return ground;
+  }
+  // the light in the air, between the two layers beside this height
+  air(above = this._above()) {
+    // a step away from the wall, so that the dark inside of the house does not count
+    const at = this._place(positionWorld.add(normalWorldGeometry.mul(1.2))).toVar(),
+      t = above
+        .add(normalWorld.y.mul(1.2))
+        .max(0)
+        .sqrt()
+        .sub(1)
+        .clamp(0, LAYERS - 1)
+        .toVar(),
+      low = t
+        .floor()
+        .min(LAYERS - 2)
+        .toVar(),
+      // The farther away, the narrower the strip between two heights in which both are read
+      f = t.sub(low).sub(0.5).mul(positionView.z.negate().div(NEAR).max(1.15)).add(0.5).clamp(0, 1).toVar(),
+      layer = (k) => texture(this.layers, at).depth(int(k)).level(0),
+      v = layer(low.add(f.greaterThanEqual(1).select(1, 0))).toVar();
+    If(f.greaterThan(0).and(f.lessThan(1)), () => {
+      v.assign(mix(v, layer(low.add(1)), f));
+    });
+    const l = this._light(v).toVar();
+    // what faces the sky gets a little more of it than what faces the ground
+    return vec4(l.rgb.mul(normalWorld.y.mul(0.25).add(float(0.95))), l.a);
   }
 }

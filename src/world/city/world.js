@@ -8,6 +8,7 @@ import { CityTrees } from './trees.js';
 import { still } from '../../render/still.js';
 import { within } from '../../game/survey.js';
 import { TILE, GRID, SPAN, WINDOW, placeOf, squareOf } from './grid.js';
+import { Lit, LIT, AT_ONCE } from './lit.js';
 const ATTR = {
   p: ['position', 3],
   n: ['normal', 4, true],
@@ -41,6 +42,7 @@ export class CityWorld {
     this.parts = new Map(); // the parts of the city that are open: id -> { id, map, sheet }
     this.tiles = new Map(); // what stands. The key of a square is `part/number in its map`
     this.grounds = new Map(); // the lamps and kerbs of the squares around the car, over all parts: `i,j` -> what bakeSquare gives, and the kerbs
+    this.lit = lamps.baked ? new Lit(lamps.baked, (i, j) => this._again(i, j)) : null; // the light that was worked out beforehand
     this.waiting = [];
     this.at = [1e9, 0]; // where the camera was when it was last decided what to show
     this.mid = [1e9, 0]; // where the car was when squares were last asked for
@@ -92,8 +94,15 @@ export class CityWorld {
     this.parts.set(p.id, p);
     p.painted = sheet.show(p.id, map, strips);
     this._forget(map.box);
-    this._again(map.play);
+    this._rebuild(map.play);
     if (this.mid[0] < 1e9 && !this.trips) this.request(...this.mid);
+    p.light = this.lit
+      ?.load(area, this.builder.worker, () => this.parts.get(p.id) === p)
+      .then((ok) => {
+        if (!ok) return;
+        this.lit.forget((l) => CityWorld.meets(l, map.box));
+        if (this.mid[0] < 1e9 && !this.trips) this.request(...this.mid);
+      });
     return p;
   }
   close(id) {
@@ -101,7 +110,8 @@ export class CityWorld {
     this.builder.close(id);
     if (!p) return;
     this.parts.delete(id);
-    this._again(p.map.play);
+    this.lit?.files.delete(id);
+    this._rebuild(p.map.play);
     this.waiting = this.waiting.filter((t) => t.part !== id || ((this.bytes -= t.bytes), false));
     for (const [k, t] of this.tiles) if (t.part === id) this.drop(k);
     // the boards in the garage are the same on every sheet, at the same place from the top, but not every sheet is as high
@@ -131,13 +141,17 @@ export class CityWorld {
   }
   // Around a part that came or went, lamps and kerbs are worked out again. What is there stays until the new ones arrive.
   _forget(box) {
+    for (const [k, g] of this.grounds) if (CityWorld.meets(g, box)) this.grounds.delete(k);
+    this.lit?.forget((l) => CityWorld.meets(l, box));
+  }
+  // whether a square lies in a box or beside it
+  static meets({ i, j }, box) {
     const [i0, j0] = squareOf(box.x0, box.z0),
       [i1, j1] = squareOf(box.x1, box.z1);
-    for (const [k, g] of this.grounds)
-      if (g.i >= i0 - 1 && g.i <= i1 + 1 && g.j >= j0 - 1 && g.j <= j1 + 1) this.grounds.delete(k);
+    return i >= i0 - 1 && i <= i1 + 1 && j >= j0 - 1 && j <= j1 + 1;
   }
   // Squares with a barricade inside this outline are built again. The old ones stand until the new ones are there.
-  _again(play) {
+  _rebuild(play) {
     for (const { id, map } of this.parts.values())
       for (const b of map.bars)
         if (within(play, b.x, b.z)) {
@@ -170,9 +184,11 @@ export class CityWorld {
       g.z = GRID.z0 + g.j * TILE;
       this.grounds.set(k, g);
       if (!this.inside && CityWorld.near(g, ...this.mid, TILE) <= BUILD) this._lay([g]);
-    } else if (d.error) {
+    } else if (d.light) this.lit?.hear(d.light);
+    else if (d.error) {
       console.error(d.error);
-      if (d.job) this.bad.add(d.job.slice(1).join(d.job[0] === 'tile' ? '/' : ',')); // not again
+      const [what, ...at] = d.job ?? [];
+      if (what) this.bad.add(what === 'tile' ? at.join('/') : what === 'ground' ? at.join() : `${what} ${at}`); // not again
     } else if (d.done) this.request(...this.mid);
   }
   static near(t, x, z, s) {
@@ -192,16 +208,19 @@ export class CityWorld {
       for (let i = i0; i <= i1; i++) {
         const d = CityWorld.near({ x: GRID.x0 + i * TILE, z: GRID.z0 + j * TILE }, x, z, TILE);
         if (d <= Math.min(r, BUILD)) l.push([d - 0.5, `${i},${j}`, ['ground', i, j]]);
+        if (this.lit?.files.size && d <= (r < 1e9 ? AT_ONCE : LIT)) l.push([d - 0.25, `light ${i},${j}`, ['light', i, j]]); // prettier-ignore
       }
     return l.filter(([, k]) => !this.bad.has(k)).sort((a, b) => a[0] - b[0]);
   }
   _has(k) {
+    if (k.startsWith('light ')) return this.lit.has(k.slice(6));
     return (this.tiles.has(k) && !this.stale.has(k)) || this.grounds.has(k);
   }
   // Asks for the squares around this point that are not there yet, nearest first, and for farther ones while there is room
   request(x, z) {
     this.mid = [x, z];
     for (const [k, g] of this.grounds) if (CityWorld.near(g, x, z, TILE) > KEEP) this.grounds.delete(k);
+    this.lit?.tidy((l) => CityWorld.near({ x: GRID.x0 + l.i * TILE, z: GRID.z0 + l.j * TILE }, x, z, TILE) > LIT);
     const n = this.tiles.size + this.waiting.length,
       wait = new Set(this.waiting.map((t) => t.key));
     let spare = Math.floor((SPARE - this.bytes) / (n > 9 ? this.bytes / n : 6e5));
@@ -212,13 +231,22 @@ export class CityWorld {
   }
   // Resolves when everything within r metres is standing
   async ready(x, z, r, onProgress) {
-    const need = this._around(x, z, r).map((q) => q[1]),
-      left = () => need.filter((k) => !this._has(k) && !this.bad.has(k)).length;
     this.trips++; // until the car is there, squares are not asked for around the place it leaves
     try {
       if (x !== this.mid[0] || z !== this.mid[1]) this.request(x, z);
+      if (this.lit) {
+        // a file that takes too long does not hold up the drive
+        await Promise.race([
+          Promise.all([...this.parts.values()].map((p) => p.light)),
+          new Promise((ok) => setTimeout(ok, 3000)),
+        ]);
+        this.request(x, z);
+      }
+      const need = this._around(x, z, r).map((q) => q[1]),
+        left = () => need.filter((k) => !this._has(k) && !this.bad.has(k)).length;
       for (;;) {
         while (this.waiting.length) this._add(this.waiting.shift());
+        while (this.lit?.next());
         const n = left();
         onProgress?.(1 - n / need.length);
         if (!n) break;
@@ -295,7 +323,7 @@ export class CityWorld {
       const p = placeOf(g.i, g.j);
       if (this.places[p] === g) continue;
       this.places[p] = g;
-      this.lamps.put(g.i, g.j, (this.lamps.baked?.on.value && g.few) || g);
+      this._shine(g);
       const at = Math.floor(p / SPAN) * TILE * WINDOW + (p % SPAN) * TILE,
         d = this.edge.image.data;
       for (let r = 0; r < TILE; r++) {
@@ -307,22 +335,31 @@ export class CityWorld {
     }
   }
   _claim() {
-    if (this.inside) return this._lay(this.inside);
-    this._lay([...this.grounds.values()].filter((g) => CityWorld.near(g, ...this.mid, TILE) <= BUILD));
+    const want = this.inside ?? [...this.grounds.values()].filter((g) => CityWorld.near(g, ...this.mid, TILE) <= BUILD);
+    // the lamps of a square far away would light the one here that has the same place, until its own come
+    this.places.forEach((g, p) => {
+      if (!g || want.includes(g) || (!this.inside && CityWorld.near(g, ...this.mid, TILE) <= KEEP)) return;
+      this.places[p] = null;
+      this.lamps.put(g.i, g.j);
+    });
+    this._lay(want);
+  }
+  // The lamps of one square: all of them, or only those that are needed beside the light that was worked out beforehand
+  _shine(g) {
+    this.lamps.put(g.i, g.j, (!this.inside && !this.dull && this.lit?.few(g.i, g.j)) || g);
+  }
+  _again(i, j) {
+    const g = this.places[placeOf(i, j)];
+    if (g?.i === i && g.j === j && !this.inside) this._shine(g);
   }
   // Turns the light that was worked out beforehand on and off, to compare
   bake(on) {
     this.dull = !on;
-    this.places = [];
-    this._mood();
+    for (const g of this.places) if (g) this._again(g.i, g.j);
   }
   // The garage has lamps of its own. They take the place of a street far away, while the picture is dark: ground is what bakeSquares gives, or null for the street
   indoors(ground) {
     this.inside = ground;
-    this._mood();
-  }
-  _mood() {
-    if (this.lamps.baked) this.lamps.baked.on.value = this.inside || this.dull ? 0 : 1;
     this._claim();
   }
   // Frees what dropped squares took up on the graphics chip: a few meshes for each picture, or all of them while the picture is dark
@@ -394,9 +431,11 @@ export class CityWorld {
       this.request(x, z);
       this._claim();
     }
-    // One chore for each picture: show new meshes to the graphics chip, put up a square, or throw one away
-    const [feed, put, tidy] = this.fresh.length ? [seen] : this.waiting.length ? [false, true] : [false, false, true];
-    this.busy = feed || put; // other work had better wait for the next picture
+    // One chore for each picture: the light of a square, show new meshes to the graphics chip, put up a square, or throw one away
+    const glow = !!this.lit?.next(),
+      [feed, put, tidy] =
+        glow || this.fresh.length ? [!glow && seen] : this.waiting.length ? [false, true] : [false, false, true];
+    this.busy = glow || feed || put; // other work had better wait for the next picture
     if (put) this._add(this.waiting.shift(), seen);
     if (tidy) this.free(A_FEW);
     // each new mesh is drawn once wherever the camera looks, because only then does the graphics chip get it

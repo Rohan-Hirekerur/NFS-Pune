@@ -535,7 +535,10 @@ function sum(b) {
 
 // squares: [{ i, j, soft, shade, air }] as Baker.square gives them, with i and j in the grid of the whole city. Gives the file.
 // stamp: says what it was made from. hidden(x, z): true where nobody can see the ground, which is inside a house (Ground.kind is 3); that saves about 7 %.
-export function pack(squares, { stamp = '', hidden, steps = STEPS } = {}) {
+// kept: a LightFile whose squares stay as they are, before the new ones. Then its odds count for all, so that nothing has to be written again
+export function pack(squares, { stamp = '', hidden, steps = STEPS, kept } = {}) {
+  const old = [...(kept?.squares.values() ?? [])];
+  if (old.length) steps = kept.steps;
   const all = squares.map((s) => {
       const D = toPlanes(s);
       if (hidden) {
@@ -553,21 +556,24 @@ export function pack(squares, { stamp = '', hidden, steps = STEPS } = {}) {
     no = new Float64Array(ODDS).fill(0.5),
     n = new Float64Array(ODDS).fill(1);
   // once with even odds, to count the answers, and once more with the odds that come out
-  for (const D of all) {
+  for (const D of old.length ? [] : all) {
     const io = code(D, new Uint8Array(ODDS).fill(128));
     for (let c = 0; c < ODDS; c++) {
       no[c] += io.no[c];
       n[c] += io.no[c] + io.yes[c];
     }
   }
-  const odds = Uint8Array.from(no, (v, c) => Math.max(2, Math.min(253, Math.round((v / n[c]) * 256)))),
-    parts = all.map((D) => code(D, odds).end()),
+  const odds = old.length
+      ? Uint8Array.from(kept.odds, (v) => v / 16)
+      : Uint8Array.from(no, (v, c) => Math.max(2, Math.min(253, Math.round((v / n[c]) * 256)))),
+    list = [...old, ...squares],
+    parts = [...old.map((s) => s.bytes), ...all.map((D) => code(D, odds).end())],
     head = new TextEncoder().encode(
       JSON.stringify({
         stamp,
         steps,
         odds: sum(odds),
-        squares: squares.map(({ i, j }, k) => [i, j, parts[k].length, sum(parts[k])]),
+        squares: list.map(({ i, j }, k) => [i, j, parts[k].length, sum(parts[k])]),
       }),
     ),
     out = new Uint8Array(12 + head.length + ODDS + parts.reduce((s, p) => s + p.length, 0)),
@@ -630,8 +636,8 @@ export class LightFile {
 // The ground of one square for the graphics chip: [256, 128, 64, 32, 16 dots along it], each as bytes with the soft light in red, green and blue and the shade in alpha.
 // The soft light has half as many dots, so what lies between them is filled in evenly. A byte is too coarse for that in the dark, where one more is already a tenth
 // brighter. So what is left over decides how many dots of each 4 x 4 are rounded up, and no edge can be seen where one byte ends and the next begins.
-const LEVELS = 5,
-  PATTERN = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5],
+export const LEVELS = 5;
+const PATTERN = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5],
   wide = [0, 1].map(() => new Uint32Array(SHADE * SOFT)); // the soft light, wide but not yet high: red and blue in one number, green in another
 export function levels({ soft, shade }) {
   const [RB, G] = wide,

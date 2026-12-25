@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import ClipperLib from 'clipper-lib';
 import { ROOT, readArea } from './world.mjs';
 import { outside } from '../../src/game/survey.js';
+import { outdated } from './light-made.mjs';
 const FILE = new URL('public/areas/index.json', ROOT),
   at = (f) => new URL(f, ROOT),
   served = (f) => f.replace(/^public\//, '');
@@ -99,9 +100,12 @@ export const writeIndex = () => {
   fs.writeFileSync(FILE, `[\n${l.map((a) => JSON.stringify(a)).join(',\n')}\n]\n`);
   return l;
 };
-if (import.meta.main)
+if (import.meta.main) {
   console.log(
     writeIndex()
       .map((a) => `${a.id}: ${a.ready ? 'finished' : 'first draft'}`)
       .join('\n'),
   );
+  const why = outdated();
+  if (why) console.log(`The light of the city is out of date (${why}): npm run light`);
+}

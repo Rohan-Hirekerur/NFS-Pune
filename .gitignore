@@ -14,5 +14,3 @@ data/raw/heights.bin
 .tools/
 # about 100 MB of downloaded models and fonts, needed only to rebuild props and signs; sources are in CREDITS.md
 data/models/
-# the trial of baked light: node tools/area/light.mjs deccan --at=-540,-60 --r=290 makes it again
-data/light/

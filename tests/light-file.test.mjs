@@ -128,6 +128,16 @@ test('what is inside the houses is left out, and nothing else suffers', () => {
   const f = new LightFile(pack(messy, { hidden }));
   for (const s of squares) alike(f.square(s.i, s.j).shade, s.shade, [5, 50], (k) => !indoors(s, k));
 });
+test('some squares are replaced and the others stay byte for byte', () => {
+  const kept = new LightFile(file),
+    bytes = kept.squares.get('3,6').bytes.slice();
+  kept.squares.delete('4,6');
+  const f = new LightFile(pack([city(4, 6), city(9, 9)], { kept, stamp: 'new' }));
+  assert.deepEqual([...f.squares.keys()].sort(), ['-25,19', '3,6', '4,6', '9,9']);
+  assert.deepEqual(f.squares.get('3,6').bytes, bytes);
+  for (const [i, j] of [[3, 6], [4, 6], [-25, 19]]) assert.deepEqual(f.square(i, j), light.square(i, j)); // prettier-ignore
+  alike(f.square(9, 9).soft, city(9, 9).soft, [1, 8]);
+});
 test('a damaged or foreign file says so', () => {
   const changed = (k, v) => {
     const b = file.slice();

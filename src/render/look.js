@@ -7,6 +7,7 @@
 // of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE
 // AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 // OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+import { half } from '../world/city/grid.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
   mix = (a, b, t) => a + (b - a) * t,
   smooth = (a, b, v) => {
@@ -118,13 +119,5 @@ export function table(size = SIZE) {
         n += 4;
       }
   return out;
-}
-// A number as the graphics chip keeps it in 16 bits. Only for what the table holds: close to 0 to 1
-export function half(v) {
-  const sign = v < 0 ? 0x8000 : 0,
-    a = Math.abs(v);
-  if (a < 2 ** -14) return sign | Math.round(a * 2 ** 24);
-  const e = Math.floor(Math.log2(a));
-  return sign | (((e + 15) << 10) + Math.round((a / 2 ** e - 1) * 1024));
 }
 export const chart = () => Uint16Array.from(table(), half);

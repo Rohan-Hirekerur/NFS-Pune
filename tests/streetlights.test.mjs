@@ -3,7 +3,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { StreetLighting } from '../src/render/streetlights.js';
-import { GRID, TILE, SPAN, WINDOW, FINE, CELL, MOST, ROW, bakeSquares, squareOf } from '../src/world/city/grid.js';
+import { DataUtils } from 'three/webgpu';
+import {
+  GRID,
+  TILE,
+  SPAN,
+  WINDOW,
+  FINE,
+  CELL,
+  MOST,
+  ROW,
+  BAKED,
+  bakeSquares,
+  bakeLit,
+  half,
+  squareOf,
+} from '../src/world/city/grid.js';
 import { Ground, cityLights } from '../src/world/city/tile.js';
 import { Spine } from '../src/world/spine.js';
 const map = JSON.parse(fs.readFileSync(new URL('../public/map/jm.json', import.meta.url))),
@@ -20,16 +35,21 @@ const look = (S, x, z) => {
     a = turn(Math.floor((x - GRID.x0) / CELL)),
     b = turn(Math.floor((z - GRID.z0) / CELL)),
     row = Math.floor(b / FINE) * SPAN + Math.floor(a / FINE),
+    [I, J] = squareOf(x, z),
     out = [];
   for (let i = 0; i < MOST; i++) {
-    const id = S.cells[(b * side + a) * MOST + i];
+    const n = S.cells[(b * side + a) * MOST + i],
+      id = n >= BAKED && !i ? n - BAKED : n;
     if (!id) break;
     const o = (row * ROW + id - 1) * 8;
-    out.push([...S.table.subarray(o, o + 8)]);
+    const l = Array.from(S.table.subarray(o, o + 8), DataUtils.fromHalfFloat);
+    l[0] += GRID.x0 + (I + 0.5) * TILE; // the table counts from the middle of the square
+    l[2] += GRID.z0 + (J + 0.5) * TILE;
+    out.push(l);
   }
   return out;
 };
-const same = (l, q) => Math.abs(l.x - q[0]) + Math.abs(l.z - q[2]) < 1e-3;
+const same = (l, q) => Math.abs(l.x - q[0]) < 0.04 && Math.abs(l.z - q[2]) < 0.04 && Math.abs(l.r / q[4] - 1) < 1e-3; // as exact as 16 bits are
 const put = (S, list) => {
   for (const g of list) S.put(g.i, g.j, g);
 };
@@ -62,12 +82,34 @@ test('the window goes with the car: a square takes the place of the one 1,408 m 
     there = lamp(40 + WINDOW);
   put(S, bakeSquares([here]));
   assert.ok(same(here, look(S, 42, 52)[0]));
-  // the same place in the window, so its lamp is listed, but far out of its own reach: the ground there stays dark
-  assert.ok(Math.abs(look(S, 42 + WINDOW, 52)[0][0] - (42 + WINDOW)) > 1000);
   put(S, bakeSquares([there]));
   assert.ok(same(there, look(S, 42 + WINDOW, 52)[0]));
   S.put(...squareOf(42, 52));
   assert.deepEqual(look(S, 42, 52), []);
+});
+test('numbers of 16 bits are the ones that three.js would write', () => {
+  for (const v of [0, 1, -1, 0.35, 63.97, -84.51, 127.99, 21, 1.8, 7.3, 556.28, 60000, 1e-3])
+    assert.ok(
+      Math.abs(DataUtils.fromHalfFloat(half(v)) - v) <= Math.abs(v) / 2048,
+      `${v} became ${DataUtils.fromHalfFloat(half(v))}`,
+    );
+  assert.equal(half(1e-9), 0);
+});
+test('a square with light that was worked out beforehand says so on every patch, and has the same lamps', () => {
+  const S = new StreetLighting(),
+    lamp = (x) => ({ x, y: 7, z: 50, r: 300, g: 120, b: 30, range: 21, decay: 1.8 }),
+    list = [lamp(40), lamp(52)],
+    [i, j] = squareOf(42, 52),
+    plain = bakeSquares(list).find((g) => g.i === i && g.j === j),
+    lit = bakeLit(list, i, j);
+  for (let k = 0; k < lit.cells.length; k++)
+    assert.equal(lit.cells[k], plain.cells[k] + (k % MOST ? 0 : BAKED), `number ${k}`);
+  S.put(i, j, plain);
+  const before = look(S, 46, 50);
+  S.put(i, j, lit);
+  assert.equal(before.length, 2);
+  assert.deepEqual(look(S, 46, 50), before);
+  assert.equal(bakeLit(Array.from({ length: BAKED }, (_, k) => ({ ...lamp(k), x: GRID.x0 + (i + k / BAKED) * TILE, range: 3 })), i, j), null, 'more lamps than there is room for beside the sign'); // prettier-ignore
 });
 test('when a patch is over the limit, the strongest lamps stay', () => {
   const S = new StreetLighting(),

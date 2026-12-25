@@ -1,6 +1,10 @@
 // Works out beforehand how light falls in the city: what shades the lamps, how shops, boards and neon light the street, what bounces off walls and wet
 // ground, and how much of the sky each place sees. Lamps themselves are still computed in the game, so they keep their sparkle and can go out.
-// node tools/area/light.mjs <area> [--at=x,z --r=metres] [--jobs=n] [--gain=shop:7,bounce:2] [--out=file] [--png=folder]      with --at only the squares around one place
+// npm run light                 brings the light of all finished parts of the city up to date: public/map/pune-light.bin and public/areas/<id>/map-light.bin.
+//                               Only squares that are different, or beside one that is, are worked out again. --for=100: stops after so many seconds, and the
+//                               next run goes on from there. --at=x,z [--r=metres]: only the squares around one place, to try something out in the game.
+//                               --all: every square, which also makes the files as small as they can be. --jobs=n: helpers at a time
+// node tools/area/light.mjs --at=x,z [--r=metres] [--gain=shop:7,bounce:2] --png=folder      pictures of the squares around one place; the game keeps its light
 // The city is cut into blocks of half a metre, each with how much it holds back from three sides and its colour. Rays walk from block to block.
 // Every dot and every block has one place in the city, whichever square is being worked out, so squares fit together along their borders.
 import fs from 'node:fs';
@@ -10,17 +14,20 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { Ground, buildTile, cityLights, KERB } from '../../src/world/city/tile.js';
 import { emitters, E as PER } from '../../src/world/city/emitters.js';
 import { panes, COLS, P as PANE } from '../../src/world/city/panes.js';
-import { GRID, TILE, NEIGHBOUR, squareOf } from '../../src/world/city/grid.js';
+import { GRID, TILE, NEIGHBOUR, squareOf, ownerOf } from '../../src/world/city/grid.js';
 import { SHAPES, makeTree } from '../../src/world/city/tree-shape.js';
 import { treeAt } from '../../src/world/city/species.js';
 import { within } from '../../src/game/survey.js';
 import { Deck, deckAt, UP as ABOVE } from '../../src/game/deck.js';
+import { LightFile, pack } from '../../src/world/city/light-file.js';
 import { ROOT } from './world.mjs';
+import { finished, lightFile, made, number, outdated, readMade, sumOf, writeMade } from './light-made.mjs';
 export const SOFT = 128, // dots along a square for the soft light on the ground
   SHADE = 256, // and for how much of the lamps' light arrives there
   AIR = 64, // dots along a square for the light in the air
   HEIGHTS = [1, 4, 9, 16], // metres above the ground at which that is known; the root of the height is what counts, so they lie evenly
-  MOST = 12; // the strongest soft light that can be written down
+  MOST = 12, // the strongest soft light that can be written down
+  MADE = 1; // one more whenever the same city gets another light than before, or the squares that are there already would stay as they are
 const V = 0.5,
   ACROSS = TILE / V, // blocks along a square, 256. The rays count on it
   CO = ACROSS / 4, // and coarse blocks of 2 m, by which rays cross empty space
@@ -66,6 +73,9 @@ const each = (kinds, box) => Object.fromEntries(kinds.split(' ').map((k) => [k, 
     palm: [[0.9, 0, 0.75, 0.06], [0.35, 0.75, 1, 0.8]], // prettier-ignore
   },
   SIZES = JSON.parse(fs.readFileSync(new URL('public/props/props.json', ROOT))).kinds;
+
+// what has a say in every square
+const GENERAL = () => number(JSON.stringify([MADE, GAIN]), ...crowns.flatMap((c) => [c.wood, c.leaf]));
 
 // Calls put(x, y, z, area seen from x, from y, from z, q) for points spread evenly over triangles, in rows along the longest side.
 // use(q): whether the triangle that begins at q counts. thin: what the area is multiplied by where a thing is narrower than a block, and so shows its
@@ -151,6 +161,9 @@ const inside = (b, x, y, z, more) => {
   return u > b.box[0] - more && u < b.box[3] + more && w > b.box[2] - more && w < b.box[5] + more && y > b.y + b.box[1] && y < b.y + b.box[4]; // prettier-ignore
 };
 
+// what of a tile stands in the way of light
+const SHEETS = ['wall', 'shop', 'sign', 'board'],
+  counts = (m) => SHEETS.includes(m.mat) || m.mat === 'tone0' || m.mat === 'tone1' || (m.mat === 'road' && m.ball);
 // The blocks of one square of the city
 class Square {
   constructor(i, j, height) {
@@ -277,7 +290,7 @@ const NONE = [];
 // All squares that are open at the moment, and the rays through them. ground: { height(x, z), kind(x, z) }, lamps: Near
 export class Blocks {
   constructor(ground, lamps) {
-    Object.assign(this, { ground, lamps, open: new Map(), near: new Array(9).fill(null), i: 0, j: 0, rays: 0 });
+    Object.assign(this, { ground, lamps, open: new Map(), near: new Array(9).fill(null), i: 0, j: 0 });
   }
   at(i, j) {
     const k = `${i},${j}`;
@@ -322,19 +335,15 @@ export class Blocks {
       last.add(X & 255, Math.floor(y / V), Z & 255, ax, ay, az, r, g, b);
     };
     for (const m of t.meshes) {
-      const sheet = m.mat === 'wall' || m.mat === 'shop' || m.mat === 'sign' || m.mat === 'board',
+      const sheet = SHEETS.includes(m.mat),
         deck = m.mat === 'road' && m.ball; // the road of a flyover
-      if (!sheet && !deck && m.mat !== 'tone0' && m.mat !== 'tone1') continue;
+      if (!counts(m)) continue;
       const { i: ix, c } = m,
         posts = (m.mat === 'tone1' && t.posts) || [],
         dye = deck ? GROUND[2] : [0.1, 0.1, 0.1];
       let [r, g, b] = dye,
         next = 0;
-      spread(
-        m.p,
-        ix,
-        0.4,
-        (x, y, z, ax, ay, az, q) => {
+      const put = (x, y, z, ax, ay, az, q) => {
           if (c) {
             const v = ix[q] * 4;
             r = (c[v] / 255) ** 2;
@@ -343,15 +352,22 @@ export class Blocks {
           }
           add(x, y, z, ax, ay, az, r, g, b);
         },
-        sheet || deck
-          ? null
-          : (q) => {
-              while (next < posts.length && q >= posts[next + 1]) next += 2;
-              return !(q >= posts[next]) && !c[ix[q] * 4 + 3]; // a lamp's own post does not shade it, nor does what glows
-            },
-        sheet ? 1 : 0.5,
-        1.6, // one point is enough to close a block: a wall must not have holes
-      );
+        lay = (use, thin) => spread(m.p, ix, 0.4, put, use, thin, 1.6); // one point is enough to close a block: a wall must not have holes
+      if (m.mat === 'wall' && m.a) {
+        // the walls of a house have one side and say how many storeys there are. Garden walls, parapets and gate pillars are boxes, with a back as well
+        const box = (q) => {
+          const o = ix[q] * 4;
+          return !m.a[o + 1] && (m.a[o + 2] > 0 || m.n[o + 1] < 64); // the rest are roofs
+        };
+        lay((q) => !box(q), 1);
+        lay(box, 0.5);
+      } else if (sheet) lay(null, 1);
+      else if (deck) lay(null, 0.5);
+      else
+        lay((q) => {
+          while (next < posts.length && q >= posts[next + 1]) next += 2;
+          return !(q >= posts[next]) && !c[ix[q] * 4 + 3]; // a lamp's own post does not shade it, nor does what glows
+        }, 0.5);
     }
     for (const p of t.props)
       for (const { x, y, z, c, s, box, share } of boxes(p)) {
@@ -396,7 +412,6 @@ export class Blocks {
   // How much light comes through from a point along a way of the given length: 0 to 1. The block in which it begins does not count.
   // With out, also what one sees on that way: colours of what the lamps light there, and the sky behind. Adds it to out
   ray(x, y, z, dx, dy, dz, far, out) {
-    this.rays++;
     const { near } = this,
       I = this.i - 1,
       J = this.j - 1,
@@ -773,31 +788,14 @@ export class Baker {
       }),
     );
     this.decks = this.parts.flatMap((p) => p.map.decks ?? []).map((d) => new Deck(d));
-    const lamps = this.parts.flatMap((p) => p.lights ?? cityLights(p.map, p.G)).filter((l) => !l.shop);
+    for (const p of this.parts) p.lights ??= cityLights(p.map, p.G);
+    const lamps = this.parts.flatMap((p) => p.lights).filter((l) => !l.shop);
     for (const l of lamps) l.lum = lum(l.r, l.g, l.b);
     this.lamps = new Near(lamps, (l) => l.range);
-    this.blocks = new Blocks({ height: (x, z) => this._owner(x, z).G.y(x, z), kind: (x, z) => this.kind(x, z) }, this.lamps); // prettier-ignore
-  }
-  // whose ground it is at a point
-  _owner(x, z) {
-    if (this.parts.length === 1) return this.parts[0];
-    let best = this.parts[0],
-      least = 1e9;
-    for (const p of this.parts) {
-      const b = p.map.box,
-        d = Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1, 0),
-        k = d ? 0 : p.G.kind(x, z),
-        v = d ? 2 + d : k === NEIGHBOUR ? 2 : k ? 0 : 1;
-      if (!v) return p;
-      if (v < least) {
-        least = v;
-        best = p;
-      }
-    }
-    return best;
+    this.blocks = new Blocks({ height: (x, z) => ownerOf(this.parts, x, z).G.y(x, z), kind: (x, z) => this.kind(x, z) }, this.lamps); // prettier-ignore
   }
   kind(x, z) {
-    const k = this._owner(x, z).G.kind(x, z);
+    const k = ownerOf(this.parts, x, z).G.kind(x, z);
     return k === NEIGHBOUR ? 0 : k;
   }
   _build({ p, t }) {
@@ -827,11 +825,36 @@ export class Baker {
       bodies: new Near(list.flatMap((s) => s.boxes), () => 6), // prettier-ignore
     };
   }
-  // One square of the city: { soft, shade, air, high }, as bytes, and high in metres
+  // A number over what stands on a square and shines there, as far as it matters here: the same as long as nobody changes it
+  print(i, j) {
+    const list = [];
+    for (const { p, t } of this.tiles.get(`${i},${j}`) ?? []) {
+      const q = this._build({ p, t });
+      for (const m of q.meshes) if (counts(m)) list.push(m.mat, m.p, m.i, m.c ?? '');
+      list.push(
+        panes(q.meshes, p.map),
+        emitters(q.meshes),
+        JSON.stringify([
+          q.posts ?? [],
+          q.props.map(boxes),
+          q.trees.map((t) => [t, t[4] ? 0 : { ...treeAt(t[0], t[2], t[3]), flowers: undefined }]),
+        ]), // which kind of tree stands there is up to species.js. Flowers shade nothing
+        JSON.stringify(p.lights.filter((l) => squareOf(l.x, l.z).join() === `${i},${j}`)), // prettier-ignore
+      );
+    }
+    const ground = new Float32Array(TILE * TILE * 2);
+    for (let k = 0; k < TILE * TILE; k++) {
+      const x = GRID.x0 + i * TILE + (k % TILE) + 0.5,
+        z = GRID.z0 + j * TILE + Math.floor(k / TILE) + 0.5;
+      ground[k * 2] = this.kind(x, z);
+      ground[k * 2 + 1] = this.blocks.ground.height(x, z);
+    }
+    return number(ground, ...list);
+  }
+  // One square of the city: { soft, shade, air }, as bytes
   square(i, j) {
     const B = this.blocks,
       { lamps } = this,
-      from = B.rays,
       X = GRID.x0 + i * TILE,
       Z = GRID.z0 + j * TILE,
       { glows, bodies } = this._open(i, j),
@@ -957,8 +980,7 @@ export class Baker {
     });
     patch(shade, ok2, n, 1);
     // --- the air, for everything that stands up
-    const air = new Uint8Array(AIR * AIR * 4 * HEIGHTS.length),
-      [high] = fields(AIR, 1);
+    const air = new Uint8Array(AIR * AIR * 4 * HEIGHTS.length);
     HEIGHTS.forEach((h, layer) => {
       const [d, ok] = fields(AIR, 4),
         m = dots(AIR, (x, z, o, q) => {
@@ -968,7 +990,6 @@ export class Baker {
             // The road of a flyover reads the two heights around it, so both belong to what is above it. Below it the lower ones are left
             y = g + (up && h >= (HEIGHTS.findLast((v) => v <= top) ?? 0) ? Math.max(h, top + 1) : h),
             e = [0, 0, 0];
-          high[o] = g;
           // in a house, in a wall, or in a car or stall, which would then stand in its own shade
           if (this.kind(x, z) === 3 && B.ray(x, y, z, 0, 1, 0, 60, null) < 0.1) return;
           if (B.solid(x, y, z) || bodies.at(x, z).some((b) => inside(b, x, y, z, 0.3))) return;
@@ -991,24 +1012,15 @@ export class Baker {
       soft: Uint8Array.from(cut(soft, SOFT, 3), byte),
       shade: Uint8Array.from(cut(shade, SHADE, 1), part),
       air,
-      high: cut(high, AIR, 1),
-      rays: B.rays - from,
-      blocks: B.near[4].n,
     };
   }
 }
 
-// A part of the city and those that touch it, read from disk, in the order in which the Baker wants them
-export function readParts(id) {
+// All finished parts of the city, read from disk, in the order in which the Baker wants them
+export function readParts() {
   const file = (f) => new URL(`public/${f}`, ROOT),
-    json = (f) => JSON.parse(fs.readFileSync(file(f))),
-    all = json('areas/index.json'),
-    me = all.find((a) => a.id === id);
-  if (!me) throw new Error(`There is no area "${id}" in public/areas/index.json`);
-  const m = me.box,
-    touch = ({ box: b }) => b.x0 < m.x1 + TILE && b.x1 > m.x0 - TILE && b.z0 < m.z1 + TILE && b.z1 > m.z0 - TILE;
-  return all
-    .filter((a) => a === me || (a.ready && touch(a)))
+    json = (f) => JSON.parse(fs.readFileSync(file(f)));
+  return finished()
     .sort((a, b) => b.rank - a.rank)
     .map((a) => {
       const map = { ...json(`${a.map}.json`), boards: json(a.boards) },
@@ -1017,94 +1029,140 @@ export function readParts(id) {
       return { id: a.id, map, bin, G: new Ground(map, bin) };
     });
 }
-// The squares of a part that have roads, in rows that go back and forth, so that what stands on them is mostly there already for the next one
-export function squares(map, near = () => true) {
-  return map.tiles
-    .filter((t) => t.g[0].i[1] && near(t))
-    .map((t) => squareOf(t.x + 1, t.z + 1))
+// The squares on which something of these maps can be seen, in rows that go back and forth, so that what stands on them is mostly there already for the next one
+export function squares(maps, near = () => true) {
+  const l = maps.flatMap((m) => m.tiles.filter((t) => t.g.some((g) => g.i[1]) && near(t)));
+  return [...new Set(l.map((t) => squareOf(t.x + 1, t.z + 1).join()))]
+    .map((k) => k.split(',').map(Number))
     .sort(([a, b], [c, d]) => a - c || (a & 1 ? d - b : b - d));
 }
-// Works them out with several helpers, each of which reads the city for itself. done(square, number) is called for each as it comes
-export async function bake(id, list, jobs, done, gain) {
+// Asks several helpers, each of which reads the city for itself, about these squares. what: a method of the Baker, 'print' or 'square'.
+// done(answer, i, j) is called for each as it comes. until: when no more are begun, in ms
+export async function ask(what, list, jobs, done, { gain, until = Infinity } = {}) {
   const RUN = Math.max(1, Math.min(8, Math.ceil(list.length / jobs / 2))), // squares in a row for the same helper
     runs = [];
-  for (let k = 0; k < list.length; k += RUN) runs.push(list.slice(k, k + RUN).map((s, n) => [k + n, s]));
-  if (jobs < 2 || runs.length < 2) {
-    tune(gain);
-    const b = new Baker(readParts(id));
-    list.forEach(([i, j], k) => done(timed(b, i, j), k));
-    return;
-  }
+  for (let k = 0; k < list.length; k += RUN) runs.push(list.slice(k, k + RUN));
   await Promise.all(
     Array.from(
       { length: Math.min(jobs, runs.length) },
       () =>
         new Promise((ok, no) => {
-          const w = new Worker(import.meta.filename, { workerData: { bake: id, gain } }),
-            next = () => (runs.length ? w.postMessage(runs.shift()) : w.terminate().then(ok));
-          w.on('message', ([k, s]) => (s ? done(s, k) : next()));
+          const w = new Worker(import.meta.filename, { workerData: { bake: what, gain } }),
+            next = () => (runs.length && Date.now() < until ? w.postMessage(runs.shift()) : w.terminate().then(ok));
+          w.on('message', (m) => (m ? done(...m) : next()));
           w.on('error', no);
           next();
         }),
     ),
   );
 }
-const timed = (b, i, j) => {
-  const from = performance.now(),
-    s = b.square(i, j);
-  s.ms = performance.now() - from;
-  return s;
-};
+const seconds = (ms) => (ms < 90e3 ? `${Math.round(ms / 1000)} s` : `${(ms / 60e3).toFixed(1)} minutes`);
+// Brings the light of all finished parts up to date: only what is different from last time is worked out again. until: when to stop, the next run goes on from there.
+// near(t): only these squares are looked at, and the others stay as they are
+async function update({ jobs, until, all, near }) {
+  const areas = finished(),
+    was = readMade(),
+    key = made(),
+    t0 = Date.now();
+  if (!all && !near && !outdated()) return console.log('The light of the city is up to date.');
+  const own = areas.map((a) => {
+      const map = JSON.parse(fs.readFileSync(new URL(`public/${a.map}.json`, ROOT)));
+      let old = null;
+      if (!all && was.files[a.id] && was.files[a.id] === sumOf(a))
+        try {
+          old = new LightFile(fs.readFileSync(lightFile(a)));
+        } catch (e) {
+          console.log(`${a.id}: ${e.message}`); // written by another version: all of it again
+        }
+      return { a, old, keys: squares([map]).map((q) => q.join()), map };
+    }),
+    list = squares(own.map((o) => o.map)),
+    look = near ? squares(own.map((o) => o.map), near) : list, // prettier-ignore
+    beside = (q) => look.some((l) => Math.max(Math.abs(q[0] - l[0]), Math.abs(q[1] - l[1])) < 2),
+    prints = new Map();
+  // what stands on every square, and from that what each was made from: itself and the eight around it
+  await ask('print', near ? list.filter(beside) : list, jobs, (p, i, j) => prints.set(`${i},${j}`, p));
+  const stamps = { ...was.squares };
+  for (const [i, j] of look)
+    stamps[`${i},${j}`] = number(GENERAL(), ...[-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => prints.get(`${i + a},${j + b}`) ?? '-'))); // prettier-ignore
+  const good = (o, k) => o.old?.squares.has(k) && was.squares[k] === stamps[k],
+    todo = look.filter(([i, j]) => own.some((o) => o.keys.includes(`${i},${j}`) && !good(o, `${i},${j}`)));
+  console.log(`${todo.length} of ${list.length} squares have to be worked out (${seconds(Date.now() - t0)} to look)`);
+  const fresh = new Map(),
+    t1 = Date.now();
+  let told = 0;
+  await ask(
+    'square',
+    todo,
+    jobs,
+    (s) => {
+      fresh.set(`${s.i},${s.j}`, s);
+      if (Date.now() - told < 15e3 || fresh.size < jobs * 2) return;
+      told = Date.now();
+      console.log(`${fresh.size} of ${todo.length}, about ${seconds(((told - t1) / fresh.size) * (todo.length - fresh.size))} to go`); // prettier-ignore
+    },
+    { until },
+  );
+  if (fresh.size) console.log(`${fresh.size} squares in ${seconds(Date.now() - t1)}, ${jobs} at a time`);
+  const baker = new Baker(readParts()),
+    whole = !near && fresh.size === todo.length,
+    files = {},
+    have = new Set();
+  let bytes = 0;
+  for (const o of own) {
+    const add = o.keys.flatMap((k) => (!good(o, k) && fresh.get(k)) || []),
+      keep = o.keys.filter((k) => good(o, k)),
+      same = !add.length && o.old && keep.length === o.old.squares.size;
+    if (!same) {
+      if (o.old) o.old.squares = new Map(keep.map((k) => [k, o.old.squares.get(k)]));
+      const file = pack(add, { kept: o.old, hidden: (x, z) => baker.kind(x, z) === 3 });
+      fs.writeFileSync(lightFile(o.a), file);
+    }
+    for (const k of [...keep, ...add.map((s) => `${s.i},${s.j}`)]) have.add(k);
+    files[o.a.id] = sumOf(o.a);
+    const { size } = fs.statSync(lightFile(o.a));
+    bytes += size;
+    console.log(`${o.a.id}: ${(size / 1e6).toFixed(2)} MB, ${keep.length + add.length} of ${o.keys.length} squares`);
+  }
+  writeMade({ made: whole ? key : '', files, squares: Object.fromEntries(list.map((q) => q.join()).filter((k) => have.has(k)).map((k) => [k, stamps[k]])) }); // prettier-ignore
+  console.log(`${(bytes / 1e6).toFixed(2)} MB in all, ${seconds(Date.now() - t0)}${whole ? '' : '. Not finished: run it again to go on'}`); // prettier-ignore
+}
 
 if (!isMainThread && workerData?.bake) {
   tune(workerData.gain);
-  const b = new Baker(readParts(workerData.bake));
+  const b = new Baker(readParts());
   parentPort.on('message', (run) => {
-    for (const [k, [i, j]] of run) parentPort.postMessage([k, timed(b, i, j)]);
-    parentPort.postMessage([]);
+    for (const [i, j] of run) parentPort.postMessage([b[workerData.bake](i, j), i, j]);
+    parentPort.postMessage(null);
   });
 } else if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === import.meta.filename) {
-  const args = process.argv.slice(2),
-    of = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
-    id = args.find((a) => !a.startsWith('--')),
-    area = JSON.parse(fs.readFileSync(new URL('public/areas/index.json', ROOT))).find((a) => a.id === id);
-  if (!area)
-    throw new Error(`Say which area: node tools/area/light.mjs <area> (public/areas/index.json has no "${id}")`);
-  const map = JSON.parse(fs.readFileSync(new URL(`public/${area.map}.json`, ROOT))),
-    [x, z] = of('at', '0,0').split(',').map(Number),
-    R = of('at') ? Number(of('r', 100)) : 1e9,
-    list = squares(
-      map,
-      (t) => Math.hypot(Math.max(t.x - x, 0, x - t.x - TILE), Math.max(t.z - z, 0, z - t.z - TILE)) < R,
-    ),
+  const args = process.argv.slice(2);
+  if (args.some((a) => a !== '--all' && !/^--(for|jobs|at|r|png|gain)=./.test(a))) {
+    // how it is used is said at the top of this file. It must not begin with hours of work because of a slip of the hand
+    const top = fs.readFileSync(import.meta.filename, 'utf8').split('\n');
+    console.log(top.slice(0, top.findIndex((l) => !l.startsWith('//'))).join('\n').replace(/^\/\/ ?/gm, '')); // prettier-ignore
+    process.exit(1);
+  }
+  const of = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d,
     jobs = Number(of('jobs', Math.max(1, Math.min(3, Math.floor(os.availableParallelism() / 2) - 2)))), // half of what a processor counts are not cores of their own
-    done = [],
-    t0 = performance.now();
-  await bake(
-    id,
-    list,
-    jobs,
-    (s, k) => {
-      done[k] = s;
-      console.log(
-        `${s.i},${s.j}: ${(s.ms / 1000).toFixed(1)} s, ${(s.rays / 1e6).toFixed(1)} million rays, ${s.blocks} blocks`,
-      );
-    },
-    of('gain'),
-  );
-  const all = (performance.now() - t0) / 1000;
-  console.log(
-    `${list.length} squares in ${all.toFixed(0)} s, ${(all / list.length).toFixed(2)} s each, ${jobs} at a time; the middle one took ${(done.map((s) => s.ms).sort((a, b) => a - b)[done.length >> 1] / 1000).toFixed(1)} s`,
-  );
-  const out = of('out', `data/light/${id}.bin`);
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  const head = Buffer.from(JSON.stringify({ squares: done.map(({ i, j }) => [i, j]) }).padEnd(4096));
-  fs.writeFileSync(
-    out,
-    Buffer.concat([head, ...done.flatMap((s) => [s.soft, s.shade, s.air, new Uint8Array(s.high.buffer)].map((b) => Buffer.from(b)))]), // prettier-ignore
-  );
-  console.log(`${out}: ${(fs.statSync(out).size / 1e6).toFixed(1)} MB as it is`);
-  if (of('png')) {
+    done = [];
+  const [x, z] = of('at', '0,0').split(',').map(Number),
+    R = Number(of('r', 100)),
+    near = of('at') && ((t) => Math.hypot(Math.max(t.x - x, 0, x - t.x - TILE), Math.max(t.z - z, 0, z - t.z - TILE)) < R); // prettier-ignore
+  if (!of('png')) {
+    if (of('gain')) throw new Error('Gains can be tried out in pictures only: --at=x,z --png=folder');
+    await update({
+      jobs,
+      until: Date.now() + Number(of('for', 1e9)) * 1000,
+      all: !near && args.includes('--all'),
+      near,
+    });
+  } else {
+    if (!near) throw new Error('Say of which place: --at=x,z');
+    await ask('square', squares(readParts().map((p) => p.map), near), jobs, (s) => done.push(s), { gain: of('gain') }); // prettier-ignore
+    console.log(`${done.length} squares around ${x},${z}; nothing is written but the pictures`);
+  }
+  if (of('png') && done.length) {
     const { PNG } = await import('pngjs'),
       I = done.map((s) => s.i),
       J = done.map((s) => s.j),

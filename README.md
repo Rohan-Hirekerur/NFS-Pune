@@ -163,6 +163,8 @@ There are two cars: the Maval 4x4, tall and heavy, with a diesel and headlamps t
 | `src/quality.js` | Chooses Ultra, Full or Light, and WebGPU or WebGL 2 |
 | `src/offline.js`, `public/sw.js` | Store the whole game on the device, and update it |
 
+After a change of the map, houses, lamps or trees, `npm run light` works out how the light falls there, for the squares that are different. Tests say when it is needed.
+
 After changing `SITES` in `landmarks.js` or a sign list, run `npm run map` again: the map keeps trees and buildings clear of landmarks, and gives each shop its sign.
 
 ## A new part of the city

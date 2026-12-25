@@ -8,6 +8,7 @@
     "build": "vite build && node tools/precache.mjs",
     "preview": "vite preview",
     "map": "node tools/build-city.mjs && node tools/area/index.mjs && node tools/area/join.mjs",
+    "light": "node tools/area/light.mjs",
     "test": "node --test tests/*.test.mjs",
     "check": "node tools/check.mjs",
     "code": "node tools/code.mjs",

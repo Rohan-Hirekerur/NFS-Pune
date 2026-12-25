@@ -11,7 +11,8 @@ export const NEIGHBOUR = 6;
 export const FINE = 22, // patches of ground along a square
   CELL = TILE / FINE,
   MOST = 8, // lamps that can light one patch
-  ROW = 128; // lamps that can light one square
+  ROW = 128, // lamps that can light one square
+  BAKED = 128; // is added to the first number of a patch whose soft light was worked out beforehand (light-file.js)
 const mod = (v, n) => ((v % n) + n) % n;
 export const squareOf = (x, z) => [Math.floor((x - GRID.x0) / TILE), Math.floor((z - GRID.z0) / TILE)],
   placeOf = (i, j) => mod(j, SPAN) * SPAN + mod(i, SPAN); // where a square lies in the window
@@ -58,6 +59,40 @@ export function bakeSquare(lights, i, j) {
     t.set([l.x, l.y, l.z, l.range, l.r, l.g, l.b, l.decay], (n - 1) * 8);
   }
   return { i, j, cells, lights: t, lost };
+}
+// The same list for the ground whose soft light was worked out beforehand. Its shops are in that light already, so lights comes without them
+export function bakeLit(lights, i, j) {
+  const g = bakeSquare(lights, i, j);
+  if (g.lights.length / 8 >= BAKED) return null; // the numbers would not fit beside the sign
+  for (let k = 0; k < g.cells.length; k += MOST) g.cells[k] += BAKED;
+  return g;
+}
+// Whose ground it is at a point. parts: { map, G }, those that give way to others first. Where nobody has any, the nearest part says how high it is
+export function ownerOf(parts, x, z) {
+  if (parts.length === 1) return parts[0];
+  let best = parts[0],
+    least = 1e9;
+  for (const p of parts) {
+    const b = p.map.box,
+      d = Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1, 0),
+      k = d ? 0 : p.G.kind(x, z),
+      v = d ? 2 + d : k === NEIGHBOUR ? 2 : k ? 0 : 1;
+    if (!v) return p;
+    if (v < least) {
+      least = v;
+      best = p;
+    }
+  }
+  return best;
+}
+// Numbers of 16 bits as the graphics chip has them, exact to 1/32 up to 64 and to 1/16 up to 128. For what is neither tiny nor larger than 65,504
+const F = new Float32Array(1),
+  U = new Uint32Array(F.buffer);
+export function half(v) {
+  F[0] = v;
+  const u = U[0] + 0x1000, // to the nearest
+    e = ((u >>> 23) & 255) - 112;
+  return ((u >>> 16) & 0x8000) | (e < 1 ? 0 : (e << 10) | ((u >>> 13) & 1023));
 }
 // The same for every square that these lamps reach
 export function bakeSquares(lights) {

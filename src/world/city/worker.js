@@ -1,10 +1,11 @@
 // Builds the city off the main thread, one square at a time, in the order the page asks for. Several parts of the city can be open at once.
-import { Ground, buildTile, cityLights } from './tile.js';
+import { Ground, buildTile, cityLights, KERB } from './tile.js';
 import { emitters } from './emitters.js';
 import { panes } from './panes.js';
-import { NEIGHBOUR, squareOf, bakeSquare, kerbs } from './grid.js';
+import { NEIGHBOUR, TILE, GRID, squareOf, bakeSquare, bakeLit, ownerOf, half, kerbs } from './grid.js';
+import { LightFile, levels, AIR } from './light-file.js';
 import { survey, within } from '../../game/survey.js';
-let parts = [], // those that give way to others first: { id, rank, map, bin, G, lights: square of the city -> the lamps that stand in it }
+let parts = [], // those that give way to others first: { id, rank, map, bin, G, lights: square of the city -> the lamps that stand in it, light: LightFile, if there is one }
   queue = [],
   busy = false;
 const key = (i, j) => `${i},${j}`;
@@ -37,6 +38,9 @@ const kind = (x, z) => {
   }
   return 0;
 };
+// the lamps that can reach a square, from all parts together. No lamp shines farther than the next square
+const near = (i, j) =>
+  parts.flatMap((p) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => p.lights.get(key(i + a, j + b)) ?? [])));
 const make = {
   // the houses, streets and everything else of one square of one part
   tile(id, k) {
@@ -55,15 +59,26 @@ const make = {
     t.bytes = buffers.reduce((n, b) => n + b.byteLength, 0);
     return [{ tile: t }, [t.glow.buffer, t.panes.buffer, ...buffers]];
   },
-  // the lamps and kerbs of one square of the city, from all parts together. No lamp shines farther than the next square
+  // the lamps and kerbs of one square of the city
   ground(i, j) {
-    const near = parts.flatMap((p) =>
-        [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => p.lights.get(key(i + a, j + b)) ?? [])),
-      ),
-      g = { ...bakeSquare(near, i, j), kerb: kerbs(kind, i, j) };
-    // where the light was worked out beforehand, the shops are in it already
-    g.few = bakeSquare(near.filter((l) => !l.shop), i, j); // prettier-ignore
-    return [{ ground: g }, [g.cells.buffer, g.lights.buffer, g.kerb.buffer, g.few.cells.buffer, g.few.lights.buffer]];
+    const g = { ...bakeSquare(near(i, j), i, j), kerb: kerbs(kind, i, j) };
+    return [{ ground: g }, [g.cells.buffer, g.lights.buffer, g.kerb.buffer]];
+  },
+  // the light of one square that was worked out beforehand, ready for the graphics chip, and the lamps that are still needed there. Nothing where there is none
+  light(i, j) {
+    const s = parts.find((p) => p.light?.has(i, j))?.light.square(i, j),
+      few = s && bakeLit(near(i, j).filter((l) => !l.shop), i, j); // prettier-ignore
+    if (!few) return [{ light: { i, j } }, []];
+    const high = new Uint16Array(AIR * AIR), // how high the ground is
+      step = TILE / AIR;
+    for (let k = 0; k < high.length; k++) {
+      const x = GRID.x0 + i * TILE + ((k % AIR) + 0.5) * step,
+        z = GRID.z0 + j * TILE + (Math.floor(k / AIR) + 0.5) * step,
+        { G } = ownerOf(parts, x, z);
+      high[k] = half(G.y(x, z) + (G.kind(x, z) === 2 ? 0 : KERB));
+    }
+    const g = { i, j, few, ground: levels(s), air: s.air, high };
+    return [{ light: g }, [few.cells, few.lights, ...g.ground, g.air, high].map((a) => a.buffer)];
   },
 };
 const next = () => {
@@ -91,6 +106,14 @@ onmessage = ({ data }) => {
       postMessage({ open: data.open.id, ...m, ms: performance.now() - from }, buffers);
     } catch (e) {
       postMessage({ open: data.open.id, error: `${data.open.id} does not open: ${e.stack}` });
+    }
+  }
+  if (data.light) {
+    const p = parts.find((q) => q.id === data.light.id);
+    try {
+      if (p) p.light = new LightFile(data.light.file);
+    } catch (e) {
+      postMessage({ error: `${data.light.id} has only its lamps: ${e.message}` });
     }
   }
   if (data.close) {

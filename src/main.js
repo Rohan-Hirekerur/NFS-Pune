@@ -262,10 +262,7 @@ async function boot() {
     renderer.compileAsync = (scene, camera, target = null) =>
       compile.call(renderer, scene, camera, target, () => startWatch.alive());
   }
-  if (BAKED) {
-    street.baked = new BakedLight();
-    await street.baked.load('/data/light/deccan.bin');
-  }
+  if (BAKED) street.baked = new BakedLight(renderer);
   await startWatch.wait('the graphics chip', renderer.init());
   const drawn = async () => {
     if (WEBGL) {
