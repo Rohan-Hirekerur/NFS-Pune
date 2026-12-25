@@ -6,7 +6,7 @@ import * as THREE from 'three/webgpu';
 import { If, texture, positionWorld, positionView, normalWorld, normalWorldGeometry, varying, vec2, vec4, float, int, mix } from 'three/tsl'; // prettier-ignore
 import { GRID, TILE } from '../world/city/grid.js';
 import { SHADE, AIR, LAYERS, LEVELS } from '../world/city/light-file.js';
-export const BAKED = new URLSearchParams(globalThis.location?.search).get('light') === '1'; // a trial: ?light=1
+export const BAKED = new URLSearchParams(globalThis.location?.search).get('light') !== '0'; // ?light=0 leaves it out, to compare
 export const WIDE = 8; // squares along the window. Squares that share a place are 1,024 m apart, and one sees 430 m
 const MOST = 12, // the strongest light that can be written down
   SPAN = WIDE * TILE,
@@ -108,7 +108,14 @@ export class BakedLight {
     });
     const l = this._light(v).toVar();
     // what faces the sky gets a little more of it than what faces the ground. And the foot of a wall, or a kerb, sees mostly the dark road beside it
-    const foot = mix(normalWorld.y.max(0).mul(1 - LOW).add(LOW), 1, above.clamp(0, 1));
+    const foot = mix(
+      normalWorld.y
+        .max(0)
+        .mul(1 - LOW)
+        .add(LOW),
+      1,
+      above.clamp(0, 1),
+    );
     return vec4(l.rgb.mul(normalWorld.y.mul(0.25).add(float(0.95))).mul(foot), l.a);
   }
 }
