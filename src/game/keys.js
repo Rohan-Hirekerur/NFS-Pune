@@ -52,7 +52,7 @@ export const THUMBS = [
   ['Drift', 'Lasts as long as you hold it. With the left thumb fully over, a slow car turns round'],
   ['+ and −', 'Gear up and down, with the manual gearbox'],
   ['Above the pedals', 'Drag to look around'],
-  ['Top centre', 'Song before, next song'],
+  ['Beside the round map', 'Song before, next song'],
   ['Round map', 'Tap for the city map'],
   ['Below the map', 'Horn. Headlamps: tap to flash, hold for full beam'],
 ];
