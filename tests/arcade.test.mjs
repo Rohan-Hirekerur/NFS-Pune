@@ -1,7 +1,7 @@
 // How arcade driving has to feel, as numbers. The manoeuvres are those of tools/handling.mjs; angles in degrees, speeds in km/h.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/handling.mjs';
+import { make as build, run, rolling, pedals, cruise, radius, corner, TESTS } from '../tools/handling.mjs';
 import { CARS, carById } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
   // a car without values of its own: what every new one starts from, and what the rivals drive
@@ -69,16 +69,137 @@ test('speed, brakes and grip', () => {
     ],
     [
       DAK,
-      { '0-100 s': [4.2, 5], top: [215, 235], '100-0 m': [28, 38], 'g at 80': [1.25, 1.45], 'answers s': [0, 0.121] },
+      { '0-100 s': [4.2, 5], top: [215, 235], '100-0 m': [28, 38], 'g at 80': [1.65, 1.85], 'answers s': [0, 0.121] },
     ],
     [
       MAV,
-      { '0-100 s': [4.6, 5.6], top: [180, 205], '100-0 m': [36, 41], 'g at 80': [1.15, 1.3], 'answers s': [0, 0.16] },
+      { '0-100 s': [4.6, 5.6], top: [180, 205], '100-0 m': [36, 41], 'g at 80': [1.65, 1.85], 'answers s': [0, 0.16] },
     ],
   ])
     for (const [n, [a, b]] of Object.entries(l)) within(figure(n, c), a, b, `${c.id} ${n}`);
-  assert.ok(figure('g at 80', GT) > figure('g at 80', DAK) + 0.04);
   for (const c of CARS) assert.ok(figure('g at 130', c) > figure('g at 80', c) + 0.05);
+});
+// The same car without the extra grip of a turned wheel (#63): what was there before, to compare with
+const plain = (car, tune) => {
+  const p = make(car, tune);
+  p.m.turn = 0;
+  return p;
+};
+test('tight corners can be driven, at every end of the settings', () => {
+  for (const c of CARS) {
+    within(radius(make(c), 50), 10.5, 12.5, `${c.id}: bend at 50`);
+    within(radius(make(c), 80), 26, 31, `${c.id}: bend at 80`);
+    // from a main road into a lane
+    assert.ok(figure('10 m bend km/h', c) > 45, `${c.id}: 10 m at ${figure('10 m bend km/h', c)}`);
+    for (const id of ['balance', 'steering', 'downforce'])
+      for (const v of [-5, 5])
+        for (const kmh of [50, 80]) {
+          const [now, was] = [make, plain].map((f) => radius(f(c, { [id]: v }), kmh));
+          assert.ok(now < was * 0.8, `${c.id} ${id} ${v} at ${kmh}: ${now} m, before ${was}`);
+        }
+  }
+  // the rivals of a race steer for the bends they know
+  assert.equal(make(GT).m.turn, 0);
+});
+test('braking into a corner helps the car round, and it does not slide', () => {
+  for (const c of CARS)
+    for (const stability of ['on', 'off'])
+      for (const brake of [0.3, 0.6, 1]) {
+        const go = (feet) => corner(make(c, { stability, entry: 'handbrake' }), feet),
+          steady = go((q) => ({ throttle: cruise(q, 80) })),
+          late = go(() => ({ brake }));
+        assert.ok(late.far < steady.far * 0.85, `${c.id}, brake ${brake}: ${late.far} m against ${steady.far}`);
+        // on full brakes the last of it is the tail of a car that turns within its own length
+        assert.ok(late.slide < 12, `${c.id}, brake ${brake}: slides ${late.slide}`);
+      }
+  // and not only because the car gets slower: with the wheel fully turned it pulls harder to the side as well. With half
+  // of it just as hard, but for the little that the air gives less at the lower speed
+  for (const c of CARS)
+    for (const steer of [0.5, 1]) {
+      const [off, on] = [0, 0.6].map((brake) => {
+        const p = rolling(make(c, { entry: 'handbrake' }), 80);
+        run(p, 0.7, (s) => pedals({ steer, brake: s > 0.4 ? brake : 0, throttle: s > 0.4 && brake ? 0 : 0.3 }));
+        return p.r * p.speed;
+      });
+      assert.ok(on > off * (steer < 1 ? 0.98 : 1.02), `${c.id}, wheel ${steer}: ${on} on the brakes, ${off} without`);
+    }
+});
+// how a key, a thumb and a stick get to the end of the wheel
+const REACH = {
+  key: (s) => Math.min(1, s * 4.2),
+  thumb: (s) => 1 - Math.exp(-16 * s),
+  stick: (s) => Math.min(1, s / 0.08),
+};
+test('a key, a thumb and a stick get round a street corner, and straight on after it', () => {
+  for (const c of CARS)
+    for (const [kind, reach] of Object.entries(REACH)) {
+      const p = rolling(make(c, { entry: 'handbrake' }), 45),
+        done = run(
+          p,
+          4,
+          (s) => pedals({ steer: reach(s), throttle: 0.2 }),
+          (s, q) => q.h > 1.4,
+        );
+      assert.ok(p.x < 17 && done < 2, `${c.id} ${kind}: ${p.x} m of road and ${done} s for a corner`);
+      let over = 0;
+      run(
+        p,
+        1,
+        (s) => pedals({ steer: Math.max(0, 1 - s * 6.5), throttle: 0.5 }),
+        (s, q) => void (over = Math.max(over, -q.r)),
+      );
+      assert.ok(over < 0.05 && Math.abs(p.r) < 0.05 && Math.abs(slip(p)) < 2, `${c.id} ${kind}: swings ${over}`);
+    }
+});
+test('straight on at speed a small movement does no more than it did', () => {
+  // the fastest turning, and how suddenly it comes
+  const felt = (p, kmh, steer) => {
+    rolling(p, kmh);
+    let turn = 0,
+      jerk = 0,
+      was = 0;
+    run(
+      p,
+      1.5,
+      (s, q) => pedals({ steer: steer(s), throttle: cruise(q, kmh) }),
+      (s, q) => {
+        turn = Math.max(turn, Math.abs(q.r));
+        jerk = Math.max(jerk, Math.abs(q.r - was));
+        was = q.r;
+      },
+    );
+    return [turn, jerk];
+  };
+  for (const c of CARS)
+    for (const kmh of [100, 140, 180])
+      for (const [name, steer] of Object.entries({
+        'a stick a little to the side': () => 0.15,
+        'and a little further': () => 0.3,
+        // up for a tenth of a second and down again, as in input.js
+        'a tapped key': (s) => (s < 0.1 ? s * 4.2 : Math.max(0, 0.42 - (s - 0.1) * 6.5)),
+        'a restless thumb': (s) => 0.12 * Math.sin(s * 9) + 0.08 * Math.sin(s * 31),
+      })) {
+        const [now, was] = [make, plain].map((f) => felt(f(c), kmh, steer));
+        now.forEach((v, i) => assert.ok(v < was[i] * 1.05, `${c.id} at ${kmh}, ${name}: ${now}, before ${was}`));
+      }
+});
+test('a drift knows nothing of the extra grip', () => {
+  for (const c of CARS)
+    for (const kmh of [60, 80, 120])
+      for (const more of [{ drift: 1 }, {}]) {
+        const [now, was] = [make, plain].map((f) => {
+          const p = f(c),
+            l = slide(p, kmh, 0.7, 2, more),
+            end = back(p, pedals({ throttle: 0.6 }));
+          return { angle: l.at(-1), kmh: p.kmh, at: end.at };
+        });
+        for (const [k, most] of [
+          ['angle', 1],
+          ['kmh', 2],
+          ['at', 0.05],
+        ])
+          within(now[k] - was[k], -most, most, `${c.id} at ${kmh} ${JSON.stringify(more)}: ${k} against before`);
+      }
 });
 test('follows the hands without swinging past, and never pushes wide', () => {
   for (const c of CARS)

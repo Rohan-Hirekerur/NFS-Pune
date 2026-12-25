@@ -9,13 +9,15 @@ import { G, clamp, lerp, torque, scale, revs, gearbox, limiter, breath, keep, se
 const DEG = Math.PI / 180;
 // What a car is like in this way of driving. Angles in degrees, times in seconds, grip in g.
 const STYLE = {
-  // rivals and any car without a line of its own: planted, slides only when told to, and is quick to come back
+  // rivals and any car without a line of its own: planted, slides only when told to, and is quick to come back. A car to be driven by the player needs
+  // a `turn` of its own; the rivals of a race have none, because they steer for the bends that this one takes
   default: {
     grip: 1.39,
     air: 0.11 /* extra grip at 130 km/h, as a share */,
     power: 1 /* share of the engine that reaches the road */,
     drag: 1.08,
     bite: 1 /* rear grip under power */,
+    turn: 0 /* how much more than `grip` a bend may ask for with the wheel fully turned; a drift knows nothing of it */,
     hands: 0.03 /* how long the wheels take to follow the hands */,
     tail: 4 /* how far the tail hangs out at full grip */,
     angle: [14, 42] /* drift with the wheel a little turned, and fully */,
@@ -35,6 +37,7 @@ const STYLE = {
     power: 0.84,
     drag: 1,
     bite: 0.96,
+    turn: 0.33,
     hands: 0.034,
     tail: 6,
     angle: [16, 50],
@@ -54,6 +57,7 @@ const STYLE = {
     power: 1,
     drag: 1.25,
     bite: 0.91,
+    turn: 0.42,
     hands: 0.045,
     tail: 3,
     angle: [14, 41],
@@ -69,6 +73,8 @@ const STYLE = {
 };
 const LOCK = 0.27 /* tightest bend of the front wheels, 1/m */,
   SLOW = 6.5 /* m/s, below this no drift lives */,
+  TRAIL = 0.8 /* on the brakes a bend may ask for more still, as a share of `turn` */,
+  SCRUB = 0.55 /* what the last bit of the wheel slows the car by in a bend at the limit, as a share of `turn`, in g */,
   WHIRL = 3 /* radians per second in a handbrake turn */,
   DRAG = 60; /* Nm with which the engine holds the car back at 5000 revs, when the player chooses the gear */
 export function prepare(k, tune) {
@@ -83,6 +89,7 @@ export function prepare(k, tune) {
     drag: k.drag * s.drag * (1 + 0.075 * d),
     power: s.power,
     bite: s.bite * (1 - 0.1 * b),
+    turn: s.turn,
     hands: s.hands * 2.3 ** -h,
     ask: 0.98 + 0.13 * h /* share of the grip that full lock asks for */,
     tail: s.tail * (1 + 0.4 * b) * DEG,
@@ -219,8 +226,12 @@ export function step(car, dt, input) {
     car.manual && !back
       ? (DRAG * (0.3 + 0.7 * (Math.min(wheelRpm, k.redline) / (5000 * scale(k)))) * ratio) / k.wheelR
       : 500;
-  // what the driven tyres can take; a bend leaves them less
-  const share = clamp((car.r * vf) / grip, -1, 1),
+  // Turned far, the wheel asks for more than the grip that all the rest is made of, so tight corners can be driven. Small movements do not, and straight on
+  // the car stays as calm as it is. On the brakes there is a little more, so that slowing down late still helps the car round.
+  const turned = Math.abs(q.hand),
+    corner = grip * (1 + m.turn * (turned * turned + TRAIL * input.brake * turned)),
+    // what the driven tyres can take; a bend leaves them less. Counted a little against the car, so that the throttle still swings the tail where it did
+    share = clamp((car.r * vf) / lerp(grip, corner, 0.92), -1, 1),
     load = k.mass * G * (k.a / (k.a + k.b)) + car.ax * k.mass * 0.19,
     takes = (load, grips) => load * grips * m.bite * surf * Math.sqrt(1 - 0.55 * share * share),
     rear = takes(load, k.gripR),
@@ -298,11 +309,11 @@ export function step(car, dt, input) {
   q.mix = clamp(q.mix + (q.on ? dt / 0.07 : -dt / 0.1), 0, 1);
 
   // --- grip: the hands set the bend, the car follows its nose ---
-  const most = Math.min(LOCK, (m.ask * grip * (1 - 0.25 * clamp((v - 36) / 34, 0, 1))) / Math.max(1, vf * vf)),
+  const most = Math.min(LOCK, (m.ask * corner * (1 - 0.25 * clamp((v - 36) / 34, 0, 1))) / Math.max(1, vf * vf)),
     led = q.hand * q.dir < 0 ? q.hand * (1 - q.calm) : q.hand,
     // small movements count a little more than their share: a tap on a key must move the car, and full lock stays full lock
     ask = led * (1 + 0.35 * (1 - led * led)),
-    bend = clamp(ask * most, -grip / Math.max(1, vf * vf), grip / Math.max(1, vf * vf)),
+    bend = clamp(ask * most, -corner / Math.max(1, vf * vf), corner / Math.max(1, vf * vf)),
     // the tail hangs out a little, more under power and on the brakes
     tail = m.tail * (1 + 0.3 * gas + input.brake * (m.esc ? 0.5 : 1.3)) * share * (vf > 0 ? 1 : 0),
     calm = k.b * car.r - sp * tail,
@@ -311,7 +322,7 @@ export function step(car, dt, input) {
   if (m.esc && !q.on && Math.abs(stray) > 0.12) esc = 1;
   // after a handbrake turn the car still rolls backwards for a moment: the wheels must not turn it back
   const rGrip = bend * vf * (vf < 0 && gas > 0.1 ? 0 : 1) + stray * (m.esc ? 5 : 2),
-    aGrip = clamp(car.r * vf + (calm - vr) * 9, -grip, grip);
+    aGrip = clamp(car.r * vf + (calm - vr) * 9, -corner, corner);
 
   // --- drift: the path bends with the hands and a little with the nose, and the car turns to the angle asked for ---
   const u = Math.max(v, 5);
@@ -339,6 +350,8 @@ export function step(car, dt, input) {
   q.r = car.r;
 
   // --- speed ---
+  // the last bit of the wheel costs speed, so a bend taken too fast gets tighter by itself
+  const scrub = SCRUB * m.turn * G * share * share * clamp(turned * 2.5 - 1.5, 0, 1) * (1 - q.mix);
   q.kick = car.boosting ? Math.max(0, q.kick - dt / 0.5) : 1;
   // the limiter holds the nitrous too, but in the highest gear, where nobody can change up, it pushes on as with the automatic
   const push =
@@ -346,7 +359,8 @@ export function step(car, dt, input) {
     stop =
       input.brake * k.brake * surf * (reversing ? 0 : 1) +
       k.roll * (1 + 5 * car.offroad) +
-      (gas < 0.05 ? holds : 0) /* the engine holds back */,
+      (gas < 0.05 ? holds : 0) /* the engine holds back */ +
+      scrub * k.mass,
     air = (m.drag * v) / k.mass;
   let ax = push - Math.sign(vf) * Math.min(1, sp / 0.6) * ((stop + (1 - q.mix) * hb * 3600) / k.mass) - air * vf,
     ay = lerp(aGrip, 0, q.mix);
@@ -370,7 +384,15 @@ export function step(car, dt, input) {
   car.steer += (shown - car.steer) * Math.min(1, dt * 30);
   car.slipR = Math.atan2(vr - k.b * car.r, Math.max(sp, 3));
   car.aid.esc += (esc - car.aid.esc) * Math.min(1, dt * 12);
-  settle(car, dt, clamp(-car.ay * m.lean, -m.leans, m.leans), clamp(car.ax * 0.0055, -0.055, 0.04) * m.dive, m.hz);
+  // what a bend asks for beyond the grip does not lean the body any further, or a tall car would look as if it fell over
+  const lean = lerp(grip / corner, 1, q.mix);
+  settle(
+    car,
+    dt,
+    clamp(-car.ay * m.lean * lean, -m.leans, m.leans),
+    clamp(car.ax * 0.0055, -0.055, 0.04) * m.dive,
+    m.hz,
+  );
   const fast = Math.min(1, v / 5);
   // what the rear wheels turn faster than the road, as a share of the speed
   car.wheelspin = Math.max(spins, q.whirl || q.over ? 0 : q.mix * gas * (1 - hb) * 0.4);
