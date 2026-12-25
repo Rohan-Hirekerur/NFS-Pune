@@ -24,6 +24,48 @@ export const rolling = (p, kmh) => {
 // a right foot that keeps a speed
 export const cruise = (p, kmh) => Math.max(0, Math.min(1, (kmh - p.kmh) * 0.12 + 0.18));
 const angle = (p) => Math.abs(p.driftAngle) * DEG;
+// How wide the car goes round at a speed: the radius of its way in metres, with the wheel fully turned unless `steer` says otherwise. No foot keeps a speed
+// at the limit, so what is missing or too much is made up from outside before every picture.
+export const radius = (p, kmh, steer = 1) => {
+  rolling(p, kmh);
+  let way = 0,
+    turn = 0;
+  run(
+    p,
+    3.5,
+    (s, q) => {
+      const f = kmh / q.kmh;
+      q.vx *= f;
+      q.vz *= f;
+      return pedals({ steer, throttle: 0.25 });
+    },
+    (s, q) => {
+      if (s <= 1.5) return;
+      way += q.speed;
+      turn += Math.abs(q.r);
+    },
+  );
+  return way / turn;
+};
+// Round a street corner from 80: how many metres of road ahead the car needs until its way has turned by 90 degrees, and how far it slides on the way
+export function corner(p, feet) {
+  rolling(p, 80);
+  let far = 0,
+    slide = 0;
+  const t = run(
+    p,
+    8,
+    (s, q) => pedals({ steer: 1, ...feet(q) }),
+    (s, q) => {
+      far = Math.max(far, q.x);
+      if (q.kmh > 15) slide = Math.max(slide, angle(q));
+      return q.vx < 0.05;
+    },
+  );
+  return { far, slide, t };
+}
+const STEADY = (q) => ({ throttle: cruise(q, 80) }),
+  BRAKES = () => ({ brake: 0.5 });
 
 export const TESTS = {
   '0-100 s': (p) => run(p, 30, pedals({ throttle: 1 }), (s, q) => q.kmh >= 100),
@@ -58,6 +100,21 @@ export const TESTS = {
       },
     ]),
   ),
+  ...Object.fromEntries([50, 80].map((v) => [`bend at ${v} m`, (p) => radius(p, v)])),
+  // from a main road into a lane: the highest speed at which a bend of 10 m can be driven
+  '10 m bend km/h': (p) => {
+    let a = 15,
+      b = 80;
+    while (b - a > 0.2) {
+      const v = (a + b) / 2;
+      if (radius(p, v) <= 10) a = v;
+      else b = v;
+    }
+    return a;
+  },
+  'corner m': (p) => corner(p, STEADY).far,
+  'corner, brakes m': (p) => corner(p, BRAKES).far,
+  'corner, brakes °': (p) => corner(p, BRAKES).slide,
   // how long the car takes to follow the hands at 80: until it turns at nine tenths of its final rate
   'answers s': (p) => {
     const turn = (t) => {

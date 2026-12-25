@@ -30,6 +30,7 @@ const SHEET = {
     lazy: 48 /* Nm with which the engine holds the car back at 5000 revs */,
     lock: 0.3 /* how much of the pull the differential can move from one wheel to the other */,
     wide: 0.12 /* slip angle at which a tyre is at its best, radians */,
+    turn: 0.24 /* how much more the tyres hold sideways in a bend with the wheel fully turned; a slide knows nothing of it */,
     hands: 2.7 /* how fast the wheel can be turned, full locks each second */,
     angle: [13, 34] /* the Drift button: how far the car stands across with the wheel straight, and fully turned */,
     kick: 1.9 /* and how hard it may let the clutch bite, as a multiple of what the engine gives */,
@@ -59,6 +60,7 @@ const SHEET = {
     lazy: 85,
     lock: 0.4,
     wide: 0.14,
+    turn: 0.24,
     angle: [15, 40],
     kick: 2.2,
   },
@@ -88,6 +90,7 @@ const SHEET = {
     lazy: 80,
     lock: 0.5,
     wide: 0.16,
+    turn: 0.32,
     hands: 2.1,
     angle: [14, 35],
     kick: 2.6,
@@ -104,6 +107,7 @@ const LONG = 0.1 /* slip along the wheel at which a tyre is at its best */,
   FLOOR = 2 /* m/s: slower than this, slip is measured as if it were this fast, which keeps a standing car calm */,
   MAXLOCK = 0.62,
   EDGE = 0.87 /* without ABS: up to here on the pedal the foot holds the wheels short of locking */,
+  TRAIL = 0.5 /* on the brakes the tyres hold a little more still, as a share of `turn` */,
   // what a slide slows the car by at least, as a share of its grip: feet off, with the handbrake, and on the brake
   SCRUB = [0.55, 0.65, 0.82];
 const pull = (s) => (s < 1e-3 ? CB : Math.sin(C * Math.atan(B * s)) / s);
@@ -140,6 +144,7 @@ export function prepare(k, tune) {
       0.69,
       (k.angle[1] * (1 + 0.2 * b)) / 57.3,
     ) /* no further than the front wheels can steer against it */,
+    turn: k.turn * (1 - 0.5 * Math.max(0, b)) /* set up to slide, a car lets go sooner */,
     whirl: 3.6 /* slip of the rear wheels in a led drift with the wheel straight */,
     traction: tune.traction,
     abs: tune.abs === 'on',
@@ -160,6 +165,8 @@ export function start(car) {
     dir: 0 /* the way a drift led by the button turns, 0 when there is none */,
     out: 0 /* seconds for which such a drift is still being caught */,
     kick: 0,
+    turn: 0 /* what the tyres hold sideways beyond the truth just now, as a share */,
+    clean: 1 /* 0 in a slide, and back to 1 after it */,
     tail: 0 /* the turning force of the rear wheels, Nm */,
     nose: 1 /* what the front wheels can hold, N */,
     lever: false,
@@ -204,7 +211,7 @@ export function step(car, dt, input) {
   // The hands. Full steer asks for the slip at which the front tyres are at their best plus a little, and for the angle of the bend itself.
   const mu = m.muF * (1 - 0.36 * car.offroad),
     beta = v > 3 && vf > 0 ? Math.atan2(vr, vf) * Math.min(1, (v - 3) / 4) : 0,
-    lock = Math.min(0.45, m.reach + Math.atan((m.L * mu * G) / Math.max(v * v, 1))),
+    lock = Math.min(0.45, m.reach + Math.atan((m.L * mu * (1 + q.turn) * G) / Math.max(v * v, 1))),
     // In a slide the wheel turns by itself to where the car is going: part of the way while it is held, nearly all of it when it is let go. The small
     // angles of a fast bend are left alone.
     loose = (1 - Math.abs(input.steer)) ** 2,
@@ -258,11 +265,22 @@ export function step(car, dt, input) {
       6 * dt,
     );
   } else car.steer += clamp(aim - car.steer, -hand, hand);
+  // Wet tyres take a street corner of 10 m no faster than 30 km/h, which is true and hardly to be driven. So the further the wheel is turned, the more all
+  // four hold sideways, and on the brakes a little more still. All four alike: the balance stays, small movements stay calm. A slide is on the plain tyres
+  // at once and gets the rest back little by little, so that it goes and ends as if there was no such thing.
+  const reach = Math.abs(input.steer),
+    clean = led || hb ? 0 : 1 - clamp(Math.abs(car.slipR) / k.wide - 1.5, 0, 1),
+    // at the pace of a tight corner nothing is at its limit, and a key that is tapped there would only throw the car from side to side
+    more = m.turn * clamp((v - 5.5) / 4, 0, 1) * (reach * reach + TRAIL * foot * reach);
+  q.clean = Math.min(clean, q.clean + dt / 0.7);
+  // it goes slower than it comes, because a car that has let go of the wheel is still in its bend
+  q.turn = Math.min(q.turn + (more - q.turn) * ease(dt, more > q.turn ? 12 : 3), m.turn * (1 + TRAIL) * q.clean);
   const cs = Math.cos(car.steer),
     sn = Math.sin(car.steer);
 
   // The load on each wheel: what the springs and dampers pass on, so it follows the body and not the pedal. A quarter goes straight through the suspension arms.
-  const side = clamp(-(car.sway.roll + m.springs * car.sway.rollV) / m.lean, -11, 11) * 0.75 + q.ay * 0.25,
+  const side =
+      (clamp(-(car.sway.roll + m.springs * car.sway.rollV) / m.lean, -11, 11) * 0.75 + q.ay * 0.25) / (1 + q.turn),
     along = clamp((car.sway.pitch + m.springs * car.sway.pitchV) / m.dive, -11, 11) * 0.75 + q.ax * 0.25,
     air = m.lift * v * v,
     moved = (k.mass * k.height * along) / m.L,
@@ -428,7 +446,7 @@ export function step(car, dt, input) {
       s = Math.hypot(nx, n1),
       F = grip * pull(s),
       fx = F * nx,
-      fy = F * n1,
+      fy = F * n1 * (1 + q.turn),
       gx = f ? fx * cs - fy * sn : fx,
       gy = f ? fx * sn + fy * cs : fy;
     q.slip[i] = s;

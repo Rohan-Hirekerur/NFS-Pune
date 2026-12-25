@@ -21,6 +21,7 @@
   ],
   "rises": [{"name":"Garware Bridge at Deccan","c":[-440,549],"t":[0.144,0.9896],"flat":6,"along":54,"wide":20,"fade":46,"h":2.5}],
   "special": {"skip":[1479314591],"kinds":[["^Bal ?gandharva Rang","balgandharva"],["^Fergusson College Autonomous","fergusson"]]},
+  "late": {"dividers":true,"houses":[218405545,202505905,1462506796,360273932]},
   "clear": [["lamp",-575.6,-245.2,6],["house",395,-705,9],["wall",-490.6,-698.4,9],["wall",-461,384,13],["tree",-767,-263,5],["tree",-769,-277,5],["tree",-784,-280,5],["tree",276,-167,5],["tree",281,-182,5],["tree",292,-168,5],["tree",427,-649,5],["tree",-164,378,5],["tree",-229,467,5],["tree",-294,567,5],["tree",-279,544,5],["tree",43,91,5],["tree",33,90,5],["tree",15,77,5],["tree",67,116,5],["tree",1,58,5],["prop",-399.4,-743.5,6],["prop",-223,503,2.5],["prop",-252,288,2.5],["prop",-379,479,2.5],["prop",-214,316,2.5],["prop",-578.5,-241.9,7]],
   "widths": {"Jangli Maharaj Path":[6.8,4.1,0],"Gopal Krushna Gokhale Path":[6,3.7,0]},
   "shops": {"Gopal Krushna Gokhale Path":"fc"},

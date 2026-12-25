@@ -12,7 +12,7 @@ What made the first one sound western, so that it does not come back: dhol mostl
 
 | | |
 | --- | --- |
-| Where | Title, main menu, city map, garage, settings, pause |
+| Where | Title, main menu, and the city map, garage and settings opened from them |
 | Feeling | The driving song heard from down the road. The engine is running, everybody is waiting for you. The foot moves |
 | Tempo and notes | As the driving song, so that "Drive" feels like the full song coming in |
 | Sounds | Kick and rolling bass, claps, the dhol-tasha group in the distance, short answers from a sanai or a tutari |
@@ -24,7 +24,7 @@ What made the first one sound western, so that it does not come back: dhol mostl
 
 | | |
 | --- | --- |
-| Where | While driving, quieter than the engine by default |
+| Where | While driving, quieter than the engine by default. Turned down, and running on, in the pause menu and what opens from it |
 | Feeling | Marathi house with a street rap. Confident, quick, dry. Puneri sarcasm instead of boasting |
 | Idea | Every shop is closed from one to four in the afternoon. From one to four at night, the city belongs to whoever is driving |
 | Tempo | 124 beats a minute, a kick on every beat |
@@ -469,6 +469,7 @@ C5 has 57 bars, 110.3 seconds: tasha alone, drop at 0:15.5, quieter from 0:31, c
 
 ## Putting a track into the game
 
+- What plays when (`screen` in `src/game/music.js`): the menu track on the title, the main menu and what opens from it; a driving song on the road. A pause leaves that song running at `PAUSED` (0.48) of its level, also behind the city map, handling, garage and settings (#67). While a volume is being set, the track it belongs to is heard at its real level. Songs can only be skipped on the road.
 - The player changes songs with D-pad left and right, two buttons at the top of the touch screen, or , and . on the keyboard (`skip`). The name of a song that begins stands beside the round map for three seconds.
 - Several songs under one name, as for driving, take turns: each plays to its end, and the game opens with the one that follows the song heard last. A new song goes to the front of its list.
 - `src/game/music.js` lists the tracks: file, seconds of an opening that is heard only once (`intro`, may be missing), seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3.5 MB each.

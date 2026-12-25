@@ -4,7 +4,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   uniform,
-  vec2,
   vec3,
   vec4,
   float,
@@ -13,24 +12,15 @@ import {
   normalWorld,
   normalWorldGeometry,
   smoothstep,
-  fract,
   floor,
-  hash,
   mix,
   step,
   abs,
   max,
   attribute,
   texture,
-  positionLocal,
-  normalLocal,
-  modelWorldMatrix,
-  cameraViewMatrix,
-  fwidth,
   dFdx,
   dFdy,
-  length,
-  time,
 } from 'three/tsl';
 import { plateTexture } from '../world/signs.js';
 import { carById } from './cars.js';
@@ -38,92 +28,16 @@ import { LIGHT } from '../quality.js';
 import { tamed } from '../render/reflection.js';
 import { lampsOf } from '../render/streaks.js';
 // A reflection that jumps from pixel to pixel is drawn as wide and as dim as it is on average there; otherwise it flickers, and the glow makes a large blot of it.
-const duller = (rough, bend) => {
+const duller = (rough) => {
   const x = dFdx(normalWorldGeometry),
     y = dFdy(normalWorldGeometry);
   return float(rough ** 4)
-    .add(x.dot(x).add(y.dot(y)).mul(0.5).add(bend).min(0.18))
+    .add(x.dot(x).add(y.dot(y)).mul(0.5).min(0.18))
     .pow(0.25);
-}; // lacquer and glass on a curved panel; bend: the same for the drops on it
+}; // lacquer and glass on a curved panel
 const WINDOW = [0.0015, 0.0018, 0.0024, 0.72], // colour and darkness of the window glass
   RUNNING = 2.2, // how bright the tail lamps are while nobody brakes
   STOPPING = 1.6; // the lamps that only come on with the brake: how much of what lies above that they show
-// Rain left on the car: beads everywhere, and on upright faces a few that run down. Drawn from the position on the car, so they stay where they are, and a little larger than life.
-// A drop bends the reflection like a small lens only where it covers enough pixels to show one. From farther away that would be a spark jumping from pixel to pixel, so there it has a fixed bright and dark side instead, lit like the paint around it.
-// normal: the direction of the wet surface in the world. shade: the bright (up to 1) and dark (down to -1) sides of far drops. bend: how much the direction changes within a pixel, squared.
-export const rained = () => {
-  const n = abs(normalLocal),
-    top = step(max(n.x, n.z), n.y),
-    side = float(1).sub(top).mul(step(n.x, n.z)),
-    end = float(1).sub(top).sub(side),
-    p = positionLocal,
-    q = vec2(mix(p.x, p.z, end), mix(p.y, p.z, top)),
-    px = length(fwidth(q)).mul(0.7).max(1e-5);
-  // d: place within the drop, -1 to 1. r: its radius in pixels. Gives the slope, the shade and the bend.
-  const drop = (d, r, there) => {
-    const l = length(d),
-      soft = r.reciprocal().mul(0.5),
-      lens = smoothstep(2, 5, r),
-      inside = there.mul(smoothstep(soft.add(1), float(1).sub(soft).clamp(0, 0.8), l));
-    return vec4(
-      d.mul(inside).mul(lens),
-      d
-        .dot(vec2(0.35, 0.94))
-        .clamp(-1, 1)
-        .mul(inside)
-        .mul(float(1).sub(lens))
-        .mul(smoothstep(0.4, 1, r)),
-      inside.mul(lens).mul(r.pow(2).reciprocal()),
-    );
-  };
-  const beads = (size, keep, seed) => {
-    const c = q.div(size),
-      id = floor(c).add(600),
-      k = id.x.add(id.y.mul(1300)).add(seed),
-      o = fract(c)
-        .sub(0.5)
-        .sub(
-          vec2(hash(k), hash(k.add(7e6)))
-            .sub(0.5)
-            .mul(0.5),
-        ),
-      rad = hash(k.add(3e6)).mul(0.13).add(0.11);
-    return drop(o.div(rad), rad.mul(size).div(px), step(keep, hash(k.add(5e6))));
-  };
-  const wide = 0.07,
-    col = floor(q.x.div(wide)).add(600),
-    h = hash(col.add(11)),
-    x = fract(q.x.div(wide))
-      .sub(0.5)
-      .sub(h.sub(0.5).mul(0.6))
-      .mul(wide)
-      .add(q.y.mul(9).add(h.mul(40)).sin().mul(0.0025)),
-    fall = fract(
-      q.y
-        .mul(0.9)
-        .add(time.mul(h.mul(0.05).add(0.02)))
-        .add(h.mul(9)),
-    ),
-    run = drop(
-      vec2(x.div(0.0075), 0),
-      float(0.0075).div(px),
-      smoothstep(0, 0.04, fall)
-        .mul(smoothstep(0.5, 0.1, fall))
-        .mul(step(0.55, hash(col.add(70))))
-        .mul(float(1).sub(top)),
-    );
-  const all = beads(0.062, 0.3, 0)
-      .add(beads(0.029, 0.45, 2e6))
-      .add(run)
-      .toVar(),
-    g = all.xy,
-    local = vec3(mix(g.x, 0, end), mix(g.y, 0, top), 0).add(vec3(0, 0, 1).mul(mix(g.x.mul(end), g.y, top)));
-  return {
-    normal: normalWorldGeometry.add(modelWorldMatrix.mul(vec4(local, 0)).xyz).normalize(),
-    shade: all.z,
-    bend: all.w,
-  };
-};
 export const loadCar = async (id, onProgress) =>
   measure(id, await new GLTFLoader().loadAsync(`/car/${id}.glb`, onProgress));
 export function measure(id, gltf) {
@@ -198,19 +112,12 @@ export function buildCar(data, U, around, paint = {}) {
     turns[w.name] = straighten(w, M).multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
   }
   // Three materials cover the whole car; colour, roughness, metalness and lamp type travel with the vertices.
-  const rain = LIGHT ? null : rained(),
-    wet = rain?.normal,
-    st = LIGHT
-      ? around.seen()
-      : max(around.seen(wet), around.seen().mul(0.6)).mul(
-          rain.shade.mul(0.6).add(1),
-        ) /* a drop in a bright reflection dims it, but never leaves a black hole */,
+  const st = around.seen(),
     // like film, the brightest lamps flatten out instead of burning to white
     gloss = (k) => {
       const l = st.mul(k).toVar();
       return l.div(max(l.r, l.g, l.b).mul(0.22).add(1));
     },
-    toView = (v) => cameraViewMatrix.mul(vec4(v, 0)).xyz.normalize(),
     V = cameraPosition.sub(positionWorld).normalize(),
     F = float(1).sub(normalWorld.dot(V).clamp(0, 1)).pow(5).mul(0.9).add(0.07),
     tone = attribute('tone', 'vec3'),
@@ -219,27 +126,16 @@ export function buildCar(data, U, around, paint = {}) {
     ? new THREE.MeshStandardNodeMaterial({ metalness: 0.55, roughness: 0.24 })
     : new THREE.MeshPhysicalNodeMaterial({ metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03 });
   const uPaint = uniform(new THREE.Color(paint.main ?? 0x1d4dff));
-  paintM.colorNode = LIGHT
-    ? mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x)
-    : mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x)
-        .mul(rain.shade.mul(0.7).add(1))
-        .add(rain.shade.max(0).mul(0.08));
+  paintM.colorNode = mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x);
   paintM.emissiveNode = gloss(F.add(0.05));
-  if (!LIGHT) {
-    paintM.clearcoatNormalNode = toView(wet);
-    paintM.clearcoatRoughnessNode = duller(0.03, rain.bend);
-  } // the lacquer carries the drops, the paint under it stays smooth
+  if (!LIGHT) paintM.clearcoatRoughnessNode = duller(0.03); // moving rain would bend clearcoatNormalNode here, and normalNode of the glass
   const glassM = new THREE.MeshStandardNodeMaterial({ roughness: 0.03, transparent: true });
   // How dark the glass is travels with the vertices too: the windows hide the cabin, the covers of the lamps are clear, red or amber. What the glass mirrors is equally bright on all of them.
   const veil = attribute('veil', 'vec4');
   glassM.colorNode = veil.xyz;
   glassM.opacityNode = veil.w;
   glassM.emissiveNode = gloss(F.mul(float(WINDOW[3]).div(veil.w)));
-  if (!LIGHT) {
-    glassM.normalNode = toView(wet);
-    glassM.roughnessNode = duller(0.03, rain.bend);
-    glassM.colorNode = veil.xyz.add(rain.shade.max(0).mul(0.3));
-  }
+  if (!LIGHT) glassM.roughnessNode = duller(0.03);
   const restM = new THREE.MeshStandardNodeMaterial();
   restM.colorNode = tone;
   restM.roughnessNode = rm.x;

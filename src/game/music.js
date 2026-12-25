@@ -11,6 +11,8 @@ export const LAP = 0.25,
       { file: '/music/one-to-four.mp3', loop: 139.4308, gain: 1.1, mr: 'एक ते चार बंद', en: 'Closed from one to four' },
     ],
   };
+// how loud the driving song stays while the game is paused, next to its level on the road
+export const PAUSED = 0.48;
 const EDGE = 0.1,
   beside = (list, i, way = 1) => list[(i + way + list.length) % list.length];
 export class Music {
@@ -44,6 +46,10 @@ export class Music {
   tune(level) {
     this.level = level;
     this.turn();
+  }
+  // view: 'menu', 'drive' or 'pause', as the screens have it. The driving song runs on through a pause, only turned down.
+  screen(view) {
+    this.play(view === 'menu' ? 'menu' : 'drive', view === 'pause' ? PAUSED : 1);
   }
   // dim: held back behind something else, 0 to 1. The pause menu does that.
   play(name, dim = this.dim) {

@@ -439,8 +439,8 @@ test('five minutes driving round FC and JM Road', () => {
     back = joinJM(g),
     way = [between(back, b), between(b, f).slice(1), between(f, g).slice(1), between(g, back).slice(1, -1)].flat(),
     s = way[0],
-    // not every traffic is clean: 7 of 14 wedge two vehicles into each other, mostly in the queue at the end of JM Road (#34). This one is clean
-    c = new City(map, solid, { seed: 1, start: map.nearestRoadPoint(s.x[4], s.z[4], Math.atan2(s.tz[4], s.tx[4])) });
+    // not every traffic is clean: 6 of 14 wedge two vehicles into each other, mostly in the queue at the end of JM Road (#34). This one is clean
+    c = new City(map, solid, { seed: 2, start: map.nearestRoadPoint(s.x[4], s.z[4], Math.atan2(s.tz[4], s.tx[4])) });
   let d = 0,
     x = c.player.phys.x,
     z = c.player.phys.z;

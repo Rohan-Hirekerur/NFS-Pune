@@ -11,7 +11,8 @@ import { Ground, buildTile, cityLights, KERB } from '../../src/world/city/tile.j
 import { emitters, E as PER } from '../../src/world/city/emitters.js';
 import { panes, COLS, P as PANE } from '../../src/world/city/panes.js';
 import { GRID, TILE, NEIGHBOUR, squareOf } from '../../src/world/city/grid.js';
-import { SEED, makeTree, pose } from '../../src/world/city/tree-shape.js';
+import { SHAPES, makeTree } from '../../src/world/city/tree-shape.js';
+import { treeAt } from '../../src/world/city/species.js';
 import { within } from '../../src/game/survey.js';
 import { Deck, deckAt, UP as ABOVE } from '../../src/game/deck.js';
 import { ROOT } from './world.mjs';
@@ -31,7 +32,6 @@ const V = 0.5,
   NEAREST = 3.5, // nothing is lit more strongly than this many metres from a lamp when it sends light back: one bright block would make a speck
   SKY = [0.0908, 0.1221, 0.2541].map((c) => (c * 1.55) / Math.PI), // as the lamp of the sky in main.js
   EARTH = [0.0513, 0.0296, 0.0137].map((c) => (c * 1.55) / Math.PI),
-  SHAPES = 4,
   KEPT = 2; // squares around the one being worked out that stay in memory
 // How strong each kind of soft light is; the sky is always 1. Shops and boards are drawn darker than they would be beside a street lamp.
 // bounce: what walls and ground send back of the lamps' light. --gain=shop:7,bounce:2 changes some of them
@@ -111,9 +111,9 @@ function spread(p, ix, step, put, use, thin = 1, wide = 1) {
     }
   }
 }
-// The rain trees as points, each with the area it stands for from three sides. Points close together become one
-const crowns = Array.from({ length: SHAPES }, (_, i) => {
-  const t = makeTree(SEED(i)),
+// The trees as points, each with the area it stands for from three sides. Points close together become one
+const crowns = SHAPES.map((_, i) => {
+  const t = makeTree(i),
     out = {};
   for (const k of ['wood', 'leaf']) {
     const m = new Map();
@@ -365,7 +365,7 @@ export class Blocks {
       }
     for (const [x, y, z, v, size] of t.trees) {
       if (size) continue;
-      const { shape, turn, size: s, high } = pose(v, SHAPES),
+      const { shape, turn, size: s, high } = treeAt(x, z, v),
         c = Math.cos(turn),
         q = Math.sin(turn),
         part = 0.5 * s * s;

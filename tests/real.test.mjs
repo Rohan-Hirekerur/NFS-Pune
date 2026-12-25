@@ -1,7 +1,7 @@
 // How realistic driving has to feel, as numbers. The manoeuvres are those of tools/handling.mjs; angles in degrees, speeds in km/h, own setup unless it is named.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { make as build, run, rolling, pedals, cruise, TESTS } from '../tools/handling.mjs';
+import { make as build, run, rolling, pedals, cruise, radius, corner, TESTS } from '../tools/handling.mjs';
 import { CARS, carById } from '../src/vehicle/cars.js';
 const DEG = 180 / Math.PI,
   G = 9.81,
@@ -97,8 +97,8 @@ test('real: pulls away, stops and runs out of breath like the cars they are', ()
 });
 test('real: grip in bends, and a wheel that answers without swinging', () => {
   for (const [car, a, b] of [
-    [GT, 0.85, 0.98],
-    [DAK, 0.76, 0.88],
+    [GT, 1, 1.2],
+    [DAK, 0.9, 1.05],
   ]) {
     const slow = figure('g at 50', car),
       mid = figure('g at 80', car),
@@ -120,6 +120,71 @@ test('real: grip in bends, and a wheel that answers without swinging', () => {
     );
     within(Math.max(...l) / Math.min(...l), 1, 1.35, `${car.name} swings`);
   }
+});
+// The same car without the extra grip of a turned wheel (#63): what was there before, to compare with
+const plain = (car, tune) => {
+  const p = make(car, tune);
+  p.m.turn = 0;
+  return p;
+};
+test('real: street corners can be driven, at every end of the settings', () => {
+  for (const car of CARS) {
+    within(radius(make(car), 50), 18.5, 21.5, `${car.name}: bend at 50`);
+    within(radius(make(car), 80), 46, 53, `${car.name}: bend at 80`);
+    assert.ok(figure('10 m bend km/h', car) > 33, `${car.name}: 10 m at ${figure('10 m bend km/h', car)}`);
+    for (const id of ['balance', 'steering', 'downforce'])
+      for (const v of [-5, 5])
+        for (const kmh of [50, 80]) {
+          const [now, was] = [make, plain].map((f) => radius(f(car, { [id]: v }), kmh));
+          // a car set up to slide does so before the bend is over, and is caught by the stability control, so it gains less
+          const most = id === 'balance' && v > 0 ? 0.97 : 0.85;
+          assert.ok(now < was * most, `${car.name} ${id} ${v} at ${kmh}: ${now} m, before ${was}`);
+        }
+  }
+});
+test('real: braking into a corner helps the car round, and it does not slide', () => {
+  for (const car of CARS)
+    for (const abs of ['on', 'off'])
+      for (const brake of [0.3, 0.6, 0.85]) {
+        const go = (feet, f = make) => corner(f(car, { abs }), feet),
+          steady = go((q) => ({ throttle: cruise(q, 80) })),
+          late = go(() => ({ brake })),
+          was = go(() => ({ brake }), plain),
+          name = `${car.name}, ABS ${abs}, brake ${brake}`;
+        assert.ok(late.far < steady.far * 0.85, `${name}: ${late.far} m against ${steady.far}`);
+        assert.ok(late.far < was.far * 0.92, `${name}: ${late.far} m, before ${was.far}`);
+        assert.ok(late.slide < 9, `${name}: slides ${late.slide}`);
+      }
+});
+test('real: straight on at speed a small movement does no more than it did', () => {
+  const felt = (p, kmh, steer) => {
+    rolling(p, kmh);
+    let was = 0,
+      jerk = 0;
+    const turn = most(
+      p,
+      1.5,
+      (s, q) => pedals({ steer: steer(s), throttle: cruise(q, kmh) }),
+      (q) => {
+        jerk = Math.max(jerk, Math.abs(q.r - was));
+        was = q.r;
+        return Math.abs(q.r);
+      },
+    );
+    return [turn, jerk];
+  };
+  for (const car of CARS)
+    for (const kmh of [100, 140, 180])
+      for (const [name, steer] of Object.entries({
+        'a stick a little to the side': () => 0.15,
+        'and a little further': () => 0.3,
+        // up for a tenth of a second and down again, as in input.js
+        'a tapped key': (s) => (s < 0.1 ? s * 4.2 : Math.max(0, 0.42 - (s - 0.1) * 6.5)),
+        'a restless thumb': (s) => 0.12 * Math.sin(s * 9) + 0.08 * Math.sin(s * 31),
+      })) {
+        const [now, was] = [make, plain].map((f) => felt(f(car), kmh, steer));
+        now.forEach((v, i) => assert.ok(v < was[i] * 1.05, `${car.name} at ${kmh}, ${name}: ${now}, before ${was}`));
+      }
 });
 test('real: at the limit it runs wide and warns, with steady pedals and no helpers', () => {
   for (const car of CARS)
@@ -295,6 +360,24 @@ test('real: with the Drift button the front wheels hold and lead while the rear 
     run(p, 1.6, pedals({ steer: -0.8, throttle: 1, drift: 1 }));
     assert.ok(slip(p) < -18, `${car.name} to the other side: ${slip(p)}`);
   }
+});
+test('real: a drift knows nothing of the extra grip', () => {
+  for (const car of CARS)
+    for (const kmh of [60, 80, 120]) {
+      const [now, was] = [make, plain].map((f) => {
+        const p = led(f(car), kmh, 0.6, 2),
+          angle = slip(p);
+        let at = 0;
+        run(p, 2, pedals({ throttle: 0.6 }), (s, q) => void (Math.abs(slip(q)) > 5 && (at = s)));
+        return { angle, kmh: p.kmh, at };
+      });
+      for (const [k, far] of [
+        ['angle', 1],
+        ['kmh', 2],
+        ['at', 0.05],
+      ])
+        within(now[k] - was[k], -far, far, `${car.name} at ${kmh}: ${k} against before`);
+    }
 });
 test('real: letting go of the Drift button ends it, whatever the hands do and without a swing to the other side', () => {
   for (const car of CARS)

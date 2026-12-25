@@ -137,6 +137,7 @@ There are two cars: the Maval 4x4, tall and heavy, with a diesel and headlamps t
 | `src/game/menus.js` | The screens, the way between them, and moving about with keys or a controller. Each screen has its own file: `title.js`, `atlas.js` (city map), `bay.js` (garage), `setup.js` (handling), `settings.js` |
 | `src/game/choices.js`, `src/screen.js` | What the player chose, kept on the device, and full screen |
 | `src/world/garage.js` | The garage itself, built like a square of the city, 600 m beyond the edge of the map |
+| `tools/build-trees.mjs`, `tools/walls-texture.mjs` | Make the shapes, barks and leaves of the trees, and the pictures of the house walls, from free photographs and our own code. `src/world/city/species.js` and `walls.js` say what stands where |
 | `tools/build-hues.mjs` | Takes the colours of the painted boards that the car mirrors. Run it after painting a sheet |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
 | `tools/music/build.mjs`, `fit.mjs` | Renders the game's own music into `public/music/`, or fits any other recording for it (both need ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |

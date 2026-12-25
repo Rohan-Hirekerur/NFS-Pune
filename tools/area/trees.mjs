@@ -1,12 +1,13 @@
-// Keeps the crowns of trees out of flyovers and the metro. Where a tree may stand was once asked of its trunk alone, and a rain tree reaches up to 19 m to every side.
+// Keeps the crowns of trees out of flyovers and the metro. Where a tree may stand was once asked of its trunk alone, and a rain tree reaches up to 19 m to every side. Which kind of tree it is comes from species.js.
 import { Deck } from '../../src/game/deck.js';
-import { SEED, makeTree, pose } from '../../src/world/city/tree-shape.js';
+import { SHAPES, makeTree } from '../../src/world/city/tree-shape.js';
+import { treeAt } from '../../src/world/city/species.js';
 const MARGIN = 0.6, // metres free beside a deck
   HEAD = 6.5, // and above the foot of a ramp, where a crown may hang over the road as it does over every street
   PALM = { r: 4.6, high: 13 }; // the model of the palm, at size 1
 // every half metre of a shape that has wood or leaves in it
-const points = [0, 1, 2, 3].map((i) => {
-  const t = makeTree(SEED(i)),
+const points = SHAPES.map((_, i) => {
+  const t = makeTree(i),
     seen = new Map();
   for (const g of [t.leaf, t.wood]) {
     const p = g.attributes.position.array;
@@ -69,13 +70,10 @@ export function reaches(spans, x, y, z, v, kind = 0) {
           if (hit(x + Math.cos(a * 0.5236) * r * s, y + h * s, z + Math.sin(a * 0.5236) * r * s)) return true;
     return false;
   }
-  // the light graphics have one shape less, so the same number is another tree there
-  return [4, 3].some((shapes) => {
-    const { shape, turn, size, high } = pose(v, shapes),
-      c = Math.cos(turn) * size,
-      n = Math.sin(turn) * size;
-    return points[shape].some(([a, b, d]) => hit(x + a * c + d * n, y + b * high, z - a * n + d * c));
-  });
+  const { shape, turn, size, high } = treeAt(x, z, v),
+    c = Math.cos(turn) * size,
+    n = Math.sin(turn) * size;
+  return points[shape].some(([a, b, d]) => hit(x + a * c + d * n, y + b * high, z - a * n + d * c));
 }
 // The trees [x, z, kind, v] of the map, with those that reach in turned or swapped until they do not, or a palm in their place, or none. ground(x, z): height
 export function prune(trees, spans, ground) {

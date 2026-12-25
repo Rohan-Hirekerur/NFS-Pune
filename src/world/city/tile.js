@@ -882,7 +882,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     }
     seg(ax, az, bx, bz, 'wall');
     if (kind === 1) {
-      wall.box([mx, g + 0.22, mz], [L / 2 + 0.02, 0.26, 0.14], T, { info: [r(), 0, 1, 0], tone: STONE });
+      wall.box([mx, g + 0.22, mz], [L / 2 + 0.02, 0.26, 0.14], T, { info: [rr(), 0, 1, 0], tone: STONE });
       for (let k = -L / 2 + 0.1; k < L / 2; k += 0.32)
         bar(mx + tx * k, g + 0.45, g + 1.67, mz + tz * k, 0.016, [0.03, 0.1, 0.07]);
       for (const h of [0.6, 1.6]) D.box([mx, g + h, mz], [L / 2, 0.022, 0.022], T, { tone: [0.03, 0.1, 0.07] });
@@ -900,7 +900,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
                 [0.2, 0.3, 0.32],
               ][Math.floor(r() * 6)],
         h = kind === 2 ? 1.5 : 1.15 + r() * 0.6;
-      const id = r();
+      const id = rr();
       wall.box([mx, g + h / 2 - 0.05, mz], [L / 2 + 0.02, h / 2 + 0.05, 0.12], T, {
         info: [id, 0, kind === 2 ? 1 : 0, 0],
         tone,

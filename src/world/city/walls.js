@@ -61,7 +61,7 @@ const MIX = [
   // a wada
   { 'brick/basalt/1.1': 5, 'brick/basalt/3.3': 3, 'peeling/basalt/1.1': 6, 'peeling/basalt/3.3': 2, 'faded/basalt/1.1': 7, 'fresh/basalt/1.1': 3, 'fresh/basalt/3.3': 3, basalt: 3 }, // prettier-ignore
   // --- without storeys, so without windows: the wall round a compound
-  { basalt: 7, 'faded/basalt/0.5': 5, faded: 5, mould: 6, cement: 4, peeling: 3, brick: 2 }, // prettier-ignore
+  { basalt: 6, 'faded/basalt/0.5': 6, 'fresh/basalt/0.5': 3, faded: 6, mould: 4, cement: 3, peeling: 3, brick: 1 }, // prettier-ignore
   // the edge of a balcony or a roof
   { fresh: 9, faded: 15, mould: 8 },
   // the wall of a college or a park
