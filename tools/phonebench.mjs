@@ -5,7 +5,7 @@
 // to compare: two page loads differ by more than most savings. Without it, the picture is measured without each of its parts, one after the other.
 // A first entry ["prepare", "code"] runs once before all others and may wait for something, such as another model to compare with.
 import fs from 'node:fs';
-import { adb, sh, state, obstacle, heat, server } from './phone-usb.mjs';
+import { adb, awake, state, obstacle, heat, server, SITE, tab } from './phone-usb.mjs';
 const [file = '', qs = 'area=deccan', shot] = process.argv.slice(2),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const phone = state(),
@@ -14,6 +14,7 @@ if (why) {
   console.log(`Not now: ${why}.`);
   process.exit(1);
 }
+awake();
 console.log('before:', heat(phone));
 await server();
 adb('reverse', 'tcp:5199', 'tcp:5199');
@@ -61,24 +62,7 @@ const VARIANTS = file
     ];
 const PREPARE = VARIANTS[0][0] === 'prepare' ? VARIANTS.shift()[1] : '';
 try {
-  sh(
-    'am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.android.chrome/com.google.android.apps.chrome.Main',
-  );
-  await sleep(1500);
-  const { webSocketDebuggerUrl } = await (await fetch('http://127.0.0.1:9333/json/version')).json(),
-    top = new WebSocket(webSocketDebuggerUrl);
-  await new Promise((r, j) => {
-    top.onopen = r;
-    top.onerror = () => j(new Error('could not reach Chrome on the phone'));
-  });
-  id = await new Promise((r, j) => {
-    top.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      m.result?.targetId ? r(m.result.targetId) : j(new Error('Chrome would not open a tab'));
-    };
-    top.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url: 'about:blank' } }));
-  });
-  top.close();
+  id = await tab();
   const ws = new WebSocket(`ws://127.0.0.1:9333/devtools/page/${id}`);
   await new Promise((r, j) => {
     ws.onopen = r;
@@ -124,7 +108,7 @@ try {
   await cmd('Page.enable');
   await cmd('Page.bringToFront');
   for (const [k, q] of qs.split(',').entries()) {
-    await cmd('Page.navigate', { url: `http://localhost:5199/?hold&perf&${q}` });
+    await cmd('Page.navigate', { url: `${SITE}/?hold&perf&${q}` });
     await sleep(400);
     const t0 = Date.now();
     while (!(await ev('return !!(window.G&&G.ready)').catch(() => false))) {

@@ -113,7 +113,7 @@ The first tap, click or key on the title fills the screen and turns the sound on
 - **Garage** is a room of its own: all cars, their figures, and the paint. Drag to walk around the car. **Rev** lets its engine be heard.
 - **Settings** has tabs for display, game, sound, controls and about, where the credits are. Your car, the music of the menus and the music while driving have a volume of their own.
 
-Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
+Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. In the settings and in Handling, up and down choose a line, and left and right change its value; the arrow keys do the same. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
 
 The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Going to another part takes about two seconds in the dark. Parts that touch are opened while you drive, long before you reach them, so the streets simply go on: from Goodluck Chowk down Karve Road to Karve Putala it is 3.8 km without a stop. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
 
