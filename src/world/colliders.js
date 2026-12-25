@@ -45,8 +45,9 @@ export class Colliders {
       Math.max(az, bz) + 2,
     );
   }
-  post(x, z, r, tag) {
-    this._put({ ax: x, az: z, bx: x, bz: z, r, tag }, x - r - 2, z - r - 2, x + r + 2, z + r + 2);
+  // thing: what this post belongs to, if it gives way when a car hits it (src/world/give.js). When that is `off`, the post is in nobody's way
+  post(x, z, r, tag, thing) {
+    this._put({ ax: x, az: z, bx: x, bz: z, r, tag, thing }, x - r - 2, z - r - 2, x + r + 2, z + r + 2);
   }
   polygon(p, tag) {
     for (let i = 0; i < p.length; i += 2) {
@@ -59,7 +60,7 @@ export class Colliders {
     const c = this.grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     if (!c) return;
     for (const o of c) {
-      if (o.up !== up) continue;
+      if (o.up !== up || o.thing?.off) continue;
       const dx = o.bx - o.ax,
         dz = o.bz - o.az,
         L = dx * dx + dz * dz,

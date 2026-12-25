@@ -52,7 +52,6 @@ export const CARS = [
       axles: [1.35, 0, -1.35],
       reverse: 8100,
       kerb: 0.5,
-      heft: 1.6,
     },
     colours: [5],
     lights: { x: 2.05, y: 0.96, z: 0.465 },

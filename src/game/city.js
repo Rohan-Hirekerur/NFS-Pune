@@ -1,5 +1,6 @@
 // The open city: map lookups, the player and Pune's evening traffic. No graphics here, so whole drives run in tests.
 import { CarPhysics } from '../vehicle/physics.js';
+import { CAR, collide } from '../vehicle/contact.js';
 import { survey, CELL, REACH } from './survey.js';
 import { CLIMB, Deck, deckAt, UP } from './deck.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -1652,15 +1653,13 @@ export class City {
     if ((!t.n || !(t.d.core || t.k.big)) && r > 90 && !this._seen(t.x, t.z)) this._spawn(t, false);
   }
 
-  // --- contact, as in race.js, with weight: a bus shrugs, a scooter flies
+  // --- contact with the traffic: they share their momentum, so a bus shrugs and a scooter flies (src/vehicle/contact.js)
   _contact() {
     const a = this.player.phys,
       R = 0.95;
     for (const t of this.traffic) {
       if (Math.abs(t.y - this.player.y) > LEVEL) continue;
       if (!t.d || Math.abs(a.x - t.x) > t.half + 3.4 || Math.abs(a.z - t.z) > t.half + 3.4) continue;
-      const g = t.k.g / a.k.heft,
-        give = 1 / (0.4 + 0.6 * g);
       for (let u = -1; u < 2; u++)
         for (let w = 0; w < t.balls.length; w++) {
           const p = u * 1.35,
@@ -1678,16 +1677,22 @@ export class City {
             nz = dz / d;
           a.x -= nx * (r - d);
           a.z -= nz * (r - d);
-          const v = (a.vx - t.tx * t.v) * nx + (a.vz - t.tz * t.v) * nz;
-          if (v <= 0) continue;
-          const J = v * 0.62 * Math.min(1.5, g > 1 ? 1 + g * 0.1 : 0.35 + g * 0.65);
-          a.vx -= nx * J;
-          a.vz -= nz * J;
-          a.r -= (ax * nz - az * nx) * J * 0.09;
-          t.v = Math.max(0, t.v + (nx * t.tx + nz * t.tz) * v * 0.6 * give);
-          t.push = clamp(t.push + (nz * t.tx - nx * t.tz) * v * 0.5 * give, -7, 7);
-          t.spinV = clamp(t.spinV + (ch * q * nz - sh * q * nx) * v * 0.35 * give, -5, 5);
-          if (v > 1.5) this.events.push({ type: 'hit', v, x: a.x + ax, z: a.z + az });
+          const c = collide(a, ax, az, -nx, -nz, CAR * t.k.g, t.tx * t.v - t.tz * t.push, t.tz * t.v + t.tx * t.push);
+          if (!c) continue;
+          const turn = (ch * q * nz - sh * q * nx) / (t.half * t.half + t.wide * t.wide); // hit at its end, it turns
+          t.v = Math.max(0, c.ux * t.tx + c.uz * t.tz);
+          t.push = clamp(c.uz * t.tx - c.ux * t.tz, -9, 9);
+          t.spinV = clamp(t.spinV + (turn * c.force) / t.k.g, -5, 5);
+          if (c.v > 1.5)
+            this.events.push({
+              type: 'hit',
+              ...c,
+              x: a.x + ax + nx * R,
+              z: a.z + az + nz * R,
+              nx: -nx,
+              nz: -nz,
+              tag: t.kind,
+            });
         }
     }
     // whoever gets shoved shoves the next one

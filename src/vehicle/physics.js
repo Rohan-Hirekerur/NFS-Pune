@@ -1,10 +1,11 @@
-// The car on the road: its state, the nitrous tank and what happens when it hits something. How it grips and slides comes from one of two
+// The car on the road: its state, the nitrous tank and what happens when it hits something (contact.js). How it grips and slides comes from one of two
 // models with the same three functions: arcade.js and real.js.
 //   prepare(k, tune)      the numbers that never change while driving, from the car (SPEC and cars.js) and the player's own setting (handling.js)
 //   start(car)            its own state, after the car was put down or the model was changed while rolling
 //   step(car, dt, input)  one small step: turns car.vf, car.vr (speed forwards and to the right) and car.r (yaw), and reports what is felt and heard
 // Axes: forward = (cos h, sin h) in (x, z); positive steer, yaw rate and lateral speed are to the right.
 import { clamp } from './engine.js';
+import { collide, closing, GIVE } from './contact.js';
 import * as arcade from './arcade.js';
 import * as real from './real.js';
 import { STOCK } from './handling.js';
@@ -33,7 +34,6 @@ export const SPEC = {
   radius: 0.92,
   axles: [1.35, 0, -1.35],
   kerb: 1 /* how much of a kerb reaches the body: large wheels swallow some of it */,
-  heft: 1 /* weight against the traffic in a crash (KINDS in city.js): more pushes it aside */,
 };
 const STEP = 1 / 240,
   MODELS = { arcade, real };
@@ -79,7 +79,8 @@ export class CarPhysics {
       ax: 0,
       ay: 0,
       slipR: 0,
-      impact: 0,
+      impact: 0 /* how fast the car met something that stands, in this picture */,
+      broke: [] /* the things that gave way in this picture: { thing, x, z, v, force, ux, uz } */,
       wheelspin: 0,
       turns: [0, 0] /* how fast the front and the rear wheels turn, in metres per second at the tread */,
       offroad: 0,
@@ -103,6 +104,7 @@ export class CarPhysics {
   }
   update(dt, input, world) {
     this.impact = 0;
+    this.broke.length = 0;
     // once for the whole picture, not in every step
     if (this.manual) this.wish += input.shift ?? 0;
     // As many steps as fit the picture exactly. A remainder kept for the next one would move the city by a hand's breadth more or less each time.
@@ -145,37 +147,25 @@ export class CarPhysics {
     const k = this.k;
     this.offroad = world.offroad ? world.offroad(this.x, this.z) : 0;
     if (!world.colliders) return;
-    const arcade = this.mode === 'arcade';
     for (const o of k.axles) {
       const ox = Math.cos(this.h) * o,
         oz = Math.sin(this.h) * o;
       const touch = (nx, nz, depth, obj) => {
-        this.x += nx * depth;
-        this.z += nz * depth;
-        const pvx = this.vx - this.r * oz,
-          pvz = this.vz + this.r * ox,
-          vn = pvx * nx + pvz * nz;
-        if (vn >= 0) return;
-        const arm = ox * nz - oz * nx,
-          inv = 1 / k.mass + (arm * arm) / k.inertia,
-          j = (-(1 + 0.22) * vn) / inv;
-        const tx = -nz,
-          tz = nx,
-          vt = pvx * tx + pvz * tz,
-          rub = arcade ? 0.04 : 0.22,
-          jt = clamp(-vt * k.mass * 0.12, -rub * j, rub * j);
-        this.vx += (nx * j + tx * jt) / k.mass;
-        this.vz += (nz * j + tz * jt) / k.mass;
-        this.r = clamp(this.r + ((arm * j) / k.inertia) * 0.55, -3.5, 3.5);
-        // Arcade driving forgives a brushed wall: the nose is led along it instead of digging in
-        if (arcade) {
-          const along = Math.atan2(tz * vt, tx * vt) - this.h,
-            d = Math.atan2(Math.sin(along), Math.cos(along));
-          if (Math.abs(d) < 0.8) this.r += (clamp(d * 5, -2, 2) - this.r) * 0.35;
+        const { thing } = obj,
+          gives = thing && closing(this, ox, oz, nx, nz) > GIVE;
+        if (!gives) {
+          this.x += nx * depth;
+          this.z += nz * depth;
         }
-        if (-vn > this.impact) {
-          this.impact = -vn;
-          this.hit = { x: this.x + ox - nx * k.radius, z: this.z + oz - nz * k.radius, tag: obj.tag };
+        const c = collide(this, ox, oz, nx, nz, gives ? thing.kg : Infinity);
+        if (!c) return;
+        const at = { x: this.x + ox - nx * k.radius, z: this.z + oz - nz * k.radius, nx, nz, ...c };
+        if (gives) {
+          thing.off = true; // from now on it is in nobody's way
+          this.broke.push({ thing, ...at });
+        } else if (c.v > this.impact) {
+          this.impact = c.v;
+          this.hit = { ...at, tag: obj.tag };
         }
       };
       world.colliders.query(this.x + ox, this.z + oz, k.radius, touch, !!world.up);

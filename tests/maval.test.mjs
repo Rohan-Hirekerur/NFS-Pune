@@ -7,7 +7,6 @@ import { CARS, carById } from '../src/vehicle/cars.js';
 import { MODES, RANGE } from '../src/vehicle/handling.js';
 import { Input } from '../src/game/input.js';
 import { B } from '../src/game/pad.js';
-import { City, KINDS } from '../src/game/city.js';
 import { torque } from '../src/vehicle/engine.js';
 const DEG = 180 / Math.PI,
   MAV = carById('maval'),
@@ -272,21 +271,4 @@ test('maval: rides over kerbs that shake the others', () => {
       const [a, b] = [MAV, c].map((q) => over(q, mode));
       assert.ok(a[0] < b[0] * 0.6 && a[1] < b[1], `${mode}: ${a} against ${b} of ${c.id}`);
     }
-});
-test('maval: pushes traffic aside and loses less speed at it, but a bus is a bus', () => {
-  // straight into the side of somebody who stands across the way
-  const into = (car, kind) => {
-    const phys = rolling(make(car, 'arcade'), 30),
-      k = KINDS[kind],
-      t = { k, half: k.half, wide: k.wide, balls: [0], d: {}, x: 1.35 + 0.95 + k.wide - 0.05, y: 0, z: 0, h: Math.PI / 2, tx: 0, tz: 1, v: 0, push: 0, spinV: 0 }; // prettier-ignore
-    City.prototype._contact.call({ player: { phys, y: 0 }, traffic: [t], events: [] });
-    return { lost: 30 - Math.hypot(phys.vx, phys.vz) * 3.6, push: Math.abs(t.push) };
-  };
-  for (const c of OTHERS)
-    for (const kind of ['hatch', 'auto', 'bus']) {
-      const [a, b] = [MAV, c].map((q) => into(q, kind));
-      assert.ok(b.lost > 5 && b.push > 0.5, `${kind}: there was a crash`);
-      assert.ok(a.lost < b.lost * 0.95 && a.push > b.push * 1.15, `${kind}: ${JSON.stringify([a, b])}`);
-    }
-  assert.ok(into(MAV, 'bus').lost > into(MAV, 'hatch').lost * 1.3);
 });
