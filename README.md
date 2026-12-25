@@ -124,7 +124,7 @@ There are two cars: the Maval 4x4, tall and heavy, with a diesel and headlamps t
 - **From map data:** the course of every road and lane, building footprints, mapped trees, traffic signal positions, petrol pumps, the metro line and stations, and the type and position of mapped shops.
 - **From measurements:** the terrain, and most building heights (a satellite-derived estimate).
 - **Modelled from reference photos:** Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks, in Kothrud the Yashwantrao Chavan theatre, the bus stand, the Karve statue, the gate of Mrutyunjayeshwar and the stations, on Karve Road the flyovers, the stations with the film strip, the copper panels and the blue ribs, the old hall of the SNDT, Garware College, Savarkar Smarak, Dashabhuja Mandir, Vimlabai Garware Prashala and St. Crispin's, and others in `src/world/city/landmarks.js`. The memorial of Chhatrapati Shivaji Maharaj in Kothrud follows other statues of him in Pune, because there is no free photo of this one.
-- **Invented:** façade details, shop names, adverts, extra kerbside trees, parked vehicles and road markings. Real shops are replaced by made-up ones of the same kind. Road widths are estimates. Some road directions are simplified.
+- **Invented:** façade details, what walls, roads and footpaths are made of, which kind of tree stands where, shop names, adverts, extra kerbside trees, parked vehicles and road markings. Real shops are replaced by made-up ones of the same kind. Road widths are estimates. Some road directions are simplified.
 
 ## How it fits together
 
