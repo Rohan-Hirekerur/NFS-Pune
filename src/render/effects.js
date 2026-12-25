@@ -41,16 +41,25 @@ class Dyn {
     this.pa.needsUpdate = this.ca.needsUpdate = true;
   }
 }
-// What flies about when something is hit, by what it is made of (`of` in src/world/give.js), for every m/s: sparks, dust and bits, and the colour of the bits
+// What flies about when something is hit, by what it is made of (`of` in src/world/give.js), for every m/s: sparks, dust and bits, and the colours of the bits
 const FLIES = {
-  wall: { sparks: 1.6, dust: 0.3, bits: 0.5, tint: [0.2, 0.18, 0.16] },
+  wall: { sparks: 1.6, dust: 0.3, bits: 0.5, tint: [[0.2, 0.18, 0.16]] },
   pole: { sparks: 2.6, dust: 0.1 },
   sheet: { sparks: 1.5 },
-  car: { sparks: 1.7, bits: 0.6, tint: [0.5, 0.06, 0.03] },
-  bike: { sparks: 1.4, bits: 0.4, tint: [0.28, 0.27, 0.26] },
-  glass: { sparks: 0.3, bits: 2.6, tint: [0.3, 0.38, 0.42] },
-  wood: { dust: 0.3, bits: 1.8, tint: [0.16, 0.09, 0.045] },
-  plastic: { dust: 0.1, bits: 0.6, tint: [0.05, 0.16, 0.08] },
+  car: { sparks: 1.7, bits: 0.6, tint: [[0.5, 0.06, 0.03]] },
+  bike: { sparks: 1.4, bits: 0.4, tint: [[0.28, 0.27, 0.26]] },
+  glass: { sparks: 0.3, bits: 2.6, tint: [[0.3, 0.38, 0.42]] },
+  wood: { dust: 0.3, bits: 1.8, tint: [[0.16, 0.09, 0.045]] },
+  plastic: {
+    bits: 1.6,
+    tint: [
+      [0.42, 0.4, 0.34],
+      [0.05, 0.16, 0.08],
+      [0.4, 0.1, 0.05],
+      [0.06, 0.13, 0.3],
+      [0.4, 0.3, 0.08],
+    ],
+  }, // what was in the bin
 };
 const BITS = 70,
   SPARKS = 90,
@@ -142,7 +151,7 @@ export class Effects {
         long: of === 'wood' ? 4 : 1.4,
         glint: of === 'glass',
         t: 1.2 + Math.random() * 1.2,
-        tint: f.tint,
+        tint: f.tint[Math.floor(Math.random() * f.tint.length)],
       });
     for (let i = many(f.dust, 5); i > 0; i--)
       Object.assign(this.puffs[this.pi++ % this.S], {

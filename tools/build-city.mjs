@@ -2077,6 +2077,34 @@ if (A.late) {
   }
 }
 
+// --- twin bins: next to bus stops and stalls, and along the main roads where the shops are. They came last, so they draw no random number and take only what is still free
+{
+  const APART = 80, // metres between two of them on one side of the road
+    bins = [],
+    bin = (x, z, h, apart) =>
+      !bins.some((q) => dist(q, [x, z]) < apart) &&
+      tryProp('bin', x, z, h, 0.62, [0, 1], { hue: 0 }) &&
+      bins.push([x, z]);
+  for (const [k, x, z, h] of [...tiles.values()].flatMap((t) => t.prop)) {
+    const aside = { busstop: 2.85, bhel: 2.05, stall: 2.05 }[k]; // just outside of what they took themselves
+    if (aside)
+      [1, -1].some((s) =>
+        bin(x - Math.sin(h) * aside * s, z + Math.cos(h) * aside * s, h, k === 'busstop' ? 20 : APART / 2),
+      );
+  }
+  for (const e of edges) {
+    if (e.c[2] > 1) continue;
+    for (const sd of [-1, 1])
+      along(e, 4, (q, t, hw) => {
+        const X = (l) => [q[0] - t[1] * l * sd, q[1] + t[0] * l * sd],
+          c = X(hw + 0.75);
+        if (!inScene(...c) || !clearOf(e, ...c, 1.2) || !shopNear[Math.max(0, cellAt(...X(hw + 4)))]) return 4;
+        return bin(...c, Math.atan2(-t[0] * sd, t[1] * sd), APART) ? APART : 4;
+      });
+  }
+  console.log(`${bins.length} twin bins`);
+}
+
 // --- write it out: a small JSON for layout and one binary for ground, height and surface
 const chunks = [];
 let off = 0;
@@ -2297,7 +2325,16 @@ if (ARGS[0]) {
         )
         .join(''),
     dot = (x, z, r, c) => `<circle cx="${x}" cy="${z}" r="${r}" fill="${c}"/>`,
-    col = { busstop: '#0ff', bhel: '#f0f', stall: '#f0f', postbox: '#f00', dpbox: '#88f', bench: '#a62', dog: '#fff' };
+    col = {
+      busstop: '#0ff',
+      bhel: '#f0f',
+      stall: '#f0f',
+      postbox: '#f00',
+      dpbox: '#88f',
+      bench: '#a62',
+      bin: '#3f3',
+      dog: '#fff',
+    };
   fs.writeFileSync(
     ARGS[0],
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${ARGS[1] ?? `${BOX.x0} ${BOX.z0} ${RW} ${RH}`}"><rect x="${BOX.x0}" y="${BOX.z0}" width="${RW}" height="${RH}" fill="#1b1b1b"/><path d="${d(W)}" fill="#8a7a66" fill-rule="nonzero"/><path d="${d(R)}" fill="#3c3f46" fill-rule="nonzero"/>${buildings.map((b) => `<path d="${d([toC(b.p)])}" fill="${b.shop ? '#7d5a2b' : '#4b5a78'}"/>`).join('')}${outTiles

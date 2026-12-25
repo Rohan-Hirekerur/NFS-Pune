@@ -1321,7 +1321,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
   // --- things from the shared prop pack
   const first = props.length;
   for (const [kind, x, z, h, s, hue] of t.prop) props.push([kind, x, y(x, z) + KERB, z, h, s, hue]);
-  const WIDE = { bench: 0.5, postbox: 0.4, dpbox: 0.6, bhel: 0.9, stall: 1 },
+  const WIDE = { bench: 0.5, bin: 0.45, postbox: 0.4, dpbox: 0.6, bhel: 0.9, stall: 1 },
     stand = (kind, x, z, h) => {
       if (kind === 'busstop')
         for (const k of [-1.4, 0, 1.4])

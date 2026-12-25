@@ -38,7 +38,7 @@ const tiles = [...city.tiles.values()],
 
 test('every kind that gives way stands in the city, with posts of its own', () => {
   for (const kind of Object.keys(GIVES)) {
-    if (['bin', 'mini'].includes(kind)) continue; // no such thing is parked in the street yet
+    if (kind === 'mini') continue; // none is parked in the street yet
     assert.ok(of(kind).length, `no ${kind}`);
   }
   const n = new Map();

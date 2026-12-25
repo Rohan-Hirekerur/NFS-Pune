@@ -836,7 +836,7 @@ export class Baker {
         emitters(q.meshes),
         JSON.stringify([
           q.posts ?? [],
-          q.props.map(boxes),
+          q.props.filter((p) => p[0] !== 'bin').map(boxes), // the bins came later and shade nothing
           q.trees.map((t) => [t, t[4] ? 0 : { ...treeAt(t[0], t[2], t[3]), flowers: undefined }]),
         ]), // which kind of tree stands there is up to species.js. Flowers shade nothing
         JSON.stringify(p.lights.filter((l) => squareOf(l.x, l.z).join() === `${i},${j}`)), // prettier-ignore

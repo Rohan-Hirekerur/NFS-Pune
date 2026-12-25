@@ -14,6 +14,7 @@ const G = 9.81,
   LOOK = 0.5, // seconds between two looks at what can be put back or cleared away
   BUMPER = 0.5, // metres above the ground: where a car hits
   HUNG = 5, // metres up a pole, where its cables are
+  AIR = 0.65, // how much the air holds back: half of its weight times how poorly the thing slips through it
   SHUT = 3, // the ground under a house
   ROAD = 2,
   STEP = 1 / 80,
@@ -266,6 +267,7 @@ export class Wreck {
       axis: long ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1),
       calm: 0,
       grip: { plastic: 0.5, bike: 0.7 }[thing.of] ?? 0.85,
+      air: (AIR * 4 * (hx * hy + hy * hz + hx * hz)) / 3 / thing.kg, // it tumbles, so the middle of its three sides
     });
     const far = Math.max(0, Math.max(hx, hz) - o.r);
     o.balls = far > 0.35 ? [-far, 0, far] : [0];
@@ -450,6 +452,7 @@ export class Wreck {
   _throws(o, dt) {
     const { v, w, q, g } = o;
     v.y -= G * dt;
+    v.multiplyScalar(1 / (1 + o.air * v.length() * dt)); // stops a bin within metres and hardly a scooter
     o.x += v.x * dt;
     o.y += v.y * dt;
     o.z += v.z * dt;

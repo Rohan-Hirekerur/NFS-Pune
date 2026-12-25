@@ -177,6 +177,7 @@ function check(res, bin) {
       postbox: [0.5, 1.6, 0.5],
       dpbox: [0.55, 1.4, 1.1],
       bench: [0.65, 0.8, 1.8],
+      bin: [0.45, 1.6, 1.2],
       dog: [0.95, 0.65, 0.25],
       cow: [2.2, 1.2, 0.6],
       palm: [6, 11, 6],
@@ -1460,7 +1461,16 @@ function specs() {
     bless: [0, 308, 250, 40],
     stop: [0, 356, 250, 40],
     phone: [144, 204, 100, 48],
+    wet: [256, 120, 124, 136],
+    dry: [256, 262, 124, 136],
+    bin1: [0, 404, 250, 75],
+    bin2: [256, 404, 250, 75],
   };
+  // The notices on the bins, for the road and for the footpath
+  const BINS = [
+    ['कचरा आत टाका.', 'नेम चुकला तर उचला.'], // Rubbish goes inside. If you miss, pick it up.
+    ['गाडी कचऱ्यात', 'टाकू नये.'], // Do not dispose of your car here.
+  ];
   const say = (g, text, x, y, w, size, color, font = 'mukta', align = 'center') => {
     g.font = `${size}px ${font}`;
     const m = g.measureText(text).width;
@@ -1564,6 +1574,39 @@ function specs() {
     board(g, A.bless, 'आईचा आशीर्वाद', '#111111', '#f2efe4', 'yatra');
     board(g, A.stop, 'बस थांबा', '#a3181c', '#ffffff', 'mukta', '#ffffff');
     board(g, A.phone, 'पुणे', '#e9e7df', '#a3181c', 'yatra');
+    // the twin bins: what goes in on each of them, and a notice on both sides of the plate above
+    for (const [r, word, small, dark] of [
+      [A.wet, 'ओला', 'WET', '#14592a'],
+      [A.dry, 'सुका', 'DRY', '#173c7d'],
+    ]) {
+      const [x, y, w, h] = r;
+      g.fillStyle = '#eef0ea';
+      g.fillRect(x, y, w, h);
+      say(g, word, x + w / 2, y + 38, w - 14, 56, dark, 'mukta');
+      say(g, 'कचरा', x + w / 2, y + 82, w - 14, 42, dark, 'mukta');
+      g.fillStyle = dark;
+      g.fillRect(x, y + 106, w, 30);
+      say(g, small, x + w / 2, y + 123, w - 14, 24, '#eef0ea', 'mukta');
+    }
+    for (const [r, lines] of [
+      [A.bin1, BINS[0]],
+      [A.bin2, BINS[1]],
+    ]) {
+      const [x, y, w, h] = r;
+      board(g, r, '', '#f3ecd6', '#8f1518', 'mukta', '#8f1518');
+      lines.forEach((l, i) =>
+        say(
+          g,
+          l,
+          x + w / 2,
+          y + h * (lines.length > 1 ? 0.31 + i * 0.41 : 0.54),
+          w - 18,
+          lines.length > 1 ? 30 : 36,
+          '#8f1518',
+          'mukta',
+        ),
+      );
+    }
   }
   const flat = (g, h, f) => {
     g.save();
@@ -2714,6 +2757,50 @@ function specs() {
           : t.mat === 'Metal'
             ? gray(0.05, 0.5, 0.5)
             : { c: hex('#6b4230'), r: 0.7 },
+    },
+    // Twin bins of 60 litres on a steel frame, green for wet and blue for dry waste. They face the road (+x)
+    bin: {
+      near: 900,
+      far: 110,
+      open: true,
+      add(g, sh) {
+        const steel = { c: hex('#7d8488'), r: 0.4, m: 0.7 },
+          // a rectangle with cut corners at a height
+          ring = (y, z, a, b, r) =>
+            [
+              [a, b - r], [a - r, b], [r - a, b], [-a, b - r], [-a, r - b], [r - a, -b], [a - r, -b], [a, r - b],
+            ].map(([x, s]) => [x, y, z - s]); // prettier-ignore
+        for (const [z, body, lid, sign] of [
+          [0.27, '#1d7034', '#124a22', A.wet],
+          [-0.27, '#1c4c94', '#123264', A.dry],
+        ]) {
+          const B = { c: hex(body), r: 0.42 },
+            L = { c: hex(lid), r: 0.38 },
+            low = [0.3, 0.15, 0.175],
+            high = [0.94, 0.19, 0.215];
+          sh.loft(g, [ring(low[0], z, low[1], low[2], 0.04), ring(high[0], z, high[1], high[2], 0.05)], B);
+          sh.loft(g, [ring(0.93, z, 0.205, 0.23, 0.05), ring(0.97, z, 0.205, 0.23, 0.05), ring(1.15, z, 0.15, 0.2, 0.05), ring(1.2, z, 0.08, 0.15, 0.04)], L); // prettier-ignore
+          // the flap, a little darker, leaning with the lid
+          const f = (y, s) => [0.209 - (0.055 * (y - 0.97)) / 0.18, y, z + s];
+          sh.quad(g, f(0.985, 0.15), f(0.985, -0.15), f(1.125, -0.13), f(1.125, 0.13), { c: hex('#0b0c0c'), r: 0.5 });
+          const [x, y, w, h] = sign,
+            at = (Y, s) => [low[1] + ((high[1] - low[1]) * (Y - low[0])) / (high[0] - low[0]) + 0.004, Y, z + s];
+          sh.quad(g, at(0.46, 0.13), at(0.46, -0.13), at(0.745, -0.13), at(0.745, 0.13), { l: 'signs', r: 0.5 }, [
+            [x / 512, (y + h) / 512],
+            [(x + w) / 512, (y + h) / 512],
+            [(x + w) / 512, y / 512],
+            [x / 512, y / 512],
+          ]);
+        }
+        for (const z of [-0.555, 0.555]) {
+          sh.box(g, [0, 0.83, z], [0.02, 0.83, 0.02], steel);
+          sh.box(g, [0, 0.01, z], [0.14, 0.01, 0.045], steel);
+        }
+        sh.box(g, [0, 0.27, 0], [0.12, 0.012, 0.54], steel);
+        sh.box(g, [0, 1.48, 0], [0.012, 0.17, 0.54], steel);
+        sh.sign(g, '+x', [0.014, 1.48, 0], 0.52, 0.156, A.bin1);
+        sh.sign(g, '-x', [-0.014, 1.48, 0], 0.52, 0.156, A.bin2);
+      },
     },
     dog: {
       src: 'dog',
