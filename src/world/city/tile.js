@@ -495,13 +495,13 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
           ],
           [Math.abs(s1 - s0) / 2, (h1 - h0) / 2, Math.abs(o1 - o0) / 2],
           [tx, tz],
-          { tone: c },
+          { tone: c, info: [seed, 0, 0.5, 0] }, // info: for walls.js, as the edge of a roof or a balcony
         );
       if (near > 70 || (d > 45 && !here)) {
-        if (near < 70) box(-0.1, L + 0.1, -0.12, 0.12, H - 0.1, H + 0.75, mul(W2, 0.8));
+        if (near < 70) box(-0.1, L + 0.1, -0.12, 0.12, H - 0.1, H + 0.75, W2, wall);
         continue;
       }
-      box(-0.12, L + 0.12, -0.14, 0.16, H - 0.35, H + 0.75, mul(W2, 0.8));
+      box(-0.12, L + 0.12, -0.14, 0.16, H - 0.35, H + 0.75, W2, wall);
       const dark = mul(W2, 0.6);
       if (L > 2.6)
         for (let f = 1; f < b.lv; f++) {
@@ -525,7 +525,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
                   bar(p[0], b.y + f * FL + 0.36, b.y + f * FL + 1.2, p[2], 0.022, wada ? [0.16, 0.07, 0.03] : STEEL);
                 }
                 box(s, s + w - 0.4, 1.03, 1.13, f * FL + 1.18, f * FL + 1.26, wada ? [0.16, 0.07, 0.03] : STEEL);
-              } else box(s, s + w - 0.4, 1.06, 1.15, f * FL + 0.36, f * FL + 1.25, mul(tone, q < 0.36 ? 0.95 : 0.7));
+              } else box(s, s + w - 0.4, 1.06, 1.15, f * FL + 0.36, f * FL + 1.25, tone, wall);
               if (q > 0.3 && q < 0.36)
                 for (let e = 0; e < 4; e++)
                   box(
@@ -829,11 +829,12 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       T = [tx, tz],
       front = Math.atan2(tx, -tz); // walls face the road
     if (kind === 9) {
-      const w = L / 2;
+      const w = L / 2,
+        r0 = (Math.round(no) % 16) / 16;
       for (const s of [-1, 1]) {
         const px = mx + tx * (w - 0.18) * s,
           pz = mz + tz * (w - 0.18) * s;
-        D.box([px, g + 0.95, pz], [0.2, 0.97, 0.2], T, { tone: STONE });
+        wall.box([px, g + 0.95, pz], [0.2, 0.97, 0.2], T, { info: [r0, 0, 0.5, 0], tone: [0.42, 0.4, 0.36] });
         D.box([px, g + 1.96, pz], [0.27, 0.06, 0.27], T, { tone: [0.3, 0.28, 0.26] });
         if (r() < 0.75) S.box([px, g + 2.12, pz], [0.11, 0.11, 0.11], T, { tone: glow(5, 3.6, 2) });
         post(px, pz, 0.25, 'wall');
@@ -881,7 +882,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     }
     seg(ax, az, bx, bz, 'wall');
     if (kind === 1) {
-      D.box([mx, g + 0.22, mz], [L / 2 + 0.02, 0.26, 0.14], T, { tone: STONE });
+      wall.box([mx, g + 0.22, mz], [L / 2 + 0.02, 0.26, 0.14], T, { info: [r(), 0, 1, 0], tone: STONE });
       for (let k = -L / 2 + 0.1; k < L / 2; k += 0.32)
         bar(mx + tx * k, g + 0.45, g + 1.67, mz + tz * k, 0.016, [0.03, 0.1, 0.07]);
       for (const h of [0.6, 1.6]) D.box([mx, g + h, mz], [L / 2, 0.022, 0.022], T, { tone: [0.03, 0.1, 0.07] });
@@ -899,8 +900,12 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
                 [0.2, 0.3, 0.32],
               ][Math.floor(r() * 6)],
         h = kind === 2 ? 1.5 : 1.15 + r() * 0.6;
-      D.box([mx, g + h / 2 - 0.05, mz], [L / 2 + 0.02, h / 2 + 0.05, 0.12], T, { tone });
-      D.box([mx, g + h + 0.04, mz], [L / 2 + 0.03, 0.05, 0.17], T, { tone: mul(tone, 1.25) });
+      const id = r();
+      wall.box([mx, g + h / 2 - 0.05, mz], [L / 2 + 0.02, h / 2 + 0.05, 0.12], T, {
+        info: [id, 0, kind === 2 ? 1 : 0, 0],
+        tone,
+      });
+      wall.box([mx, g + h + 0.04, mz], [L / 2 + 0.03, 0.05, 0.17], T, { info: [id, 0, 0.5, 0], tone });
       if (rr() < 0.05)
         put(
           `poster${Math.floor(rr() * 8)}`,

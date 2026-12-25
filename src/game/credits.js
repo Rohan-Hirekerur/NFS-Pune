@@ -35,6 +35,7 @@ export const CREDITS = [
   'Blue Sneaker — meerschaumdigital — CC BY 4.0 — https://sketchfab.com/3d-models/75c97069e89c4d84ab36922b77a97678 — tinted, rendered to an image',
   'Sneaker — meerschaumdigital — CC BY 4.0 — https://sketchfab.com/3d-models/647fc7d0e3ea47d0a9c325060831ab0c — tinted, rendered to an image',
   'Creative Commons Sandals — rafuq — CC BY 4.0 — https://sketchfab.com/3d-models/af3c587256c146baa928c71ffe9eff77 — tinted, rendered to an image',
+  'House walls: plaster, brick, basalt, concrete, tiles and stone — Amal Kumar, Rob Tuytel, Dario Barresi, Charlotte Baglioni, Jan Burghardt (Poly Haven) and ambientCG — CC0 — https://polyhaven.com, https://ambientcg.com — made even, recoloured, put into one picture',
   'Shop interiors, utility box and chairs — Poly Haven artists — CC0 — https://polyhaven.com — rendered to pictures or simplified',
   'BMWM3_01.wav — ikbenraar — CC BY 4.0 — https://freesound.org/s/415276/ — voice of the Dakkhan 88: cut into loops at fixed revs, wind and road removed',
   'audi a4 b8 20tdi update engine set1 idle acceleration early gear shifting mono.wav — Soundholder — CC BY 3.0 — https://freesound.org/s/425397/ — voice of the Maval 4x4: cut into loops at fixed revs, wind and road removed, played lower',

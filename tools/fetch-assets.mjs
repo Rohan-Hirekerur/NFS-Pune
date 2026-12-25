@@ -4,11 +4,10 @@ const T = {
     asphalt: 'asphalt_02',
     worn: 'worn_asphalt',
     pavers: 'concrete_pavers_02',
-    plaster: 'concrete_wall_004',
     bark: 'bark_brown_02',
     soil: 'forrest_ground_01',
   },
-  ONLY_COLOUR = new Set(['plaster', 'bark', 'soil']);
+  ONLY_COLOUR = new Set(['worn', 'bark', 'soil']);
 const get = async (u) => {
   const r = await fetch(u, { signal: AbortSignal.timeout(40000), headers: { 'User-Agent': 'asset-fetch/1.0' } });
   if (!r.ok) throw new Error(`${r.status} ${u}`);
