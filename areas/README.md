@@ -112,4 +112,5 @@ Positions are in metres: x is east, z is south. Every link in `todo.md` shows th
 | `lanes` | Lanes for walking only: `{"p": [[x, z], [x, z]], "gate": "hklane", "stalls": true}`. `p` is the line on the map; the gates and stalls begin where the footpath of the street at each end stops |
 | `busStops`, `lamps`, `parking`, `props`, `crowds` | Single things placed by hand. Without `busStops` they come from the map |
 | `trees` | Trees planted by hand: `[[x, z], [x, z]]` |
+| `late` | What a finished area gets at the very end of its build, so that nothing else moves: `{"dividers": true, "houses": [map ids]}`. Dividers between the halves of a road, and houses whose walls step back behind the footpath (`tools/area/late.mjs`) |
 | `auto` | `false` only for `deccan`, which was worked out by hand |

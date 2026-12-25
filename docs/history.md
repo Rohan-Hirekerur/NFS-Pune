@@ -339,3 +339,24 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - `tests/pin.test.mjs` taps on ten or more streets of every part while each of the others is loaded.
 - **The driving song runs on while the game is paused** (25 Dec 2026, #67; the user: "Pause menu can have same song as driving mode, just dimmed/slightly low volume"). At 0.48 of its level (`PAUSED` in `src/game/music.js`), also behind settings, garage, handling and city map. The menu track belongs to the title and the main menu, and to what opens from them.
 - **No rain drops on the car** (25 Dec 2026, #68; the user: "The raindrops from car can be removed or should be made dynamic", then "Yes works - remove for now"). They were painted into lacquer and glass and stood still at any speed. The paint is as wet and shiny as before. The highlights of far drops had lifted the colour of the glass by about 0.008, so it is a trace darker. Moving drops come with the drizzle (#13); the last version of the standing ones is `rained` in `src/vehicle/car.js` at commit 586f85b, with the way it kept fine drops from flickering.
+- **Cars turn tighter** (25 Dec 2026, #63; the user: "The turning radius of cars is a bit too large, making tight turns at speed almost impossible", and it is easy to drive that counts, before exact physics).
+
+    | | Maval, arcade | Dakkhan, arcade | Maval, realistic | Dakkhan, realistic |
+    | --- | --- | --- | --- | --- |
+    | Bend at 50 km/h | 16.0 → 11.2 m | 15.1 → 11.4 m | 26.9 → 20.3 m | 24.4 → 19.6 m |
+    | Bend at 80 km/h | 40.2 → 28.3 m | 37.8 → 28.4 m | 66.8 → 50.2 m | 61.5 → 49.2 m |
+    | A bend of 10 m, from a main road into a lane | 39 → 47 km/h | 40 → 47 | 29 → 34 | 31 → 35 |
+    | A corner taken from 80 km/h, road needed ahead | 42 → 28 m | 41 → 30 m | 65 → 50 m | 61 → 50 m |
+    | The same on half the brakes | 27 → 19 m | 25 → 19 m | 42 → 33 m | 38 → 32 m |
+
+  - The extra grip (`turn` in both models) comes only with the wheel turned far, by the square of it, and a little more of it on the brakes. So a small movement at 100 km/h and more does what it did, and a late brake helps the car round. In arcade the last bit of the wheel also costs a little speed, so a bend taken too fast gets tighter by itself.
+  - A drift knows nothing of it: angle, speed kept and the time to end are the same within 1°, 2 km/h and 0.05 s. So are 0 to 100, top speed and braking.
+  - It is more than wet tyres can do, 1.75 g in arcade and 0.95 g in the realistic way. The body leans as if it was the old grip, or the tall Maval would look as if it fell over.
+  - The rivals of a race do not have it, because they steer for the bends they know (`default` in `arcade.js`). To be thought of with the races (#7).
+  - `tools/handling.mjs` measures the bends and the corner now.
+- **Dividers in Deccan, and Apte Road is open to the traffic** (25 Dec 2026, #69, #59; the user: "Dividers are missing in some places", "Divider from deccan towards Karve Rd, can check all relevant places in deccan area").
+  - Deccan was built before the map builder could make dividers. It has them now wherever the two halves of a road run side by side, in six places: Karve Road, where the gap up to Karve Road's own divider is closed, JM Road at its lower end, Congress Bhavan Path, Shinde Bridge, Chaturshringi Road and the way into the underpass.
+  - Four houses moved back behind the footpath. A house at the corner had closed 145 m of Apte Road to the traffic, another one 35 m of Kasat Path.
+  - Both happen at the very end of the build and draw no random number (`late` in `areas/deccan/area.json`, `tools/area/late.mjs`), so nothing else moved: of 866 lamps, 1,910 trees, 5,548 parked and standing things and 11,997 walls one lamp is gone, which stood in the divider at the bridge. On Karve Road only the stripes of the kerbs begin at another place.
+  - The traffic keeps off them: in five minutes on each of the six, vehicles stood on the place of the divider 1,000 to 1,800 times on Karve Road, JM Road and Chaturshringi Road before, and up to 9 times now, by a wheel's width while turning.
+  - The test drive round FC and JM Road failed at first by the known fault that vehicles wedge into each other in a queue (#34). Counted over 14 traffics: 7 before, 6 now, so the dividers are not the cause. The test uses another traffic now, because the numbers of the streets changed.

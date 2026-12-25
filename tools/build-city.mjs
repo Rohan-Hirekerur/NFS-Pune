@@ -13,9 +13,11 @@ import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
 import { neighbours, leaveSeam, toEdge } from './area/seam.mjs';
 import { flyovers, groundUnder, makeRoom, lanesOver, addLanes } from './area/flyover.mjs';
 import { giveWay } from './area/giveway.mjs';
+import { inDivider, linesBeside, roomBeside } from './area/late.mjs';
 import { overDecks, overMetro, prune } from './area/trees.mjs';
 import { UPSTAIRS } from '../src/world/city/tile.js';
 import { NEIGHBOUR } from '../src/world/city/grid.js';
+import { CityMap } from '../src/game/city.js';
 import {
   signFor,
   isHero,
@@ -293,6 +295,8 @@ for (const w of ways) {
   )
     fill([p], 4);
 }
+
+const soil = A.late && cls.slice(); // gardens and campuses, before anything is built on them
 
 // --- buildings
 const FUEL = osm
@@ -579,27 +583,29 @@ const strip = (e, extra) => {
   }
   return out;
 };
-const solid = [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.core.map(ccw))].map((p) => toC(p)),
-  R0 = op(U, [
+const R0 = op(U, [
     ...edges.flatMap((e) => strip(e, 0)),
     ...FLY.flatMap((f) => [...f.mouths.flatMap((m) => strip(m, 0)), ...f.tar.map((p) => toC(ccw(p)))]),
   ]),
   Rf = grow(grow(R0, 4.2), -4.2), // closing rounds every inside corner like a real kerb
-  inset = grow(solid, 0.7),
   // a divider ends a little before an older part that has none
   plain = OLD.old.filter((o) => !o.dividers).flatMap((o) => o.scene.map((r) => toC(ccw(r)))),
-  islets = [
-    ...dividers,
-    ...A.islands.map((q) => ({ p: q.p, hw: q.p.map(() => q.half) })),
-    ...FLY.flatMap((f) => f.noses),
-  ],
-  whole = islets.length
-    ? op(
-        U,
-        islets.flatMap((d) => strip(d, 0)),
-      )
-    : [],
-  split = whole.length && plain.length ? op(D, whole, grow(plain, 6)) : whole;
+  // the raised islands in the middle of streets, as outlines
+  raised = (dividers) => {
+    const islets = [
+        ...dividers,
+        ...A.islands.map((q) => ({ p: q.p, hw: q.p.map(() => q.half) })),
+        ...FLY.flatMap((f) => f.noses),
+      ],
+      whole = islets.length
+        ? op(
+            U,
+            islets.flatMap((d) => strip(d, 0)),
+          )
+        : [];
+    return whole.length && plain.length ? op(D, whole, grow(plain, 6)) : whole;
+  },
+  split = raised(dividers);
 // GROUND: what this part builds. It reaches a little under the older ones, so that no gap shows
 const cut = OLD.scenes.length
     ? grow(
@@ -625,9 +631,6 @@ const EDGING = 1.3,
     );
   }),
   ends = cut ? grow(grow(op(I, grow(gardens, EDGING), op(D, op(U, [...R0, ...Rf]), cut)), -0.1), 0.1) : [];
-const beside = FLY.flatMap((f) => f.sides.map((p) => toC(ccw(p)))),
-  Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split, ...ends, ...beside]), SCENE)),
-  R = cut ? tidyUp(op(D, Rall, cut)) : Rall;
 // paved ground that is not a footpath, and lanes for walking only
 const inFore = (x, z) => A.paved.some((q) => inside(q.p, x, z)),
   laneBox = (lane, hw) => {
@@ -641,19 +644,28 @@ const inFore = (x, z) => A.paved.some((q) => inside(q.p, x, z)),
       [a[0] - n[0], a[1] - n[1]],
     ]);
   };
-const W0 = op(U, [
-    ...edges.flatMap((e) => strip(e, e.c[1])),
-    ...A.paved.map((q) => toC(ccw(q.p))),
-    ...A.lanes.map((l) => toC(laneBox(l, 4))),
-    ...split,
-    ...ends,
-    ...FLY.flatMap((f) => strip({ p: f.p, hw: f.p.map(() => f.half) }, 0)), // no gardens under a flyover
-  ]),
-  Wall = tidyUp(op(D, op(I, op(U, [...W0, ...grow(grow(W0, 3), -3)]), SCENE), Rall)),
-  W = cut ? tidyUp(op(D, Wall, cut)) : Wall;
-const only = [0, 4, 5];
-fill(Wall.map(fromC), 1, cls, only);
-fill(Rall.map(fromC), 2, cls, [0, 1, 4, 5]);
+const beside = FLY.flatMap((f) => f.sides.map((p) => toC(ccw(p))));
+// tarmac and footpaths between the houses as they stand, also written into the raster
+const pave = (split) => {
+  const solid = [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.core.map(ccw))].map((p) =>
+      toC(p),
+    ),
+    inset = grow(solid, 0.7),
+    Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split, ...ends, ...beside]), SCENE)),
+    W0 = op(U, [
+      ...edges.flatMap((e) => strip(e, e.c[1])),
+      ...A.paved.map((q) => toC(ccw(q.p))),
+      ...A.lanes.map((l) => toC(laneBox(l, 4))),
+      ...split,
+      ...ends,
+      ...FLY.flatMap((f) => strip({ p: f.p, hw: f.p.map(() => f.half) }, 0)), // no gardens under a flyover
+    ]),
+    Wall = tidyUp(op(D, op(I, op(U, [...W0, ...grow(grow(W0, 3), -3)]), SCENE), Rall));
+  fill(Wall.map(fromC), 1, cls, [0, 4, 5]);
+  fill(Rall.map(fromC), 2, cls, [0, 1, 4, 5]);
+  return cut ? [Rall, Wall].map((l) => tidyUp(op(D, l, cut))) : [Rall, Wall];
+};
+let [R, W] = pave(split);
 const islands = new Uint8Array(split.length ? RW * RH : 1),
   onIsland = (x, z) => split.length > 0 && islands[Math.max(0, cellAt(x, z))] === 1;
 if (split.length) fill(split.map(fromC), 1, islands);
@@ -718,7 +730,7 @@ const landType = (x, z) => {
   const c = at(x, z);
   return c === 4 ? 1 : c === 5 ? 2 : 0;
 };
-{
+const layGround = () => {
   // Of an outline that runs through the whole city, one row only needs what passes through it. What lies beyond goes straight from the point where it leaves the row to
   // the one where it comes back: inside the row nothing changes, and large areas are cut in seconds instead of minutes.
   const only = (paths, z) => {
@@ -810,33 +822,37 @@ const landType = (x, z) => {
       });
     }
   }
-}
+};
+layGround();
 
 // --- kerbs, following the road's outline
 const BORDER = GROUND.map(fromC),
   offScene = (x, z) =>
     BORDER.reduce((n, p) => n ^ inside(p, x, z), 0) === 0 || BORDER.some((p) => polyDist(p, x, z) < 0.6);
 let kerbLen = 0;
-for (const ring of R) {
-  const p = fromC(ring),
-    main = (x, z) => (nearest(x, z, 13)?.e.c[2] ?? 3) < 2;
-  for (let i = 0; i < p.length; i++) {
-    const a = p[i],
-      b = p[(i + 1) % p.length],
-      L = dist(a, b),
-      m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    if (L < 0.02 || offScene(...m)) continue;
-    const paint = main(...m),
-      n = Math.max(1, Math.round(L / (paint ? 1.25 : 5)));
-    for (let k = 0; k < n; k++) {
-      const q = (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)],
-        u = q(k / n),
-        v = q((k + 1) / n);
-      kerbLen += L / n;
-      tileOf(...u).kerb.push([...u, ...v, paint ? 1 + (Math.floor(kerbLen / 1.25) % 2) : 0]);
+const layKerbs = () => {
+  for (const ring of R) {
+    const p = fromC(ring),
+      main = (x, z) => (nearest(x, z, 13)?.e.c[2] ?? 3) < 2;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i],
+        b = p[(i + 1) % p.length],
+        L = dist(a, b),
+        m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (L < 0.02 || offScene(...m)) continue;
+      const paint = main(...m),
+        n = Math.max(1, Math.round(L / (paint ? 1.25 : 5)));
+      for (let k = 0; k < n; k++) {
+        const q = (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)],
+          u = q(k / n),
+          v = q((k + 1) / n);
+        kerbLen += L / n;
+        tileOf(...u).kerb.push([...u, ...v, paint ? 1 + (Math.floor(kerbLen / 1.25) % 2) : 0]);
+      }
     }
   }
-}
+};
+layKerbs();
 
 // --- signals: group the map's signal points into junctions, then put one post on each approach
 const SIG = [];
@@ -2001,6 +2017,66 @@ const jn = new Map(),
 const sigEdge = {};
 for (const s of signals) for (const a of s.app) sigEdge[`${a.edge}|${a.end}`] = [s.id, a.k, a.back];
 
+// --- what a finished area gets afterwards (tools/area/late.mjs). Nothing from here on draws a random number, so everything else stays where it is.
+let lateDividers = [];
+if (A.late) {
+  // the houses first: only their walls. The shops stay on them, and the floor at its height
+  const late = buildings.filter((b) => A.late.houses?.includes(b.id));
+  if (late.length !== (A.late.houses?.length ?? 0))
+    throw Error(`areas/${ID}/area.json: "late" names a house that is not there`);
+  for (const { b, by } of giveWay(late, edges)) console.log(`house ${b.id} moved back, up to ${by.toFixed(1)} m`);
+  // each half of a divided street keeps its outer kerb, so only copies of the streets give up width
+  if (A.late.dividers)
+    lateDividers = Auto.dividers({
+      edges: edges.map((e) => ({ ...e, hw: [...e.hw] })),
+      tangent,
+      segNear,
+      dist,
+      metro: [],
+    });
+  const was = cls.slice(),
+    built = (x, z) => [2, 3].includes(at(x, z)) && ![2, 3].includes(was[cellAt(x, z)]), // tarmac or a house where there was none
+    blocked = (x, z) => inDivider(lateDividers, x, z) || built(x, z),
+    THINGS = { lamp: 0, tree: 0, prop: 1, sig: 0, misc: 1 }, // and where x stands in each
+    stripes = new Map(),
+    key = (k) =>
+      k
+        .slice(0, 4)
+        .map((v) => v.toFixed(2))
+        .join();
+  cls.set(soil);
+  for (const p of [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.ramps)]) fill([p], 3);
+  [R, W] = pave(raised(lateDividers));
+  for (const t of tiles.values()) {
+    for (const k of t.kerb) stripes.set(key(k), k[4]);
+    t.g = [0, 1, 2].map(() => ({ v: [], i: [], t: [] }));
+    t.kerb = [];
+  }
+  layGround();
+  layKerbs();
+  const { lines, goes } = linesBeside(lateDividers);
+  for (const t of tiles.values()) {
+    for (const k of t.kerb) k[4] = stripes.get(key(k)) ?? k[4]; // an old kerb keeps its colours
+    t.mark = t.mark.filter((m) => !goes(m));
+    for (const [what, i] of Object.entries(THINGS))
+      t[what] = t[what].filter((q) => {
+        if (!blocked(q[i], q[i + 1])) return true;
+        console.log(`out of the way: ${what} ${i ? q[0] : ''} at ${q[i].toFixed(1)}, ${q[i + 1].toFixed(1)}`);
+        return false;
+      });
+    t.wall = t.wall.filter(([a, b, c, d]) => {
+      if (![0, 0.25, 0.5, 0.75, 1].some((k) => blocked(lerp(a, c, k), lerp(b, d, k)))) return true;
+      console.log(`out of the way: wall at ${a.toFixed(1)}, ${b.toFixed(1)}`);
+      return false;
+    });
+  }
+  for (const l of landmarks) if (blocked(l.x, l.z)) console.log(`in the way: ${l.k} at ${r2(l.x)}, ${r2(l.z)}`);
+  for (const { x, z, t, len } of lines) {
+    const n = nearest(x, z, 14);
+    if (n && at(x, z) === 2 && !onZebra(x, z)) mark(x, z, ...t, len, 0.13, n.e.c[2] === 0 ? 1 : 0);
+  }
+}
+
 // --- write it out: a small JSON for layout and one binary for ground, height and surface
 const chunks = [];
 let off = 0;
@@ -2194,12 +2270,17 @@ const map = {
   signs: SIGNS === GENERAL ? undefined : `/${gameDir(ID).replace('public/', '')}signs.webp`, // a sheet of the area's own
   tiles: outTiles,
 };
+if (lateDividers.length) {
+  const { net } = new CityMap(structuredClone(map), Buffer.concat(chunks)), // a copy, because the network writes into what it is made from
+    room = roomBeside(net.dirs, lateDividers);
+  for (const e of graph.edges) if (room.has(e.id)) e.room = room.get(e.id).map(r2);
+}
 fs.mkdirSync(new URL('.', raw(A.out)), { recursive: true });
 fs.writeFileSync(raw(`${A.out}.json`), JSON.stringify(map));
 fs.writeFileSync(raw(`${A.out}.bin`), Buffer.concat(chunks));
 
 fs.mkdirSync(raw(dataDir(ID)), { recursive: true });
-leaveSeam(ID, { scene: SCENE.map(fromC), edges, dividers });
+leaveSeam(ID, { scene: SCENE.map(fromC), edges, dividers: [...dividers, ...lateDividers] });
 fs.writeFileSync(raw(`${dataDir(ID)}shopfronts.json`), JSON.stringify(shopList).replaceAll('],[', '],\n['));
 
 // --- top-down preview for checking by eye
