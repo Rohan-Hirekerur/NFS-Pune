@@ -561,6 +561,12 @@ LYRICS
 ऐका हो ऐका... पुन्हा कहाणी.
 ```
 
+### Short version
+
+For a tool that can change a finished song, or one with little room (ACE-Step reads 512 characters of style). The message above has more than 6,000 characters, and the more it asks, the more gets lost. So: this as the style, only the part under LYRICS as the words, choose the take with the best voice and riff, then ask for one change at a time, beginning with the long notes. Where a recording can be sent along, the user sings "ऐका हो ऐका, ह्याची कहाणीईईई, हाआआआ" into the phone: that says more than any spelling.
+
+> Marathi powada (heroic folk ballad) meets early 2000s rap rock. 100 BPM, E minor. Fast daf, tuntune drone, manjiri, heavy down-tuned guitars, big live drums, tutari horn riff. Lead: powerful high male folk singer, open throat, no vibrato, no autotune. Rough male rapper in verse 3. A group of men answers. Long held notes end each stanza, sung alone while the band stops. Epic and deadly serious. No EDM, no sitar, no flute.
+
 ### When a take is nearly right
 
 - Too short: "Same song, same voices, same words. Only the held notes are too short. Hold the last vowel of कहाणी for 4 full beats and हा for 8 full beats, each as one straight, loud note, while the band is silent."
@@ -606,8 +612,12 @@ LYRICS
 | [acemusic.ai](https://acemusic.ai/terms/) with the ACE-Step v1.5 model | Yes, the songs belong to whoever made them. Not with the other models there on the free plan | Not listed. Hindi is |
 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) on a computer of our own | Yes, MIT licence | Not listed. Hindi is |
 | Google's generator (Gemini, Lyria) | Google [claims no ownership](https://policies.google.com/terms) of what is generated, but it must not be passed off as the work of people alone, so the credits say how it was made. Nothing found that forbids a free game (general terms and AI rules read 23 December 2026). For music made through the developer API, several people have asked Google about passing it on, and no answer was found. The sound carries a watermark (SynthID). A song has up to about three minutes, and a full one needs the Pro model ([Google's help](https://support.google.com/gemini/answer/16901237?hl=en-gb), 23 December 2026) | Not checked. The user chooses the takes by ear |
-| Google, Lyria 4 (since 15 December 2026) | As above | Not checked. Up to five minutes, and [one part of a song can be changed](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/) while the rest stays. That works in Google Flow Music and in the paid API. In the Gemini app it began as a preview for Ultra subscribers, without editing |
-| [Suno](https://help.suno.com/en/articles/9601601), [ElevenLabs](https://elevenlabs.io/archived-eleven-music-v1-terms), free plans | No | |
+| [Google Flow Music](https://www.flowmusic.app/pricing), with Lyria 4 since 15 December 2026 | The same Google terms as Gemini: no claim of ownership, nothing said about games | Not checked. Free with daily credits and unlimited downloads, the voice as a file of its own too. One part of a song can be changed while the rest stays, and it builds a song around [a line one sings oneself](https://apps.apple.com/in/app/id6760315723). Its [help](https://support.google.com/flow/answer/17083870?hl=en) says that the latest models need a paid plan, so see which one a free account gets |
+| [Treblo](https://treblo.com), once Sonauto | Yes: the songs belong to whoever made them, on the free plan too ([terms](https://treblo.com/tos), section 8). Unlimited songs, downloads, single parts can be made anew | Not listed. Hindi is, "but the pronunciation may be off" |
+| [HeartMuLa](https://github.com/HeartMuLa/heartlib) | Its [website](https://heartmula.com/terms): no, free songs are for personal use. The open model (Apache 2.0) on another computer: yes | "Almost all languages" |
+| [Suno](https://help.suno.com/en/articles/9601601), [ElevenLabs](https://elevenlabs.io/music-terms), free plans | No. ElevenLabs now allows small games, but the free plan has no downloads | |
+
+The rows on Flow Music, Treblo, HeartMuLa and ElevenLabs were read on 25 December 2026, when the user asked for other free ones: "Gemini creates good sounding tracks but instructions are often left out". None of them has been tried yet. The laptop has no graphics card that could run an open model.
 
 The first row was read again on 24 December 2026, in the terms of 1 November 2026: section 4.2 covers v1.5 and v1.5 XL only. What is uploaded may be used to train their models. The list of languages in the model's code has Hindi and no Marathi, so listen for ळ (हळू, वेळेत), which Hindi does not have.
 

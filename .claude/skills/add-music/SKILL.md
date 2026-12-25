@@ -22,4 +22,5 @@ description: Add or replace a song or sound track in the game - brief, lyrics, l
 - **Do not cut a recording into beats.** A tasha is one long roll and sounds chopped. Stretch a whole passage gently to the tempo.
 - **Drums that belong together come from the same passage.** A pattern of our own under a recorded tasha was heard at once as out of step.
 - **Gemini keeps tempo, sections and times, but not everything.** In a song written with three keys, a breakdown without drums and a bar of silence before each drop, it gave one key, a full beat and a short stop. Do not build a song on them.
+- **A long message loses instructions** (user, 25 Dec 2026: "instructions are often left out"). Where a tool can change a finished song, give it a short style and the words first, then one change at a time. `docs/music.md` lists the tools.
 - **A generator may build the music anew** instead of singing over ours. Then the tempo cannot be relied on: fit it without `--loop`.
