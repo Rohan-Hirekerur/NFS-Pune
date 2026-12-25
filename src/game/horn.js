@@ -91,11 +91,11 @@ export class Horn {
     if (!on || this.now) return;
     this.now = { id, from: t, end: this.press(this.sounds[id] ? id : 'small', t, { gain: 1.15, out: this.bus }) };
   }
-  // Somebody else honks. far: metres. side: -1 left to 1 right. v: how loud, 0 to 1
-  honk(kind, v, { who = 0, far = 0, side = 0 } = {}) {
+  // Somebody else honks. far: metres. side: -1 left to 1 right. v: how loud, 0 to 1. as: a rhythm of its own
+  honk(kind, v, { who = 0, far = 0, side = 0, as } = {}) {
     if (!this.buffer) return;
     const c = this.c,
-      { id, rate, beats } = manner(kind, who, Math.random()),
+      { id, rate, beats } = manner(kind, who, as ? 0 : Math.random()),
       air = c.createBiquadFilter(),
       pan = c.createStereoPanner();
     // the air and the vehicles in between take the edge off
@@ -105,7 +105,7 @@ export class Horn {
     air.connect(pan);
     pan.connect(this.street);
     let t = c.currentTime + 0.01;
-    beats.forEach((long, i) => {
+    (as ?? beats).forEach((long, i) => {
       if (i % 2 === 0) this.press(id, t, { rate, gain: v, out: air })(t + long);
       t += long;
     });

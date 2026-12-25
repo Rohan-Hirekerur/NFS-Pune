@@ -25,9 +25,9 @@ The game shows the map, car and model credits under Settings, About. They must s
 | "कट्टा" (The hangout), menus | Written for this game around the recorded dhol-tasha group below. All other instruments are computed by `tools/music/` | Part of the project |
 | Dhol-tasha group in the menu track (`tools/music/thane-a.mp3`, `thane-b.mp3`, `thane-open.mp3`) | ["Dhol_Tasha_Maharashtra_Urban_2"](https://freesound.org/s/712286/), a street performance in Thane, by prospekt42 on Freesound. Three passages, stretched to an even tempo and mixed | CC0 |
 
-## Sounds of the cars
+## Sounds of the cars and of crashes
 
-From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/`, `tools/sound/build.mjs` makes `public/sound/` from them. Everything else that is heard, such as nitrous and wind, is computed in `src/game/audio.js`.
+From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/`, `tools/sound/build.mjs` makes `public/sound/` from them. Everything else that is heard, such as nitrous, wind and the low thump under a crash, is computed in `src/game/audio.js`.
 
 | Recording | Author | Licence | Used for |
 | --- | --- | --- | --- |
@@ -44,6 +44,22 @@ From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/
 | [BEEP BEEP.mp3](https://freesound.org/s/563346/) (`beep-horn.mp3`) | Anzbot | CC0 | rickshaws and two-wheelers, from a street in India |
 | [Bus horn long.wav](https://freesound.org/s/403981/) (`bus-horn.mp3`) | arundasstp | CC BY 4.0 | buses: a loop, played a little lower |
 | [school bus truck int horn honk.flac](https://freesound.org/s/451697/) (`truck-horn.mp3`) | kyles | CC0 | trucks: a loop, played lower |
+| [Pipe Fall on the ground](https://freesound.org/s/789845/) (`pipe-fall.mp3`) | Zeinel-2-and-Hope-sounds-3 | CC0 | crashes, lamps, signals and posts, hit and falling: single hits, played lower |
+| [banging_metal_cabinet.wav](https://freesound.org/s/163362/) (`metal-cabinet.mp3`) | MikaF | CC0 | crashes, road boards, postboxes, distribution boxes: single hits |
+| [Hood Impact](https://freesound.org/s/329516/) (`hood.mp3`) | LPA134 | CC0 | crashes, bodywork: one hit |
+| [Car Crash](https://freesound.org/s/237375/) (`car-crash.mp3`) | squareal | CC0 | crashes, bodywork: one hit |
+| [Car Crash_M-S.wav](https://freesound.org/s/346301/) (`car-crash-2.mp3`) | PauliusI | CC0 | crashes, bodywork: one hit |
+| [MTLimpt_Metal Impact Medium Bang Resonate x17](https://freesound.org/s/798843/) (`metal-thuds.mp3`) | harrisonlace | CC0 | crashes, bodywork: three hits |
+| [Scooter_Fall_Over_Impact_Fiberglass_Asphalt.wav](https://freesound.org/s/395040/) (`scooter-fall.mp3`) | AslakHostaker | CC0 | crashes, two-wheelers that fall over: two falls |
+| [Bike falling over.wav](https://freesound.org/s/707010/) (`bike-fall.mp3`) | MioMeg | CC0 | crashes, two-wheelers that fall over: one fall |
+| [wooden-crate-break2.wav](https://freesound.org/s/667652/) (`crate-break.mp3`) | DeltaCode | CC0 | crashes, stalls and benches: one hit |
+| [Crate Break 4.wav](https://freesound.org/s/66780/) (`crate-break-2.mp3`) | kevinkace | CC0 | crashes, stalls and benches: one hit |
+| [IMPACT_GLASS_BIG_WINDOW_PANE_SMASH_HAMMER_LOUD_NTG3_H4N_20120513.wav](https://freesound.org/s/155620/) (`window-smash.mp3`) | samueljustice00 | CC0 | crashes, bus stops: breaking glass |
+| [Glass Crash](https://freesound.org/s/805170/) (`glass-crash.mp3`) | mrspivey | CC0 | crashes, bus stops: breaking glass |
+| [Glass Smash.wav](https://freesound.org/s/244238/) (`glass-smash.mp3`) | chewiesmissus | CC0 | crashes, bus stops: breaking glass |
+| [Trash Can Slams Denoised 02](https://freesound.org/s/873435/) (`bin-slams.mp3`) | loganzsound | CC0 | crashes, plastic bins: two hits |
+| [Trash can falling](https://freesound.org/s/498434/) (`bin-fall.mp3`) | Nestra | CC0 | crashes, plastic bins: one fall |
+| [Steel_Disk_Scraping_Concrete_2.wav](https://freesound.org/s/340608/) (`steel-scrape.mp3`) | mickyman5000 | CC0 | crashes, bodywork along a wall: made into a loop |
 
 ## Cars you can drive
 

@@ -13,7 +13,7 @@ const TURN = 1900, // kg m², how hard a car is to turn
 export const closing = (car, ox, oz, nx, nz, ux = 0, uz = 0) =>
   -((car.vx - car.r * oz - ux) * nx + (car.vz + car.r * ox - uz) * nz);
 // Changes how the car moves. weight: of what it hits, in kg; a wall has none and stands. Gives { v: how fast they met, force: how much speed the car lost to it,
-// ux, uz: how the other one moves now }, or null when the two part already
+// slide: how fast the car slides along it, ux, uz: how the other one moves now }, or null when the two part already
 export function collide(car, ox, oz, nx, nz, weight = Infinity, ux = 0, uz = 0) {
   const v = closing(car, ox, oz, nx, nz, ux, uz);
   if (v <= 0) return null;
@@ -41,5 +41,11 @@ export function collide(car, ox, oz, nx, nz, weight = Infinity, ux = 0, uz = 0) 
   // the body goes on for a moment: the nose dives, or the car leans towards what it hit
   s.pitchV = clamp(s.pitchV + (dx * ch + dz * sh) * 0.07, -1.4, 1.4);
   s.rollV = clamp(s.rollV - (dz * ch - dx * sh) * 0.07, -1.4, 1.4);
-  return { v, force: Math.hypot(dx, dz), ux: ux - (nx * j) / weight, uz: uz - (nz * j) / weight };
+  return {
+    v,
+    force: Math.hypot(dx, dz),
+    slide: Math.abs(along),
+    ux: ux - (nx * j) / weight,
+    uz: uz - (nz * j) / weight,
+  };
 }

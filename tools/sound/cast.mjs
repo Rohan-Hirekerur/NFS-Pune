@@ -63,3 +63,27 @@ export const HORNS = {
   bus: { file: 'bus-horn.mp3', from: 0.625, a: 0.8, b: 3.1, rate: 0.95, gain: 0.95 },
   truck: { file: 'truck-horn.mp3', from: 1.305, a: 1.5, b: 2.4, rate: 0.72, gain: 0.95 },
 };
+// Crashes. Each material has several recordings, so that no two hits in a row sound the same. at, long: which stretch, in seconds. high, low: what is left out below and above, in hertz.
+// gain: next to the others, all of which are cut equally loud. slow: played at this speed, so a pipe becomes a lamp post. Nothing here rings on one high note.
+const from = (file, long, ats, more = {}) => ats.map((at) => ({ file, at, long, ...more }));
+export const CRASH = {
+  pole: from('pipe-fall.mp3', 0.6, [0.2, 0.9, 1.17, 1.43], { low: 3600, slow: 0.62 }),
+  fall: from('pipe-fall.mp3', 1.5, [0.2, 0.9], { low: 3600, slow: 0.72, gain: 0.8 }),
+  sheet: from('metal-cabinet.mp3', 0.62, [2.09, 2.76, 3.45, 4.16]),
+  car: [
+    ...from('hood.mp3', 0.6, [0.29], { gain: 1.1 }),
+    ...from('car-crash.mp3', 0.9, [0.42]),
+    ...from('car-crash-2.mp3', 0.9, [3.64]),
+    ...from('metal-thuds.mp3', 0.5, [1.43, 7.92, 17.66], { gain: 0.9 }),
+  ],
+  bike: [...from('scooter-fall.mp3', 0.75, [1.2, 4.14]), ...from('bike-fall.mp3', 0.5, [0.75], { gain: 0.8 })],
+  wood: [...from('crate-break.mp3', 1.1, [0.02]), ...from('crate-break-2.mp3', 0.6, [0.01])],
+  glass: [
+    ...from('window-smash.mp3', 0.9, [1.01], { low: 7000 }),
+    ...from('glass-crash.mp3', 1.05, [0.29], { low: 7000 }),
+    ...from('glass-smash.mp3', 0.85, [0.31], { low: 6500 }),
+  ],
+  plastic: [...from('bin-slams.mp3', 0.4, [4.28, 6.24]), ...from('bin-fall.mp3', 0.75, [0.18])],
+};
+// bodywork along a wall, a loop
+export const SCRAPE = { file: 'steel-scrape.mp3', from: 0.4, to: 3.4, high: 300, low: 4200 };

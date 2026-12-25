@@ -812,6 +812,29 @@ async function boot() {
     around.update(here, P.x, P.z, seconds);
     seconds = 0;
   }
+  // Where something is heard from
+  function whence(e) {
+    const far = Math.hypot(e.x - P.x, e.z - P.z);
+    return { far, side: Math.sin(Math.atan2(e.z - P.z, e.x - P.x) - P.h) * Math.min(1, far / 6) };
+  }
+  // A hit is felt by how much speed it cost: in the picture, in the hands, and by a low thump. The view goes on for a moment while the car already slows down
+  function felt({ force, nx = 0, nz = 0 }) {
+    const k = 1 - Math.exp(-force / 6);
+    S.shake = Math.min(1, S.shake + 0.04 + k * 0.7);
+    if (pad.used) pad.shake(0.2 + k * 0.8, 0.3 + k * 0.6, 110 + k * 320);
+    else if (TOUCH && choices.shake) navigator.vibrate?.(10 + k * 50);
+    audio.hit(force);
+    jolt.vx -= nx * Math.min(force, 12);
+    jolt.vz -= nz * Math.min(force, 12);
+  }
+  const jolt = { x: 0, z: 0, vx: 0, vz: 0 };
+  function settle(dt) {
+    const t = Math.min(dt, 1 / 30);
+    for (const [q, v] of [['x', 'vx'], ['z', 'vz']]) {
+      jolt[v] += (-170 * jolt[q] - 18 * jolt[v]) * t;
+      jolt[q] = clamp(jolt[q] + jolt[v] * t, -0.45, 0.45);
+    } // prettier-ignore
+  }
   function frame(dt) {
     readPad(dt);
     if (S.view !== 'drive') audio.parade();
@@ -855,32 +878,38 @@ async function boot() {
     if (S.view === 'drive')
       for (const e of sim.events) {
         if (e.type === 'hit') {
-          S.shake = Math.min(1, S.shake + e.v * 0.05);
-          if (pad.used) pad.shake(0.25 + e.v * 0.07, 0.3 + e.v * 0.05, Math.min(420, 120 + e.v * 22));
-          else if (TOUCH && choices.shake && e.v > 2) navigator.vibrate?.(Math.min(60, e.v * 6));
-          audio.hit(e.v);
-          if (e.x !== undefined) fx.burst(e.x, y, e.z, e.v);
+          felt(e);
+          if (!e.of) continue; // somebody who had nowhere to go
+          audio.crash(e.of, e.v, { kg: e.kg, ...whence(e) });
+          fx.burst(e.x, y, e.z, e.v, e.of, P.vx * 0.4, P.vz * 0.4);
         } else if (e.type === 'break') {
-          // felt by how much speed it cost
-          S.shake = Math.min(1, S.shake + 0.06 + e.force * 0.09);
-          if (pad.used) pad.shake(0.2 + e.force * 0.12, 0.35 + e.force * 0.08, Math.min(360, 110 + e.force * 40));
-          else if (TOUCH && choices.shake) navigator.vibrate?.(Math.min(50, 10 + e.force * 9));
-          audio.hit(Math.min(e.v, 2 + e.force * 2.5));
-          fx.burst(e.x, y, e.z, Math.min(e.v, 3 + e.force));
+          felt(e);
+          audio.crash(e.thing.of, e.v, { kg: e.thing.kg, ...whence(e) });
+          fx.burst(e.x, y, e.z, e.v * 0.6, e.thing.of, P.vx * 0.5, P.vz * 0.5);
         } else if (e.type === 'kerb') {
           S.shake = Math.min(1, S.shake + e.v * 0.16);
           pad.shake(0.35 * e.v, 0.2 * e.v, 90);
           audio.thump(e.v);
         } else if (e.type === 'honk') {
-          const d = Math.hypot(e.x - P.x, e.z - P.z);
-          if (d < 60)
-            audio.honk(e.kind, e.v / (1 + d * 0.12), {
-              who: e.who,
-              far: d,
-              side: Math.sin(Math.atan2(e.z - P.z, e.x - P.x) - P.h) * Math.min(1, d / 6),
-            });
+          const at = whence(e);
+          if (at.far < 60) audio.honk(e.kind, e.v / (1 + at.far * 0.12), { who: e.who, ...at });
         } else if (e.type === 'road') hud.road(e.name);
       }
+    // what falls over or bumps into something on its own
+    if (S.view === 'drive')
+      for (const e of wreck.events) {
+        const at = whence(e);
+        if (at.far > 70) continue;
+        if (e.type === 'howl') audio.honk(e.kind, 0.75 / (1 + at.far * 0.1), { who: e.who, ...at, as: [0.2] });
+        else if (e.type === 'thud') {
+          audio.crash(e.of, e.v, { kg: e.kg, falls: true, ...at });
+          fx.burst(e.x, e.y, e.z, Math.min(e.v, 8) * 0.5, e.of, 0, 0, 0.1);
+          if (e.force > 0.3) felt(e);
+        }
+      }
+    // sparks where the car scrapes along a wall
+    if (S.view === 'drive' && P.rub > 5 && Math.random() < step * P.rub * 1.5)
+      fx.burst(P.rubs.x, y, P.rubs.z, 1.2, 'car', P.vx * 0.5, P.vz * 0.5, 0.5);
     fx.update(step, bodies, camera);
     // backwards in a spin is not reverse gear
     S.rev = P.vf < -0.5 && (S.rev || (input.state.brake > 0.1 && !input.state.handbrake));
@@ -913,6 +942,7 @@ async function boot() {
     if (S.view === 'drive' && pad.used && pad.sony) triggers.drive(P, input.state);
     else triggers.free();
     S.shake = Math.max(0, S.shake - dt * 2.6);
+    settle(step);
     if (!G.freeCam) {
       if (S.room) {
         // round the car, never through a wall. Left alone, it turns by itself
@@ -963,8 +993,9 @@ async function boot() {
         const want = S.cam === 2 ? 1 : boom(-ch, -sh, D);
         S.boom = want < S.boom ? want : S.boom + (want - S.boom) * Math.min(1, dt * 3);
         const d = D * S.boom,
-          x = P.x - ch * d + rx,
-          z = P.z - sh * d;
+          push = calm.matches ? 0 : S.cam === 2 ? 0.2 : 1,
+          x = P.x - ch * d + rx + jolt.x * push,
+          z = P.z - sh * d + jolt.z * push;
         camera.position.set(
           x,
           Math.max(

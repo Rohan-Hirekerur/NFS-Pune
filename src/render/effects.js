@@ -1,4 +1,4 @@
-// Contact shadows, tyre marks, tail-light trails, sparks and tyre smoke. Three draws in total.
+// Contact shadows, tyre marks, tail-light trails, tyre smoke, and what flies about in a crash: sparks, dust, splinters and glass. Three draws in total.
 import * as THREE from 'three/webgpu';
 import { attribute, uv, float, vec3, smoothstep, length } from 'three/tsl';
 class Dyn {
@@ -41,7 +41,20 @@ class Dyn {
     this.pa.needsUpdate = this.ca.needsUpdate = true;
   }
 }
-const MARKS = 640,
+// What flies about when something is hit, by what it is made of (`of` in src/world/give.js), for every m/s: sparks, dust and bits, and the colour of the bits
+const FLIES = {
+  wall: { sparks: 1.6, dust: 0.3, bits: 0.5, tint: [0.2, 0.18, 0.16] },
+  pole: { sparks: 2.6, dust: 0.1 },
+  sheet: { sparks: 1.5 },
+  car: { sparks: 1.7, bits: 0.6, tint: [0.5, 0.06, 0.03] },
+  bike: { sparks: 1.4, bits: 0.4, tint: [0.28, 0.27, 0.26] },
+  glass: { sparks: 0.3, bits: 2.6, tint: [0.3, 0.38, 0.42] },
+  wood: { dust: 0.3, bits: 1.8, tint: [0.16, 0.09, 0.045] },
+  plastic: { dust: 0.1, bits: 0.6, tint: [0.05, 0.16, 0.08] },
+};
+const BITS = 70,
+  SPARKS = 90,
+  MARKS = 640,
   WHEELS = [
     [1.3, -0.78],
     [1.3, 0.78],
@@ -75,7 +88,7 @@ export class Effects {
     });
     add.colorNode = t.rgb;
     add.opacityNode = t.a;
-    this.dark = new Dyn(MARKS + 840, dark);
+    this.dark = new Dyn(MARKS + 840 + BITS, dark);
     this.glow = new Dyn(420, add);
     this.dark.mesh.renderOrder = 1;
     this.glow.mesh.renderOrder = 3;
@@ -83,6 +96,7 @@ export class Effects {
     this.last = new Map();
     this.trails = new Map();
     this.sparks = [];
+    this.bits = [];
     const sm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     sm.colorNode = vec3(0.23, 0.19, 0.16);
     sm.opacityNode = smoothstep(0.5, 0.05, length(uv().sub(0.5))).mul(attribute('fade', 'float'));
@@ -102,24 +116,40 @@ export class Effects {
     this.last.clear();
     this.trails.clear();
     this.sparks = [];
+    this.bits = [];
     this.dark.c.fill(0);
     this.mark = 0;
     this.puffs.forEach((p) => (p.t = 9));
   }
-  burst(x, y, z, v) {
-    for (let i = 0; i < Math.min(26, v * 3); i++) {
-      const a = Math.random() * 6.28,
-        s = 2 + Math.random() * v * 0.5;
-      this.sparks.push({
-        x,
-        y: y + 0.4,
-        z,
-        vx: Math.cos(a) * s,
-        vy: 1 + Math.random() * 4,
-        vz: Math.sin(a) * s,
-        t: 0.25 + Math.random() * 0.45,
+  // Something is hit at a place. y: the ground. v: how hard, in m/s. of: what it is made of. vx, vz: where everything is carried along to. up: how high it was hit
+  burst(x, y, z, v, of, vx = 0, vz = 0, up = 0.4) {
+    const f = FLIES[of] ?? FLIES.wall,
+      many = (k = 0, most) => Math.min(most, Math.floor(v * k + Math.random())),
+      fly = (fast) => {
+        const a = Math.random() * 6.28,
+          s = fast * (1 + Math.random() * v * 0.25);
+        return { x, y: y + up, z, vx: vx + Math.cos(a) * s, vy: 1 + Math.random() * 3.6, vz: vz + Math.sin(a) * s };
+      };
+    for (let i = many(f.sparks, 24); i > 0 && this.sparks.length < SPARKS; i--)
+      this.sparks.push({ ...fly(2), t: 0.25 + Math.random() * 0.45 });
+    for (let i = many(f.bits, 26); i > 0 && this.bits.length < BITS; i--)
+      this.bits.push({
+        ...fly(0.9),
+        floor: y + 0.03,
+        a: Math.random() * 6.28,
+        w: (Math.random() - 0.5) * 24,
+        s: (of === 'glass' ? 0.4 : 0.8) * (0.02 + Math.random() * 0.04),
+        long: of === 'wood' ? 4 : 1.4,
+        glint: of === 'glass',
+        t: 1.2 + Math.random() * 1.2,
+        tint: f.tint,
       });
-    }
+    for (let i = many(f.dust, 5); i > 0; i--)
+      Object.assign(this.puffs[this.pi++ % this.S], {
+        ...{ t: 0, x, y: y + up, z, s: 0.8, a: 0.12 + Math.random() * 0.12 },
+        vx: vx * 0.4 + (Math.random() - 0.5) * 2.4,
+        vz: vz * 0.4 + (Math.random() - 0.5) * 2.4,
+      });
   }
   // bodies: [{x,y,z,h,l,w,phys?,id,dim?}]. dim: how dark its shadow is, 0 to 1
   update(dt, bodies, camera) {
@@ -193,6 +223,35 @@ export class Effects {
         e = A(0);
       for (let k = 0; k < 8; k += 2) D.quad(C, P(k, 0.86), P(k + 1, 0.86), P(k + 2, 0.86), a, a, a, a);
       for (let k = 0; k < 8; k++) D.quad(P(k, 0.86), P(k, 1.32), P(k + 1, 1.32), P(k + 1, 0.86), a, e, e, a);
+    }
+    this.bits = this.bits.filter((s) => (s.t -= dt) > 0);
+    for (const s of this.bits) {
+      s.vy -= 9.8 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.z += s.vz * dt;
+      if (s.y < s.floor) {
+        s.y = s.floor;
+        s.vy = Math.abs(s.vy) > 1 ? -s.vy * 0.3 : 0;
+        s.vx *= 0.55;
+        s.vz *= 0.55;
+        s.w *= 0.4;
+      }
+      s.a += s.w * dt;
+      const ca = Math.cos(s.a),
+        sa = Math.sin(s.a),
+        tip = s.vy === 0 ? 0 : sa,
+        [ux, uy, uz] = [ca * s.s * s.long, tip * s.s * s.long * 0.7, sa * s.s * s.long],
+        [wx, wz] = [-sa * s.s, ca * s.s],
+        lit = s.glint ? 0.35 + 2 * Math.abs(sa) ** 6 : 1, // glass catches the light once in every turn
+        c = [...s.tint.map((v) => v * lit), Math.min(s.glint ? 0.75 : 0.9, s.t * 2.5)];
+      D.quad(
+        [s.x - ux - wx, s.y - uy, s.z - uz - wz],
+        [s.x + ux - wx, s.y + uy, s.z + uz - wz],
+        [s.x + ux + wx, s.y + uy, s.z + uz + wz],
+        [s.x - ux + wx, s.y - uy, s.z - uz + wz],
+        ...[c, c, c, c],
+      );
     }
     D.end();
     const G = this.glow;

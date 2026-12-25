@@ -1,13 +1,13 @@
 // Makes the sounds of the car: public/sound/*.mp3 and src/game/voices.js, from the recordings in tools/sound/raw/ (where they come from: CREDITS.md). Needs ffmpeg.
 // node tools/sound/build.mjs            everything, about half a minute
-// node tools/sound/build.mjs retro      one voice, with what was measured on every loop; `tyres` and `horns` work too
+// node tools/sound/build.mjs retro      one voice, with what was measured on every loop; `tyres`, `horns` and `crash` work too
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SR, read, rms, smooth } from './dsp.mjs';
 import { filter, voice } from './voice.mjs';
 import { hoot } from './hoot.mjs';
-const { VOICES, TYRES, BANGS, HORNS } = await import(process.env.CAST ?? './cast.mjs'); // another list, to try voices out
+const { VOICES, TYRES, BANGS, HORNS, CRASH, SCRAPE } = await import(process.env.CAST ?? './cast.mjs'); // another list, to try voices out
 const HERE = import.meta.dirname,
   ROOT = path.join(HERE, '../..'),
   RAW = `${process.env.RAW ?? path.join(HERE, 'raw')}/`,
@@ -77,6 +77,29 @@ const bang = ({ file, at, long }) => {
     top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
   return x.map((v, i) => (v / top) * 0.85 * Math.min(1, i / 120) * Math.min(1, (x.length - i) / (x.length * 0.45)));
 };
+// One hit, cut as loud to the ear as all others: by its loudest tenth of a second, and never beyond the edge
+const knock = ({ file, at, long, high = 70, low, slow = 1, gain = 1 }) => {
+  let x = filter(read(RAW + file, at - 0.006, at + long), 'high', high);
+  if (low) x = filter(x, 'low', low);
+  if (slow !== 1) {
+    const y = new Float32Array(Math.floor((x.length - 1) / slow));
+    for (let i = 0; i < y.length; i++) {
+      const j = Math.floor(i * slow),
+        f = i * slow - j;
+      y[i] = x[j] * (1 - f) + x[j + 1] * f;
+    }
+    x = y;
+  }
+  const W = Math.round(SR * 0.1);
+  let loud = 0,
+    top = 0;
+  for (let i = 0; i + W < x.length; i += W >> 2) loud = Math.max(loud, rms(x.slice(i, i + W)));
+  for (const v of x) top = Math.max(top, Math.abs(v));
+  const k = Math.min((0.2 * gain) / loud, 2.2 / top);
+  return x.map(
+    (v, i) => Math.tanh(v * k * 1.1) * 0.88 * Math.min(1, i / 90) * Math.min(1, (x.length - i) / (x.length * 0.35)),
+  );
+};
 const only = process.argv[2],
   index = {};
 for (const [id, v] of Object.entries(VOICES)) {
@@ -124,12 +147,19 @@ if (!only || only === 'horns') {
     if (only) console.log(`  ${k}: ${(all[i].y.length / SR).toFixed(2)} s, ${all[i].said}`);
   console.log(`horns.mp3: ${Math.round(fs.statSync(path.join(OUT, 'horns.mp3')).size / 1024)} kB`);
 }
+if (!only || only === 'crash') {
+  const all = Object.entries(CRASH).flatMap(([k, l]) => l.map((q) => ({ k, y: knock(q) }))),
+    spots = pack('crash.mp3', [...all, { y: weave(SCRAPE), loop: true }], '112k');
+  index.crash = { file: '/sound/crash.mp3', scrape: [spots.at(-1)] };
+  for (const [i, { k }] of all.entries()) (index.crash[k] ??= []).push(spots[i]);
+  console.log(`crash.mp3: ${all.length} hits, ${Math.round(fs.statSync(path.join(OUT, 'crash.mp3')).size / 1024)} kB`);
+}
 if (!only) {
-  const { tyres, horns, ...voices } = index,
+  const { tyres, horns, crash, ...voices } = index,
     out = process.env.OUT ? path.join(OUT, 'voices.js') : path.join(ROOT, 'src/game/voices.js');
   fs.writeFileSync(
     out,
-    `// Written by tools/sound/build.mjs. Change tools/sound/cast.mjs instead.\n// Loops: [second in the file, length in seconds, revs, how well it fits the one before]. k: revs of the recording for one of the car\nexport const VOICES = ${JSON.stringify(voices)};\nexport const TYRES = ${JSON.stringify(tyres)};\nexport const HORNS = ${JSON.stringify(horns)};\n`,
+    `// Written by tools/sound/build.mjs. Change tools/sound/cast.mjs instead.\n// Loops: [second in the file, length in seconds, revs, how well it fits the one before]. k: revs of the recording for one of the car\nexport const VOICES = ${JSON.stringify(voices)};\nexport const TYRES = ${JSON.stringify(tyres)};\nexport const HORNS = ${JSON.stringify(horns)};\n// Crashes: [second in the file, length]. scrape goes round\nexport const CRASH = ${JSON.stringify(crash)};\n`,
   );
   execFileSync('npx', ['prettier', '--write', '--log-level', 'warn', out], { cwd: ROOT });
 }

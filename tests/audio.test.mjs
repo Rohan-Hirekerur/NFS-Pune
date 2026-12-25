@@ -55,14 +55,16 @@ globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBu
 const { Audio } = await import('../src/game/audio.js'),
   { LIMIT, MARK, REDLINE, late, row } = await import('../src/game/roar.js'),
   { scream } = await import('../src/game/squeal.js'),
-  { VOICES, TYRES } = await import('../src/game/voices.js'),
+  { VOICES, TYRES, CRASH } = await import('../src/game/voices.js'),
   { CARS, carById } = await import('../src/vehicle/cars.js'),
+  { GIVES } = await import('../src/world/give.js'),
   { CarPhysics } = await import('../src/vehicle/physics.js');
 const a = new Audio(),
   c = new Context();
 a.voice('retro');
 a.start(c);
 await a.squeal.ready;
+await a.clatter.ready;
 await a.voice('retro');
 await a.roar.bank.retro;
 await new Promise((r) => setTimeout(r, 5));
@@ -263,4 +265,50 @@ test('held on the brake, the engine revs freely', () => {
     assert.ok(slow < 4500 && p.rpm > 7400, `${mode}: ${slow} then ${p.rpm}`);
     assert.ok(p.speed < 1.5, `${mode} rolls away at ${p.speed}`);
   }
+});
+test('everything that gives way is heard, a hard hit louder than a soft one, a heavy thing lower than a light one', () => {
+  const kinds = new Set([...Object.values(GIVES).map((g) => g.of), 'wall', 'big']),
+    // the recordings that one hit plays: how loud and at what speed
+    play = (of, v, at) => {
+      c.currentTime += 3;
+      const n = sources.length;
+      a.crash(of, v, at);
+      return sources.slice(n).map((s) => ({ gain: s.to[0].to[0].gain.value, rate: s.playbackRate.value }));
+    },
+    most = (l, k) => Math.max(...l.map((s) => s[k]));
+  for (const of of kinds) {
+    const [soft, hard, far] = [play(of, 3), play(of, 25), play(of, 25, { far: 40 })];
+    assert.ok(soft.length && hard.length, of);
+    assert.ok(most(hard, 'gain') > 1.5 * most(soft, 'gain') && most(far, 'gain') < 0.4 * most(hard, 'gain'), of);
+  }
+  assert.ok(most(play('sheet', 9, { kg: 20 }), 'rate') > most(play('sheet', 9, { kg: 400 }), 'rate') * 1.1);
+  assert.equal(play(undefined, 9).length, 0);
+});
+test('no recording of a crash follows itself, and a heap of them stays a handful', () => {
+  for (const [what, l] of Object.entries(CRASH)) {
+    if (!Array.isArray(l) || l.length < 2) continue;
+    let was = -1;
+    for (let i = 0; i < 30; i++) {
+      c.currentTime += 3;
+      assert.equal(a.clatter._play(what, 1, 1, 0, 0, 9), 1);
+      const { n } = a.clatter.last.get(what);
+      assert.notEqual(n, was, what);
+      was = n;
+    }
+  }
+  c.currentTime += 3;
+  let n = 0;
+  for (let i = 0; i < 40; i++) {
+    c.currentTime += 0.02;
+    n += a.clatter.hit(['pole', 'sheet', 'glass', 'wood', 'bike', 'car'][i % 6], 9);
+  }
+  assert.ok(n >= 6 && a.clatter.now.length <= 10, `${n}`);
+});
+test('bodywork scrapes only while it touches something', () => {
+  drive({ rub: 0 });
+  assert.equal(a.clatter.drag.g.value, 0);
+  drive({ rub: 15 });
+  assert.ok(a.clatter.drag.g.value > 0.3);
+  a.update(car({ rub: 15 }), false);
+  assert.equal(a.clatter.drag.g.value, 0);
 });

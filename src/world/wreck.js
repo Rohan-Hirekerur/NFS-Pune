@@ -6,6 +6,8 @@ import * as THREE from 'three/webgpu';
 import { collide } from '../vehicle/contact.js';
 import { Folk, way } from './folk.js';
 const G = 9.81,
+  HOWL = 2, // parked cars that howl at the same time; the others only blink
+  BLINKS = 2.4, // times in a second
   MOVING = 24, // as many can be in motion at the same time
   BACK = 450, // metres from the car. Beyond that everything stands again: nobody sees it happen, because the city is drawn up to 430 m
   SHOWN = 200,
@@ -50,7 +52,8 @@ export class Wreck {
     this.shadows = []; // for Effects.update
     this.folk = new Folk({ city, colliders, ground });
     this.ways = []; // where whatever moves will be in a moment, for the people
-    this.events = []; // of this picture: { type: 'thud', of, v, x, y, z }, or 'alarm'
+    this.events = []; // of this picture: { type: 'thud', of, kg, v, force, x, y, z }, or { type: 'howl', kind, who, x, z } each time the lights of a howling car go on
+    this.howl = []; // the cars that are heard, no more than HOWL
     this.time = 0;
     this.tick = 0;
   }
@@ -58,6 +61,7 @@ export class Wreck {
   clear() {
     for (const o of [...this.bodies.values()]) this._mend(o);
     this.due.length = 0;
+    this.howl.length = 0;
     this.folk.clear();
   }
   _mend(o) {
@@ -235,7 +239,7 @@ export class Wreck {
       alarm: 9,
     });
     this._twist(o, x - thing.x, z - thing.z, ux, uz);
-    this.events.push({ type: 'alarm', thing, x: thing.x, z: thing.z });
+    this.howl = [...this.howl, o].slice(-HOWL);
   }
   _twist(o, ox, oz, vx, vz) {
     o.w = clamp(o.w + ((ox * vz - oz * vx) / o.turn) * 0.6, -3, 3);
@@ -313,7 +317,7 @@ export class Wreck {
       for (const o of this.bodies.values()) {
         if (o.gone) continue;
         if (o.how !== 'tip' || o.thing.of === 'bike') this._met(o, car, y, traffic);
-        if (o.alarm > 0) o.alarm -= dt;
+        if (o.alarm > 0) this._howl(o, dt);
         if (o.rest) continue;
         if (o.how === 'throw') this._under(o);
         for (let k = 0; k < n && !o.rest; k++) this[`_${o.how}s`](o, dt / n);
@@ -327,6 +331,14 @@ export class Wreck {
       }
     }
     this._show(car);
+  }
+  // Its lights blink, and its own horn sounds with them
+  _howl(o, dt) {
+    const was = Math.floor(o.alarm * BLINKS);
+    o.alarm -= dt;
+    if (o.alarm <= 0) this.howl = this.howl.filter((q) => q !== o);
+    else if (Math.floor(o.alarm * BLINKS) < was && this.howl.includes(o))
+      this.events.push({ type: 'howl', kind: o.thing.kind, who: Math.round(Math.abs(o.thing.x * 7 + o.thing.z)), x: o.x, z: o.z }); // prettier-ignore
   }
   // People and dogs get out of the way of the car, of whatever flies about, and of vehicles that were shoved off their lane
   _people(dt, car, y, traffic) {
@@ -705,7 +717,7 @@ export class Wreck {
       s.x = e[12];
       s.y = e[13];
       s.z = e[14];
-      s.dark = !(o.alarm > 0 && (o.alarm * 2.4) % 1 > 0.5);
+      s.dark = !(o.alarm > 0 && (o.alarm * BLINKS) % 1 > 0.5);
       s.brake = !s.dark;
       this.shapes.push(s);
       if (d < 60) this._shadow(o);

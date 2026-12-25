@@ -1,10 +1,11 @@
-// All sounds of the game. The car is made of recordings: the engine in roar.js, the tyres in squeal.js, the horns, also those of the traffic, in horn.js. The music is in music.js; nitrous, wind, impacts and beeps are computed here.
+// All sounds of the game. The car is made of recordings: the engine in roar.js, the tyres in squeal.js, the horns, also those of the traffic, in horn.js, crashes in clatter.js. The music is in music.js; nitrous, wind, kerbs, the low thump of a crash and beeps are computed here.
 // Pulling in a gear must not hiss, as the player asked: only nitrous does, and the turbo for half a second when it lets go of its air.
 import { Music } from './music.js';
 import { Roar, REDLINE } from './roar.js';
 import { Squeal } from './squeal.js';
 import { Horn } from './horn.js';
-import { VOICES, TYRES, HORNS } from './voices.js';
+import { Clatter } from './clatter.js';
+import { VOICES, TYRES, HORNS, CRASH } from './voices.js';
 const CAR = 0.62; // engine and tyres next to everything else
 export class Audio {
   constructor() {
@@ -69,6 +70,7 @@ export class Audio {
     this.roar = new Roar(c, mine, VOICES, buf, () => this.squeal.pops);
     this.roar.car(this.car);
     this.hooter = new Horn(c, mine, out, HORNS);
+    this.clatter = new Clatter(c, out, CRASH);
     this.scrub = noise('bandpass', 950, 1.2);
     this.wind = noise('lowpass', 500, 0.5);
     this.nos = noise('highpass', 2600, 0.8);
@@ -97,6 +99,7 @@ export class Audio {
     const start = p.mode === 'arcade' && foot > 0.9 && p.gear === 1 && p.vf > 0.2 ? 0.34 * Math.max(0, 1 - sp / 8) : 0,
       spin = Math.max(start, p.wheelspin);
     this.squeal.update({ front, rear, spin, v: sp, slip: Math.abs(p.driftAngle) }, m * CAR);
+    this.clatter.scrape(m && p.rub > 3 ? p.rub : 0);
     // wet tyres rush long before they howl
     s(this.scrub.g.gain, m * Math.min(0.09, Math.max(front, rear) * 0.2) * Math.min(1, sp / 8));
     s(this.scrub.b.frequency, 620 + Math.min(sp, 40) * 9);
@@ -141,6 +144,11 @@ export class Audio {
     this.demo = null;
     this.roar.update({ rpm: 950, throttle: 0, gear: 1 }, 0);
   }
+  // Something is hit, or falls over. of: what it is made of, v: how hard, in m/s, at: { kg, far, side, falls } as in clatter.js
+  crash(of, v, at) {
+    if (this.ctx && !this.muted) this.clatter.hit(of, v, at);
+  }
+  // What goes through the car when it hits something. v: how much speed it cost, in m/s
   hit(v) {
     if (!this.ctx || this.muted) return;
     const c = this.ctx,
@@ -152,7 +160,7 @@ export class Audio {
     b.type = 'lowpass';
     b.frequency.setValueAtTime(1800, t);
     b.frequency.exponentialRampToValueAtTime(90, t + 0.3);
-    g.gain.setValueAtTime(Math.min(0.9, v * 0.07), t);
+    g.gain.setValueAtTime(Math.min(0.8, 0.05 + v * 0.07), t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
     s.connect(b);
     b.connect(g);

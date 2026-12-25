@@ -170,6 +170,19 @@ test('two-wheelers fall like dominoes', () => {
   }
   assert.ok(most >= 4, `at most ${most} fell`);
 });
+test('a parked car that is hit howls with its lights for nine seconds, and never more than two at once', () => {
+  const cars = things.filter((q) => GIVES[q.kind]?.of === 'car').slice(0, 3),
+    heard = new Map();
+  assert.equal(cars.length, 3);
+  for (const q of cars) push(q, 8, 0.4);
+  for (let s = 0; s < 11; s += DT) {
+    wreck.update(DT, [], null, 0, []);
+    for (const e of wreck.events) if (e.type === 'howl') heard.set(e.who, [...(heard.get(e.who) ?? []), s]);
+  }
+  assert.equal(heard.size, 2);
+  for (const l of heard.values()) assert.ok(l.length > 18 && l.length < 24 && l.at(-1) < 9.1, `${l.length} until ${l.at(-1)}`); // prettier-ignore
+  wreck.clear();
+});
 test('a car that drives into a lamp loses a little speed and leaves it lying, until the car is far away', () => {
   const q = of('lamp').find((l) => l.light && ground.surface(l.x, l.z) !== 3),
     p = new CarPhysics(CARS[0].spec),

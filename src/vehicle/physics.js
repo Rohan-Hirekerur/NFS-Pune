@@ -80,6 +80,7 @@ export class CarPhysics {
       ay: 0,
       slipR: 0,
       impact: 0 /* how fast the car met something that stands, in this picture */,
+      rub: 0 /* how fast the car scrapes along something, in m/s. Dies away within a tenth of a second */,
       broke: [] /* the things that gave way in this picture: { thing, x, z, v, force, ux, uz } */,
       wheelspin: 0,
       turns: [0, 0] /* how fast the front and the rear wheels turn, in metres per second at the tread */,
@@ -104,6 +105,7 @@ export class CarPhysics {
   }
   update(dt, input, world) {
     this.impact = 0;
+    this.rub = this.rub > 0.1 ? this.rub * Math.exp(-dt * 12) : 0;
     this.broke.length = 0;
     // once for the whole picture, not in every step
     if (this.manual) this.wish += input.shift ?? 0;
@@ -143,6 +145,12 @@ export class CarPhysics {
     this.h += this.r * dt;
     if (world) this._collide(world);
   }
+  // v: how fast it slides along something. at: where
+  scrape(v, at) {
+    if (v <= this.rub) return;
+    this.rub = v;
+    this.rubs = at;
+  }
   _collide(world) {
     const k = this.k;
     this.offroad = world.offroad ? world.offroad(this.x, this.z) : 0;
@@ -163,9 +171,11 @@ export class CarPhysics {
         if (gives) {
           thing.off = true; // from now on it is in nobody's way
           this.broke.push({ thing, ...at });
-        } else if (c.v > this.impact) {
+        } else {
+          this.scrape(c.slide, at);
+          if (c.v <= this.impact) return;
           this.impact = c.v;
-          this.hit = { ...at, tag: obj.tag };
+          this.hit = { ...at, tag: obj.tag, of: thing ? thing.of : 'wall' };
         }
       };
       world.colliders.query(this.x + ox, this.z + oz, k.radius, touch, !!world.up);

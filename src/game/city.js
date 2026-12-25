@@ -1705,6 +1705,7 @@ export class City {
           const along = t.v - t.back,
             c = collide(a, ax, az, -nx, -nz, CAR * t.k.g, t.tx * along - t.tz * t.push, t.tz * along + t.tx * t.push);
           if (!c) continue;
+          a.scrape(c.slide * 0.6, { x: a.x + ax + nx * R, z: a.z + az + nz * R });
           const turn = (ch * q * nz - sh * q * nx) / (t.half * t.half + t.wide * t.wide); // hit at its end, it turns
           const on = c.ux * t.tx + c.uz * t.tz,
             most = t.k.bike ? 5 : 9;
@@ -1722,6 +1723,8 @@ export class City {
               nx: -nx,
               nz: -nz,
               tag: t.kind,
+              of: t.k.bike ? 'bike' : t.k.big ? 'big' : 'car',
+              kg: CAR * t.k.g,
             });
         }
     }
