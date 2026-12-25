@@ -3,6 +3,7 @@ import earcut from 'earcut';
 import { GeoCore, rng } from '../geo-core.js';
 import { LANDMARKS, addLetters } from './landmarks.js';
 import { moods, MAIN, WINDOWS } from './mood.js';
+import { paving, pave, placed, Paving, CONCRETE, TURNS, DECK } from './paving.js';
 export const KERB = 0.15,
   GLOW = 64,
   FL = 3.2,
@@ -116,18 +117,23 @@ const b = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255)),
     return o;
   };
 export { col, u8 };
-const u8 = (a) => Uint8Array.from(a, (v) => Math.max(0, Math.min(255, Math.round(v * 255)))),
+const u8 = (a) => {
+    const o = new Uint8Array(a.length);
+    for (let i = 0; i < a.length; i++) o[i] = Math.max(0, Math.min(255, Math.round(a[i] * 255)));
+    return o;
+  },
   index = (a, n) => (n < 65536 ? Uint16Array.from(a) : Uint32Array.from(a));
 // the ball that holds all points: x, y, z and its radius, as three.js would work it out
 const ball = (p) => {
-  const lo = [1e9, 1e9, 1e9],
-    hi = [-1e9, -1e9, -1e9];
-  for (let i = 0; i < p.length; i++) {
-    const k = i % 3;
-    if (p[i] < lo[k]) lo[k] = p[i];
-    if (p[i] > hi[k]) hi[k] = p[i];
-  }
-  const c = lo.map((v, k) => (v + hi[k]) / 2);
+  const c = [0, 1, 2].map((k) => {
+    let lo = 1e9,
+      hi = -1e9;
+    for (let i = k; i < p.length; i += 3) {
+      if (p[i] < lo) lo = p[i];
+      if (p[i] > hi) hi = p[i];
+    }
+    return (lo + hi) / 2;
+  });
   let r = 0;
   for (let i = 0; i < p.length; i += 3)
     r = Math.max(r, (p[i] - c[0]) ** 2 + (p[i + 1] - c[1]) ** 2 + (p[i + 2] - c[2]) ** 2);
@@ -182,15 +188,15 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     trees = [],
     collide = [],
     y = (x, z) => G.y(x, z),
-    I16 = (r) => new Int16Array(bin, r[0], r[1]);
+    I16 = (r) => new Int16Array(bin, r[0], r[1]),
+    streets = paving(map);
   // --- ground: three skins cut from the same cells
-  const flat = (part, lift, marks) => {
+  const flat = (part, lift) => {
     const v = I16(part.v),
       n = v.length / 2,
-      m = marks?.n ?? 0,
-      p = new Float32Array((n + m) * 3),
-      nr = new Int8Array((n + m) * 4),
-      pk = new Uint8Array((n + m) * 4);
+      p = new Float32Array(n * 3),
+      nr = new Int8Array(n * 4),
+      pk = new Uint8Array(n * 4);
     for (let i = 0; i < n; i++) {
       const x = t.x + v[i * 2] / 200,
         z = t.z + v[i * 2 + 1] / 200,
@@ -203,7 +209,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       nr[i * 4 + 2] = k[2] * 127;
     }
     const src = new Uint16Array(bin, part.i[0], part.i[1]),
-      idx = new Uint32Array(src.length + (marks?.idx.length ?? 0));
+      idx = new Uint32Array(src.length);
     for (let i = 0; i < src.length; i += 3) {
       const [a, b, c] = [src[i], src[i + 1], src[i + 2]],
         up =
@@ -214,13 +220,28 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       idx[i + 1] = up ? b : c;
       idx[i + 2] = up ? c : b;
     }
-    if (m) {
-      p.set(marks.pos, n * 3);
-      nr.set(marks.nor, n * 4);
-      pk.set(marks.pk, n * 4);
-      marks.idx.forEach((q, i) => (idx[src.length + i] = q + n));
-    }
-    return { p, n: nr, pk, i: n + m < 65536 ? Uint16Array.from(idx) : idx };
+    return { p, n: nr, pk, i: idx };
+  };
+  // more: { p, n, pk, i }, whose corners are counted from 0
+  const join = (a, more) => {
+    const both = (T, x, y) => {
+        const r = new T(x.length + y.length);
+        r.set(x);
+        r.set(y, x.length);
+        return r;
+      },
+      first = a.p.length / 3,
+      all = first + more.p.length / 3;
+    return {
+      p: both(Float32Array, a.p, more.p),
+      n: both(Int8Array, a.n, more.n),
+      pk: both(Uint8Array, a.pk, more.pk),
+      i: both(
+        all < 65536 ? Uint16Array : Uint32Array,
+        a.i,
+        more.i.map((q) => q + first),
+      ),
+    };
   };
   const M = { n: 0, pos: [], nor: [], pk: [], idx: [] },
     mk = I16(t.mark); // painted lines lie a finger above the asphalt
@@ -233,6 +254,8 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       b = mk[i + 5] / 200,
       kind = mk[i + 6],
       seg = Math.max(1, Math.round(a / 2)),
+      // what shows through worn paint
+      under = streets.road(x, z)?.q.road ?? 0,
       base = M.n,
       lift = kind === 2 ? 0.07 : kind === 3 ? 0.008 : 0.014;
     for (let k = 0; k <= seg; k++)
@@ -243,7 +266,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
           nn = G.n(px, pz);
         M.pos.push(px, y(px, pz) + (kind === 2 && (k === 0 || k === seg) ? 0.012 : lift), pz);
         M.nor.push(nn[0] * 127, nn[1] * 127, nn[2] * 127, 0);
-        M.pk.push((s + 1) * 127.5, (k / seg) * 255, kind + 1, 0);
+        M.pk.push((s + 1) * 127.5, (k / seg) * 255, kind + 1, under);
         M.n++;
       }
     for (let k = 0; k < seg; k++) {
@@ -251,17 +274,21 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       M.idx.push(q, q + 1, q + 3, q, q + 3, q + 2);
     }
   }
-  if (t.g[0].i[1]) out.push({ mat: 'road', ...flat(t.g[0], 0, M) });
-  const paved = t.g[1].i[1]
-    ? flat(t.g[1], KERB)
-    : { p: new Float32Array(0), n: new Int8Array(0), pk: new Uint8Array(0), i: new Uint16Array(0) };
-  // shopkeepers pave the strip between their door and the footpath
+  if (t.g[0].i[1])
+    out.push({
+      mat: 'road',
+      ...join(pave(streets, flat(t.g[0], 0), false), { p: M.pos, n: M.nor, pk: M.pk, i: M.idx }),
+    });
+  let paved = t.g[1].i[1]
+    ? pave(streets, flat(t.g[1], KERB), true)
+    : { p: new Float32Array(0), n: new Int8Array(0), pk: new Uint8Array(0), i: new Uint32Array(0) };
+  // shopkeepers pave the strip between their door and the footpath, each house as it likes
   {
     const at = (x, z) => G.kind(x, z),
       P = [],
       N = [],
-      I = [],
-      base = paved.p.length / 3;
+      K = [],
+      I = [];
     for (const b of t.b ?? [])
       for (const [e, k, n] of b.f ?? []) {
         const m = b.p.length / 2,
@@ -274,13 +301,16 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
           nx = (bz - az) / L,
           nz = -(bx - ax) / L,
           q = (s) => [bx + (ax - bx) * s, bz + (az - bz) * s],
-          [cx, cz] = q((k + 0.5) / n);
+          [cx, cz] = q((k + 0.5) / n),
+          look = Paving.shop(b.id),
+          turn = Math.round((Math.atan2(az - bz, ax - bx) / Math.PI) * 127);
         let d = 0.4;
         while (d < 8 && ![1, 2, 3].includes(at(cx + nx * (d + 0.4), cz + nz * (d + 0.4)))) d += 0.4;
         if (d >= 8) d = 2.4;
         else d += 0.5;
         if (at(cx + nx * d, cz + nz * d) === 2) d -= 0.7;
-        const o = base + P.length / 3;
+        const o = P.length / 3,
+          at4 = [];
         for (let v = 0; v < 4; v++)
           for (const s of [k / n, (k + 1) / n]) {
             const [x, z] = q(s),
@@ -288,34 +318,24 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
               Z = z + (nz * d * v) / 3,
               u = G.n(X, Z);
             P.push(X, y(X, Z) + KERB + 0.025, Z);
-            N.push(u[0] * 127, u[1] * 127, u[2] * 127, 0);
+            N.push(u[0] * 127, u[1] * 127, u[2] * 127, turn);
+            at4.push({ s: s * L, l: (d * v) / 3 });
           }
+        for (const [l, s] of placed(at4).at) K.push(l, s, 128 + look, 0);
         for (let v = 0; v < 3; v++) {
           const c = o + v * 2;
           I.push(c, c + 2, c + 1, c + 1, c + 2, c + 3);
         }
       }
     if (I.length) {
-      const join = (T, x, y) => {
-          const r = new T(x.length + y.length);
-          r.set(x);
-          r.set(y, x.length);
-          return r;
-        },
-        tot = base + P.length / 3;
       const f = (i) =>
-        (P[(I[i + 1] - base) * 3 + 2] - P[(I[i] - base) * 3 + 2]) * (P[(I[i + 2] - base) * 3] - P[(I[i] - base) * 3]) -
-        (P[(I[i + 1] - base) * 3] - P[(I[i] - base) * 3]) * (P[(I[i + 2] - base) * 3 + 2] - P[(I[i] - base) * 3 + 2]);
+        (P[I[i + 1] * 3 + 2] - P[I[i] * 3 + 2]) * (P[I[i + 2] * 3] - P[I[i] * 3]) -
+        (P[I[i + 1] * 3] - P[I[i] * 3]) * (P[I[i + 2] * 3 + 2] - P[I[i] * 3 + 2]);
       for (let i = 0; i < I.length; i += 3) if (f(i) < 0) [I[i + 1], I[i + 2]] = [I[i + 2], I[i + 1]];
-      Object.assign(paved, {
-        p: join(Float32Array, paved.p, P),
-        n: join(Int8Array, paved.n, N),
-        pk: join(Uint8Array, paved.pk, new Uint8Array((P.length / 3) * 4)),
-        i: join(tot < 65536 ? Uint16Array : Uint32Array, paved.i, I),
-      });
+      paved = join(paved, { p: P, n: N, pk: K, i: I });
     }
   }
-  if (paved.i.length) out.push({ mat: 'walk', ...paved });
+  if (paved.i.length) out.push({ mat: 'walk', ...paved, i: index(paved.i, paved.p.length / 3) });
   if (t.g[2].i[1]) {
     const l = flat(t.g[2], KERB - 0.01),
       ty = new Uint8Array(bin, t.g[2].t[0], t.g[2].t[1]);
@@ -323,6 +343,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       l.pk[i * 4] = ty[i] === 1 ? 255 : 0;
       l.pk[i * 4 + 1] = ty[i] === 2 ? 255 : 0;
     }
+    l.i = index(l.i, l.p.length / 3);
     out.push({ mat: 'land', ...l });
   }
 
@@ -1182,11 +1203,19 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
   // up: the road of a flyover. A quarter of pk.w says that the kerb is not the one of the street below, and the rest how far it is
   const up = { n: 0, pos: [], nor: [], pk: [], idx: [] },
     road = (q, kind = 0) => {
-      for (const { p, n, edge } of q) {
+      // flyovers are of concrete, with joints that lie on their own line
+      const own = kind ? null : streets.road(q[0].p[0], q[0].p[2], true),
+        at = own && q.map((v) => streets.on(own.q, v.p[0], v.p[2])),
+        place = own && placed(at),
+        way = own ? Math.round((Math.atan2(at[0].g.tz, at[0].g.tx) / Math.PI) * 127) : 0;
+      q.forEach(({ p, n, edge }, k) => {
         up.pos.push(...p);
-        up.nor.push(...n.map((v) => Math.round(v * 127)), 0);
-        up.pk.push(0, 0, kind, 64 + Math.round((Math.max(0, Math.min(7.97, edge)) / 7.97) * 191));
-      }
+        up.nor.push(...n.map((v) => Math.round(v * 127)), way);
+        up.pk.push(
+          ...(place ? [...place.at[k], 128 + CONCRETE * TURNS + place.slab] : [0, 0, kind]),
+          DECK + Math.round((Math.max(0, Math.min(7.97, edge)) / 7.97) * 191),
+        );
+      });
       // seen from above
       const [a, b, c] = q.map((v) => v.p),
         turn = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]) < 0;

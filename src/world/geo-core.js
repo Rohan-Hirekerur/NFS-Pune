@@ -10,17 +10,18 @@ export class GeoCore {
     this.nor = [];
     this.uv = [];
     this.idx = [];
-    this.extra = Object.fromEntries(Object.entries(extra).map(([k, n]) => [k, { n, d: [] }]));
+    this.list = Object.entries(extra).map(([k, n]) => ({ k, n, d: [] })); // the same as in extra, but quicker to go through
+    this.extra = Object.fromEntries(this.list.map((e) => [e.k, e]));
     this.n = 0;
   }
   v(p, n, uv, ex = {}) {
     this.pos.push(p[0], p[1], p[2]);
     this.nor.push(n[0], n[1], n[2]);
     this.uv.push(uv[0], uv[1]);
-    for (const k in this.extra) {
-      const e = this.extra[k],
-        x = ex[k];
-      for (let i = 0; i < e.n; i++) e.d.push(x === undefined ? 0 : e.n === 1 ? x : x[i]);
+    for (const { k, n: many, d } of this.list) {
+      const x = ex[k];
+      if (many === 1) d.push(x === undefined ? 0 : x);
+      else for (let i = 0; i < many; i++) d.push(x === undefined ? 0 : x[i]);
     }
     return this.n++;
   }
@@ -30,8 +31,8 @@ export class GeoCore {
       const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
         w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
       n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
-      const L = Math.hypot(...n) || 1;
-      n = n.map((x) => x / L);
+      const L = Math.hypot(n[0], n[1], n[2]) || 1;
+      n = [n[0] / L, n[1] / L, n[2] / L];
     }
     const i = this.v(a, n, uvs[0], ex);
     this.v(b, n, uvs[1], ex);

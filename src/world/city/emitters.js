@@ -14,18 +14,23 @@ export function emitters(meshes) {
     if (!sig && m.mat !== 'tone0' && m.mat !== 'tone1') continue;
     const { p, i: ix, c, s } = m;
     // the glowing triangles, joined into things by the corners they share
-    const up = new Map(),
+    const ids = new Map(), // place -> number of the corner. Corners closer than 4 cm are one
+      of = new Int32Array(p.length / 3).fill(-1),
+      up = [],
       root = (k) => {
-        let r = k;
-        while (up.get(r) !== r) r = up.get(r);
-        while (up.get(k) !== r) {
-          const n = up.get(k);
-          up.set(k, r);
-          k = n;
-        }
-        return r;
+        while (up[k] !== k) k = up[k] = up[up[k]];
+        return k;
       },
-      key = (v) => `${Math.round(p[v * 3] * 25)},${Math.round(p[v * 3 + 1] * 25)},${Math.round(p[v * 3 + 2] * 25)}`,
+      corner = (v) => {
+        if (of[v] >= 0) return of[v];
+        const k = `${Math.round(p[v * 3] * 25)},${Math.round(p[v * 3 + 1] * 25)},${Math.round(p[v * 3 + 2] * 25)}`;
+        let id = ids.get(k);
+        if (id === undefined) {
+          ids.set(k, (id = up.length));
+          up.push(id);
+        }
+        return (of[v] = id);
+      },
       T = [];
     for (let i = 0; i < ix.length; i += 3) {
       const v = [ix[i], ix[i + 1], ix[i + 2]];
@@ -39,11 +44,10 @@ export function emitters(meshes) {
         V = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]].map((q) => q / 2),
         S = Math.hypot(...V);
       if (S < 1e-6) continue;
-      const K = v.map(key);
-      for (const k of K) if (!up.has(k)) up.set(k, k);
-      const r = root(K[0]);
-      up.set(root(K[1]), r);
-      up.set(root(K[2]), root(r));
+      const K = v.map(corner),
+        r = root(K[0]);
+      up[root(K[1])] = r;
+      up[root(K[2])] = r;
       T.push({ P, V, S, L: L.map((q) => q * x), k: K[0], sg: sig ? s.subarray(v[0] * 4, v[0] * 4 + 4) : null });
     }
     const things = new Map();

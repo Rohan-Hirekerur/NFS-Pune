@@ -470,7 +470,7 @@ C5 has 57 bars, 110.3 seconds: tasha alone, drop at 0:15.5, quieter from 0:31, c
 ## Putting a track into the game
 
 - What plays when (`screen` in `src/game/music.js`): the menu track on the title, the main menu and what opens from it; a driving song on the road. A pause leaves that song running at `PAUSED` (0.48) of its level, also behind the city map, handling, garage and settings (#67). While a volume is being set, the track it belongs to is heard at its real level. Songs can only be skipped on the road.
-- The player changes songs with D-pad left and right, two buttons at the top of the touch screen, or , and . on the keyboard (`skip`). The name of a song that begins stands beside the round map for three seconds.
+- The player changes songs with D-pad left and right, two small buttons beside the round map on the touch screen, or , and . on the keyboard (`skip`). The name of a song that begins stands beside the round map for three seconds.
 - Several songs under one name, as for driving, take turns: each plays to its end, and the game opens with the one that follows the song heard last. A new song goes to the front of its list.
 - `src/game/music.js` lists the tracks: file, seconds of an opening that is heard only once (`intro`, may be missing), seconds that repeat, loudness next to the engine, name in both languages. Files are MP3s in `public/music/`, under 3.5 MB each.
 - `node tools/music/build.mjs` renders the track of the menus (`street.mjs menu-long`), fits it for the game and prints its line for `TRACKS`, `node tools/music/street.mjs drive out.wav` a draft. A file holds a quarter of a second more than the loop on both sides, taken from the other end, so the seam cannot be heard.

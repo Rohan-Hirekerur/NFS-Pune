@@ -119,6 +119,12 @@ export function table(size = SIZE) {
       }
   return out;
 }
-// The table for the picture. It takes about 0.1 s, so the start asks for it while it waits for the map anyway (main.js).
-let made;
-export const chart = () => (made ??= table());
+// A number as the graphics chip keeps it in 16 bits. Only for what the table holds: close to 0 to 1
+export function half(v) {
+  const sign = v < 0 ? 0x8000 : 0,
+    a = Math.abs(v);
+  if (a < 2 ** -14) return sign | Math.round(a * 2 ** 24);
+  const e = Math.floor(Math.log2(a));
+  return sign | (((e + 15) << 10) + Math.round((a / 2 ** e - 1) * 1024));
+}
+export const chart = () => Uint16Array.from(table(), half);

@@ -1,7 +1,8 @@
 // The film look (src/render/look.js): as bright as the curve before it, never turns round, and keeps the colour of neon and lamps.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FOOT, PEAK, SIZE, look, place, table } from '../src/render/look.js';
+import * as THREE from 'three';
+import { FOOT, PEAK, SIZE, chart as packed, half, look, place, table } from '../src/render/look.js';
 const clip = (o) => o.map((v) => Math.min(1, Math.max(0, v))),
   times = (c, v) => c.map((q) => q * v),
   luma = ([r, g, b]) => r * 0.299 + g * 0.587 + b * 0.114,
@@ -148,4 +149,13 @@ test('neon and lamps keep their colour', () => {
     assert.ok(worst(look, v) < allowed[v], `at ${v}: ${worst(look, v)} degrees`);
     if (v > 1) assert.ok(worst(before, v) > allowed[v], `the curve before is no worse at ${v}: ${worst(before, v)}`);
   }
+});
+
+test('The table goes to the graphics chip in 16 bits without losing anything that shows', () => {
+  const seen = packed(),
+    back = THREE.DataUtils.fromHalfFloat;
+  assert.equal(seen.length, chart.length);
+  assert.ok(chart.every((v, i) => Math.abs(back(seen[i]) - v) <= Math.max(2 ** -24, Math.abs(v) / 2048)));
+  for (const v of [0, 1, -0.5, 2 ** -14, 2 ** -20, 0.99999, -0.0121])
+    assert.ok(Math.abs(back(half(v)) - v) <= 2 ** -12, `${v}`);
 });

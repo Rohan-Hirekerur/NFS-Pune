@@ -243,7 +243,7 @@ async function paint({ at, sources }) {
           leaf(g, x, y, 1.57 + (i - 4) * 0.56 + (r() - 0.5) * 0.3, 84 + r() * 32, 0.115, young ? 58 + r() * 24 : 46 + r() * 62, young ? [1.75, 1, 0.6] : [0.58, 1, 0.42], { ribs: 9, bend: (r() - 0.5) * 0.3, wave: 0.05, rib: 1.7 }); // prettier-ignore
       }
     },
-    // gulmohar: ferns, and among them a few of the orange-red flowers
+    // gulmohar: ferns, and among them a few of the orange-red flowers. bloom is 2 in May, when they hide nearly all the green
     (g, r, bloom) => {
       const T = [0.66, 1, 0.3];
       for (let k = 0; k < 16; k++) {
@@ -257,11 +257,11 @@ async function paint({ at, sources }) {
             feather(g, r, x + Math.cos(t) * long * k, y + Math.sin(t) * long * k, t + sd * 1.15, 40 * (1 - k * k * 1.6), 9, 7.5, 0.3, 74 + r() * 74, T, { stalk: 0.7 }); // prettier-ignore
           }
       }
-      for (let k = 0; bloom && k < 5; k++) {
-        const [x, y] = around(r, 205);
-        for (let i = 0; i < 6; i++) {
+      for (let k = 0; bloom && k < (bloom > 1 ? 34 : 5); k++) {
+        const [x, y] = around(r, bloom > 1 ? 185 : 205);
+        for (let i = 0; i < (bloom > 1 ? 9 : 6); i++) {
           const a = r() * TAU,
-            d = r() * 17,
+            d = r() * (bloom > 1 ? 30 : 17),
             s = 200 + r() * 55;
           for (let p = 0; p < 5; p++)
             leaf(g, x + Math.cos(a) * d, y + Math.sin(a) * d, a + p * 1.257, 12, 0.36, s, [1, 0.17 + r() * 0.1, 0.05], { belly: 0.7, rib: 0.7 }); // prettier-ignore
@@ -387,8 +387,8 @@ async function paint({ at, sources }) {
     const px = size * 2048,
       x = u * 2048,
       y = (1 - v - size) * 2048;
-    const flowers = i === 9 || i === 10,
-      kind = flowers ? i - 4 : i;
+    const flowers = i === 12 ? 2 : i === 9 || i === 10 ? 1 : 0,
+      kind = i === 12 ? 5 : flowers ? i - 4 : i;
     if (PAINT[kind]) {
       // on a sheet of its own first, with a clear edge, so that no kind runs into the next one
       const [c, g] = sheet(512, 512);

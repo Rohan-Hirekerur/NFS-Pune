@@ -6,7 +6,7 @@
 // so that parts of the city open and close on the way: start at a place near its first point. It tells which parts were open, and when the car changed over.
 // MINUTES=3 keeps driving afterwards and prints a line every 30 s, to see whether heat slows the phone down.
 import fs from 'node:fs';
-import { adb, sh, state, obstacle, heat, server } from './phone-usb.mjs';
+import { adb, awake, state, obstacle, heat, server, SITE, tab } from './phone-usb.mjs';
 const [qs = '', shot, at = 'goodluck,fcroad,balgandharva,deccan'] = process.argv.slice(2),
   places = at.split(','),
   way = process.env.WAY ? fs.readFileSync(process.env.WAY, 'utf8') : 'null',
@@ -17,6 +17,7 @@ if (why) {
   console.log(`Not now: ${why}.`);
   process.exit(1);
 }
+awake();
 console.log('before:', heat(phone));
 await server();
 adb('reverse', 'tcp:5199', 'tcp:5199');
@@ -44,24 +45,7 @@ setTimeout(
   170000 + 60000 * (process.env.MINUTES ?? 0) + (process.env.FLY ? 90000 * (process.env.LAPS ?? 1) : 0),
 );
 try {
-  sh(
-    'am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.android.chrome/com.google.android.apps.chrome.Main',
-  );
-  await sleep(1500);
-  const { webSocketDebuggerUrl } = await (await fetch('http://127.0.0.1:9333/json/version')).json(),
-    top = new WebSocket(webSocketDebuggerUrl);
-  await new Promise((r, j) => {
-    top.onopen = r;
-    top.onerror = () => j(new Error('could not reach Chrome on the phone'));
-  });
-  id = await new Promise((r, j) => {
-    top.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      m.result?.targetId ? r(m.result.targetId) : j(new Error('Chrome would not open a tab'));
-    };
-    top.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url: 'about:blank' } }));
-  });
-  top.close();
+  id = await tab();
   const ws = new WebSocket(`ws://127.0.0.1:9333/devtools/page/${id}`);
   await new Promise((r, j) => {
     ws.onopen = r;
@@ -107,7 +91,7 @@ try {
   await cmd('Page.enable');
   await cmd('Page.bringToFront');
   for (const [k, q] of qs.split(',').entries()) {
-    await cmd('Page.navigate', { url: `http://localhost:5199/?${q}` });
+    await cmd('Page.navigate', { url: `${SITE}/?${q}` });
     await sleep(400);
     const t0 = Date.now();
     while (!(await ev('return !!(window.G&&G.ready)').catch(() => false))) {

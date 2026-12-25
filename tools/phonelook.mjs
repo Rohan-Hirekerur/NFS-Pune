@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { controller } from './phone-controller.mjs';
-import { ADB, adb, sh, state, server } from './phone-usb.mjs';
+import { ADB, adb, awake, state, server, SITE, tab } from './phone-usb.mjs';
 const HERE = decodeURIComponent(new URL('.', import.meta.url).pathname),
   LOCK = os.tmpdir() + '/pune-phone.lock',
   [out, query = '', given = 'menu:menu'] = process.argv.slice(2),
@@ -64,10 +64,8 @@ setTimeout(
   },
   1000 * (process.env.MAX ?? 150),
 );
-if (!state().awake) {
-  sh('input keyevent KEYCODE_WAKEUP');
-  await sleep(1200);
-}
+awake();
+await sleep(1200);
 {
   const s = state();
   if (!s.connected || s.locked) {
@@ -79,30 +77,13 @@ try {
   await server();
   adb('reverse', 'tcp:5199', 'tcp:5199');
   adb('forward', 'tcp:9333', 'localabstract:chrome_devtools_remote');
-  sh(
-    'am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.android.chrome/com.google.android.apps.chrome.Main',
-  );
-  await sleep(1200);
-  const { webSocketDebuggerUrl } = await (await fetch('http://127.0.0.1:9333/json/version')).json(),
-    open = async (u) => {
-      const w = new WebSocket(u);
-      await new Promise((r, j) => {
-        w.onopen = r;
-        w.onerror = () => j(new Error('cannot reach Chrome on the phone'));
-      });
-      return w;
-    },
-    top = await open(webSocketDebuggerUrl);
-  id = await new Promise((r, j) => {
-    top.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      m.result?.targetId ? r(m.result.targetId) : j(new Error('no tab'));
-    };
-    top.send(JSON.stringify({ id: 1, method: 'Target.createTarget', params: { url: 'about:blank' } }));
-  });
-  top.close();
-  const ws = await open(`ws://127.0.0.1:9333/devtools/page/${id}`),
+  id = await tab();
+  const ws = new WebSocket(`ws://127.0.0.1:9333/devtools/page/${id}`),
     wait = new Map();
+  await new Promise((r, j) => {
+    ws.onopen = r;
+    ws.onerror = () => j(new Error('cannot reach Chrome on the phone'));
+  });
   let n = 0;
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
@@ -142,7 +123,7 @@ try {
   await cmd('Page.enable');
   await cmd('Page.bringToFront');
   const other = query.startsWith('/');
-  await cmd('Page.navigate', { url: `http://localhost:5199${other ? query : '/?' + query}` });
+  await cmd('Page.navigate', { url: `${SITE}${other ? query : '/?' + query}` });
   await sleep(500);
   await ev(`navigator.wakeLock?.request('screen').catch(()=>{})`).catch(() => 0);
   if (!other) {

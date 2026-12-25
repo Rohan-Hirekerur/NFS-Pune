@@ -19,8 +19,7 @@ import { noise2 } from './world/noise.js';
 import { StreetLighting } from './render/streetlights.js';
 import { BAKED, BakedLight } from './render/light.js';
 import { makeReflection } from './render/reflection.js';
-import { makePipeline } from './render/pipeline.js';
-import { chart } from './render/look.js';
+import { makePipeline, screenColours } from './render/pipeline.js';
 import { Effects } from './render/effects.js';
 import { skyMesh } from './render/sky.js';
 import { Packer } from './render/pack.js';
@@ -117,8 +116,8 @@ async function boot() {
       return startWatch.wait(`the map of ${a.id}`, builder.open(a, json, bin, boards));
     };
   let { here } = loaded; // the part of the city the car is in
+  const colours = screenColours();
   const coming = Promise.all([files(here), get('/areas/net.json', 'json'), get('/areas/net.bin', 'arrayBuffer')]);
-  chart(); // the colours of the screen are worked out while the map is on its way
   const [{ map, land }, net, lanes] = await coming;
   const ground = new Town(openNet(net, lanes)),
     colliders = new Colliders(),
@@ -403,7 +402,13 @@ async function boot() {
     P = sim.player.phys;
   let player = (G.car = await model(choices.car));
   const fx = new Effects(scene),
-    pipe = makePipeline(renderer, scene, camera, sceneScale(innerWidth, innerHeight)),
+    pipe = makePipeline(
+      renderer,
+      scene,
+      camera,
+      await startWatch.wait('the colours', colours),
+      sceneScale(innerWidth, innerHeight),
+    ),
     steady = new Steady(STEPS),
     sharpen = () => pipe.scenePass.setResolutionScale(sceneScale(innerWidth, innerHeight) * steady.steps[steady.at]);
   {

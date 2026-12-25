@@ -2,7 +2,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BLOOM, KINDS, LEAVES, ROWS, SPOTS, kindAt, leafAt, treeAt } from '../src/world/city/species.js';
+import {
+  BLOOM,
+  FEW,
+  FULL,
+  KINDS,
+  MANY,
+  LEAVES,
+  ROWS,
+  SPOTS,
+  kindAt,
+  leafAt,
+  treeAt,
+} from '../src/world/city/species.js';
 import { SHAPES, makeTree } from '../src/world/city/tree-shape.js';
 import { unpack } from '../src/world/city/tree-file.js';
 import { shapes } from '../tools/build-trees.mjs';
@@ -73,6 +85,21 @@ test('a tree is the same every time, however its place is rounded', () => {
     assert.ok(SHAPES[t.shape] && t.size > 0.7 && t.size < 1.6 && t.high > 0.6 && t.high < 1.8, JSON.stringify(t));
   }
 });
+test('most gulmohars have a few flowers, some are in full flower, and only two kinds flower at all', () => {
+  const seen = {};
+  for (const [x, z, , v] of trees) {
+    const { kind, flowers } = treeAt(x, z, v),
+      n = (seen[kind] ??= { all: 0, [FEW]: 0, [FULL]: 0, 0: 0 });
+    n.all++;
+    n[flowers]++;
+  }
+  for (const [kind, n] of Object.entries(seen)) if (!KINDS[kind].bloom) assert.equal(n[0], n.all, kind);
+  const { all, [FEW]: few, [FULL]: full } = seen.gulmohar;
+  assert.ok(
+    few / all > 0.55 && few / all < 0.75 && full / all > 0.07 && full / all < 0.18,
+    `${few} and ${full} of ${all}`,
+  );
+});
 test('every kind has its shape and its own place on the sheet of leaves', () => {
   const at = new Set();
   for (let i = 0; i < LEAVES; i++) {
@@ -87,6 +114,10 @@ test('every kind has its shape and its own place on the sheet of leaves', () => 
     [KINDS.copperpod.leaf, 10],
   ])
     assert.deepEqual([leafAt(plain)[0] + BLOOM[0], leafAt(plain)[1] + BLOOM[1]], leafAt(flowers).slice(0, 2));
+  const [u, v] = leafAt(KINDS.gulmohar.leaf);
+  assert.deepEqual([u + MANY[0], v + MANY[1]], leafAt(12).slice(0, 2));
+  for (const [k, { bloom }] of Object.entries(KINDS))
+    assert.ok(k === 'gulmohar' || !bloom?.[1], `${k} has no picture in full flower`);
   for (const [k, q] of Object.entries(KINDS)) {
     assert.ok(q.shapes.every((s) => SHAPES[s]) && q.leaf < LEAVES && q.bark < 4, k);
   }

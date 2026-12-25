@@ -5,8 +5,8 @@
 // could not be downloaded. If it ever can, `kindAt` is the only place to change. After any change: `node tools/build-trees.mjs --check`.
 const slim = [0.85, 1.1];
 // shapes: which of SHAPES in tree-shape.js. size: how wide, and high: how high against that. leaf, bark: the picture on the sheets tree_leaves and tree_bark
-// (tools/build-trees.mjs). limb: how light the branches of a distant tree are. paint: the share that has the white and red band of a roadside tree. bloom: the share that is in flower,
-// and even those have flowers on only some of their twigs
+// (tools/build-trees.mjs). limb: how light the branches of a distant tree are. paint: the share that has the white and red band of a roadside tree. bloom: the share
+// with a few flowers and the share in full flower. Gulmohars are "modest, with rich flowers on a few trees" (user, 25 Dec 2026)
 export const KINDS = {
   rain: { mr: 'वर्षावृक्ष', shapes: [0, 1], leaf: 0, bark: 0, size: [0.8, 1.2], high: [0.9, 1.1], limb: 1, paint: 1 },
   banyan: { mr: 'वड', shapes: [2], leaf: 1, bark: 2, size: [0.85, 1.15], high: [0.9, 1.05], limb: 1.9, paint: 0.5 },
@@ -22,7 +22,7 @@ export const KINDS = {
     high: [0.9, 1.1],
     limb: 1.7,
     paint: 0.8,
-    bloom: 0.45,
+    bloom: [0.65, 0.12],
   },
   copperpod: {
     mr: 'पीतमोहर',
@@ -33,14 +33,18 @@ export const KINDS = {
     high: [1.25, 1.5],
     limb: 1.3,
     paint: 0.9,
-    bloom: 0.35,
+    bloom: [0.35, 0],
   },
   ashoka: { mr: 'अशोक', shapes: [5], leaf: 7, bark: 1, size: slim, high: [0.85, 1.25], limb: 1, paint: 0.6 },
 };
 // Where the leaves with this number are on their sheet: [u, v, size]. The rain tree has a quarter of it, the others a sixteenth each.
-// 9 and 10 are gulmohar and copper pod in flower, BLOOM away from the plain ones (5 and 6). For the bushes: 8 croton, 11 bougainvillea
-export const LEAVES = 12;
-export const BLOOM = [-0.5, 0];
+// 9 and 10 are gulmohar and copper pod with a few flowers, BLOOM away from the plain ones (5 and 6), and 12 is the gulmohar with many, MANY away from it.
+// For the bushes: 8 croton, 11 bougainvillea. With that the sheet is full
+export const LEAVES = 13;
+export const BLOOM = [-0.5, 0],
+  MANY = [-0.25, -0.25];
+export const FEW = 0.2, // how many of its bunches of leaves have flowers
+  FULL = 0.85;
 export const leafAt = (i) => {
   if (!i) return [0, 0.5, 0.5];
   const k = i - 1,
@@ -141,11 +145,12 @@ export function kindAt(x, z, v) {
   for (const r of ROWS) if (along(r, x, z)) return pick(r.kinds, u);
   return u < 0.8 ? patch(x, z) : pick(ANYWHERE, (u - 0.8) * 5);
 }
-// The whole tree: its kind, which shape, how far it is turned, how wide and how high it is
+// The whole tree: its kind, which shape, how far it is turned, how wide and how high it is, and how many of its bunches of leaves have flowers
 const between = ([a, b], u) => a + (b - a) * u;
 export function treeAt(x, z, v) {
   const kind = kindAt(x, z, v),
-    { shapes, size: wide, high } = KINDS[kind],
+    { shapes, size: wide, high, bloom: [few, full] = [0, 0] } = KINDS[kind],
+    spring = (v * 37) % 1,
     k = Math.floor(v * 997) % 997,
     size = between(wide, ((k * 7) % 100) / 100);
   return {
@@ -154,5 +159,6 @@ export function treeAt(x, z, v) {
     turn: v * 43,
     size,
     high: size * between(high, ((k * 3) % 20) / 20),
+    flowers: spring < full ? FULL : spring < full + few ? FEW : 0,
   };
 }

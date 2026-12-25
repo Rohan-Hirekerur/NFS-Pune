@@ -87,7 +87,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a brake with a weight of its own in each car, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
-On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two small buttons below the map are the horn and the headlamps: tap to flash, hold for full beam. The two at the top in the middle change the song. Slides refill nitrous.
+On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two small buttons below the map are the horn and the headlamps: tap to flash, hold for full beam. The two beside the map change the song. Slides refill nitrous.
 
 While you drive, three songs take turns. The name of a song stands beside the round map when it begins, and the game opens with the one that follows the song you heard last.
 
@@ -113,7 +113,7 @@ The first tap, click or key on the title fills the screen and turns the sound on
 - **Garage** is a room of its own: all cars, their figures, and the paint. Drag to walk around the car. **Rev** lets its engine be heard.
 - **Settings** has tabs for display, game, sound, controls and about, where the credits are. Your car, the music of the menus and the music while driving have a volume of their own.
 
-Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
+Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. In the settings and in Handling, up and down choose a line, and left and right change its value; the arrow keys do the same. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
 
 The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Going to another part takes about two seconds in the dark. Parts that touch are opened while you drive, long before you reach them, so the streets simply go on: from Goodluck Chowk down Karve Road to Karve Putala it is 3.8 km without a stop. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
 
@@ -137,7 +137,7 @@ There are two cars: the Maval 4x4, tall and heavy, with a diesel and headlamps t
 | `src/game/menus.js` | The screens, the way between them, and moving about with keys or a controller. Each screen has its own file: `title.js`, `atlas.js` (city map), `bay.js` (garage), `setup.js` (handling), `settings.js` |
 | `src/game/choices.js`, `src/screen.js` | What the player chose, kept on the device, and full screen |
 | `src/world/garage.js` | The garage itself, built like a square of the city, 600 m beyond the edge of the map |
-| `tools/build-trees.mjs`, `tools/walls-texture.mjs` | Make the shapes, barks and leaves of the trees, and the pictures of the house walls, from free photographs and our own code. `src/world/city/species.js` and `walls.js` say what stands where |
+| `tools/build-trees.mjs`, `tools/build-ground.mjs`, `tools/walls-texture.mjs` | Make the pictures of trees, roads, footpaths and house walls from free photographs and our own code. `src/world/city/species.js`, `paving.js` and `walls.js` say what stands or lies where |
 | `tools/build-hues.mjs` | Takes the colours of the painted boards that the car mirrors. Run it after painting a sheet |
 | `tools/build-models.mjs` | Cleans, repaints and simplifies the downloaded models into `public/props/` |
 | `tools/music/build.mjs`, `fit.mjs` | Renders the game's own music into `public/music/`, or fits any other recording for it (both need ffmpeg). Briefs and lyrics: [docs/music.md](docs/music.md) |

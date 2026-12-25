@@ -1,6 +1,6 @@
 // Downloads the CC0 Poly Haven textures and night sky the game uses. Safe to re-run: existing files are kept.
 import fs from 'node:fs';
-const T = { asphalt: 'asphalt_02', worn: 'worn_asphalt', pavers: 'concrete_pavers_02', soil: 'forrest_ground_01' },
+const T = { worn: 'worn_asphalt', soil: 'forrest_ground_01' },
   ONLY_COLOUR = new Set(['worn', 'soil']);
 const get = async (u) => {
   const r = await fetch(u, { signal: AbortSignal.timeout(40000), headers: { 'User-Agent': 'asset-fetch/1.0' } });

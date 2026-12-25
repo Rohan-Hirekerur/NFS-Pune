@@ -1,12 +1,21 @@
 // Starts the built game in a Chrome without a window, drives a few metres in every part of the city, goes through the settings with the arrow keys and opens the garage. Tells whether it runs, not how it looks or how fast it is:
 // that is for the phone. The tests never start the game as a whole, and once let a version pass that stopped at the first metre.
 // npm run build && node tools/drive.mjs      about a quarter of a minute. `npm run check` does it before every commit
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 const ROOT = path.join(import.meta.dirname, '..'),
   PORT = 5231,
-  LIMIT = 90; // seconds
+  LIMIT = Math.round(Math.min(300, 90 / pace())); // seconds, after which it counts as stuck
+// How much of its speed a hot laptop has left: macOS slows it down to a fifth, and then the same drive takes 110 s
+function pace() {
+  try {
+    const said = execFileSync('pmset', ['-g', 'therm'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return Math.max(0.1, Math.min(1, Number(said.match(/CPU_Speed_Limit\s*=\s*(\d+)/)?.[1] ?? 100) / 100));
+  } catch {
+    return 1; // not a Mac
+  }
+}
 // Gives { ok, text }. ok is null when there is no Chrome here
 export async function drive() {
   let browser, over;

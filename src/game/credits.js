@@ -35,6 +35,7 @@ export const CREDITS = [
   'Blue Sneaker — meerschaumdigital — CC BY 4.0 — https://sketchfab.com/3d-models/75c97069e89c4d84ab36922b77a97678 — tinted, rendered to an image',
   'Sneaker — meerschaumdigital — CC BY 4.0 — https://sketchfab.com/3d-models/647fc7d0e3ea47d0a9c325060831ab0c — tinted, rendered to an image',
   'Creative Commons Sandals — rafuq — CC BY 4.0 — https://sketchfab.com/3d-models/af3c587256c146baa928c71ffe9eff77 — tinted, rendered to an image',
+  'Roads and footpaths — Rob Tuytel, Dimitrios Savva, Jenelle van Heerden, Sergej Majboroda, Charlotte Baglioni, Amal Kumar (Poly Haven) — CC0 — https://polyhaven.com — made even, recoloured, put into one picture',
   'Bark of the trees — Rob Tuytel and Charlotte Baglioni (Poly Haven) — CC0 — https://polyhaven.com — recoloured',
   'House walls: plaster, brick, basalt, concrete, tiles and stone — Amal Kumar, Rob Tuytel, Dario Barresi, Charlotte Baglioni, Jan Burghardt (Poly Haven) and ambientCG — CC0 — https://polyhaven.com, https://ambientcg.com — made even, recoloured, put into one picture',
   'Shop interiors, utility box and chairs — Poly Haven artists — CC0 — https://polyhaven.com — rendered to pictures or simplified',

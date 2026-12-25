@@ -27,7 +27,7 @@ import {
 } from 'three/tsl';
 import { tex } from './materials.js';
 import { FILE, unpack } from './tree-file.js';
-import { BLOOM, KINDS, leafAt, treeAt } from './species.js';
+import { BLOOM, MANY, KINDS, leafAt, treeAt } from './species.js';
 import { LIGHT } from '../../quality.js';
 import { still } from '../../render/still.js';
 import { packed } from '../../render/pack.js';
@@ -128,7 +128,6 @@ function wetBark(wm) {
   );
 }
 const OWN = Object.fromEntries(Object.entries(KINDS).map(([k, { leaf, limb }]) => [k, [...leafAt(leaf), limb]])),
-  FLOWERING = Object.fromEntries(Object.entries(OWN).map(([k, [u, v, size, limb]]) => [k, [u, v, -size, limb]])),
   // what grows over walls: green ones, and bougainvillea, whose marked bunches are bracts
   GREEN = [0, 0, 8, 4].map((i) => [...leafAt(i), 0]),
   FLOWER = [...leafAt(11), 1];
@@ -136,17 +135,18 @@ export class CityTrees {
   constructor(scene, most = LIGHT ? 26 : 40, mostFar = 220) {
     const wm = new THREE.MeshLambertNodeMaterial(),
       lm = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: 0.36 }),
-      // for each tree: where its leaves are on the sheet (their size is below 0 when it is in flower), and how light its branches are. For a bush: whether it is in flower
+      // for each tree: where its leaves are on the sheet, how large they are there, and how light its branches are. For a bush: whether it is in flower.
+      // A tree in flower has a sixteenth of the sheet, so in place of that size stands, below 0, how many of its bunches have flowers
       own = attribute('own', 'vec4'),
       raw = attribute('shade', 'float'),
-      bloom = step(own.z, 0).mul(step(0.78, raw.mul(37.3).fract())), // one bunch of leaves in five
+      bloom = step(own.z.add(1), raw.mul(37.3).fract()),
       lt = texture(
         leafSheet(),
         vertexStage(
           uv()
-            .mul(own.z.abs())
+            .mul(mix(own.z, 0.25, step(own.z, 0)))
             .add(own.xy)
-            .add(vec2(...BLOOM).mul(bloom)),
+            .add(mix(vec2(...BLOOM), vec2(...MANY), step(own.z, -0.5)).mul(bloom)),
         ),
       ),
       marked = step(1.7, raw), // only on bushes
@@ -259,14 +259,15 @@ export class CityTrees {
         });
         continue;
       }
-      const { kind, shape, turn, size: s, high } = treeAt(x, z, v),
-        { bark, paint, bloom = 0 } = KINDS[kind];
+      const { kind, shape, turn, size: s, high, flowers } = treeAt(x, z, v),
+        { bark, paint } = KINDS[kind],
+        [left, top, wide, limb] = OWN[kind];
       tall.push({
         x,
         y,
         z,
         shape,
-        own: ((v * 37) % 1 < bloom ? FLOWERING : OWN)[kind],
+        own: flowers ? [left, top, -flowers, limb] : OWN[kind],
         skin: [bark, (v * 61) % 1 < paint ? 1 : 0],
         m: new THREE.Matrix4().compose(
           new THREE.Vector3(x, y, z),

@@ -23,9 +23,21 @@ import {
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { LIGHT, TOUCH } from '../quality.js';
-import { FOOT, PEAK, SIZE, chart as colours } from './look.js';
+import { FOOT, PEAK, SIZE, chart } from './look.js';
 // scale: how large the city is drawn compared with the screen. Above 1 it is scaled down again, which smooths what multisampling does not.
-export function makePipeline(renderer, scene, camera, scale = 1) {
+// How light becomes the colours of the screen (look.js), worked out once, beside the page
+export function screenColours() {
+  let w;
+  return new Promise((yes, no) => {
+    w = new Worker(new URL('./look-worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => yes(data);
+    w.onerror = (e) => no(new Error(e.message));
+    w.postMessage(0);
+  })
+    .catch(chart) // no worker
+    .finally(() => w?.terminate());
+}
+export function makePipeline(renderer, scene, camera, colours, scale = 1) {
   const U = {
     speed: uniform(0),
     boost: uniform(0),
@@ -67,17 +79,17 @@ export function makePipeline(renderer, scene, camera, scale = 1) {
     })();
   const glow = bloom(seen, 0.55, 0.62, 1.0);
   if (LIGHT) glow.setResolutionScale(0.3);
-  // How light becomes the colours of the screen: worked out once (look.js), and only looked up here
-  const chart = new THREE.Data3DTexture(Uint16Array.from(colours(), THREE.DataUtils.toHalfFloat), SIZE, SIZE, SIZE);
-  chart.type = THREE.HalfFloatType;
-  chart.minFilter = chart.magFilter = THREE.LinearFilter;
-  chart.needsUpdate = true;
+  // The colours of the screen are only looked up here
+  const table = new THREE.Data3DTexture(colours, SIZE, SIZE, SIZE);
+  table.type = THREE.HalfFloatType;
+  table.minFilter = table.magFilter = THREE.LinearFilter;
+  table.needsUpdate = true;
   const graded = Fn(() => {
     const p = uv(),
       d = p.sub(0.5),
       c = blurred.rgb.add(glow.rgb).mul(U.exposure).toVar();
     const at = log2(c.clamp(0, PEAK).mul(FOOT).add(1)).div(Math.log2(1 + PEAK * FOOT)),
-      o = texture3D(chart, at.mul((SIZE - 1) / SIZE).add(0.5 / SIZE))
+      o = texture3D(table, at.mul((SIZE - 1) / SIZE).add(0.5 / SIZE))
         .level(0)
         .rgb.toVar();
     o.mulAssign(float(1).sub(dot(d, d).mul(0.95)));
