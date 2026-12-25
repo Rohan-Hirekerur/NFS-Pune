@@ -11,6 +11,7 @@ export const WIDE = 8; // squares along the window. Squares that share a place a
 const MOST = 12, // the strongest light that can be written down
   SPAN = WIDE * TILE,
   NEAR = 48, // metres up to which the light at two heights is always mixed
+  LOW = 0.3, // how much of the light one metre up arrives at the very foot of a wall
   mod = (v) => ((v % WIDE) + WIDE) % WIDE;
 export const placeOf = (i, j) => mod(j) * WIDE + mod(i); // where a square lies in the window
 // Nothing is kept on this side: the graphics chip makes the picture empty, and write() fills it piece by piece
@@ -106,7 +107,8 @@ export class BakedLight {
       v.assign(mix(v, layer(low.add(1)), f));
     });
     const l = this._light(v).toVar();
-    // what faces the sky gets a little more of it than what faces the ground
-    return vec4(l.rgb.mul(normalWorld.y.mul(0.25).add(float(0.95))), l.a);
+    // what faces the sky gets a little more of it than what faces the ground. And the foot of a wall, or a kerb, sees mostly the dark road beside it
+    const foot = mix(normalWorld.y.max(0).mul(1 - LOW).add(LOW), 1, above.clamp(0, 1));
+    return vec4(l.rgb.mul(normalWorld.y.mul(0.25).add(float(0.95))).mul(foot), l.a);
   }
 }
