@@ -127,6 +127,20 @@ test('the engine pulls louder than it rolls, and is silent when nobody drives', 
   assert.equal(a.roar.level.gain.value, 0);
   assert.equal(a.squeal.level.gain.value, 0);
 });
+test('from the driver’s seat the street is duller, the music is not', () => {
+  assert.equal(a.glass.gain.value, 0);
+  a.inside(true);
+  assert.ok(a.glass.gain.value < -6);
+  // engine, tyres, horns and crashes go through the glass, the music does not
+  assert.ok(a.mine.to.includes(a.out) && a.out.to.length === 1 && a.out.to[0] === a.glass);
+  const heard = (n, seen = new Set()) => n === a.glass || (!seen.has(n) && seen.add(n) && (n?.to ?? []).some((q) => heard(q, seen))); // prettier-ignore
+  assert.ok(heard(a.mine));
+  const song = { ...a.music.tracks.menu, buffer: {}, at: 0 };
+  a.music.begin('menu', song);
+  assert.ok(song.out.to.includes(c.destination) && !heard(song.out));
+  a.inside(false);
+  assert.equal(a.glass.gain.value, 0);
+});
 // Share of the pull and pitch of the loops, picture by picture
 const watch = (o, n = 60) => {
   const pull = [],

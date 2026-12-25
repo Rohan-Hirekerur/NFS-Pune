@@ -68,6 +68,7 @@ From [Freesound](https://freesound.org). The recordings are in `tools/sound/raw/
 | --- | --- | --- | --- |
 | [Low Poly Car - BMW E30 1985 White](https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158) | ROH3D | CC BY 4.0 | base of the Dakkhan 88: badges, roundels, lettering, number plates and the maker's grille removed; body re-meshed with its normal map worked in, panel gaps and trim cut from its texture, no textures kept; new grille, headlamps, tail lamp lenses, wheels, tyres, brakes, exhaust, wipers and plates; steering wheel moved to the right; lowered |
 | [Mahindra - Thar Roxx](https://sketchfab.com/3d-models/mahindra-thar-roxx-f85210fe98774b7fab1199d8ee151ead) | ansari_studios | CC BY 4.0 | base of the Maval 4x4: all names, badges and number plates removed, hidden faces left out, new lamps, tyres, brakes and cabin, names in Marathi added |
+| [Generic hand](https://github.com/immersive-web/webxr-input-profiles/tree/main/packages/assets/profiles/generic-hand) of the WebXR Input Profiles 1.0.20 (`data/raw/hand_left.glb`, `hand_right.glb`) | Amazon | MIT, text in `public/licences.txt` | hands of the driver in the cockpit: posed on the wheel and the levers, sleeves, watch and thread added. Everything else in the cockpit is modelled by our own code in `tools/cabin/` |
 
 ## Traffic, street furniture and people
 

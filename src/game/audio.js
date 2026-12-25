@@ -6,7 +6,8 @@ import { Squeal } from './squeal.js';
 import { Horn } from './horn.js';
 import { Clatter } from './clatter.js';
 import { VOICES, TYRES, HORNS, CRASH } from './voices.js';
-const CAR = 0.62; // engine and tyres next to everything else
+const CAR = 0.62, // engine and tyres next to everything else
+  DULL = -11; // dB, what the windows take from the high notes
 export class Audio {
   constructor() {
     this.music = new Music();
@@ -14,6 +15,7 @@ export class Audio {
     this.muted = false;
     this.loud = 0.55;
     this.own = 1;
+    this.indoors = false;
   }
   // 0 to 1, as chosen in the settings. Ears hear steps of volume as equal when the signal grows with the square.
   // car: the player's own car next to everything else; 0.8 is the balance it was mixed for
@@ -39,7 +41,13 @@ export class Audio {
     comp.ratio.value = 5;
     comp.attack.value = 0.004;
     comp.release.value = 0.16;
-    out.connect(comp);
+    // From the driver's seat the street is behind glass (inside). The music has a way of its own, it plays in the car
+    const glass = (this.glass = c.createBiquadFilter());
+    glass.type = 'highshelf';
+    glass.frequency.value = 1700;
+    glass.gain.value = this.indoors ? DULL : 0;
+    out.connect(glass);
+    glass.connect(comp);
     comp.connect(c.destination);
     // everything that the player's own car does
     const mine = (this.mine = c.createGain());
@@ -74,6 +82,12 @@ export class Audio {
     this.scrub = noise('bandpass', 950, 1.2);
     this.wind = noise('lowpass', 500, 0.5);
     this.nos = noise('highpass', 2600, 0.8);
+  }
+  // on: the ears are in the car
+  inside(on) {
+    if (on === this.indoors) return;
+    this.indoors = on;
+    this.glass?.gain.setTargetAtTime(on ? DULL : 0, this.ctx.currentTime, 0.08);
   }
   // A page may only make sound after the player has pressed something. Tries again when an earlier try came too soon.
   wake() {

@@ -3,6 +3,7 @@
 export const CREDITS = [
   'Low Poly Car - BMW E30 1985 White — ROH3D — CC BY 4.0 — https://sketchfab.com/3d-models/9dea494b447e442fafbddfc7eccbf158 — base of the Dakkhan 88: body re-meshed, badges, lettering, plates and maker’s grille removed, new grille and lamps',
   'Mahindra - Thar Roxx — ansari_studios — CC BY 4.0 — https://sketchfab.com/3d-models/mahindra-thar-roxx-f85210fe98774b7fab1199d8ee151ead — base of the Maval 4x4: all names, badges and number plates removed, hidden faces left out, new lamps, tyres, brakes and cabin, names in Marathi added',
+  'WebXR Input Profiles, generic hand — Amazon — MIT — https://github.com/immersive-web/webxr-input-profiles — hands of the driver in the cockpit: posed, joints named, sleeves, watch and thread added',
   'Autorickshaw1 — IanWhittaker — CC BY 4.0 — https://sketchfab.com/3d-models/51e82b5a013e4eb182a5ba69cef13b5a — recoloured as in Pune with a black hood, lamps, plates and driver added, simplified',
   'Generic Town Bus — own.guest — CC BY 4.0 — https://sketchfab.com/3d-models/14fe03d792914d51b6c6250b393c44fd — lettering removed, repainted, painted windows, Marathi route board, lamps, simplified',
   'Hindustan Ambassador — rSquare — CC BY 4.0 — https://sketchfab.com/3d-models/a84ef7126b2b43adb7b4b28a4d42e5fb — paint made neutral, plates, simplified',

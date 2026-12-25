@@ -85,6 +85,8 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 | Drive or pause | Esc | Options | Start |
 | Sound | M | In the settings | In the settings |
 
+There are four cameras: close behind the car, higher up, on the bonnet, and the **cockpit**, from the driver's seat of either car. There the hands steer, press the horn, flick the headlamps, pull the handbrake, move the gear lever and press the button for the next song, the dials show speed, revs and gear, and what hangs from the mirror swings. The head leans a little in bends; Settings, Display, Head movement turns that off.
+
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a brake with a weight of its own in each car, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two small buttons below the map are the horn and the headlamps: tap to flash, hold for full beam. The two beside the map change the song. Slides refill nitrous.
@@ -112,6 +114,8 @@ The first tap, click or key on the title fills the screen and turns the sound on
 - **City map** has the parts of the city as tabs, and one card for the chosen place. Go through the places with the arrows, or tap any street to start right there.
 - **Garage** is a room of its own: all cars, their figures, and the paint. Drag to walk around the car. **Rev** lets its engine be heard.
 - **Settings** has tabs for display, game, sound, controls and about, where the credits are. Your car, the music of the menus and the music while driving have a volume of their own.
+
+The button at the top right of the main menu leaves the game. When nobody plays for half a minute, with the car standing or in the main menu, the camera goes round the car; the first press after that only wakes the game.
 
 Back, Esc, ○ and the phone's own Back button always go one step up. With a controller, the D-pad or left stick moves, ✕ chooses, and L1 and R1 change tabs, cars or parts of the city. In the settings and in Handling, up and down choose a line, and left and right change its value; the arrow keys do the same. On the map, the right stick moves it, R2 and L2 zoom, and △ goes to your car.
 

@@ -21,6 +21,7 @@ import {
   texture,
   dFdx,
   dFdy,
+  output,
 } from 'three/tsl';
 import { plateTexture } from '../world/signs.js';
 import { carById } from './cars.js';
@@ -88,8 +89,40 @@ export function bolted(points, front) {
   }
   return new THREE.Matrix4().makeRotationZ((front ? Math.PI : 0) - Math.atan2(y, x));
 }
+// What the driver would have before their eyes: black panes and linings that the model has behind its dark windows, and whatever lies in the box `hide`, because the cabin brings a better one.
+// room: from the cabin's file (cabin.js). kind: the material. Returns [the other triangles, these]
+function lining(g, { windows, eye, hide }, kind) {
+  const p = g.attributes.position,
+    [[x0, y0], [x1, y1]] = windows.front,
+    l = Math.hypot(x1 - x0, y1 - y0),
+    [fx, fy] = [(y1 - y0) / l, (x0 - x1) / l], // out of the windscreen
+    wide = Math.max(...windows.z) + 0.04,
+    a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3(),
+    out = [[], []];
+  for (let i = 0; i < g.index.count; i += 3) {
+    const t = [0, 1, 2].map((k) => g.index.getX(i + k));
+    a.fromBufferAttribute(p, t[0]);
+    b.fromBufferAttribute(p, t[1]);
+    c.fromBufferAttribute(p, t[2]);
+    const x = (a.x + b.x + c.x) / 3,
+      y = (a.y + b.y + c.y) / 3,
+      w = (a.z + b.z + c.z) / 3,
+      n = b.sub(a).cross(c.sub(a)),
+      inner = kind === 'rest' && (x - x0) * fx + (y - y0) * fy < 0.03 && y > y0 - 0.25 && Math.abs(w) < wide,
+      seen = n.x * (eye[0] - x) + n.y * (eye[1] - y) + n.z * (eye[2] - w) > 0,
+      box = hide && [x, y, Math.abs(w)].every((q, k) => q > hide[0][k] && q < hide[1][k]);
+    out[box || (inner && seen) ? 1 : 0].push(...t);
+  }
+  return out.map((index) => {
+    const q = g.clone();
+    q.setIndex(index);
+    return q;
+  });
+}
 // U: { brake }, how bright the tail lamps are. around: what the car mirrors (src/render/surround.js)
-export function buildCar(data, U, around, paint = {}) {
+export function buildCar(data, U, around, paint = {}, room) {
   const { id, box, alongZ, parts, wheels } = data,
     root = new THREE.Group(),
     body = new THREE.Group();
@@ -128,6 +161,9 @@ export function buildCar(data, U, around, paint = {}) {
   const uPaint = uniform(new THREE.Color(paint.main ?? 0x1d4dff));
   paintM.colorNode = mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x);
   paintM.emissiveNode = gloss(F.add(0.05));
+  // From the driver's seat the bonnet is seen so flat that every street lamp would blaze in it. calm: 0 leaves the paint as it is
+  const calm = uniform(0);
+  paintM.outputNode = vec4(output.rgb.div(max(output.r, output.g, output.b).mul(calm).add(1)), output.a);
   if (!LIGHT) paintM.clearcoatRoughnessNode = duller(0.03); // moving rain would bend clearcoatNormalNode here, and normalNode of the glass
   const glassM = new THREE.MeshStandardNodeMaterial({ roughness: 0.03, transparent: true });
   // How dark the glass is travels with the vertices too: the windows hide the cabin, the covers of the lamps are clear, red or amber. What the glass mirrors is equally bright on all of them.
@@ -204,8 +240,12 @@ export function buildCar(data, U, around, paint = {}) {
         kind === 'plate' ||
         /Interior|Mechanical|Brake$/.test(mat.name) ||
         (/^Disc/.test(mat.name) && !spin),
-      k = `${w ? w.name : 'body'}|${spin ? 1 : 0}|${kind}|${hidden ? 1 : 0}`;
-    if (!groups.has(k)) groups.set(k, { w, spin, kind, hidden, geos: [] });
+      inside = !w && /Interior|Mechanical/.test(mat.name), // a mesh of its own: from the driver's seat another one is seen (cabin.js)
+      group = (inside) => {
+        const k = [w ? w.name : 'body', spin, kind, hidden || inside, inside].join('|');
+        if (!groups.has(k)) groups.set(k, { w, spin, kind, hidden: hidden || inside, inside, geos: [] });
+        return groups.get(k).geos;
+      };
     const inv = w ? turns[w.name] : new THREE.Matrix4();
     for (const o of list) {
       const shade = o.geometry.attributes.color;
@@ -235,12 +275,18 @@ export function buildCar(data, U, around, paint = {}) {
         g.setAttribute('tone', new THREE.BufferAttribute(T, 3));
         if (kind === 'rest') g.setAttribute('rm', new THREE.BufferAttribute(R, 3));
       }
-      groups.get(k).geos.push(g);
+      if (room && !w && !inside) {
+        const [rest, hides] = lining(g, room, kind);
+        if (rest.index.count) group(false).push(rest);
+        if (hides.index.count) group(true).push(hides);
+      } else group(inside).push(g);
     }
   }
-  for (const { w, spin, kind, hidden, geos } of groups.values()) {
+  const aside = []; // the inside as it is seen through the windows, the dark windows themselves and what `lining` found
+  for (const { w, spin, kind, hidden, inside, geos } of groups.values()) {
     const mesh = new THREE.Mesh(mergeGeometries(geos), MATS[kind]);
     mesh.name = `car ${kind}`;
+    if (inside || (!w && kind === 'glass')) aside.push(mesh);
     if (hidden) mesh.layers.set(1);
     (w ? (spin ? hubs[w.name].spin : hubs[w.name].steer) : body).add(mesh);
   }
@@ -276,6 +322,9 @@ export function buildCar(data, U, around, paint = {}) {
     hubs,
     lamps,
     setPaint: (c) => uPaint.value.set(c),
+    paint: uPaint,
+    calm,
+    aside, // away while somebody looks out of the car
     size: { L: alongZ ? data.size.z : data.size.x, W: alongZ ? data.size.x : data.size.z, H: data.size.y },
   };
 }

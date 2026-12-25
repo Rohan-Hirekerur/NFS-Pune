@@ -83,7 +83,13 @@ export class Settings {
               'Press Esc to pause, hold it to leave full screen',
               pick('full', ONOFF, screenful.on),
             )) +
-        row('camera', 'Camera', about(CAMERAS, c.camera), pick('camera', CAMERAS, c.camera)),
+        row('camera', 'Camera', about(CAMERAS, c.camera), pick('camera', CAMERAS, c.camera)) +
+        row(
+          'head',
+          'Head movement',
+          'In the cockpit the head leans in bends and nods under braking. Off is calmer for the stomach',
+          pick('head', ONOFF, c.head),
+        ),
       game: () =>
         row('handling', 'Driving', about(MODES, c.handling), pick('handling', MODES, c.handling)) +
         row(

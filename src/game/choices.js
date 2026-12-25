@@ -13,7 +13,9 @@ export const CAMERAS = [
   ['close', 'Close', 'Right behind the car, just over its roof'],
   ['high', 'High', 'Farther back, sees over the traffic'],
   ['bonnet', 'Bonnet', 'From the car itself'],
+  ['cockpit', 'Cockpit', 'From the driver’s seat, hands on the wheel'],
 ];
+export const COCKPIT = 3; // its number in the list
 // Where the first two stand behind a car that is `tall` metres high: how far back, how high, and the height they look at 7 m ahead of the car. They go by the roof, or a tall car hides the road.
 export const behind = (tall) => {
   const more = Math.max(0, tall - 1.4);
@@ -40,6 +42,7 @@ export class Choices {
     this.setups = Object.fromEntries(CARS.map((c) => [c.id, o.setups?.[c.id] ?? {}])); // and its own handling: only what the player moved
     this.traffic = one(TRAFFIC, o.traffic, 'evening');
     this.camera = one(CAMERAS, o.camera, 'close');
+    this.head = yes(o.head); // in the cockpit the head leans in bends and under braking
     this.sound = yes(o.sound);
     this.volume = part(o.volume, 0.8);
     this.carVolume = part(o.carVolume, 0.8);

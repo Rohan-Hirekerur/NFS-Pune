@@ -3,6 +3,9 @@ paths:
   - "src/render/**"
   - "src/world/*.js"
   - "src/world/city/{materials,walls,ground,emitters,trees,world,worker,tile}.js"
+  - "src/vehicle/{car,cabin,driver,dials}.js"
+  - "tools/build-cabin.mjs"
+  - "tools/cabin/**"
   - "src/vehicle/car*.js"
   - "src/quality.js"
   - "src/main.js"
@@ -39,3 +42,7 @@ What was tried and measured before is in `docs/history.md`. Read it before chang
 - **Budget that holds 60 fps on the phone:** about 1.0 million triangles and 300 draws. On 24 December 2026 it also held with 1.3 million and 330 draws at 39 °C, but there is less to spare when the phone is hot.
 - **What a part of a car looks like depends on the name of its material** (`LOOK` in `src/vehicle/car.js`): a new model gets those names when it is built (`tools/build-maval.mjs`, `tools/build-retro.mjs`). Colour and brightness of its headlamps stand in `cars.js` (`lamp`).
 - **A free car model may be posed,** with wheels steered or rolled. `straighten` in `src/vehicle/car.js` undoes it, and `tests/wheels.test.mjs` checks the wheels of every car.
+- **The inside of a car is a model of its own** (#29): `node tools/build-cabin.mjs [maval|retro]` makes `public/car/<id>_cabin.bin` from `tools/cabin/<car>.mjs`, with the shade of every corner worked out ahead. Look at a shape with `--quick`, build without it before committing. Its frame is that of the car: x ahead, y up, z right.
+- **The cabin has its own material and its own place in the depth** (`src/vehicle/cabin.js`): the first 3 %, before the whole city, so it always hides what is behind it. Positions go through one matrix that the processor multiplies with all digits, or the dashboard shakes far from the middle of the map. It has no lights and no fog: what shines comes from the list in `surround.js`, so a new kind of light has to stand there to be seen inside.
+- **From the driver's seat parts of the car itself are put away** (`aside` in `src/vehicle/car.js`): the dark windows, the old seats, black panes behind the windscreen, and what lies in the box `hide` of the cabin. A new car model needs a look from the seat, because models hide such panes well. `calm` keeps street lamps from blazing in the bonnet, which is seen very flat from there.
+- **Hands, needles and lamps are worked out without drawing** (`src/vehicle/driver.js`), so `tests/cabin.test.mjs` can check them. A new thing to press is a bone and a target in `tools/cabin/grip.mjs`. A hand is under way for 0.13 to 0.28 s; shorter is not seen, longer comes after the sound.

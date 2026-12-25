@@ -26,6 +26,7 @@ import { Packer } from './render/pack.js';
 import { Steady } from './render/steady.js';
 import { Streaks } from './render/streaks.js';
 import { Surround } from './render/surround.js';
+import { Cabin, loadCabin } from './vehicle/cabin.js';
 import { Colliders } from './world/colliders.js';
 import { CityWorld, TOGETHER } from './world/city/world.js';
 import { Builder } from './world/city/builder.js';
@@ -56,7 +57,7 @@ import { Setup } from './game/setup.js';
 import { Settings } from './game/settings.js';
 import { Menus, PadMenu } from './game/menus.js';
 import { Idle } from './game/idle.js';
-import { Choices, CAMERAS, behind } from './game/choices.js';
+import { Choices, CAMERAS, COCKPIT, behind } from './game/choices.js';
 import { screenful } from './screen.js';
 import { setupOffline } from './offline.js';
 import { loadAreas } from './areas.js';
@@ -136,6 +137,8 @@ async function boot() {
       menuT: 0,
       boom: 1,
       eye: { yaw: 0, pitch: 0 },
+      songs: 0, // counts the changes, for the hand on the radio
+      way: 1,
     },
     home =
       Q.has('at') || next?.at
@@ -186,9 +189,14 @@ async function boot() {
       pad.quiet = !choices.shake;
       triggers.use(choices.triggers);
     };
+  let cabin = null; // the inside of the car, with a radio in it
+  const tell = (song) => {
+    hud.song(song);
+    cabin?.play(song);
+  };
   audio.music.follow('drive', choices.song, (song, fresh) => {
     if (song.file !== choices.song) choices.set({ song: song.file });
-    if (fresh) hud.song(song);
+    if (fresh) tell(song);
   });
   tune();
   const settings = new Settings({
@@ -359,6 +367,7 @@ async function boot() {
     seen = (x, z) => ground.surface(x, z, G.sim?.player.y),
     streaks = new Streaks(seen),
     surround = new Surround(seen, LIGHT ? { size: 64, most: 60, near: false } : { size: 96, most: 120 }),
+    inner = (cabin = new Cabin(surround)),
     city = new CityWorld({ scene, builder, refl, streaks, surround, lamps: street, colliders, props: pool });
   city.add(here, map);
   for (const k of pool.kind) k.lods[1].m.layers.set(1); // distant vehicles are left out of the puddles
@@ -378,9 +387,13 @@ async function boot() {
       if (!cars.has(id))
         cars.set(
           id,
-          startWatch.wait(`/car/${id}.glb`, loadCar(id)).then((data) => {
+          Promise.all([
+            startWatch.wait(`/car/${id}.glb`, loadCar(id)),
+            startWatch.wait(`/car/${id}_cabin.bin`, loadCabin(id)),
+          ]).then(([data, inside]) => {
+            inner.add(id, inside);
             const U = { brake: uniform(2.2) },
-              c = buildCar(data, U, surround, { main: choices.paintOf(id) });
+              c = buildCar(data, U, surround, { main: choices.paintOf(id) }, inside.rig);
             const { lights: at, lamp } = carById(id);
             c.U = U;
             c.info = carById(id);
@@ -444,7 +457,7 @@ async function boot() {
       paint();
     };
   }
-  Object.assign(G, { steady, city, sim, wreck, pool, props, refl, streaks, surround, fx, pipe });
+  Object.assign(G, { steady, cabin, city, sim, wreck, pool, props, refl, streaks, surround, fx, pipe });
   mark('cars');
   addEventListener('resize', () => {
     fit();
@@ -555,6 +568,7 @@ async function boot() {
   }
   function wear(c) {
     player = G.car = c;
+    inner.fit(c.info.id, c);
     handle();
     [sim.body.half, sim.body.wide] = c.info.half;
     if (S.room) audio.show(c.info.id);
@@ -636,12 +650,15 @@ async function boot() {
       if (S.view !== 'drive') return;
       if (a === 'pause' || (a === 'blur' && !Q.has('hold') && !Q.has('report'))) menus.start('pause');
       if (a === 'up' || a === 'down') input.change(a === 'up' ? 1 : -1);
-      if (a === 'next' || a === 'before')
-        hud.song(
+      if (a === 'next' || a === 'before') {
+        S.songs++;
+        S.way = a === 'next' ? 1 : -1;
+        tell(
           choices.sound && choices.driveMusic
             ? audio.music.skip('drive', a === 'next' ? 1 : -1)
             : { mr: 'संगीत बंद आहे', en: 'Music is off, see Settings' },
         );
+      }
       if (a === 'camera') set('camera', CAMERAS[(choices.view + 1) % CAMERAS.length][0]);
       if (a === 'reset') {
         sim.respawn();
@@ -904,6 +921,80 @@ async function boot() {
       stance.wheel[2] = w.z;
       return Object.assign(stance, { L, W, H, x: P.x, z: P.z, h: P.h });
     };
+  // From the driver's seat: fixed to the body of the car, but the head has a will of its own. It leans out of the bend and nods under braking, takes up part of what the springs do,
+  // and looks where the car goes. V: where the player looks. back: over the shoulder
+  const COCKPIT_FOV = 61,
+    head = { x: 0, y: 0, z: 0, roll: 0, yaw: 0, pitch: 0, glance: 0, turn: 0 },
+    seat = new THREE.Vector3(),
+    gaze = new THREE.Quaternion(),
+    facing = new THREE.Euler(0, 0, 0, 'YXZ'),
+    ahead = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2); // the car looks along x, a camera along -z
+  function sit(dt, V, back) {
+    const free = choices.head && !calm.matches ? 1 : 0,
+      ease = (k, v, quick) => (head[k] += (v - head[k]) * (1 - Math.exp(-dt * quick))),
+      fast = clamp((P.speed - 4) / 8, 0, 1),
+      slide = P.vf > 3 ? wrap(Math.atan2(P.vz, P.vx) - P.h) : 0,
+      hand = inner.car.driver.hands.L.at,
+      j = free * (S.shake * 0.035 + Math.max(0, P.speed - 30) * 0.00004 + (P.boosting ? 0.0012 : 0));
+    ease('z', clamp(-P.ay * 0.0042, -0.045, 0.045) * free, 5);
+    ease('x', clamp(-P.ax * 0.005, -0.035, 0.05) * free, 5);
+    ease('y', -Math.abs(head.z) * 0.15, 8);
+    ease('roll', clamp(P.ay * 0.0042, -0.045, 0.045) * free, 4);
+    ease('pitch', clamp(P.ax * 0.0035, -0.035, 0.02) * free, 5);
+    ease('yaw', (clamp(slide * 0.7, -0.5, 0.5) * fast + clamp(P.steer * 0.35, -0.16, 0.16)) * (free ? 1 : 0.6), 5);
+    ease('glance', hand === 'gear' || hand === 'brake' ? 1 : hand === 'next' || hand === 'before' ? 0.8 : 0, 7);
+    ease('turn', back ? 1 : 0, 12);
+    const [ex, ey, ez] = inner.eye,
+      yaw = head.yaw + V.yaw - head.glance * 0.07 * free - head.turn * 2.75, // over the left shoulder, because the driver sits on the right
+      aside = Math.sin(Math.min(Math.abs(yaw), Math.PI) * 0.5);
+    seat.set(
+      ex + head.x + jolt.x * 0.08 * free + aside * 0.06 + (Math.random() - 0.5) * j,
+      ey + head.y + (Math.random() - 0.5) * j,
+      ez + head.z - head.turn * 0.24 + jolt.z * 0.08 * free,
+    );
+    player.root.updateMatrixWorld(true);
+    camera.position.copy(seat).applyMatrix4(player.body.matrixWorld);
+    // down on the dashboard a little, up to the player from there
+    facing.set(-0.145 + head.pitch - V.pitch * 0.9 - head.glance * 0.075 * free, -yaw, -head.roll);
+    player.body.getWorldQuaternion(camera.quaternion);
+    // half of what the springs do stays in the car
+    gaze.setFromAxisAngle(Z, -P.sway.pitch * 0.5 * free);
+    camera.quaternion.multiply(gaze).multiply(ahead).multiply(gaze.setFromEuler(facing));
+  }
+  const drives = {};
+  // The driver's hands and the dashboard follow what the car does
+  function inside(dt, on) {
+    inner.root.visible = on;
+    for (const m of player.aside) m.visible = !on;
+    player.calm.value = on ? 1.3 : 0;
+    document.body.classList.toggle('cockpit', on);
+    audio.inside(on);
+    if (!on) return;
+    const { state } = input;
+    Object.assign(drives, {
+      steer: P.steer,
+      kmh: P.speed * 3.6,
+      rpm: P.rpm,
+      gear: S.rev ? 'R' : P.gear,
+      manual: P.manual,
+      nitro: P.nitro,
+      boosting: P.boosting,
+      horn: S.horn,
+      dip: S.view === 'drive' && state.dip > 0,
+      full: dipper.on,
+      handbrake: state.handbrake > 0.3,
+      songs: S.songs,
+      way: S.way,
+      ax: P.ax,
+      ay: P.ay,
+      aid: choices.handling === 'real' ? P.aid : null,
+      up: changeUp(P),
+      time: sim.time,
+    });
+    seat.copy(camera.position).applyMatrix4(undo.copy(player.body.matrixWorld).invert());
+    inner.update(dt, drives, player.body, seat, sim.traffic, sim.time);
+  }
+  const undo = new THREE.Matrix4();
   function frame(dt) {
     readPad(dt);
     if (S.view !== 'drive') audio.parade();
@@ -1046,6 +1137,9 @@ async function boot() {
         look.set(P.x + Math.sin(an) * -wide, y + 0.75, P.z - Math.cos(an) * -wide);
         camera.lookAt(look);
         fov(46);
+      } else if (S.cam === COCKPIT) {
+        sit(dt, input.look(dt, P.speed), input.lookBack());
+        fov(COCKPIT_FOV + (calm.matches ? 0 : P.speed * 0.07 + pipe.U.boost.value * 2));
       } else {
         // it follows the direction of travel, so the nose swings out in a slide
         const back = input.lookBack(),
@@ -1124,6 +1218,8 @@ async function boot() {
       const p = player.root.position;
       surround.update(p.x, p.y + 0.6, p.z, dt, sim.time);
     }
+    const sits = S.cam === COCKPIT && S.view !== 'menu' && !S.room && !shot && !G.freeCam;
+    inside(step, sits);
     for (const c of built)
       if (c.root.visible) {
         const p = c.root.position;
@@ -1141,13 +1237,14 @@ async function boot() {
         if (b) streaks.vehicle(t, b[3] * 0.94, b[4] * 0.46, b[5] * 0.86, props.lamps(t.kind, t.brake));
       }
     const on = S.view === 'drive';
-    pipe.U.speed.value = on ? clamp((P.speed - 14) / 52, 0, 1) * VIEW[choices.handling].blur : 0;
-    pipe.U.boost.value += ((on && P.boosting ? 1 : 0) - pipe.U.boost.value) * Math.min(1, dt * 6);
+    pipe.U.speed.value = on && !sits ? clamp((P.speed - 14) / 52, 0, 1) * VIEW[choices.handling].blur : 0;
+    pipe.U.boost.value += ((on && P.boosting ? (sits ? 0.25 : 1) : 0) - pipe.U.boost.value) * Math.min(1, dt * 6);
   }
   G.frame = frame;
   // --- compile every shader now, including things behind the camera, so nothing stalls mid-drive
   pose(0);
   frame(1 / 60);
+  inner.root.visible = true;
   mark('compile');
   const probe = city.probe(),
     culled = [],

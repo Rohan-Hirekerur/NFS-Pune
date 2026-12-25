@@ -1606,6 +1606,10 @@ kbd path {
       0 0 0 6px rgba(7, 9, 14, 0.55);
   }
 }
+/* from the driver's seat the dials of the car show all that */
+.cockpit .dial {
+  display: none;
+}
 .dial {
   position: absolute;
   right: 2.4vw;
