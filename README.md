@@ -89,7 +89,7 @@ Connect a controller over Bluetooth or USB before or during the game, and press 
 
 On a touch screen, the left thumb slides to steer from wherever it lands. The right thumb slides between Go, Brake, Drift and Nitro without lifting; Drift and Nitro keep the accelerator pressed. A drift lasts as long as the button is held. With the manual gearbox, + and − beside the left thumb change gear. Tap the small map to open the city map. The two small buttons below the map are the horn and the headlamps: tap to flash, hold for full beam. The two beside the map change the song. Slides refill nitrous.
 
-While you drive, three songs take turns. The name of a song stands beside the round map when it begins, and the game opens with the one that follows the song you heard last.
+While you drive, four songs take turns. The name of a song stands beside the round map when it begins, and the game opens with the one that follows the song you heard last.
 
 ## Two ways to drive
 
