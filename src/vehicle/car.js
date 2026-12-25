@@ -22,6 +22,8 @@ import {
   dFdx,
   dFdy,
   output,
+  emissive,
+  luminance,
 } from 'three/tsl';
 import { plateTexture } from '../world/signs.js';
 import { carById } from './cars.js';
@@ -89,7 +91,7 @@ export function bolted(points, front) {
   }
   return new THREE.Matrix4().makeRotationZ((front ? Math.PI : 0) - Math.atan2(y, x));
 }
-// What the driver would have before their eyes: black panes and linings that the model has behind its dark windows, and whatever lies in the box `hide`, because the cabin brings a better one.
+// What the driver would have before their eyes: black panes and linings that the model has behind its dark windows, and whatever lies in one of the boxes `hide`, because the cabin brings a better one.
 // room: from the cabin's file (cabin.js). kind: the material. Returns [the other triangles, these]
 function lining(g, { windows, eye, hide }, kind) {
   const p = g.attributes.position,
@@ -112,7 +114,7 @@ function lining(g, { windows, eye, hide }, kind) {
       n = b.sub(a).cross(c.sub(a)),
       inner = kind === 'rest' && (x - x0) * fx + (y - y0) * fy < 0.03 && y > y0 - 0.25 && Math.abs(w) < wide,
       seen = n.x * (eye[0] - x) + n.y * (eye[1] - y) + n.z * (eye[2] - w) > 0,
-      box = hide && [x, y, Math.abs(w)].every((q, k) => q > hide[0][k] && q < hide[1][k]);
+      box = hide?.some(([lo, hi]) => [x, y, Math.abs(w)].every((q, k) => q > lo[k] && q < hi[k]));
     out[box || (inner && seen) ? 1 : 0].push(...t);
   }
   return out.map((index) => {
@@ -161,9 +163,18 @@ export function buildCar(data, U, around, paint = {}, room) {
   const uPaint = uniform(new THREE.Color(paint.main ?? 0x1d4dff));
   paintM.colorNode = mix(vec3(0.004, 0.0045, 0.006), uPaint, tone.x);
   paintM.emissiveNode = gloss(F.add(0.05));
-  // From the driver's seat the bonnet is seen so flat that every street lamp would blaze in it. calm: 0 leaves the paint as it is
-  const calm = uniform(0);
-  paintM.outputNode = vec4(output.rgb.div(max(output.r, output.g, output.b).mul(calm).add(1)), output.a);
+  // From the driver's seat the car itself is seen so flat that it mirrors the haze over the whole street: a black bonnet turned beige, black plastic gold, and every lamp blazed in the paint.
+  // calm: 1 there, 0 leaves everything as it is. What is dark keeps a fifth of that haze, what is light keeps its own colour, and what is mirrored sharply (emissive) stays
+  // At the edge of a triangle a colour of its corners can be a hair below 0, and one root of that turns the whole picture black through the bloom
+  const calm = uniform(0),
+    clear = (colour) =>
+      output.rgb
+        .sub(emissive)
+        .max(0)
+        .mul(mix(1, mix(0.2, 1, luminance(colour).max(0).sqrt()), calm))
+        .add(emissive.min(output.rgb)),
+    bonnet = clear(uPaint);
+  paintM.outputNode = vec4(bonnet.div(max(bonnet.r, bonnet.g, bonnet.b).mul(calm).mul(1.3).add(1)), output.a);
   if (!LIGHT) paintM.clearcoatRoughnessNode = duller(0.03); // moving rain would bend clearcoatNormalNode here, and normalNode of the glass
   const glassM = new THREE.MeshStandardNodeMaterial({ roughness: 0.03, transparent: true });
   // How dark the glass is travels with the vertices too: the windows hide the cabin, the covers of the lamps are clear, red or amber. What the glass mirrors is equally bright on all of them.
@@ -199,6 +210,7 @@ export function buildCar(data, U, around, paint = {}, room) {
       )
       .add(around.seen().mul(shiny)),
   );
+  restM.outputNode = vec4(clear(tone), output.a);
   const plateM = new THREE.MeshBasicNodeMaterial();
   plateM.colorNode = texture(plateTexture(paint.plate ?? 'MH 12 PU 2004')).rgb.mul(0.32);
   const lin = (h) => new THREE.Color(h).toArray(),

@@ -966,7 +966,7 @@ async function boot() {
   function inside(dt, on) {
     inner.root.visible = on;
     for (const m of player.aside) m.visible = !on;
-    player.calm.value = on ? 1.3 : 0;
+    player.calm.value = on ? 1 : 0;
     document.body.classList.toggle('cockpit', on);
     audio.inside(on);
     if (!on) return;

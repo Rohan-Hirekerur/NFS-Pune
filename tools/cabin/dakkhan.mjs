@@ -309,9 +309,9 @@ export default function dakkhan(K) {
     rim,
     // the mirrors of the model, whose corners are too few for so near, and the end of the wing that they stand on
     hide: [
-      [0.45, 0.836, 0.65],
-      [1, 1, 1],
-    ],
+      [[0.45, 0.836, 0.65], [1, 1, 1]],
+      [[0.5, 0.82, 0.59], [0.6, 0.985, 0.65]], // the inner end of the housing, beside the pillar
+    ], // prettier-ignore
     stalk: 'L',
     pull: 0.45,
     shoulder: [-0.17, 0.9, Z],

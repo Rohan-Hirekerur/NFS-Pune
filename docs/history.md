@@ -423,4 +423,7 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - The model of the Maval had a black pane behind the windscreen, and the Dakkhan's outside mirrors looked like crumpled foil from half a metre away. Both are put away in this view, and the Dakkhan has new mirrors that show the headlamps of followers.
   - The mirrors show lamps, never a picture of the street, which would be drawing the city twice.
   - Looking back with B had never worked with the keyboard, in any camera: the key was not in the list of keys that the game listens to.
-  - Not measured on the phone yet.
+  - On the phone (S26, 41 °C and slowing itself down, Full, 1678×774), in turns within one page: 59.9 fps in the Maval's cockpit against 59.4 from behind, 59.6 to 60.0 in the Dakkhan's, 95 of 100 frames within 20.4 ms, 282 to 291 draws, up to 1.13 million triangles. The cabin costs less than the car seen from behind.
+  - The phone showed what the laptop's pictures had hidden. From the seat the car is seen so flat that it mirrors the haze over the whole street: the black bonnet was beige, the black plastic of the mirror gold. What is dark now keeps a fifth of that haze from there (`calm` in `src/vehicle/car.js`), and neon, lamps and signals stand out in a black bonnet. The other cameras are unchanged.
+  - The first version of that turned the picture black in some views: a colour of the corners was a hair below 0 at the edge of a triangle, its root was no number, and the bloom spread it. Afterwards 960 driven frames with both cars in all four cameras were counted, none black.
+  - The bright scrap beside the Dakkhan's pillar was the inner end of the old mirror housing, not the wing. `hide` is a list of boxes now.
