@@ -1840,6 +1840,7 @@ export class City {
     this.world.up = !!this.map.deck(p.x, p.z, c.y);
     this._name(dt);
     if (p.impact > 1.5) this.events.push({ type: 'hit', v: p.impact, ...p.hit });
+    for (const b of p.broke) this.events.push({ type: 'break', ...b }); // for src/world/wreck.js
     c.stuck = this.map.surface(p.x, p.z, c.y) === 3 ? c.stuck + dt : 0;
     if (c.stuck > 0.25) this.respawn(c);
   }

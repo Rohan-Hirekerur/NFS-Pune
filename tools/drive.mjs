@@ -1,4 +1,4 @@
-// Starts the built game in a Chrome without a window, drives a few metres in every part of the city, goes through the settings with the arrow keys and opens the garage. Tells whether it runs, not how it looks or how fast it is:
+// Starts the built game in a Chrome without a window, drives a few metres in every part of the city, crashes into one thing of each kind, goes through the settings with the arrow keys and opens the garage. Tells whether it runs, not how it looks or how fast it is:
 // that is for the phone. The tests never start the game as a whole, and once let a version pass that stopped at the first metre.
 // npm run build && node tools/drive.mjs      about a quarter of a minute. `npm run check` does it before every commit
 import { execFileSync, spawn } from 'node:child_process';
@@ -83,6 +83,7 @@ async function tour(page) {
     if (!(m > 1)) throw Error(`the car does not move in ${id}`);
     been.push(`${Math.round(m)} m in ${id}`);
   }
+  const broke = await crash(page);
   await settings(page);
   await page.evaluate(async () => {
     window.G.menus.go('garage');
@@ -92,8 +93,52 @@ async function tour(page) {
     }
     if (!window.G.S.room) throw Error('the garage does not open');
   });
-  return `${been.join(', ')}, through the settings and into the garage`;
+  return `${been.join(', ')}, into ${broke}, through the settings and into the garage`;
 }
+// Into a lamp, a board, a two-wheeler and so on at 70 km/h: they have to give way, and stand again after a jump to another place
+const crash = (page) =>
+  page.evaluate(async () => {
+    const { G } = window,
+      { sim, city, wreck, colliders } = G,
+      P = sim.player.phys,
+      by = new Map();
+    G.autopilot = () => ({ throttle: 0.6, brake: 0, steer: 0, handbrake: 0, nitro: 0 });
+    for (const t of city.tiles.values())
+      for (const q of t.things) {
+        if (Math.hypot(q.x - P.x, q.z - P.z) > 200) continue;
+        by.set(q.of, [...(by.get(q.of) ?? []), q]);
+      }
+    const met = [];
+    for (const [of, l] of by) {
+      // from a side where nothing else is in the way
+      let from = null;
+      for (const q of l) {
+        for (let w = 0; w < 6.2 && !from; w += 0.4) {
+          let free = true;
+          for (let d = 2; d < 9 && free; d++)
+            colliders.query(q.x - Math.cos(w) * d, q.z - Math.sin(w) * d, 1.2, (nx, nz, deep, o) => o.thing !== q && (free = false)); // prettier-ignore
+          if (free && G.ground.surface(q.x - Math.cos(w) * 7, q.z - Math.sin(w) * 7) !== 3) from = { q, w };
+        }
+        if (from) break;
+      }
+      if (!from) continue;
+      const { q, w } = from;
+      sim.place(q.x - Math.cos(w) * 7, q.z - Math.sin(w) * 7, w);
+      for (const t of sim.traffic) t.d = null;
+      P.vx = Math.cos(w) * 19;
+      P.vz = Math.sin(w) * 19;
+      P.vf = 19;
+      P.model.start(P);
+      await G.step(24, 1 / 30);
+      if (!wreck.bodies.has(q)) throw Error(`the ${q.kind} at ${q.x}, ${q.z} does not give way`);
+      met.push(q.kind);
+    }
+    await G.travel(G.around.areas.find((a) => a.id === 'deccan').places[0].id, 0, G.around.areas.find((a) => a.id === 'deccan')); // prettier-ignore
+    await G.step(3, 1 / 30);
+    if (wreck.bodies.size || wreck.group.children.length) throw Error('something still lies about after a jump');
+    if (met.length < 5) throw Error(`only ${met.join()} could be hit`);
+    return met.join(', ');
+  });
 // Every setting is one line: down goes through all of them, right and left change the value, and nothing else is ever chosen
 async function settings(page) {
   await page.evaluate(() => window.G.menus.start('pause'));

@@ -9,6 +9,7 @@ paths:
   - "tools/build-*.mjs"
   - "src/areas.js"
   - "src/world/city/{landmarks,tile}.js"
+  - "src/world/{give,wreck}.js"
 ---
 
 # The map, areas, landmarks, signs and models: easy to get wrong
@@ -18,6 +19,7 @@ paths:
 - **`public/areas/net.json` and `net.bin` are generated** by the same commands (`tools/area/join.mjs`): the streets of the whole city for the traffic. A change of `Net` in `src/game/city.js` needs them made again; a test fails otherwise.
 - **The older part of the city never gives way** (`joins` in `area.json`, "Areas that touch" in `areas/README.md`). Its strip of 85 m beyond the barricades is finished and becomes drivable; the newer map says `NEIGHBOUR` there. Build the older one first: the newer one reads its `seam.json`.
 - **The edge of the ground is cut exactly on the line 85 m outside `play`,** so that a later map can begin there without a gap. Deccan's and Kothrud's maps changed for this once, on purpose (23 Dec 2026).
+- **What gives way when a car hits it is a `thing`** (`things` in `src/world/city/tile.js`, weights in `src/world/give.js`): it knows which posts and which triangles are its own. New street furniture is drawn inside `own(...)`, in one go, or it stands like a wall. What hangs between two posts goes into `ropes`. How it falls and when it returns: `src/world/wreck.js`. Trees, houses, landmarks and barricades have no thing, and stay hard (user, 25 Dec 2026).
 - **Every part of the city counts its own streets and names.** Compare names by their text and roads by area and number, never by number alone (`src/game/town.js`).
 - **What was set by hand for today's map** (edge, bridge, name boards, free spots, stalls) is in `areas/deccan/area.json`, its fields in `areas/README.md`.
 - **Shop boards chosen by hand** are in `areas/<id>/shops.json`, laid over what the script dealt out. They change names, never where shops are. Dealing shops out differently in `tools/build-city.mjs` moves trees, people and parked scooters too, because everything draws on one row of random numbers.

@@ -3,6 +3,7 @@ import earcut from 'earcut';
 import { GeoCore, rng } from '../geo-core.js';
 import { LANDMARKS, addLetters } from './landmarks.js';
 import { moods, MAIN, WINDOWS } from './mood.js';
+import { GIVES } from '../give.js';
 import { paving, pave, placed, Paving, CONCRETE, TURNS, DECK } from './paving.js';
 export const KERB = 0.15,
   GLOW = 64,
@@ -360,6 +361,23 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     shade = new GeoCore();
   const seg = (ax, az, bx, bz, tag) => collide.push([ax, az, bx, bz, tag]),
     post = (x, z, r, tag) => collide.push([x, z, r, tag]);
+  // What gives way when a car hits it (src/world/give.js), each { kind, x, y, z, posts, tris, ... }: which of `collide` are its posts, and for each mesh from where to where
+  // the corners of its triangles are listed in `i`. prop: its number in `props`. light: where its light on the ground comes from. ropes: what hangs between it and
+  // another post, { a, b: where its two ends are, posts: the numbers of the things that hold them, tris }
+  const things = [],
+    parts = { tone0: S, tone1: D, fine: F, sig, board, haze, shade },
+    drawn = (make) => {
+      const from = Object.entries(parts).map(([k, g]) => [k, g, g.idx.length]);
+      make();
+      return Object.fromEntries(from.filter(([, g, n]) => g.idx.length > n).map(([k, g, n]) => [k, [n, g.idx.length]]));
+    },
+    own = (kind, x, y, z, make, more) => {
+      const n = collide.length,
+        tris = drawn(make);
+      things.push({ kind, x, y, z, posts: [n, collide.length], tris, ...more });
+      return things.length - 1;
+    },
+    ropes = [];
   // a lettered board: key into the atlas, centre, size, and the way it faces
   const put = (key, cx, cy, cz, w, h, head, g = 0.8, both) => {
     const r = map.boards?.items[key];
@@ -998,10 +1016,26 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       );
     }
   };
+  const standing = new Map(); // a lamp -> its number among the things
   for (const lamp of t.lamp) {
     const [x, z, , , , kind] = lamp;
-    lantern(...lamp, mood.get(lamp), y(x, z) + KERB, kind >= 2 ? 5.6 : 7.8);
-    post(x, z, 0.16, 'lamp');
+    const [, , tx, tz, reach] = lamp,
+      m = mood.get(lamp),
+      make = () => {
+        lantern(...lamp, m, y(x, z) + KERB, kind >= 2 ? 5.6 : 7.8);
+        post(x, z, 0.16, 'lamp');
+      };
+    standing.set(
+      lamp,
+      own(
+        'lamp',
+        x,
+        y(x, z) + KERB,
+        z,
+        make,
+        m.level ? { light: [x + tx * (reach + 0.6), z + tz * (reach + 0.6)] } : {},
+      ),
+    );
   }
 
   // --- sagging cable bundles between the poles of the lanes
@@ -1025,23 +1059,31 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     const c = poles[best],
       ya = y(a[0], a[1]),
       yc = y(c[0], c[1]);
-    for (const [h, sag, rad, o] of [
-      [5.2, 0.7, 0.022, 0],
-      [4.9, 1.05, 0.035, 0.12],
-      [5.0, 0.45, 0.012, -0.1],
-    ]) {
-      const P = [];
-      for (let k = 0; k <= 7; k++) {
-        const f = k / 7;
-        P.push([
-          a[0] + (c[0] - a[0]) * f + a[2] * o,
-          ya + (yc - ya) * f + h - sag * 4 * f * (1 - f),
-          a[1] + (c[1] - a[1]) * f + a[3] * o,
-          rad,
-        ]);
+    const hang = () => {
+      for (const [h, sag, rad, o] of [
+        [5.2, 0.7, 0.022, 0],
+        [4.9, 1.05, 0.035, 0.12],
+        [5.0, 0.45, 0.012, -0.1],
+      ]) {
+        const P = [];
+        for (let k = 0; k <= 7; k++) {
+          const f = k / 7;
+          P.push([
+            a[0] + (c[0] - a[0]) * f + a[2] * o,
+            ya + (yc - ya) * f + h - sag * 4 * f * (1 - f),
+            a[1] + (c[1] - a[1]) * f + a[3] * o,
+            rad,
+          ]);
+        }
+        F.tube(P, 3, { tone: [0.012, 0.012, 0.013] });
       }
-      F.tube(P, 3, { tone: [0.012, 0.012, 0.013] });
-    }
+    };
+    ropes.push({
+      a: [a[0], ya + 5, a[1]],
+      b: [c[0], yc + 5, c[1]],
+      posts: [standing.get(a), standing.get(c)],
+      tris: drawn(hang),
+    });
   }
 
   // --- strings of lights over the busy part of FC Road, one colour to a string
@@ -1054,36 +1096,48 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       P = [],
       N = Math.round((W * 2) / 0.72);
     for (let q = 0; q <= 10; q++) P.push([...at(q / 5 - 1), 0.014]);
-    F.tube(P, 3, { tone: [0.01, 0.01, 0.01] });
-    for (const f of [-1, 1]) {
+    const held = [-1, 1].map((f) => {
       const p = at(f);
-      D.tube(
-        [
-          [p[0], g, p[2], 0.05],
-          [p[0], g + 6.6, p[2], 0.035],
-        ],
-        5,
-        { tone: STEEL },
+      return own(
+        'string',
+        p[0],
+        g,
+        p[2],
+        () => {
+          D.tube(
+            [
+              [p[0], g, p[2], 0.05],
+              [p[0], g + 6.6, p[2], 0.035],
+            ],
+            5,
+            { tone: STEEL },
+          );
+          post(p[0], p[2], 0.12, 'post');
+        },
+        { light: [x, z] },
       );
-      post(p[0], p[2], 0.12, 'post');
-    }
-    for (let q = 1; q < N; q++) {
-      const p = at((q / N) * 2 - 1),
-        e = 0.055,
-        C = glow(...c);
-      for (const [ux, uz] of [
-        [nx, nz],
-        [-nz, nx],
-      ])
-        S.quad(
-          [p[0] - ux * e, p[1] - 0.17, p[2] - uz * e],
-          [p[0] + ux * e, p[1] - 0.17, p[2] + uz * e],
-          [p[0] + ux * e, p[1] - 0.03, p[2] + uz * e],
-          [p[0] - ux * e, p[1] - 0.03, p[2] - uz * e],
-          U4,
-          { tone: C },
-        );
-    }
+    });
+    const bulbs = () => {
+      F.tube(P, 3, { tone: [0.01, 0.01, 0.01] });
+      for (let q = 1; q < N; q++) {
+        const p = at((q / N) * 2 - 1),
+          e = 0.055,
+          C = glow(...c);
+        for (const [ux, uz] of [
+          [nx, nz],
+          [-nz, nx],
+        ])
+          S.quad(
+            [p[0] - ux * e, p[1] - 0.17, p[2] - uz * e],
+            [p[0] + ux * e, p[1] - 0.17, p[2] + uz * e],
+            [p[0] + ux * e, p[1] - 0.03, p[2] + uz * e],
+            [p[0] - ux * e, p[1] - 0.03, p[2] - uz * e],
+            U4,
+            { tone: C },
+          );
+      }
+    };
+    ropes.push({ a: at(-1), b: at(1), posts: held, tris: drawn(bulbs) });
   }
 
   // --- traffic signals: black-and-yellow posts, one mast arm, three lamps and a countdown
@@ -1093,68 +1147,74 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       rx = -tz,
       rz = tx,
       hd = Math.atan2(-tz, -tx);
-    for (let q = 0; q < 6; q++)
+    own('signal', x, g, z, () => {
+      for (let q = 0; q < 6; q++)
+        D.tube(
+          [
+            [x, g + q * 0.5, z, 0.085],
+            [x, g + q * 0.5 + 0.5, z, 0.085],
+          ],
+          7,
+          { tone: q % 2 ? [0.6, 0.4, 0.02] : [0.02, 0.02, 0.02] },
+        );
+      const tall = sd < 0 ? 6 : 3.4;
       D.tube(
         [
-          [x, g + q * 0.5, z, 0.085],
-          [x, g + q * 0.5 + 0.5, z, 0.085],
+          [x, g + 3, z, 0.075],
+          [x, g + tall, z, 0.065],
         ],
         7,
-        { tone: q % 2 ? [0.6, 0.4, 0.02] : [0.02, 0.02, 0.02] },
-      );
-    const tall = sd < 0 ? 6 : 3.4;
-    D.tube(
-      [
-        [x, g + 3, z, 0.075],
-        [x, g + tall, z, 0.065],
-      ],
-      7,
-      { tone: STEEL },
-    );
-    post(x, z, 0.16, 'signal');
-    const head = (cx, cy, cz, big) => {
-      const r = big ? 0.15 : 0.115,
-        p = r * 2.35;
-      S.box([cx, cy, cz], [0.13, p * 1.62, r * 1.45], [tx, tz], { tone: [0.012, 0.012, 0.012] });
-      for (let c = 0; c < 3; c++) {
-        const yy = cy + (1 - c) * p,
-          q = (n, e) => {
-            const a = (n / 12) * 6.283;
-            return [cx - tx * e + rx * Math.cos(a) * r, yy + Math.sin(a) * r, cz - tz * e + rz * Math.cos(a) * r];
-          },
-          at = { sg: [c, k, s.app.length, s.off] },
-          m = sig.v([cx - tx * 0.145, yy, cz - tz * 0.145], [-tx, 0, -tz], [0, 0], at);
-        const ringV = [];
-        for (let n = 0; n < 12; n++) ringV.push(sig.v(q(n, 0.145), [-tx, 0, -tz], [1, 0], at));
-        for (let n = 0; n < 12; n++) sig.idx.push(m, ringV[n], ringV[(n + 1) % 12]);
-        for (let n = 0; n < 6; n++)
-          F.quad(q(n, 0.13), q(n + 1, 0.13), q(n + 1, 0.3), q(n, 0.3), U4, { tone: [0.015, 0.015, 0.015] });
-      }
-    };
-    head(x - tx * 0.02, g + 2.95, z - tz * 0.02);
-    if (sd < 0) {
-      const L = Math.min(5.2, off * 0.75),
-        ax = x + rx * L,
-        az = z + rz * L;
-      D.tube(
-        [
-          [x, g + 5.75, z, 0.06],
-          [ax, g + 5.95, az, 0.045],
-        ],
-        6,
         { tone: STEEL },
       );
-      head(ax, g + 5.45, az, 1);
-      const cx = ax - rx * 0.75,
-        cz = az - rz * 0.75;
-      D.box([cx, g + 5.55, cz], [0.08, 0.3, 0.36], [tx, tz], { tone: DARK });
-      for (let d = 0; d < 2; d++) {
-        const o = (d - 0.5) * 0.3,
-          P = (a, b) => [cx - tx * 0.1 + rx * (o + a * 0.13), g + 5.55 + b * 0.22, cz - tz * 0.1 + rz * (o + a * 0.13)],
-          at = { sg: [3 + d, k, s.app.length, s.off] };
-        sig.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), U4, at, [-tx, 0, -tz]);
+      post(x, z, 0.16, 'signal');
+      const head = (cx, cy, cz, big) => {
+        const r = big ? 0.15 : 0.115,
+          p = r * 2.35;
+        S.box([cx, cy, cz], [0.13, p * 1.62, r * 1.45], [tx, tz], { tone: [0.012, 0.012, 0.012] });
+        for (let c = 0; c < 3; c++) {
+          const yy = cy + (1 - c) * p,
+            q = (n, e) => {
+              const a = (n / 12) * 6.283;
+              return [cx - tx * e + rx * Math.cos(a) * r, yy + Math.sin(a) * r, cz - tz * e + rz * Math.cos(a) * r];
+            },
+            at = { sg: [c, k, s.app.length, s.off] },
+            m = sig.v([cx - tx * 0.145, yy, cz - tz * 0.145], [-tx, 0, -tz], [0, 0], at);
+          const ringV = [];
+          for (let n = 0; n < 12; n++) ringV.push(sig.v(q(n, 0.145), [-tx, 0, -tz], [1, 0], at));
+          for (let n = 0; n < 12; n++) sig.idx.push(m, ringV[n], ringV[(n + 1) % 12]);
+          for (let n = 0; n < 6; n++)
+            F.quad(q(n, 0.13), q(n + 1, 0.13), q(n + 1, 0.3), q(n, 0.3), U4, { tone: [0.015, 0.015, 0.015] });
+        }
+      };
+      head(x - tx * 0.02, g + 2.95, z - tz * 0.02);
+      if (sd < 0) {
+        const L = Math.min(5.2, off * 0.75),
+          ax = x + rx * L,
+          az = z + rz * L;
+        D.tube(
+          [
+            [x, g + 5.75, z, 0.06],
+            [ax, g + 5.95, az, 0.045],
+          ],
+          6,
+          { tone: STEEL },
+        );
+        head(ax, g + 5.45, az, 1);
+        const cx = ax - rx * 0.75,
+          cz = az - rz * 0.75;
+        D.box([cx, g + 5.55, cz], [0.08, 0.3, 0.36], [tx, tz], { tone: DARK });
+        for (let d = 0; d < 2; d++) {
+          const o = (d - 0.5) * 0.3,
+            P = (a, b) => [
+              cx - tx * 0.1 + rx * (o + a * 0.13),
+              g + 5.55 + b * 0.22,
+              cz - tz * 0.1 + rz * (o + a * 0.13),
+            ],
+            at = { sg: [3 + d, k, s.app.length, s.off] };
+          sig.quad(P(-1, -1), P(1, -1), P(1, 1), P(-1, 1), U4, at, [-tx, 0, -tz]);
+        }
       }
-    }
+    });
   }
 
   // --- road name boards
@@ -1163,19 +1223,28 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       const g = y(x, z) + KERB,
         dx = Math.sin(h),
         dz = -Math.cos(h);
-      for (const s of [-0.85, 0.85])
-        D.tube(
-          [
-            [x + dx * s, g - 0.1, z + dz * s, 0.035],
-            [x + dx * s, g + 2.25, z + dz * s, 0.035],
-          ],
-          6,
-          { tone: [0.05, 0.12, 0.3] },
-        );
-      D.box([x, g + 1.95, z], [0.98, 0.31, 0.02], [dx, dz], { tone: [0.02, 0.08, 0.25] });
-      put(`road_${key}`, x + Math.cos(h) * 0.02, g + 1.95, z + Math.sin(h) * 0.02, 1.9, 0.59, h, 0.45);
-      put(`road_${key}`, x - Math.cos(h) * 0.02, g + 1.95, z - Math.sin(h) * 0.02, 1.9, 0.59, h + Math.PI, 0.45);
-      post(x, z, 0.3, 'post');
+      own(
+        'board',
+        x,
+        g,
+        z,
+        () => {
+          for (const s of [-0.85, 0.85])
+            D.tube(
+              [
+                [x + dx * s, g - 0.1, z + dz * s, 0.035],
+                [x + dx * s, g + 2.25, z + dz * s, 0.035],
+              ],
+              6,
+              { tone: [0.05, 0.12, 0.3] },
+            );
+          D.box([x, g + 1.95, z], [0.98, 0.31, 0.02], [dx, dz], { tone: [0.02, 0.08, 0.25] });
+          put(`road_${key}`, x + Math.cos(h) * 0.02, g + 1.95, z + Math.sin(h) * 0.02, 1.9, 0.59, h, 0.45);
+          put(`road_${key}`, x - Math.cos(h) * 0.02, g + 1.95, z - Math.sin(h) * 0.02, 1.9, 0.59, h + Math.PI, 0.45);
+          post(x, z, 0.3, 'post');
+        },
+        { h },
+      );
     }
 
   // --- barricades where roads close
@@ -1249,24 +1318,28 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     });
 
   // --- things from the shared prop pack
+  const first = props.length;
   for (const [kind, x, z, h, s, hue] of t.prop) props.push([kind, x, y(x, z) + KERB, z, h, s, hue]);
-  const TREE = { dog: 0, bench: 0.5, postbox: 0.4, dpbox: 0.6, bhel: 0.9, stall: 1, busstop: 0.9 };
-  for (const [kind, x, z, h] of t.prop)
-    if (TREE[kind]) {
-      if (kind === 'busstop') {
-        const a = [-1.4, 0, 1.4];
-        for (const k of a)
+  const WIDE = { bench: 0.5, postbox: 0.4, dpbox: 0.6, bhel: 0.9, stall: 1 },
+    stand = (kind, x, z, h) => {
+      if (kind === 'busstop')
+        for (const k of [-1.4, 0, 1.4])
           post(x - Math.sin(h) * k - Math.cos(h) * 0.5, z + Math.cos(h) * k - Math.sin(h) * 0.5, 0.3, 'post');
-      } else post(x, z, TREE[kind], 'post');
-    } else if (/^person/.test(kind)) {
-      under(x, z, h, 0.5, 0.45, KERB + 0.02);
-      post(x, z, 0.24, 'person');
-    } else if (kind !== 'dog') {
-      const two = /scooter|moped|pulsar|classic/.test(kind);
-      under(x, z, h, two ? 1.15 : 2.65, two ? 0.5 : 1.3, KERB + 0.02);
-      if (two) post(x, z, 0.38, 'bike');
-      else for (const k of [-1.1, 0, 1.1]) post(x + Math.cos(h) * k, z + Math.sin(h) * k, 0.82, 'car');
-    }
+      else if (WIDE[kind]) post(x, z, WIDE[kind], 'post');
+      else if (/^person/.test(kind)) {
+        under(x, z, h, 0.5, 0.45, KERB + 0.02);
+        post(x, z, 0.24, 'person');
+      } else if (kind !== 'dog') {
+        const two = GIVES[kind]?.of === 'bike';
+        under(x, z, h, two ? 1.15 : 2.65, two ? 0.5 : 1.3, KERB + 0.02);
+        if (two) post(x, z, 0.38, 'bike');
+        else for (const k of [-1.1, 0, 1.1]) post(x + Math.cos(h) * k, z + Math.sin(h) * k, 0.82, 'car');
+      }
+    };
+  t.prop.forEach(([kind, x, z, h], i) => {
+    if (GIVES[kind]) own(kind, x, y(x, z) + KERB, z, () => stand(kind, x, z, h), { h, prop: first + i });
+    else stand(kind, x, z, h);
+  });
   for (const [x, z, kind, v] of t.tree) {
     const g = y(x, z) + KERB;
     if (kind === 1) props.push(['palm', x, g, z, v * 6.28, 0.8 + v * 0.4, 0]);
@@ -1297,7 +1370,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     ['shade', shade],
   ])
     if (g.n) out.push(pack(name, g, { uv: Float32Array.from(g.uv) }));
-  return { key: `${t.i},${t.j}`, meshes: out, props, trees, collide, posts };
+  return { key: `${t.i},${t.j}`, meshes: out, props, trees, collide, posts, things, ropes };
 }
 
 const none = () => {},

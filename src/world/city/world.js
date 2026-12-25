@@ -9,6 +9,8 @@ import { still } from '../../render/still.js';
 import { within } from '../../game/survey.js';
 import { TILE, GRID, SPAN, WINDOW, placeOf, squareOf } from './grid.js';
 import { Lit, LIT, AT_ONCE } from './lit.js';
+import { E, emitters } from './emitters.js';
+import { GIVES } from '../give.js';
 const ATTR = {
   p: ['position', 3],
   n: ['normal', 4, true],
@@ -33,6 +35,17 @@ export const BUILD = 560,
 const FEED = 6e5, // bytes that go to the graphics chip in one picture, so that a large square does not hold it up
   A_FEW = 3, // meshes that come or go in one picture. With several chores in one picture, twice as many were late on a warm phone
   STEP = 24; // metres between two looks at what is missing
+// whether this lamp of a list, 8 numbers each, is the light of a thing
+const lit = (l, k, { light: [x, z] }) => Math.abs(l[k] - x) < 0.3 && Math.abs(l[k + 2] - z) < 0.3;
+// A stretch of the triangles of a mesh with nothing but their own corners, as buildTile gives a mesh. Whatever is drawn in one go has its corners side by side
+const part = ({ attributes, index }, from, to) => {
+  const l = index.array.subarray(from, to),
+    a = l.reduce((m, v) => Math.min(m, v), Infinity),
+    b = l.reduce((m, v) => Math.max(m, v), 0) + 1,
+    out = { i: l.map((v) => v - a) };
+  for (const [k, [name, n]] of Object.entries(ATTR)) if (attributes[name]) out[k] = attributes[name].array.slice(a * n, b * n); // prettier-ignore
+  return out;
+};
 export class CityWorld {
   // builder: Builder. lamps: StreetLighting. surround: Surround, may be missing
   constructor({ scene, builder, refl, streaks, surround, lamps, colliders, props }) {
@@ -54,6 +67,7 @@ export class CityWorld {
     this.inside = null;
     this.trips = 0;
     this.bad = new Set();
+    this.out = new Set(); // the things with a `light` that lie on the ground, so it is out
     this.stale = new Set(); // squares to be built again, because a barricade in them went or came
     this.took = { n: 0, ms: 0, worst: 0 }; // how long the worker needs, for tools/phonerun.mjs
     this.edge = new THREE.DataTexture(new Uint8Array(WINDOW * WINDOW), WINDOW, WINDOW, THREE.RedFormat);
@@ -263,21 +277,152 @@ export class CityWorld {
   _add(t, gently) {
     const { map, sheet } = this.parts.get(t.part),
       src = map.tiles[t.index];
-    const old = this.tiles.get(t.key);
+    const old = this.tiles.get(t.key),
+      things = this._things(t, old);
     if (old) {
       // built again: in sight the new one takes its place in the same picture
       if (CityWorld.near(old, ...this.mid, TILE) < VIEW + 20) gently = false;
       this.drop(t.key);
     }
     this.colliders.own = t.key;
-    for (const c of t.collide) c.length === 5 ? this.colliders.segment(...c) : this.colliders.post(...c);
+    const whose = new Array(t.collide.length); // which thing a post belongs to
+    for (const q of things) whose.fill(q, ...q.posts);
+    t.collide.forEach((c, i) => (c.length === 5 ? this.colliders.segment(...c) : this.colliders.post(...c, whose[i])));
     this.colliders.own = null;
     this.trees.add(t.trees, t.key);
     this.stand(t.key, t, src.x, src.z, TILE, gently, sheet);
+    this.tiles.get(t.key).things = things;
+    for (const q of things) if (q.off) this._set(q);
+  }
+  // What gives way on a square: { kind, x, y, z, h, off: it does not stand any more, and what src/world/give.js says about it }. When the square was built again,
+  // these are the same objects, so what lay on the ground still does
+  _things(t, old) {
+    const l = t.things.map((q, n) => {
+      const [, , , , , s = 1, hue = 0] = t.props[q.prop] ?? [];
+      return Object.assign(old?.things[n] ?? { off: false }, q, GIVES[q.kind], { key: t.key, s, hue, ropes: [] });
+    });
+    for (const r of t.ropes) {
+      const rope = { ...r, posts: r.posts.map((n) => l[n]) };
+      for (const q of rope.posts) q.ropes.push(rope);
+    }
+    return l;
+  }
+  // Takes a thing out of its square, because a car has hit it. What the square has drawn there comes back as meshes of their own, around the foot of the thing and
+  // with its lamps out: { meshes, ropes: [{ rope, meshes }] }, the ropes around their first end. What is in the shared pack of props has none. mend puts it back
+  take(q) {
+    const t = this.tiles.get(q.key),
+      ropes = q.ropes.filter((r) => !r.posts.some((o) => o.off && o !== q)),
+      made = {
+        meshes: t ? this._pieces(t, q.tris, q.x, q.y, q.z) : [],
+        ropes: t ? ropes.map((rope) => ({ rope, meshes: this._pieces(t, rope.tris, ...rope.a) })) : [],
+      };
+    q.off = true;
+    this._set(q);
+    return made;
+  }
+  mend(q) {
+    if (!q.off) return;
+    q.off = false;
+    this._set(q);
+  }
+  // Hides a thing in its square and puts its light out, or brings both back, as its `off` says
+  _set(q) {
+    const t = this.tiles.get(q.key);
+    if (t) {
+      this._cut(t, q.tris, q.off);
+      if (q.prop !== undefined) this.props?.hide(q.key, q.prop, q.off);
+      for (const r of q.ropes) this._cut(t, r.tris, r.posts.some((o) => o.off)); // prettier-ignore
+    }
+    if (!q.light || this.out.has(q) === q.off) return;
+    if (q.off) this.out.add(q);
+    else this.out.delete(q);
+    for (const g of this.places) if (g && this._lights(g).lights?.some((x, k, l) => k % 8 === 0 && lit(l, k, q))) this._again(g.i, g.j); // prettier-ignore
+  }
+  // The triangles of a thing shrink to nothing, and what glowed there no longer shows in the wet road or on the car. t.gaps keeps how it was
+  _cut(t, tris, off) {
+    for (const [name, [from, to]] of Object.entries(tris)) {
+      const k = `${name} ${from}`,
+        was = t.gaps.get(k);
+      if (off === !!was) continue;
+      const o = t.meshes.find((m) => m.name === name),
+        ix = o.geometry.index;
+      if (off) {
+        t.gaps.set(k, { i: ix.array.slice(from, to), glow: this._glowing(t, o, from, to) });
+        ix.array.fill(ix.array[from], from, to);
+      } else {
+        ix.array.set(was.i, from);
+        t.gaps.delete(k);
+      }
+      for (const [at, l] of (was ?? t.gaps.get(k)).glow) off ? t.glow.fill(0, at, at + l.length) : t.glow.set(l, at);
+      ix.addUpdateRange(from, to - from);
+      ix.needsUpdate = true;
+      o.static = false; // three.js never looks again at a mesh that is marked as static
+    }
+  }
+  // Which lights of the square come from these triangles: [where their brightness begins in its list, those numbers]
+  _glowing(t, o, from, to) {
+    if (!t.glow?.length || !['tone0', 'tone1', 'sig'].includes(o.name)) return [];
+    const { p, c, s, i } = part(o.geometry, from, to),
+      mine = emitters([{ mat: o.name, p, c, s, i }]),
+      out = [];
+    for (let k = 0; k < mine.length; k += E)
+      for (let q = 0; q < t.glow.length; q += E) {
+        let far = 0;
+        for (let n = 0; n < 6; n++) far += Math.abs(mine[k + n] - t.glow[q + n]);
+        for (let n = 14; n < E; n++) far += Math.abs(mine[k + n] - t.glow[q + n]);
+        if (far < 0.05) out.push([q + 6, t.glow.slice(q + 6, q + 13)]);
+      }
+    return out;
+  }
+  // The same triangles as meshes of their own, around a point. The lamps of a signal have no glass left
+  _pieces(t, tris, x, y, z) {
+    const by = new Map();
+    for (const [name, [from, to]] of Object.entries(tris)) {
+      const plain = this.mats[name] === this.mats.tone0;
+      if (!plain && name !== 'board') continue;
+      const { material, geometry } = t.meshes.find((m) => m.name === name),
+        k = plain ? 'tone' : name;
+      if (!by.has(k)) by.set(k, { material, parts: [] });
+      by.get(k).parts.push(part(geometry, from, to));
+    }
+    return [...by.values()].map(({ material, parts }) => {
+      const m = {},
+        n = parts.reduce((s, q) => s + q.p.length / 3, 0);
+      for (const k of Object.keys(parts[0]).filter((q) => q !== 'i')) {
+        const A = parts[0][k].constructor;
+        m[k] = new A(parts.reduce((s, q) => s + q[k].length, 0));
+        parts.reduce((at, q) => (m[k].set(q[k], at), at + q[k].length), 0);
+      }
+      m.i = new (n > 65535 ? Uint32Array : Uint16Array)(parts.reduce((s, q) => s + q.i.length, 0));
+      for (let q = 0, at = 0, v = 0; q < parts.length; v += parts[q].p.length / 3, at += parts[q++].i.length)
+        m.i.set(parts[q].i.map((i) => i + v), at); // prettier-ignore
+      for (let q = 0; q < m.p.length; q += 3) {
+        m.p[q] -= x;
+        m.p[q + 1] -= y;
+        m.p[q + 2] -= z;
+      }
+      if (m.c) for (let q = 3; q < m.c.length; q += 4) m.c[q] = 0; // it does not glow any more
+      const o = new THREE.Mesh(this._geo(m), material);
+      o.matrixAutoUpdate = false;
+      o.layers.set(1);
+      return o;
+    });
   }
   // Puts up one square: meshes, props and the lights that the road and the car mirror. The garage is one too, far outside the map.
   stand(key, t, x, z, s, gently, sheet = this.sheets[0]) {
-    const own = { key, part: t.part, x, z, s, meshes: [], bytes: t.bytes ?? 0, sheet };
+    const own = {
+      key,
+      part: t.part,
+      x,
+      z,
+      s,
+      meshes: [],
+      bytes: t.bytes ?? 0,
+      sheet,
+      glow: t.glow,
+      gaps: new Map(),
+      things: [],
+    };
     for (const m of t.meshes) {
       const o = new THREE.Mesh(this._geo(m), this.mats[m.mat] ?? sheet.mats[m.mat]);
       o.name = m.mat;
@@ -313,6 +458,7 @@ export class CityWorld {
     this.surround?.drop(key);
     this.trees.drop(key);
     this.colliders.drop(key);
+    for (const q of t.things) this.out.delete(q);
     this.tiles.delete(key);
     this.stale.delete(key);
     this.bytes -= t.bytes;
@@ -346,7 +492,19 @@ export class CityWorld {
   }
   // The lamps of one square: all of them, or only those that are needed beside the light that was worked out beforehand
   _shine(g) {
-    this.lamps.put(g.i, g.j, (!this.inside && !this.dull && this.lit?.few(g.i, g.j)) || g);
+    const l = this._lights(g);
+    let { lights } = l;
+    if (!this.inside)
+      for (const q of this.out)
+        for (let k = 0; k < lights?.length; k += 8)
+          if (lit(lights, k, q)) {
+            if (lights === l.lights) lights = lights.slice();
+            lights[k + 3] = 0; // it reaches nowhere
+          }
+    this.lamps.put(g.i, g.j, { ...l, lights });
+  }
+  _lights(g) {
+    return (!this.inside && !this.dull && this.lit?.few(g.i, g.j)) || g;
   }
   _again(i, j) {
     const g = this.places[placeOf(i, j)];

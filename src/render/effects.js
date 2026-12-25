@@ -75,7 +75,7 @@ export class Effects {
     });
     add.colorNode = t.rgb;
     add.opacityNode = t.a;
-    this.dark = new Dyn(MARKS + 480, dark);
+    this.dark = new Dyn(MARKS + 840, dark);
     this.glow = new Dyn(420, add);
     this.dark.mesh.renderOrder = 1;
     this.glow.mesh.renderOrder = 3;
@@ -121,7 +121,7 @@ export class Effects {
       });
     }
   }
-  // bodies: [{x,y,z,h,l,w,phys?,id}]
+  // bodies: [{x,y,z,h,l,w,phys?,id,dim?}]. dim: how dark its shadow is, 0 to 1
   update(dt, bodies, camera) {
     const D = this.dark,
       A = (a) => [0, 0, 0, a];
@@ -189,7 +189,7 @@ export class Effects {
           return [b.x + ch * u - sh * v, b.y + 0.03, b.z + sh * u + ch * v];
         },
         C = [b.x, b.y + 0.03, b.z],
-        a = A(0.88),
+        a = A(0.88 * (b.dim ?? 1)),
         e = A(0);
       for (let k = 0; k < 8; k += 2) D.quad(C, P(k, 0.86), P(k + 1, 0.86), P(k + 2, 0.86), a, a, a, a);
       for (let k = 0; k < 8; k++) D.quad(P(k, 0.86), P(k, 1.32), P(k + 1, 1.32), P(k + 1, 0.86), a, e, e, a);

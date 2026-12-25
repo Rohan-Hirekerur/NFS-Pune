@@ -199,16 +199,16 @@ class Pool {
     this.addStatic(list, 'all');
   }
   addStatic(list, key) {
-    const by = new Map();
-    for (const e of list) {
-      if (!this.index.has(e[0])) continue;
+    const by = new Map(),
+      where = []; // number in the list -> its cell and its place there
+    list.forEach((e, n) => {
+      if (!this.index.has(e[0])) return;
       const q = `${Math.floor(e[1] / CELL)},${Math.floor(e[3] / CELL)}`;
       if (!by.has(q)) by.set(q, []);
-      by.get(q).push(e);
-    }
-    this.chunks.set(
-      key,
-      [...by.values()].map((es) => {
+      where[n] = [q, by.get(q).push(e) - 1];
+    });
+    const cells = new Map(
+      [...by].map(([q, es]) => {
         const d = new Float32Array(es.length * F);
         let x0 = 1e9,
           x1 = -1e9,
@@ -222,16 +222,27 @@ class Pool {
           z0 = Math.min(z0, z);
           z1 = Math.max(z1, z);
         });
-        return { d, n: es.length, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, at: 0 };
+        return [q, { d, n: es.length, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, z1 - z0) / 2, at: 0 }];
       }),
     );
+    this.chunks.set(key, {
+      cells: [...cells.values()],
+      at: (n) => where[n] && [cells.get(where[n][0]).d, where[n][1] * F + 7],
+    });
     this.relist();
+  }
+  // Hides number n of the list that was given with this key, or shows it again
+  hide(key, n, on = true) {
+    const [d, o] = this.chunks.get(key)?.at(n) ?? [];
+    if (!d || d[o] < 0 === on) return;
+    d[o] = -1 - d[o]; // its kind, turned round
+    this.last = null;
   }
   removeStatic(key) {
     if (this.chunks.delete(key)) this.relist();
   }
   relist() {
-    this.cells = [...this.chunks.values()].flat();
+    this.cells = [...this.chunks.values()].flatMap((c) => c.cells);
     this.last = null;
   }
   paint(k, hue) {
@@ -245,7 +256,8 @@ class Pool {
     const v = this.view;
     return Math.abs(dx * v.fz - dz * v.fx) * v.c - (dx * v.fx + dz * v.fz) * v.s < r;
   }
-  put(k, x, y, z, h, s, paint, cloth, on, brake, pitch, roll, d) {
+  // whole: all 16 numbers of its place, instead of x to s and pitch and roll
+  put(k, x, y, z, h, s, paint, cloth, on, brake, pitch, roll, d, whole) {
     const K = this.kind[k],
       L = K.lods[d > K.near ? 1 : 0],
       i = L.n;
@@ -273,6 +285,7 @@ class Pool {
     a[o + 14] = z;
     a[o + 15] = 1;
     a[o + 3] = a[o + 7] = a[o + 11] = 0;
+    if (whole) a.set(whole, o);
     const b = L.inst.array,
       p = i * 4;
     b[p] = paint;
@@ -280,7 +293,7 @@ class Pool {
     b[p + 2] = on;
     b[p + 3] = brake;
   }
-  // camera, and [{ kind, x, y, z, h, hue, s?, pitch?, roll?, brake? }] for whatever moves
+  // camera, and [{ kind, x, y, z, h, hue, s?, pitch?, roll?, brake?, dark?, whole? }] for whatever moves. dark: its lamps are off
   update(camera, moving) {
     const e = camera.matrixWorld.elements,
       cx = e[12],
@@ -317,8 +330,9 @@ class Pool {
       for (const c of O) {
         const d = c.d;
         for (let i = 0, o = 0; i < c.n; i++, o += F) {
-          const k = d[o + 7],
-            K = this.kind[k],
+          const k = d[o + 7];
+          if (k < 0) continue; // hidden
+          const K = this.kind[k],
             dx = d[o] - cx,
             dz = d[o + 2] - cz,
             r = Math.hypot(dx, dz);
@@ -350,11 +364,12 @@ class Pool {
             q.s ?? 1,
             this.paint(k, q.hue ?? 0),
             this.cloth(q.hue ?? 0),
-            1,
+            q.dark ? 0 : 1,
             q.brake ? 1 : 0,
             q.pitch ?? 0,
             q.roll ?? 0,
             r,
+            q.whole,
           );
       }
     }

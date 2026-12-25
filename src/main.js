@@ -34,6 +34,7 @@ import { time as signalTime } from './world/city/materials.js';
 import { Sight } from './world/city/mood.js';
 import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
+import { Wreck } from './world/wreck.js';
 import { loadCar, buildCar } from './vehicle/car.js';
 import { Dipper } from './game/signals.js';
 import { CARS, carById } from './vehicle/cars.js';
@@ -399,6 +400,7 @@ async function boot() {
     P = sim.player.phys;
   let player = (G.car = await model(choices.car));
   const fx = new Effects(scene),
+    wreck = new Wreck({ scene, city, colliders, ground, box: props.box }), // what lies about after a crash
     pipe = makePipeline(
       renderer,
       scene,
@@ -415,7 +417,7 @@ async function boot() {
       paint();
     };
   }
-  Object.assign(G, { steady, city, sim, pool, props, refl, streaks, surround, fx, pipe });
+  Object.assign(G, { steady, city, sim, wreck, pool, props, refl, streaks, surround, fx, pipe });
   mark('cars');
   addEventListener('resize', () => {
     fit();
@@ -749,6 +751,7 @@ async function boot() {
     if (p.id === 'street') p = { ...p, ...ground.nearestRoadPoint(p.x, p.z, p.h) };
     ground.road(p.x, p.z, under);
     S.dusk = sight.jump(under.imp, here.ready ? 1 : DUSK);
+    wreck.clear();
     sim.place(p.x, p.z, p.h);
     around.tidy();
     city.free();
@@ -820,6 +823,7 @@ async function boot() {
       sim.update(dt, inp);
       signalTime.value = sim.time;
     }
+    if (!S.room) wreck.update(step, sim.events, P, sim.player.y, sim.traffic, camera);
     signals(dt);
     pose(step);
     if (G.ready && !S.away) roam(dt);
@@ -847,6 +851,7 @@ async function boot() {
       for (const t of sim.traffic)
         if (t.d && Math.hypot(t.x - P.x, t.z - P.z) < 90)
           bodies.push({ id: t.id + 1, x: t.x, y: t.y, z: t.z, h: t.h, l: t.half * 2.05, w: t.wide * 2 });
+    if (!S.room) bodies.push(...wreck.shadows);
     if (S.view === 'drive')
       for (const e of sim.events) {
         if (e.type === 'hit') {
@@ -855,6 +860,13 @@ async function boot() {
           else if (TOUCH && choices.shake && e.v > 2) navigator.vibrate?.(Math.min(60, e.v * 6));
           audio.hit(e.v);
           if (e.x !== undefined) fx.burst(e.x, y, e.z, e.v);
+        } else if (e.type === 'break') {
+          // felt by how much speed it cost
+          S.shake = Math.min(1, S.shake + 0.06 + e.force * 0.09);
+          if (pad.used) pad.shake(0.2 + e.force * 0.12, 0.35 + e.force * 0.08, Math.min(360, 110 + e.force * 40));
+          else if (TOUCH && choices.shake) navigator.vibrate?.(Math.min(50, 10 + e.force * 9));
+          audio.hit(Math.min(e.v, 2 + e.force * 2.5));
+          fx.burst(e.x, y, e.z, Math.min(e.v, 3 + e.force));
         } else if (e.type === 'kerb') {
           S.shake = Math.min(1, S.shake + e.v * 0.16);
           pad.shake(0.35 * e.v, 0.2 * e.v, 90);
@@ -996,6 +1008,7 @@ async function boot() {
       m.brake = t.brake;
       moving.push(m);
     }
+    if (!S.room) moving.push(...wreck.shapes);
     pool.update(camera, moving);
     refl.target.updateMatrixWorld();
     streaks.begin(camera, refl.target, dt, sim.time, scene.fog.density);
@@ -1015,7 +1028,7 @@ async function boot() {
         );
       }
     for (const t of moving)
-      if ((t.x - P.x) ** 2 + (t.z - P.z) ** 2 < 14000) {
+      if (!t.dark && (t.x - P.x) ** 2 + (t.z - P.z) ** 2 < 14000) {
         const b = props.box[t.kind];
         if (b) streaks.vehicle(t, b[3] * 0.94, b[4] * 0.46, b[5] * 0.86, props.lamps(t.kind, t.brake));
       }
