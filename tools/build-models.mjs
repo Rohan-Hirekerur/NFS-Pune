@@ -1468,8 +1468,8 @@ function specs() {
   };
   // The notices on the bins, for the road and for the footpath
   const BINS = [
-    ['कचरा आत टाका.', 'नेम चुकला तर उचला.'], // Rubbish goes inside. If you miss, pick it up.
     ['गाडी कचऱ्यात', 'टाकू नये.'], // Do not dispose of your car here.
+    ['कचरा आत टाका.', 'नेम चुकला तर उचला.'], // Rubbish goes inside. If you miss, pick it up.
   ];
   const say = (g, text, x, y, w, size, color, font = 'mukta', align = 'center') => {
     g.font = `${size}px ${font}`;
