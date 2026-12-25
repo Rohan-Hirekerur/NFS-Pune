@@ -12,6 +12,18 @@ export const readMap = (a) => ({
   json: JSON.parse(fs.readFileSync(at(`${a.map}.json`), 'utf8')),
   bin: fs.readFileSync(at(`${a.map}.bin`)),
 });
+// The name of a street of the network, for a pin on the city map before its part is loaded: what the map says at most places along it
+function nameOf(map, d) {
+  const seen = new Map();
+  for (let k = 1; k < 8; k++) {
+    const i = Math.round(((d.n - 1) * k) / 8),
+      r = map.road(d.x[i], d.z[i]);
+    if (!r?.name || Math.abs(r.tx * d.tx[i] + r.tz * d.tz[i]) < 0.8) continue; // a street that crosses there
+    const key = r.name.join('|');
+    seen.set(key, [(seen.get(key)?.[0] ?? 0) + 1, r.name]);
+  }
+  return [...seen.values()].sort((a, b) => b[0] - a[0])[0]?.[1] ?? null;
+}
 // maps: [{ area, json, bin }]. Gives the network, every road with the id of its area
 export function joinNet(maps) {
   const town = new Town({ reach() {} }),
@@ -85,6 +97,10 @@ export function joinNet(maps) {
     const k = from.findLastIndex((f) => f <= d.id);
     d.id -= from[k];
     d.area = maps[k].area.id;
+    d.name = nameOf(
+      town.parts.find((m) => m.area.id === d.area),
+      d,
+    );
   }
   return net;
 }

@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/game/{menus,settings,atlas,bay,title,hud,pad,trigger,input,keys,touch,signals,horn,dom,choices,audio,music,roar,squeal,voices}.js"
+  - "src/game/{menus,lines,settings,setup,atlas,bay,title,hud,pad,trigger,input,keys,touch,signals,horn,dom,choices,audio,music,roar,squeal,voices}.js"
   - "tools/sound/*.mjs"
   - "src/style.css"
   - "src/{keep,offline,screen,main,start}.js"
@@ -13,6 +13,7 @@ paths:
 # Menus, controls, sound and offline play: easy to get wrong
 
 - **Controller buttons must be read on every frame, in every screen.** If the page stops asking, Android takes circle as "back" and leaves the game. New buttons and choices in the menus need nothing extra: `src/game/menus.js` finds them by where they are on the screen, for keys and for the controller.
+- **Settings and Handling are lines, one below the other** (user, 24 Dec 2026): up and down choose the line, left and right change the value (`src/game/lines.js`). A new setting is one `row(...)` with `data-line`, and its buttons get `tabindex="-1"`: a line only presses them, so finger, mouse, keys and controller do the same. `tools/drive.mjs` goes through every line in the check.
 - **Full screen and sound start only inside a tap, a click or a button press,** and asking for full screen uses that tap up. Buttons that need the tap for something else, such as installing, carry `data-raw`.
 - **Another graphics level reloads the page:** `baton` in `src/keep.js` carries over what the player was doing. Another part of the city does not (`travel` in `src/main.js`), so nothing on a screen may remember the first one: `arrive` tells every screen where the car is now, after a jump and when the car drives across.
 - **Both maps draw every part that is open** (`parts` in `src/game/streetmap.js`). A street belongs to one part only, and a barricade counts only while nothing is open behind it.

@@ -1,4 +1,4 @@
-// Starts the built game in a Chrome without a window, drives a few metres in every part of the city and opens the garage. Tells whether it runs, not how it looks or how fast it is:
+// Starts the built game in a Chrome without a window, drives a few metres in every part of the city, goes through the settings with the arrow keys and opens the garage. Tells whether it runs, not how it looks or how fast it is:
 // that is for the phone. The tests never start the game as a whole, and once let a version pass that stopped at the first metre.
 // npm run build && node tools/drive.mjs      about a quarter of a minute. `npm run check` does it before every commit
 import { spawn } from 'node:child_process';
@@ -74,6 +74,7 @@ async function tour(page) {
     if (!(m > 1)) throw Error(`the car does not move in ${id}`);
     been.push(`${Math.round(m)} m in ${id}`);
   }
+  await settings(page);
   await page.evaluate(async () => {
     window.G.menus.go('garage');
     for (let i = 0; i < 10; i++) {
@@ -82,7 +83,49 @@ async function tour(page) {
     }
     if (!window.G.S.room) throw Error('the garage does not open');
   });
-  return `${been.join(', ')}, and into the garage`;
+  return `${been.join(', ')}, through the settings and into the garage`;
+}
+// Every setting is one line: down goes through all of them, right and left change the value, and nothing else is ever chosen
+async function settings(page) {
+  await page.evaluate(() => window.G.menus.start('pause'));
+  for (const [screen, tabs] of [
+    ['settings', 5],
+    ['setup', 1],
+  ]) {
+    await page.evaluate((s) => window.G.menus.go(s), screen);
+    for (let t = 0; t < tabs; t++) {
+      const at = () =>
+          page.evaluate(() => {
+            const e = document.activeElement,
+              chosen = [...e.querySelectorAll('[aria-pressed=true],output i')];
+            return {
+              line: e.dataset.line,
+              value: chosen.map((q) => q.dataset.v ?? q.dataset.mode ?? q.className).join(),
+            };
+          }),
+        lines = await page.evaluate(() =>
+          [...document.querySelectorAll('.screen:not([hidden]) [data-line]:not([hidden],:disabled)')]
+            .filter((e) => e.matches('button') || e.querySelector('button:not([hidden])'))
+            .map((e) => ({ name: e.dataset.line, values: e.querySelectorAll('.pick button:not(:disabled)').length })),
+        );
+      for (const [i, l] of lines.entries()) {
+        if (i) await page.keyboard.press('ArrowDown');
+        const was = await at();
+        if (was.line !== l.name) throw Error(`${screen}: ${was.line} is chosen, not ${l.name}`);
+        if (l.values < 2 || l.name === 'gfx' || l.name === 'full') continue; // these two do more than change a value
+        const seen = [was.value];
+        for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowRight']) {
+          await page.keyboard.press(k);
+          const now = await at();
+          if (now.line !== l.name) throw Error(`${screen}: ${k} leads from ${l.name} to ${now.line}`);
+          seen.push(now.value);
+        }
+        if (new Set(seen).size < 2) throw Error(`${screen}: ${l.name} does not change`);
+      }
+      if (tabs > 1) await page.keyboard.press('KeyE');
+    }
+    await page.keyboard.press('Escape');
+  }
 }
 if (process.argv[1] === import.meta.filename) {
   const r = await drive();

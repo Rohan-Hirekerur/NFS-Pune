@@ -225,9 +225,7 @@ export class Menus {
   first() {
     const s = this.screen;
     return (
-      s.first ??
-      s.el?.querySelector('.first:not(:disabled),.tile,.page [aria-pressed=true]') ??
-      s.el?.querySelector('button:not(:disabled)')
+      s.first ?? s.el?.querySelector('.first:not(:disabled),.tile') ?? s.el?.querySelector('button:not(:disabled)')
     );
   }
   focus(e) {
@@ -236,8 +234,7 @@ export class Menus {
   }
   move(d) {
     if (this.screen.move) {
-      this.screen.move(d);
-      this.sound('move');
+      if (this.screen.move(d) !== false) this.sound('move');
       return;
     }
     const l = this.items(),
@@ -256,7 +253,8 @@ export class Menus {
     if (this.top === 'title' || this.top === 'map') {
       s.press();
       this.sound('press');
-    } else if (this.items().includes(at)) at.click();
+    } else if (s.press?.()) return;
+    else if (this.items().includes(at)) at.click();
     else this.focus(this.first());
   }
   tab(n) {
@@ -293,9 +291,12 @@ export class Menus {
     } else if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'PageUp' || e.code === 'PageDown') {
       take();
       this.tab(/Q|Up/.test(e.code) ? -1 : 1);
-    } else if ((e.code === 'Enter' || e.code === 'Space') && !this.items().includes(document.activeElement)) {
+    } else if (
+      (e.code === 'Enter' || e.code === 'Space') &&
+      (this.screen.lines?.at || !this.items().includes(document.activeElement))
+    ) {
       take();
-      this.focus(this.first());
+      if (!e.repeat) this.press();
     } else if (this.screen.key?.(e)) take();
   }
   // A controller was picked up ('sony' or 'other') or put down (''): hints change, and the thumb controls step aside
@@ -305,7 +306,7 @@ export class Menus {
     this.kind = k;
     document.body.classList.toggle('pad-on', !!kind);
     this.screens.settings.kind = kind;
-    if (this.top === 'settings' && this.screen.at === 'controls') this.screen.fill('.keys');
+    if (this.top === 'settings' && this.screen.at === 'controls') this.screen.fill();
     this.hint();
     if (kind && this.screen.el && !this.screen.el.contains(document.activeElement)) this.focus(this.first());
   }

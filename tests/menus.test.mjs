@@ -6,6 +6,7 @@ import { Trail } from '../src/game/menus.js';
 import { Choices, TRAFFIC, CAMERAS, behind } from '../src/game/choices.js';
 import { NOTICES } from '../src/game/title.js';
 import { hints, table, reminder } from '../src/game/keys.js';
+import { beside } from '../src/game/lines.js';
 import { CARS, COLOURS } from '../src/vehicle/cars.js';
 import { figures } from '../src/vehicle/figures.js';
 import { MODES, CONTROLS, RANGE, STOCK, setting, shown, wordOf } from '../src/vehicle/handling.js';
@@ -185,12 +186,33 @@ test('the controls page tells what changes gear, what drifts and what pulls the 
 
 test('every screen has its hints, for keys and for both kinds of controller', () => {
   for (const k of ['keys', 'sony', 'other']) {
-    for (const n of ['choose', 'back', 'areas', 'zoom', 'tabs', 'turn', ...(k === 'keys' ? [] : ['map', 'me'])])
+    for (const n of [
+      'choose',
+      'change',
+      'back',
+      'areas',
+      'zoom',
+      'tabs',
+      'turn',
+      ...(k === 'keys' ? [] : ['map', 'me']),
+    ])
       assert.ok(hints([n], k).length > 10, `${n} for ${k}`);
     assert.ok(table(k).length > 100);
     assert.ok(reminder(k).length > 10);
   }
   assert.ok(table('touch').length > 100);
+});
+
+test('left and right go from value to value, past what cannot be chosen, and stop at the ends', () => {
+  const row = (t) => [...t].map((c) => ({ on: c === 'O', off: c === 'x' })),
+    go = (t, d, round) => beside(row(t), d, round);
+  assert.deepEqual([go('.O.', 1), go('.O.', -1)], [2, 0]);
+  assert.deepEqual([go('..O', 1), go('O..', -1)], [-1, -1]);
+  assert.deepEqual([go('Ox.', 1), go('.xO', -1), go('Oxx', 1)], [2, 0, -1]);
+  // Cross and Enter go round, so that one button is enough for on and off
+  assert.deepEqual([go('.O', 1, true), go('O.', 1, true), go('.xO', 1, true), go('Oxx', 1, true)], [0, 1, 0, -1]);
+  // nothing chosen yet, and nothing to choose
+  assert.deepEqual([go('...', 1), go('...', -1), go('xxx', 1), go('', 1)], [0, 2, -1, -1]);
 });
 
 test('no screen lends its looks to a tile of the main menu', () => {
