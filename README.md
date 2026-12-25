@@ -41,7 +41,7 @@ The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not s
 ### One file for a tablet or another computer
 
 ```sh
-npm run file    # builds, then writes release/Pune-Underground.html (about 113 MB)
+npm run file    # builds, then writes release/Pune-Underground.html (about 118 MB)
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 npm run release -- --experimental "What to try"    # the same as a pre-release: the link below stays on the last good version
 ```
@@ -117,7 +117,11 @@ Back, Esc, ○ and the phone's own Back button always go one step up. With a con
 
 The city map shows all of Pune that exists so far. Clouds cover what is not built yet, and they are thinner over a first draft. When a part is built or finished, its clouds open the next time you look at the map. Going to another part takes about two seconds in the dark. Parts that touch are opened while you drive, long before you reach them, so the streets simply go on: from Goodluck Chowk down Karve Road to Karve Putala it is 3.8 km without a stop. In a first draft the picture is a little darker, and a road-works board says that it is still being built.
 
-There are two cars: the Maval 4x4, tall and heavy, with a diesel and headlamps that nobody overlooks, and the Dakkhan 88, a light 1980s coupe. More will come. A new player starts in the Maval. Honk or flash at the traffic ahead and some of it makes room, some of it honks back, and a bus stays where it is. The figures in the garage are measured with the driving model, so they are true for this game.
+There are two cars: the Maval 4x4, tall and heavy, with a diesel and headlamps that nobody overlooks, and the Dakkhan 88, a light 1980s coupe. More will come. A new player starts in the Maval. Honk or flash at the traffic ahead and some of it makes room, some of it honks back, and a bus stays where it is.
+
+Street lamps, signals, road boards, bins, stalls, bus stops and parked vehicles give way in a crash, and lie where they fell until you are about 450 m away. Trees, walls and temples stand. People and dogs jump aside.
+
+The figures in the garage are measured with the driving model, so they are true for this game.
 
 ## What is real and what is not
 

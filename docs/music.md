@@ -410,7 +410,7 @@ Hinjawadi is where the software companies of Pune are.
 | Voices | A shahir with a high, open voice, his group, a furious rapper who only reads out Puneri notices, and an aunty on a balcony with the last word |
 | Form | 70 bars, 2:48, which gives 3.4 MB |
 
-**The take, measured:** 164 seconds without the silence at both ends, exactly 100 beats a minute, all sections in their order and within some seconds of the plan. The long notes came, in all three stanzas: ई for about 2 seconds, as written, then a new breath and a higher हा for 3.2 to 3.6 seconds, where 4.8 were written. It climbs and falls instead of standing straight. Not followed: the band plays on underneath instead of stopping. Whether every word is right, only the user can hear.
+**The take, measured:** 164 seconds without the silence at both ends, exactly 100 beats a minute, all sections in their order and within some seconds of the plan. The long notes came, in all three stanzas: ई for about 2 seconds, as written, then a new breath and a higher हा for 3.2 to 3.6 seconds, where 4.8 were written. It climbs and falls instead of standing straight. Not followed: the band plays on underneath instead of stopping. Whether every word is right, only the user can hear, who closed the card the same day after it was on the phone (#75).
 
 The word of the chorus means two things: जागा is a space, and "रात्रभर जागा" is a man who is awake all night.
 
