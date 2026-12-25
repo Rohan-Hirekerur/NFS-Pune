@@ -1382,6 +1382,14 @@ kbd path {
   padding: 0 6px;
   background: rgba(5, 7, 11, 0.8);
 }
+/* its name stands on the other side, or waits until one zooms in (labels.js) */
+.pins .left {
+  flex-direction: row-reverse;
+  padding: 0 9px 0 6px;
+}
+.pins .mute span {
+  display: none;
+}
 .pins .me {
   position: absolute;
   left: 0;

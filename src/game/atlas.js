@@ -7,6 +7,7 @@ import { marathi } from './names.js';
 import { within } from './survey.js';
 import { garage as store } from '../keep.js';
 import { nearest } from './pad.js';
+import { Room, sides } from './labels.js';
 const ARROW = 'M10 0L-7.500 6.800L-3.500 0L-7.500 -6.800Z',
   WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const called = (n) => (n ? { mr: marathi(n), en: n[1] } : { mr: 'गल्ली', en: 'A lane without a name' });
@@ -170,6 +171,7 @@ export class Atlas {
           : 'Go here';
     V.pins.forEach((b) => b.classList.toggle('on', b.dataset.p === spot?.id));
     V.mine.hidden = !spot || !!spot.own;
+    V.words = null; // the name of the chosen place is always shown, so others may have to move aside
     if (spot && move) this.glide(spot.x, spot.z, Math.max(V.s, 0.3));
     else this.later();
   }
@@ -365,6 +367,13 @@ export class Atlas {
       /* clouds are soft: fewer dots do */ c.width = W * k;
       c.height = H * k;
     });
+    // how much room the names of places and the signs of the parts take. A hidden one has no size
+    V.box.classList.remove('wide');
+    V.parts.forEach((p) => (p.b.hidden = false));
+    V.pins.forEach((b) => b.classList.remove('mute'));
+    V.sizes = V.pins.map((b) => (b.lastElementChild.offsetWidth || 90) + 2);
+    for (const p of V.parts) Object.assign(p, { mx: p.b.offsetWidth / 2 + 10, my: p.b.offsetHeight / 2 + 6 });
+    V.words = null;
     V.whole = Math.min((V.h - 24) / (A.z1 - A.z0), (V.w - 24) / (A.x1 - A.x0));
   }
   zoomAt(px, py, f) {
@@ -476,8 +485,10 @@ export class Atlas {
         g.arc(X(m.x), Y(m.z), 3.2, 0, 7);
         g.fill();
       }
-    if (!V.words || V.turn !== C.turn || Math.abs(Math.log(V.wordsAt / s)) > 0.1) {
-      V.words = wide ? [] : this.letter(s);
+    for (const p of V.parts) p.on = p.a === V.area ? s <= V.whole * 1.6 : wide || (p.a !== this.here && s < 0.45);
+    // farther away the names come closer together, so they are laid out again sooner than when zooming in
+    if (!V.words || V.turn !== C.turn || s < V.wordsAt * 0.985 || s > V.wordsAt * 1.1) {
+      V.words = this.letter(s, wide);
       V.wordsAt = s;
       V.turn = C.turn;
     }
@@ -504,14 +515,17 @@ export class Atlas {
     move(V.me, X(this.at.x), Y(this.at.z), ` rotate(${this.at.h.toFixed(3)}rad)`);
     if (!V.mine.hidden) move(V.mine, X(V.pick.x), Y(V.pick.z));
     V.box.classList.toggle('wide', wide);
-    V.pins.forEach((b, i) => move(b, X(this.spots[i].x), Y(this.spots[i].z)));
+    V.pins.forEach((b, i) => {
+      const left = V.side[i] < 0;
+      b.classList.toggle('left', left);
+      b.classList.toggle('mute', !V.side[i]);
+      move(b, X(this.spots[i].x), Y(this.spots[i].z), left ? ' translateX(calc(32px - 100%))' : '');
+    });
     // signs over the parts of the city while they are too small to read
-    for (const { b, a, at } of V.parts) {
-      b.hidden = a === V.area ? s > V.whole * 1.6 : !(wide || (a !== this.here && s < 0.45));
-      if (b.hidden) continue;
-      const mx = b.offsetWidth / 2 + 10 || 70,
-        my = b.offsetHeight / 2 + 6 || 30,
-        x = X(at.x),
+    for (const { b, at, on, mx, my } of V.parts) {
+      b.hidden = !on;
+      if (!on) continue;
+      const x = X(at.x),
         y = Y(at.z0) - my + 4;
       move(
         b,
@@ -522,34 +536,40 @@ export class Atlas {
     }
   }
   // Chooses where names fit at this zoom. Works in map space, so names stay put while the map is dragged.
-  letter(s) {
-    const g = this.V.ink;
-    g.wordSpacing = '1.5px';
-    const C = this.streets,
+  letter(s, wide) {
+    const V = this.V,
+      g = V.ink,
+      C = this.streets,
       out = [],
-      used = new Set(),
-      cells = (x, z, a, w, half) => {
-        const c = [];
-        for (let t = -w / 2; t <= w / 2; t += 9)
-          for (const o of half > 9 ? [-half, 0, half] : [-half / 2, half / 2])
-            c.push(
-              `${Math.round((x * s + Math.cos(a) * t - Math.sin(a) * o) / 11)},${Math.round((z * s + Math.sin(a) * t + Math.cos(a) * o) / 11)}`,
-            );
-        return c;
-      },
-      take = (c) => c.forEach((k) => used.add(k));
-    for (const p of this.here.places) take(cells(p.x + 44 / s, p.z, 0, 104, 10));
-    for (const m of C.marks) take(cells(m.x, m.z, 0, 22, 10));
-    take(cells(this.at.x, this.at.z, 0, 20, 9));
+      room = new Room(),
+      icons = new Room();
+    g.wordSpacing = '1.5px';
+    if (!wide)
+      for (const p of V.parts) if (p.on) room.hold(p.at.x * s, p.at.z0 * s - p.my + 4, p.mx * 2 - 16, p.my * 2 - 8);
+    room.hold(this.at.x * s, this.at.z * s, 24, 24);
+    if (!wide) for (const m of C.marks) icons.hold(m.x * s, m.z * s, 22, 22);
+    // places first: the chosen one, then those of the part that is looked at
+    const rank = (p) => (p === V.pick ? 0 : p.area === V.area ? 1 : 2),
+      order = this.spots.map((_, i) => i).sort((a, b) => rank(this.spots[a]) - rank(this.spots[b]) || a - b),
+      side = sides(
+        room,
+        order.map((i) => {
+          const p = this.spots[i];
+          return { x: p.x * s, y: p.z * s, w: V.sizes[i], must: p === V.pick };
+        }),
+        icons,
+      );
+    V.side = [];
+    order.forEach((i, n) => (V.side[i] = side[n]));
+    if (wide) return out; // no street names from so far away
+    for (const m of C.marks) room.hold(m.x * s, m.z * s, 22, 22);
     const marks = () => {
       if (s < 0.75) return;
       g.font = `600 12px ${FONT}`;
       for (const m of C.marks) {
         const t = KINDS[m.k][0],
-          w = g.measureText(t).width,
-          c = cells(m.x, m.z + 19 / s, 0, w, 8);
-        if (c.some((k) => used.has(k))) continue;
-        take(c);
+          w = g.measureText(t).width;
+        if (!room.take(m.x * s, m.z * s + 19, w + 6, 16)) continue;
         out.push({ x: m.x, z: m.z + 19 / s, a: 0, t, font: g.font, ink: KINDS[m.k][1] });
       }
     };
@@ -582,10 +602,8 @@ export class Atlas {
             if (an > Math.PI / 2) an -= Math.PI;
             else if (an <= -Math.PI / 2) an += Math.PI;
             const x = (a.x + b.x) / 4 + m.x / 2,
-              z = (a.z + b.z) / 4 + m.z / 2,
-              c = cells(x, z, an, w, 8);
-            if (c.some((k) => used.has(k))) continue;
-            take(c);
+              z = (a.z + b.z) / 4 + m.z / 2;
+            if (!room.take(x * s, z * s, w + 8, big ? 19 : 16, an)) continue;
             out.push({ x, z, a: an, t, font, ink: big ? '#ffe6bf' : r.c === 1 ? '#e4e9f2' : '#aab4c6' });
             continue slot;
           }
