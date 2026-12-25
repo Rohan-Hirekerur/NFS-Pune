@@ -228,6 +228,12 @@ export class CityTrees {
   drop(key) {
     if (this.squares.delete(key)) this.dirty = true;
   }
+  // Whether a tree stands within r metres of a point
+  near(x, z, r) {
+    for (const s of this.squares.values())
+      if (Math.hypot(s.x - x, s.z - z) < s.r + r && s.tall.some((t) => Math.hypot(t.x - x, t.z - z) < r)) return true;
+    return false;
+  }
   add(list, key) {
     if (!list.length) return;
     const Q = new THREE.Quaternion(),

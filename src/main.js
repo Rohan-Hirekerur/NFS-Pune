@@ -55,6 +55,7 @@ import { Bay } from './game/bay.js';
 import { Setup } from './game/setup.js';
 import { Settings } from './game/settings.js';
 import { Menus, PadMenu } from './game/menus.js';
+import { Idle } from './game/idle.js';
 import { Choices, CAMERAS, behind } from './game/choices.js';
 import { screenful } from './screen.js';
 import { setupOffline } from './offline.js';
@@ -219,6 +220,20 @@ async function boot() {
     },
     drive: (mode) => set('handling', mode),
   });
+  // when nobody plays, the camera goes round the car
+  const idle = new Idle({
+    where,
+    open: (x, z, high) => vacant(x, z, high),
+    sight: (x, z) => clear(x, z, ['building', 'wall', 'tree', 'car']),
+    changed: (state) => {
+      screenful.awake(state !== 'still'); // a phone that nobody touches may go to sleep then
+      if (state) return;
+      S.camH = G.sim.player.phys.h;
+      S.boom = 1;
+    },
+  });
+  idle.listen();
+  document.getElementById('ui').append(idle.el);
   const menus = new Menus(document.getElementById('ui'), {
     choices,
     hud,
@@ -230,7 +245,19 @@ async function boot() {
     where,
     world: (view, room) => world(view, room),
     sound: (k) => audio.tick(k),
+    quit: (on) => quit(on),
   });
+  // Leaving the game: silent, out of full screen, and the window closes where the browser lets a page do that. Where it does not, the goodbye stays, and nothing is drawn behind it
+  function quit(on) {
+    audio.leave(on);
+    screenful.awake(!on);
+    if (!on) {
+      if (choices.full && !TOUCH) screenful.enter(); // on a phone every button does that
+      return;
+    }
+    screenful.leave();
+    setTimeout(() => menus.top === 'bye' && window.close(), 1600); // long enough to read it
+  }
   mark('menu');
   title.progress(0.02, 'Laying the roads');
   await new Promise((r) => setTimeout(r, 30));
@@ -570,13 +597,28 @@ async function boot() {
     refl.target.quaternion.setFromUnitVectors(Z, tilt.set(-slope.x, 1, -slope.z).normalize());
   };
   // the camera never goes into a building, behind a compound wall or under a hill
-  const clear = (x, z) => {
+  const clear = (x, z, solid = ['building', 'wall']) => {
       let ok = ground.surface(x, z, sim.player.y) !== 3;
       const wall = (nx, nz, d, o) => {
-        if (o.tag === 'building' || o.tag === 'wall') ok = false;
+        if (solid.includes(o.tag)) ok = false;
       };
       if (ok) colliders.query(x, z, 0.4, wall, sim.world.up);
       return ok;
+    },
+    // for the camera when nobody plays: not in a wall, a post, a parked or passing vehicle, nor up in a crown
+    vacant = (x, z, high) => {
+      let ok = ground.surface(x, z, sim.player.y) !== 3;
+      if (ok) colliders.query(x, z, 0.45, () => (ok = false), sim.world.up);
+      if (ok)
+        for (const t of sim.traffic) {
+          if (!t.d || Math.abs(t.x - x) + Math.abs(t.z - z) > 14) continue;
+          const c = Math.cos(t.h),
+            s = Math.sin(t.h),
+            dx = x - t.x,
+            dz = z - t.z;
+          if (Math.abs(dx * c + dz * s) < t.half + 0.5 && Math.abs(dz * c - dx * s) < t.wide + 0.4) ok = false;
+        }
+      return ok && !(high && (sim.world.up || city.trees.near(x, z, 6.5) || ground.deck(x, z, sim.player.y + 6)));
     },
     boom = (dx, dz, D) => {
       for (let i = 2; i <= 8; i++)
@@ -625,10 +667,18 @@ async function boot() {
       true,
     );
   for (const n of ['pointerup', 'keydown']) addEventListener(n, () => audio.start()); // sound may only begin inside a tap or a key press
+  let ended = false; // the shots, by a button that has not been let go yet
   const readPad = (dt) => {
     if (pad.poll()) {
       usePad(true);
       if (pad.hits.size) audio.wake();
+      ended = idle.touch() || ended;
+    }
+    if (ended) {
+      ended = pad.on && (pad.was.some(Boolean) || Math.hypot(pad.axis(0), pad.axis(1)) > 0.4);
+      pad.spend();
+      pad.hits.clear();
+      if (pad.on) return;
     }
     if (pad.lost && pad.used) {
       usePad(false);
@@ -660,6 +710,7 @@ async function boot() {
   // view: 'menu' (the city goes on, the camera circles the car), 'drive', or 'pause' (everything stands still). room: the garage is open
   function world(view, room) {
     const was = S.view;
+    idle.stop();
     if (room !== S.inside) {
       S.inside = room;
       enter(room);
@@ -777,14 +828,14 @@ async function boot() {
     menus.busy = false;
     menus.start('drive');
   }
-  Object.assign(G, { drive, pause, toMenu, travel, useCar, around });
+  Object.assign(G, { drive, pause, toMenu, travel, useCar, around, idle });
 
   // swing: how much of the way it looks where the car goes and not where it points. pull: falls back under power, and closes up under braking
   const VIEW = {
     arcade: { swing: 0.76, turn: 7, fov: 0.3, boost: 9, blur: 1, pull: 0.055 },
     real: { swing: 0.5, turn: 8.5, fov: 0.17, boost: 5, blur: 0.6, pull: 0.035 },
   };
-  const covered = ['map', 'title'], // screens that hide the city, so it is not drawn
+  const covered = ['map', 'title', 'bye'], // screens that hide the city, so it is not drawn
     look = new THREE.Vector3(),
     HOLD = { throttle: 0, brake: 0, steer: -0.6, handbrake: 1, nitro: 0 },
     fov = (f) => {
@@ -835,6 +886,24 @@ async function boot() {
       jolt[q] = clamp(jolt[q] + jolt[v] * t, -0.45, 0.45);
     } // prettier-ignore
   }
+  // Nobody plays: the car stands, or the main menu is open, and no key, thumb or button is held
+  const PEDALS = ['throttle', 'brake', 'steer', 'handbrake', 'drift', 'nitro', 'horn', 'dip'],
+    lonely = () =>
+      G.ready &&
+      !S.away &&
+      !menus.busy &&
+      !G.autopilot &&
+      ((S.view === 'drive' && P.speed < 0.6 && !PEDALS.some((k) => Math.abs(input.state[k]) > 0.05)) ||
+        (menus.top === 'home' && !S.room)),
+    stance = { wheel: [1.3, 0.35, 0.8] },
+    posed = () => {
+      const { L, W, H } = player.size,
+        w = player.hubs.WheelFrontR.p;
+      stance.wheel[0] = w.x;
+      stance.wheel[1] = w.y;
+      stance.wheel[2] = w.z;
+      return Object.assign(stance, { L, W, H, x: P.x, z: P.z, h: P.h });
+    };
   function frame(dt) {
     readPad(dt);
     if (S.view !== 'drive') audio.parade();
@@ -854,8 +923,10 @@ async function boot() {
     hud.at.z = P.z;
     hud.at.h = P.h;
     player.U.brake.value = S.view === 'drive' && P.vf > 1 && input.state.brake > 0.1 ? 9 : 2.2;
+    const shot = Q.has('hold') && !idle.on ? null : idle.update(dt, lonely(), posed());
     pipe.U.fade.value +=
-      ((S.fade ?? 1) * (S.view === 'menu' || S.room ? 1 : S.dusk) - pipe.U.fade.value) * Math.min(1, dt * 14);
+      ((S.fade ?? 1) * (S.view === 'menu' || S.room ? 1 : S.dusk) * (shot?.light ?? 1) - pipe.U.fade.value) *
+      Math.min(1, dt * 14);
     const y = player.root.position.y;
     bodies.length = 0;
     for (const c of built)
@@ -960,6 +1031,12 @@ async function boot() {
         S.aside = (S.aside ?? 0) + ((menus.top === 'setup' ? 1 : 0) - (S.aside ?? 0)) * Math.min(1, dt * 5);
         camera.rotateY(-0.27 * S.aside * Math.min(1, camera.aspect / 2));
         fov(43);
+      } else if (shot) {
+        const at = (x, z, h, least) => Math.max(ground.height(x, z, y) + h, least);
+        camera.position.set(shot.x, at(shot.x, shot.z, shot.y, y - 2), shot.z);
+        look.set(shot.lx, y + shot.ly, shot.lz);
+        camera.lookAt(look);
+        fov(shot.fov);
       } else if (S.view === 'menu') {
         S.menuT += dt;
         const an = P.h + 0.72 + Math.sin(S.menuT * 0.16) * 0.42,
@@ -1145,7 +1222,8 @@ async function boot() {
   if (Q.has('hold')) return;
 
   // fewer pixels while this device cannot keep up, for instance when it is hot
-  let last = performance.now();
+  let last = performance.now(),
+    held = '';
   const times = [];
   renderer.setAnimationLoop(() => {
     const now = performance.now();
@@ -1153,6 +1231,9 @@ async function boot() {
     /* 120 Hz phones: 60 steady beats 120 that overheats */ const raw = (now - last) / 1000,
       dt = Math.min(0.05, raw);
     last = now;
+    // after minutes in which nobody came the picture stands still, and only the controller is still listened to
+    if (idle.state === 'still' && held === 'still') return void readPad(dt);
+    held = idle.state;
     packer.step();
     /* pictures that arrived late */ frame(dt);
     const t1 = performance.now();

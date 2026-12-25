@@ -40,6 +40,7 @@ const ICON = {
     '<path d="M3 7h9M17 7h4M3 17h4M12 17h9"/><circle cx="14.500" cy="7" r="2.500"/><circle cx="9.500" cy="17" r="2.500"/>',
   setup: '<path d="M12 3a9 9 0 1 0 9 9M12 12l6.500-6.500M12 12h.01M15 3.500l5.500 .1.1 5.400"/>',
   home: '<path d="M4 12h11M10 7l5 5-5 5M20 4v16"/>',
+  leave: '<path d="M13 4H5v16h8M10 12h11M17 8l4 4-4 4"/>',
 };
 const icon = (k) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`,
   DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] },
@@ -52,8 +53,12 @@ const box = (e) => {
 };
 export class Menus {
   // screens: title, atlas, garage, setup, settings. where(): the street or place the car is at. world(view, room): 'menu', 'drive' or 'pause', and whether the garage is open. sound(kind): a small noise
-  constructor(root, { choices, hud, title, atlas, garage, setup, settings, where, world, sound = () => {} }) {
-    Object.assign(this, { choices, hud, where, world, sound });
+  // quit(on): the player leaves the game, or has come back after all
+  constructor(
+    root,
+    { choices, hud, title, atlas, garage, setup, settings, where, world, sound = () => {}, quit = () => {} },
+  ) {
+    Object.assign(this, { choices, hud, where, world, sound, quit });
     this.trail = new Trail();
     this.kind = TOUCH ? 'touch' : 'keys';
     this.memory = new Map();
@@ -69,7 +74,7 @@ export class Menus {
     });
     const home = plain(
       $(
-        `<section class="screen home" aria-label="Main menu" hidden><header class="logo"><h1>PUNE<span>UNDERGROUND</span></h1></header><p class="news" role="status" hidden><span></span><button data-raw hidden></button></p><nav class="tiles" aria-label="Main menu">${tile('drive', 'चला', 'Drive')}${tile('map', 'नकाशा', 'City map')}${tile('garage', 'गॅरेज', 'Garage')}${tile('settings', 'सेटिंग्ज', 'Settings')}</nav></section>`,
+        `<section class="screen home" aria-label="Main menu" hidden><header class="logo"><h1>PUNE<span>UNDERGROUND</span></h1></header><div class="corner"><p class="news" role="status" hidden><span></span><button data-raw hidden></button></p><button class="exit" data-go="leave" aria-label="Leave the game" title="Leave the game">${icon('leave')}</button></div><nav class="tiles" aria-label="Main menu">${tile('drive', 'चला', 'Drive')}${tile('map', 'नकाशा', 'City map')}${tile('garage', 'गॅरेज', 'Garage')}${tile('settings', 'सेटिंग्ज', 'Settings')}</nav></section>`,
       ),
       { hints: ['choose'] },
     );
@@ -79,11 +84,35 @@ export class Menus {
       ),
       { hints: ['choose', 'map', 'back'] },
     );
+    // Nobody in Maharashtra says "I am going" at the door, but "येऊ का?": shall I come? And a guest in Pune has had tea already. No word here says whether a man or a woman plays
+    const leave = plain(
+        $(
+          `<section class="screen leave" aria-label="Leave the game" hidden><div class="ask-leave"><h2><span lang="mr">निघालात?</span>Leaving already?</h2><p><span lang="mr">चहा घेऊनच आला असाल.</span>You must have had your tea before you came.</p><div><button class="first" data-back><span lang="mr">थांबू थोडं</span><b>Stay</b></button><button data-go="bye" data-raw><span lang="mr">येऊ का?</span><b>Leave</b></button></div></div></section>`,
+        ),
+        { hints: ['choose', 'back'] },
+      ),
+      bye = plain(
+        $(
+          `<section class="screen bye" aria-label="Goodbye" hidden><h2><span lang="mr">या परत. एक ते चार सोडून.</span>Come again. Not between one and four.</h2><p>You can close the game now.</p><button class="first" data-go="home"><span lang="mr">परत आत</span><b>Back inside</b></button></section>`,
+        ),
+        {
+          enter() {
+            this.el.hidden = false;
+            quit(true);
+          },
+          leave() {
+            this.el.hidden = true;
+            quit(false);
+          },
+        },
+      );
     atlas.hints = ['choose', 'areas', 'zoom', 'me', 'back'];
     this.screens = {
       title,
       home,
       pause,
+      leave,
+      bye,
       map: atlas,
       garage,
       setup,
@@ -91,7 +120,19 @@ export class Menus {
       drive: { enter: () => hud.show(true), leave: () => hud.show(false) },
     };
     this.foot = $('<p class="hints" aria-hidden="true"></p>');
-    root.append(hud.hud, hud.mini, home.el, pause.el, garage.el, setup.el, settings.el, atlas.el, this.foot);
+    root.append(
+      hud.hud,
+      hud.mini,
+      home.el,
+      pause.el,
+      leave.el,
+      bye.el,
+      garage.el,
+      setup.el,
+      settings.el,
+      atlas.el,
+      this.foot,
+    );
     // Phones lose full screen easily; any button brings it back. Installing the game needs the tap for itself, so those buttons are left alone.
     root.addEventListener('click', (e) => {
       const b = e.target.closest?.('button');
@@ -122,7 +163,7 @@ export class Menus {
   // --- from screen to screen
   go(n) {
     if (this.busy) return;
-    if (['title', 'home', 'pause', 'drive'].includes(n)) this.start(n);
+    if (['title', 'home', 'pause', 'drive', 'bye'].includes(n)) this.start(n);
     else {
       this.remember();
       this.change(() => this.trail.open(n));
@@ -158,7 +199,9 @@ export class Menus {
     );
     this.hint();
     this.world(
-      this.base === 'drive' && now !== 'drive' ? 'pause' : ({ drive: 'drive', pause: 'pause' }[this.base] ?? 'menu'),
+      this.base === 'drive' && now !== 'drive'
+        ? 'pause'
+        : ({ drive: 'drive', pause: 'pause', bye: 'pause' }[this.base] ?? 'menu'),
       this.trail.list.includes('garage'),
     );
     if (now === 'drive') {
@@ -197,7 +240,9 @@ export class Menus {
   }
   // The phone's Back button walks through the browser's history, so one entry is kept there for it to take away
   guard() {
-    if (this.armed || this.top === 'title' || (this.top === 'home' && this.base === 'home')) return;
+    // Not for the question whether to leave either: a page may close itself only while this is the only entry
+    if (this.armed || ['title', 'bye', 'leave'].includes(this.top) || (this.top === 'home' && this.base === 'home'))
+      return;
     try {
       history.pushState({ step: 1 }, '');
       this.armed = true;
@@ -383,6 +428,10 @@ export class PadMenu {
       };
     if (m.top === 'title') {
       if (p.hits.size) on(() => m.press());
+      return;
+    }
+    if (m.top === 'bye') {
+      if (p.hit(B.cross)) on(() => m.press());
       return;
     }
     if (p.hit(B.circle)) return on(() => m.back());

@@ -458,10 +458,155 @@ kbd path {
 .logo h1 {
   font-size: clamp(34px, 4.6vw, 70px);
 }
-.home .news {
+.corner {
   position: absolute;
   right: var(--sr);
   top: max(var(--t), 3.5vh);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.exit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  background: var(--panel);
+}
+.exit .icon {
+  width: 26px;
+  height: 26px;
+}
+@media (hover: hover) {
+  .exit:hover {
+    background: #2b3340;
+  }
+}
+
+/* nobody plays: what belongs to driving and to the menu fades away, and the street says its name. All of it is back at once */
+.idling .hud,
+.idling .mini,
+.idling .touch,
+.idling .home,
+.idling .hints {
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+.here {
+  position: fixed;
+  z-index: 4;
+  left: var(--sx);
+  bottom: max(var(--b), 5vh);
+  pointer-events: none;
+  text-shadow: 0 1px 6px #000;
+  animation: here 1.4s 0.5s ease-out both;
+}
+.here span,
+.here b {
+  display: block;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgba(243, 245, 247, 0.78);
+}
+.here span {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+@keyframes here {
+  from {
+    opacity: 0;
+  }
+}
+
+/* leaving: the question, and the goodbye where a browser does not let the game close itself */
+.leave {
+  display: grid;
+  place-items: center;
+  background: rgba(4, 5, 9, 0.72);
+}
+.leave[hidden],
+.bye[hidden] {
+  display: none;
+}
+.ask-leave {
+  width: min(560px, calc(100vw - 32px));
+  padding: clamp(18px, 4vh, 34px) clamp(20px, 3vw, 38px);
+  background: var(--panel);
+}
+.ask-leave h2,
+.bye h2 {
+  font-size: clamp(17px, 2vw, 22px);
+  font-style: italic;
+  font-weight: 600;
+  color: var(--dim);
+}
+.ask-leave h2 span,
+.bye h2 span {
+  display: block;
+  font-size: clamp(30px, 4.4vw, 46px);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.ask-leave p {
+  margin: clamp(8px, 2vh, 16px) 0 clamp(14px, 3.4vh, 28px);
+  font-size: 16px;
+  color: var(--dim);
+}
+.ask-leave p span {
+  display: block;
+  font-size: 20px;
+  color: var(--ink);
+}
+.ask-leave div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ask-leave button,
+.bye button {
+  display: grid;
+  justify-items: start;
+  padding: 9px 18px 10px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.1);
+  text-align: left;
+}
+.ask-leave button span,
+.bye button span {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.ask-leave button b,
+.bye button b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.bye {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(12px, 3vh, 26px);
+  padding: 24px;
+  background: #05060a;
+  text-align: center;
+}
+.bye p {
+  font-size: 17px;
+  color: var(--dim);
+}
+@media (hover: hover) {
+  .ask-leave button:hover,
+  .bye button:hover {
+    background: #2b3340;
+  }
 }
 .tiles {
   position: absolute;
@@ -2214,7 +2359,7 @@ kbd path {
   }
   .tiles,
   .logo,
-  .home .news {
+  .corner {
     --sx: max(var(--l), 2.5vw);
     --sr: max(var(--r), 2.5vw);
   }

@@ -27,7 +27,7 @@ export class Audio {
   // c: another place to play into, for measuring
   start(c = this.ctx ?? new AudioContext()) {
     if (this.ctx) {
-      this.ctx.resume();
+      this.wake();
       return;
     }
     this.ctx = c;
@@ -77,7 +77,12 @@ export class Audio {
   }
   // A page may only make sound after the player has pressed something. Tries again when an earlier try came too soon.
   wake() {
-    if (this.ctx?.state === 'suspended') this.ctx.resume();
+    if (this.ctx?.state === 'suspended' && !this.left) this.ctx.resume();
+  }
+  // The player has left the game: silent, whatever is tapped, until they come back
+  leave(on) {
+    this.left = on;
+    this.hide(on);
   }
   // No music from a game that nobody sees
   hide(on) {

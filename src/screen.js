@@ -1,6 +1,7 @@
 // Full screen. A browser allows it only straight after a tap, a click or a key, so the title screen asks for one and the picture is full from there on.
 // The installed game opens full screen by itself.
 import { TOUCH } from './quality.js';
+let lock = null; // keeps the screen of a phone awake
 const root = globalThis.document?.documentElement,
   still = () => {
     try {
@@ -17,7 +18,7 @@ export const screenful = {
   },
   // Phones also turn sideways and stay awake. On a computer Escape is handed to the game, where it means pause; holding it down still leaves full screen.
   async enter() {
-    navigator.wakeLock?.request('screen').catch(() => {});
+    this.awake(true);
     if (this.on || !this.can) {
       if (TOUCH) screen.orientation?.lock?.('landscape').catch(() => {});
       return;
@@ -32,5 +33,15 @@ export const screenful = {
   },
   leave() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  },
+  // Whether the screen stays on although nobody touches it. The browser lets go by itself when the page is hidden
+  async awake(on) {
+    if (on === !!(lock && !lock.released)) return;
+    try {
+      if (on) lock = await navigator.wakeLock?.request('screen');
+      else await lock.release();
+    } catch {
+      /* not allowed now, for instance because the battery is low */
+    }
   },
 };
