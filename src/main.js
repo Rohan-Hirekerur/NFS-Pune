@@ -657,7 +657,7 @@ async function boot() {
     }
     if (was === view) return;
     S.view = view;
-    audio.music.play(view === 'drive' ? 'drive' : 'menu', view === 'pause' ? 0.32 : 1);
+    audio.music.screen(view);
     touch?.show(view === 'drive');
     if (view === 'drive') {
       if (was === 'menu') {

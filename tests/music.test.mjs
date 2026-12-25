@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Music, TRACKS, LAP } from '../src/game/music.js';
+import { Music, TRACKS, LAP, PAUSED } from '../src/game/music.js';
+import { Menus, Trail } from '../src/game/menus.js';
 import { Choices } from '../src/game/choices.js';
 const root = path.join(import.meta.dirname, '..'),
   turn = () => new Promise((r) => setTimeout(r, 5));
@@ -164,6 +165,118 @@ test('the pause menu holds the music back, except while its volume is being set'
   assert.ok(Math.abs(loud() - 0.15) < 1e-9, 'and it goes back');
   m.play('menu', 1);
   assert.equal(loud(), 0.5);
+});
+// The screens of the game, the real way between them, and nothing drawn. Each step is heard at once: what plays, and how loud
+async function screens(t) {
+  fake(t);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const real = globalThis.document;
+  globalThis.document = { body: { dataset: {} }, activeElement: null };
+  t.after(() => (globalThis.document = real));
+  const c = sound(),
+    m = new Music({
+      menu: { file: 'm', intro: 6, loop: 10, gain: 1 },
+      drive: ['a', 'b'].map((file) => ({ file, loop: 200, gain: 1 })),
+    }),
+    screen = { enter() {}, leave() {} },
+    menus = Object.assign(Object.create(Menus.prototype), {
+      trail: new Trail(),
+      screens: new Proxy({}, { get: () => screen }),
+      memory: new Map(),
+      world: (view) => m.screen(view),
+    });
+  for (const k of ['paint', 'hint', 'focus', 'first', 'guard', 'sound']) menus[k] = () => {};
+  menus.where = () => ({});
+  menus.hud = { tip() {} };
+  const settle = async () => {
+      t.mock.timers.tick(1200);
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    },
+    playing = () => [...c.playing].filter((s) => s.g.gain.goal > 0).map((s) => [s.buffer.from, s.g.gain.goal]),
+    to = async (f) => {
+      f();
+      await settle();
+      return playing();
+    };
+  m.tune({ menu: 0.5, drive: 0.8 });
+  m.start(c);
+  await settle();
+  return { c, m, menus, to, settle, playing };
+}
+test('a pause turns the driving song down and leaves it running, also behind the screens opened from it', async (t) => {
+  const { c, menus, to } = await screens(t),
+    low = [['a', 0.8 * PAUSED]];
+  assert.ok(PAUSED >= 0.45 && PAUSED <= 0.5);
+  assert.deepEqual(await to(() => menus.start('drive')), [['a', 0.8]]);
+  const [song] = c.playing,
+    started = c.log.length;
+  c.currentTime = 9;
+  assert.deepEqual(await to(() => menus.start('pause')), low);
+  assert.ok(song.g.gain.speed > 0.1, 'turned down smoothly');
+  for (const n of ['settings', 'garage', 'setup', 'map']) {
+    assert.deepEqual(await to(() => menus.go(n)), low, n);
+    assert.deepEqual(await to(() => menus.back()), low);
+  }
+  assert.deepEqual(await to(() => menus.back()), [['a', 0.8]], 'on the road again');
+  assert.deepEqual(await to(() => menus.go('map')), low, 'the map opened while driving');
+  assert.deepEqual(await to(() => menus.back()), [['a', 0.8]]);
+  assert.ok([...c.playing].includes(song) && c.log.length === started, 'the same song, never started again');
+});
+test('the title, the main menu and what opens from it keep the track of the menus', async (t) => {
+  const { c, menus, to, playing } = await screens(t),
+    menu = [['m', 0.5]];
+  assert.deepEqual(playing(), menu);
+  assert.deepEqual(c.log[0], ['m', LAP], 'from its opening');
+  assert.deepEqual(await to(() => menus.start('home')), menu);
+  for (const n of ['garage', 'settings', 'map']) {
+    assert.deepEqual(await to(() => menus.go(n)), menu, n);
+    await to(() => menus.back());
+  }
+  await to(() => menus.start('drive'));
+  await to(() => menus.start('pause'));
+  assert.deepEqual(await to(() => menus.start('home')), menu, 'out of the pause menu to the main menu');
+});
+test('a game that opens again on the pause screen has the driving song, turned down', async (t) => {
+  const { menus, to } = await screens(t);
+  assert.deepEqual(await to(() => (menus.start('pause'), menus.go('settings'))), [['a', 0.8 * PAUSED]]);
+});
+test('setting a volume from the pause menu is heard as it will be, and then the pause is quiet again', async (t) => {
+  const { m, menus, to, settle, playing } = await screens(t),
+    low = [['a', 0.8 * PAUSED]],
+    over = async () => {
+      t.mock.timers.tick(7000);
+      await settle();
+      return playing();
+    };
+  await to(() => menus.start('drive'));
+  await to(() => menus.start('pause'));
+  await to(() => menus.go('settings'));
+  assert.deepEqual(await to(() => m.sample('drive')), [['a', 0.8]], 'the real level on the road');
+  assert.deepEqual(await over(), low);
+  assert.deepEqual(await to(() => m.sample('menu')), [['m', 0.5]]);
+  assert.deepEqual(await over(), low);
+  await to(() => m.sample('drive'));
+  assert.deepEqual(await to(() => menus.start('drive')), [['a', 0.8]], 'driving on does not wait for the sample');
+  assert.deepEqual(await over(), [['a', 0.8]]);
+});
+test('a song that ends during a pause is followed by the next one, turned down too', async (t) => {
+  const { c, menus, to, settle, playing } = await screens(t);
+  await to(() => menus.start('drive'));
+  await to(() => menus.start('pause'));
+  const [song] = c.playing;
+  c.playing.delete(song);
+  song.onended();
+  await settle();
+  assert.deepEqual(playing(), [['b', 0.8 * PAUSED]]);
+});
+test('the game tells the music every change of screen, skips songs only on the road, and is silent out of sight', () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), 'utf8'),
+    main = read('src/main.js');
+  assert.match(main, /audio\.music\.screen\(view\)/);
+  const act = main.slice(main.indexOf('const onAction'));
+  assert.ok(act.indexOf("if (S.view !== 'drive') return;") < act.indexOf("audio.music.skip('drive'"));
+  assert.match(main, /audio\.hide\(document\.hidden\)/);
+  assert.match(read('src/game/audio.js'), /if \(on\) this\.ctx\?\.suspend\(\)/);
 });
 test('songs take turns: each to its end, once, and a new game begins with the one that was not heard last', async (t) => {
   const asked = fake(t);
