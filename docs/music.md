@@ -397,6 +397,194 @@ Am I audible? ... आवाज येतोय का?
 
 Hinjawadi is where the software companies of Pune are.
 
+## 5. Driving, fourth song: "पार्किंगचा पोवाडा" (The ballad of the parking space)
+
+**Words and message written on 25 December 2026, no take yet.** The user asked which kinds of music suit the game, chose this from five suggestions ("start with the parking powada") and wants the long notes kept: "The pronunciations of iii and haaaaaa are very iconic and need to be preserved somehow".
+
+| | |
+| --- | --- |
+| Feeling | A battle, sung in deadly earnest, about nothing |
+| Idea | A powada tells of a hero. This hero is Bandya from Kothrud, who drives to Deccan for tea and looks for a parking space until two at night. No king, warrior or god is named, so that nobody can take it for a joke about them |
+| Style | Powada and the rap rock of the early 2000s, the first song with guitars |
+| Tempo | 100 beats a minute, with the daf twice as fast |
+| Voices | A shahir with a high, open voice, his group, a furious rapper who only reads out Puneri notices, and an aunty on a balcony with the last word |
+| Form | 70 bars, 2:48, which gives 3.4 MB |
+
+The word of the chorus means two things: जागा is a space, and "रात्रभर जागा" is a man who is awake all night.
+
+### Long notes
+
+What makes a powada, after Ashok Ranade ([his essay](https://www.sahapedia.org/sites/default/files/Powada.pdf)): the voice is open and always high, because it is sung outdoors. A breathy H runs through it, because that carries. The tune is simple and hammered, without ornaments. One note may be held for a whole round of the rhythm. The helpers sing "Ji Ji" on the high Sa at the end of each part, which lets the singer breathe.
+
+Google's [guide](https://ai.google.dev/gemini-api/docs/lyria-prompt-guide) (read 25 December 2026) says nothing about holding a note. Its example of lyrics has "Ooooh, yeah", so repeated letters are read, and it says that times decide when words appear. The rest is our own reasoning, **not tried yet**:
+
+1. Write what is heard: कहाणीईईईईई. Repeat the vowel as a letter of its own (ई, आ), not as its sign (ी, ा), which cannot stand alone.
+2. Say once at the top that repeated letters are one unbroken note, not many syllables.
+3. Give the length in beats at the place itself, and the times in the outline.
+4. Give हा a line of its own, with a new breath and a higher note.
+5. Empty the music underneath. A generator fills a gap in the voice, but not one that belongs to the voice.
+6. Take out what contradicts it. The prompts of the first two songs say "no long sung notes".
+
+If a take shortens them, the other spelling is the Marathi sign for a long sound: कहाणीऽऽऽऽऽ, हाऽऽऽऽऽऽ.
+
+### Prompt and words, one message for Gemini
+
+```
+Create a full song with vocals, 2 minutes 48 seconds long, using exactly the lyrics at the end. Text in square brackets is direction for you: never sing or speak it. Words in round brackets are shouted or sung by a group of men. Every line is heard exactly as written, in this order. Do not translate, do not turn the Marathi into Hindi, do not add, repeat or skip lines.
+
+HELD NOTES, THE MOST IMPORTANT THING IN THIS SONG
+When a vowel letter is written many times, such as कहाणीईईईईईईई or हाआआआआआआआआ, it is ONE single unbroken note on that vowel, sung for the full length given in brackets. It is not a row of short syllables, and it is never shortened. This is the trademark of a Marathi powada singer:
+1. The last syllable of कहाणी (ka-haa-NEEEEEEE) is held for 4 beats on one straight, loud, high note.
+2. He snatches a breath, then throws out हा (HAAAAAAAA) with a hard, breathy H, higher than the note before, and holds it for 8 beats. Full chest, open throat, no vibrato, no fading, a small slide down only at the very end.
+3. Then the group answers जी रं जी जी जी, high and together.
+While he holds a note, guitars, bass and drums stop. Only the tuntune and a soft roll on the daf go on underneath, so the voice stands alone. The band crashes back in on the first beat after the group's answer.
+
+STYLE
+Marathi powada (heroic folk ballad of Maharashtra) crashed into early 2000s rap rock and nu-metal, for a night street racing game. 100 BPM, 4/4, the tempo never changes. Everybody performs in deadly earnest, as if it were a great battle. The joke is that the story is only about finding a parking space.
+
+SOUNDS
+- Powada: daf (large frame drum, hard and dry) in fast double time, tuntune (one-string drone, plucked, sharp and metallic), manjiri cymbals, dholki.
+- Rock: two down-tuned, heavily distorted guitars with short, chugging, syncopated riffs, a growling bass guitar, big live drums.
+- A tutari (curved brass war horn) plays the main riff together with the guitars: few notes, easy to hum.
+- E minor with a flat second (E Phrygian). The tune of the ballad is simple and straight: few notes, high, hammered out, the same shape in every stanza, no ornaments.
+
+VOICES
+- The shahir: a man of about forty with a powerful, piercing, high chest voice, singing as if across an open square without a microphone. Proud and dramatic, a breathy H in the attack of his phrases. Natural Marathi from Pune, clear ळ and ण.
+- The rapper: a younger man, rough and furious, close to the microphone, half shouted, tight on the beat. Only in the third verse.
+- The group: four or five men behind the shahir. High and in unison on जी रं जी जी जी, shouting like a rock crowd in the choruses.
+- An aunty on a balcony: speaks one line at the very end. Sharp, annoyed, not singing.
+
+OUTLINE
+[0:00] Intro, 4 bars. Tuntune and daf at once. The shahir calls, two long held notes. The group answers.
+[0:10] Riff, 2 bars. The whole band crashes in with the tutari.
+[0:14] Stanza 1, 10 bars. Fast and sung, daf in double time, muted guitars. Held notes from 0:26 to 0:34, group from 0:34.
+[0:38] Chorus, 8 bars. Full band, everybody shouts. The last word is held for 8 beats.
+[0:58] Stanza 2, 10 bars, like stanza 1 but heavier. Held notes from 1:10 to 1:17, group from 1:17.
+[1:22] Rap, 8 bars. Bare, stamping riff, one line per bar. The group finishes every line.
+[1:41] Chorus, 8 bars, as before.
+[2:00] Breakdown, 6 bars. Everything stops except the tuntune. The shahir almost whispers, spoken, like a storyteller at night. His last word grows into a scream held for 4 beats, and the band explodes underneath.
+[2:14] Stanza 3, 8 bars. The fastest and biggest, tutari on top. Held notes from 2:24 to 2:31, group from 2:31.
+[2:34] Last chorus, 4 bars, triumphant. The held last word is cut off dead by the aunty.
+[2:43] Outro. No band. The aunty speaks. One tired pluck of the tuntune, and the shahir says the last line quietly, without any held note. No fade out.
+
+MIX
+Loud, wide and punchy, light below 40 Hz. The shahir in front of the guitars at all times.
+
+AVOID
+Autotune, vibrato, crooning, long guitar solos, EDM, trap hi-hats, sitar, tabla, flute, sirens, traffic noise, names of kings, warriors or gods.
+
+LYRICS
+
+[Intro - shahir, each long vowel is one note held for 4 beats]
+ऐकाआआआआआआ हो, ऐकाआआआआआआ!
+(जी रं जी जी जी!)
+
+[Riff - no voice]
+
+[Stanza 1 - shahir, fast]
+कोथरूडचा बंड्या, मोठा अभिमानी
+नवी कोरी गाडी, जणू महाराणी
+डेक्कनला निघाला, घ्यायला चहापाणी
+ऐका हो ऐका, ह्याची कहाणीईईईईईईई
+[band stops, new breath, higher, one note held for 8 beats]
+हाआआआआआआआआआआआआ!
+[group, high]
+(जी रं जी जी जी!)
+
+[Chorus - shahir calls, everybody shouts the brackets]
+रात्रभर जागा! (जागा! जागा!)
+मिळेना जागा! (जागा! जागा!)
+शिट्टी वाजे मागे! (पुढे घ्या! पुढे घ्या!)
+गेट आलं पुढे! (मागे घ्या! मागे घ्या!)
+रात्रभर जागा! (जागा! जागा!)
+[last vowel is one note held for 8 beats]
+बंड्याला मिळेना जागाआआआआआआआआ!
+
+[Stanza 2 - shahir, fast]
+एफसी रोड झाला, जेएम रोड झाला
+गल्लीत शिरला, वन-वे निघाला
+पेट्रोल आलं संपत, डोळ्यांत आलं पाणी
+ऐका हो ऐका, पुढची कहाणीईईईईईईई
+[band stops, new breath, higher, one note held for 8 beats]
+हाआआआआआआआआआआआआ!
+[group, high]
+(जी रं जी जी जी!)
+
+[Verse 3 - rapper, furious, one line per bar, short notes only]
+गेटसमोर गाडी (लावू नये!)
+दोनच मिनिटं (तरीही नये!)
+हॉर्न मोठ्याने (वाजवू नये!)
+झाडाखालीसुद्धा (थांबू नये!)
+हवा सोडली तर (रडू नये!)
+पंप कुठे आहे (विचारू नये!)
+मग माणसाने (करावं काय?)
+पुण्यात गाडी (घेऊच नये!)
+
+[Chorus - shahir calls, everybody shouts the brackets]
+रात्रभर जागा! (जागा! जागा!)
+मिळेना जागा! (जागा! जागा!)
+शिट्टी वाजे मागे! (पुढे घ्या! पुढे घ्या!)
+गेट आलं पुढे! (मागे घ्या! मागे घ्या!)
+रात्रभर जागा! (जागा! जागा!)
+[last vowel is one note held for 8 beats]
+बंड्याला मिळेना जागाआआआआआआआआ!
+
+[Breakdown - shahir, spoken, almost a whisper, only the tuntune]
+रात्रीचे दोन... रस्ता सामसूम...
+आणि समोर बघतो तर काय?
+(काय? काय?)
+दोन गाड्यांच्या मध्ये...
+(काय? काय?)
+[grows from a whisper into a scream, last vowel held for 4 beats]
+एक... मोकळी... जागाआआआआआआ!
+
+[Stanza 3 - shahir, the biggest]
+रिव्हर्स टाकला, श्वास रोखला
+इंच इंच करत, आरसा राखला
+गाडी बसली बरोबर, त्याच ठिकाणी
+ऐका हो ऐका, विजयाची कहाणीईईईईईईई
+[band stops, new breath, higher, one note held for 8 beats]
+हाआआआआआआआआआआआआ!
+[group, high]
+(जी रं जी जी जी!)
+
+[Last chorus - triumphant]
+रात्रभर जागा! (जागा! जागा!)
+मिळाली जागा! (जागा! जागा!)
+[one held note, cut off dead by the next voice]
+बंड्याला मिळाली जागाआआआआआआआआ
+
+[Outro - no music, aunty on a balcony, spoken, annoyed]
+अहो! हे पार्किंग नाही, आमचं गेट आहे! गाडी काढा!
+
+[one pluck of the tuntune, then the shahir, spoken, very tired]
+ऐका हो ऐका... पुन्हा कहाणी.
+```
+
+### When a take is nearly right
+
+- Too short: "Same song, same voices, same words. Only the held notes are too short. Hold the last vowel of कहाणी for 4 full beats and हा for 8 full beats, each as one straight, loud note, while the band is silent."
+- Chopped: "The repeated letters are one unbroken note. Do not pulse or repeat the vowel."
+- Too pretty: "The shahir sounds like a film singer. Make him rougher, higher and louder, an open-air folk singer with no vibrato and no reverb."
+
+### In English
+
+> Listen, oh listen! *(Ji ra ji ji ji!)*
+>
+> Bandya of Kothrud, a mighty proud man, his car brand new, like an empress, set out for Deccan to have some tea. Listen, oh listen, to his story!
+>
+> Awake all night! *(Awake! Awake!)* No space to be found! *(A space! A space!)* A whistle behind! *(Move ahead! Move ahead!)* A gate in front! *(Move back! Move back!)* Awake all night, and Bandya finds no space!
+>
+> FC Road, done. JM Road, done. He turned into a lane, and it was a one-way. The petrol was running out, tears came to his eyes. Listen, oh listen, to what happened next!
+>
+> A car before the gate *(is not to be parked!)* Only two minutes *(still not!)* The horn, loudly *(is not to be blown!)* Even under the tree *(one does not stop!)* If your tyres are let down *(one does not cry!)* Where the pump is *(one does not ask!)* Then what is a man *(to do?)* A car, in Pune *(one does not buy at all!)*
+>
+> Two at night... the road deserted... and what does he see before him? *(What? What?)* Between two cars... *(What? What?)* one... empty... space!
+>
+> Into reverse, holding his breath, inch by inch, sparing the mirrors, the car sat exactly in that very spot. Listen, oh listen, to the story of a victory!
+>
+> Bandya has found a space! *Excuse me! This is not parking, it is our gate! Move the car!* Listen, oh listen... the story, once again.
+
 ## What was found (23 December 2026)
 
 **Marathi or Hindi rap with an open licence:** none that can be trusted. What calls itself public domain is mostly uploaded by someone else than the musicians. So the driving song has to be made.
@@ -418,6 +606,7 @@ Hinjawadi is where the software companies of Pune are.
 | [acemusic.ai](https://acemusic.ai/terms/) with the ACE-Step v1.5 model | Yes, the songs belong to whoever made them. Not with the other models there on the free plan | Not listed. Hindi is |
 | [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) on a computer of our own | Yes, MIT licence | Not listed. Hindi is |
 | Google's generator (Gemini, Lyria) | Google [claims no ownership](https://policies.google.com/terms) of what is generated, but it must not be passed off as the work of people alone, so the credits say how it was made. Nothing found that forbids a free game (general terms and AI rules read 23 December 2026). For music made through the developer API, several people have asked Google about passing it on, and no answer was found. The sound carries a watermark (SynthID). A song has up to about three minutes, and a full one needs the Pro model ([Google's help](https://support.google.com/gemini/answer/16901237?hl=en-gb), 23 December 2026) | Not checked. The user chooses the takes by ear |
+| Google, Lyria 4 (since 15 December 2026) | As above | Not checked. Up to five minutes, and [one part of a song can be changed](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/) while the rest stays. That works in Google Flow Music and in the paid API. In the Gemini app it began as a preview for Ultra subscribers, without editing |
 | [Suno](https://help.suno.com/en/articles/9601601), [ElevenLabs](https://elevenlabs.io/archived-eleven-music-v1-terms), free plans | No | |
 
 The first row was read again on 24 December 2026, in the terms of 1 November 2026: section 4.2 covers v1.5 and v1.5 XL only. What is uploaded may be used to train their models. The list of languages in the model's code has Hindi and no Marathi, so listen for ळ (हळू, वेळेत), which Hindi does not have.
