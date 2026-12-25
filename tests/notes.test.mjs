@@ -85,3 +85,10 @@ test('landmarks.js is what its parts make', () => {
   fs.unlinkSync(out);
   assert.ok(same, 'run: node tools/landmarks/build.mjs');
 });
+test('the finished game has one address on every device, and work in progress has another', async () => {
+  const { default: vite } = await import('../vite.config.js'),
+    phone = Number(/PORT = (\d+)/.exec(read('tools/install-phone.mjs'))[1]);
+  assert.equal(phone, 5210, 'on another port the phone keeps a second copy, without what the player has chosen');
+  assert.deepEqual([vite.preview.port, vite.preview.strictPort], [phone, true]);
+  assert.notEqual(vite.server.port, phone);
+});

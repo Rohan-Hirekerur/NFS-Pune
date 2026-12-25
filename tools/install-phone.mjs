@@ -6,7 +6,7 @@ import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-const PORT = 5210,
+const PORT = 5210, // always this one: the phone keeps the game and the player's choices under this address
   SITE = `http://localhost:${PORT}`,
   dist = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../dist')),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -304,6 +304,11 @@ if (tab)
   } catch {
     tab = null;
   }
+// One copy is enough: a tab from an earlier time would go on showing the version of that day
+if (tab)
+  for (const t of (await tabs()) ?? [])
+    if (t.id !== tab.id && t.url.startsWith(`${SITE}/`))
+      await fetch(`http://127.0.0.1:${dev}/json/close/${t.id}`).catch(() => {});
 
 // Ask the workers on the phone directly, so this does not depend on what the menu shows.
 const STATE = `if(!navigator.serviceWorker)return{none:1};const r=await navigator.serviceWorker.getRegistration();if(!r)return{ready:!!(window.G&&G.ready)};const q=(w)=>w?new Promise((ok)=>{const c=new MessageChannel();c.port1.onmessage=(e)=>ok(e.data);w.postMessage({t:'status'},[c.port2]);setTimeout(ok,3000)}):null;const [a,b,c]=await Promise.all([q(r.active),q(r.waiting),q(r.installing)]);return{active:a,waiting:b,installing:c}`;

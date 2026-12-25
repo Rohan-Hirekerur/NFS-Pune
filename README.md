@@ -61,7 +61,7 @@ The settings offer **Full** and **Light**, and on computers also **Ultra**. Anot
 
 If the frame rate cannot hold, the game lowers its resolution in steps. Browsers without WebGPU fall back to WebGL 2, which always uses Light.
 
-`npm run build` writes a static site to `dist/`, and `npm run preview` serves it. The build also lists its files in `dist/precache.json`, which `public/sw.js` uses to store the game for offline play.
+`npm run build` writes a static site to `dist/`, and `npm run preview` serves it at http://localhost:5210, the address that the game has on the phone too. The build also lists its files in `dist/precache.json`, which `public/sw.js` uses to store the game for offline play.
 
 ## Controls
 

@@ -9,6 +9,7 @@ const start = {
 };
 export default {
   plugins: [start],
-  server: { port: 5199, strictPort: true },
+  server: { port: 5199, strictPort: true }, // work in progress
+  preview: { port: 5210, strictPort: true }, // the finished game, at the same address as on the phone
   build: { target: 'esnext', chunkSizeWarningLimit: 4000 },
 };
