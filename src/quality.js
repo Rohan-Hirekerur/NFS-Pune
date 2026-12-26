@@ -16,6 +16,8 @@ export const GPU =
     ? [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description].filter(Boolean).join(' ')
     : '';
 export const WEBGL = !adapter || !!adapter.info?.isFallbackAdapter; // no usable WebGPU: run on WebGL 2, which only suits Light
+// The chip can draw into 32 bits a dot with the whole range of light (src/render/slim.js). ?slim=0 to compare
+export const SLIM = !WEBGL && adapter.features.has('rg11b10ufloat-renderable') && Q.get('slim') !== '0';
 const strong = !TOUCH || (navigator.deviceMemory ?? 0) >= 8; // recent flagship phones run Full comfortably; others start on Light
 const wish = Q.get('gfx') ?? kept('gfx') ?? (strong ? 'full' : 'light');
 export const LEVEL = WEBGL || wish === 'light' ? 'light' : wish === 'ultra' && !TOUCH ? 'ultra' : 'full',

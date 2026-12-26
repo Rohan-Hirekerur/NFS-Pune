@@ -28,8 +28,9 @@ import {
 import { tex } from './materials.js';
 import { FILE, unpack } from './tree-file.js';
 import { BLOOM, MANY, KINDS, leafAt, treeAt } from './species.js';
-import { LIGHT } from '../../quality.js';
+import { LIGHT, WEBGL } from '../../quality.js';
 import { still } from '../../render/still.js';
+import { covered } from '../../render/slim.js';
 import { packed } from '../../render/pack.js';
 const NEAR = LIGHT ? 42 : 62,
   FAR = 400,
@@ -164,8 +165,13 @@ export class CityTrees {
       fog: false,
     });
     cut.name = 'leaf outline';
-    cut.opacityNode = lm.opacityNode;
-    cut.alphaToCoverage = true;
+    if (WEBGL) {
+      cut.opacityNode = lm.opacityNode;
+      cut.alphaToCoverage = true;
+    } else {
+      cut.outputNode = covered(lm.opacityNode, lm.alphaTest);
+      cut.alphaTest = 0;
+    }
     cut.contextNode = lm.contextNode = context({ invariant: true });
     /* both steps must find the very same position */ lm.opacityNode = null;
     lm.alphaTest = 0;

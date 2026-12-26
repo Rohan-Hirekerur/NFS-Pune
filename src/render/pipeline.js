@@ -25,6 +25,7 @@ import {
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { LIGHT, TOUCH } from '../quality.js';
 import { FOOT, PEAK, SIZE, chart } from './look.js';
+import { slim } from './slim.js';
 // For how much of the time between two pictures the shutter is open in the middle of the picture. 0: it stays sharp there at any speed. ?mid=0 to compare
 const MID = LIGHT || new URLSearchParams(globalThis.location?.search).get('mid') === '0' ? 0 : 1;
 // scale: how large the city is drawn compared with the screen. Above 1 it is scaled down again, which smooths what multisampling does not.
@@ -58,6 +59,7 @@ export function makePipeline(renderer, scene, camera, colours, scale = 1) {
       storeMultisampledDepthBuffer: false /* only the smoothed picture is needed afterwards */,
     }),
     seen = sp.getTextureNode('output');
+  slim(sp.renderTarget);
   sp.setResolutionScale(scale);
   // Speed blur grows towards the edges and leaves the car sharp. The samples lie close together, because gaps between them show as dots around bright lamps; the still middle of the picture needs only one.
   // In the middle, where it is shorter than FEW pixels, it follows what the car really moves in one picture past things that stand ASIDE metres beside its way (#76)
