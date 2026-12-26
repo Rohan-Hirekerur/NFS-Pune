@@ -6,8 +6,10 @@ import { lives } from '../src/world/folk.js';
 import { CarPhysics } from '../src/vehicle/physics.js';
 import { CARS } from '../src/vehicle/cars.js';
 import { E } from '../src/world/city/emitters.js';
-import { placeOf, ROW } from '../src/world/city/grid.js';
+import { CELL, FINE, GRID, MOST, SPAN, TILE, placeOf } from '../src/world/city/grid.js';
 import { THREE, city, colliders, ground, lamps, open, props, stand, wreck } from './stage.mjs';
+const { LIT } = await import('../src/render/streetlights.js'),
+  { DataUtils } = THREE;
 const HERE = [-481, 404],
   DT = 1 / 60;
 await open('deccan');
@@ -28,11 +30,27 @@ const tiles = [...city.tiles.values()],
       wreck.update(DT, [], null, 0, []);
     return s;
   },
+  // the places of the lamps that shine on a square, as the graphics chip reads them
+  burning = ({ i, j }) => {
+    const side = SPAN * FINE,
+      p = placeOf(i, j),
+      found = new Map();
+    for (let b = 0; b < FINE; b++)
+      for (let a = 0; a < FINE; a++)
+        for (let m = 0; m < MOST; m++) {
+          const o = (((Math.floor(p / SPAN) * FINE + b) * side + (p % SPAN) * FINE + a) * MOST + m) * 8,
+            [x, , z, far] = Array.from(lamps.list.subarray(o, o + 4), DataUtils.fromHalfFloat);
+          if (!(far % LIT)) break;
+          const at = [GRID.x0 + i * TILE + (a + 0.5) * CELL + x, GRID.z0 + j * TILE + (b + 0.5) * CELL + z];
+          found.set(at.map((v) => v.toFixed(1)).join(), at);
+        }
+    return [...found.values()];
+  },
   // everything that a broken thing changes in the picture
   picture = () => ({
     drawn: tiles.map((t) => t.meshes.map((o) => o.geometry.index.array.slice())),
     glow: tiles.map((t) => t.glow.slice()),
-    lamps: lamps.table.slice(),
+    lamps: lamps.list.slice(),
     props: props.cells.map((c) => c.d.slice()),
   });
 
@@ -115,11 +133,11 @@ test('a fallen lamp leaves no light behind: not on the road, not in the haze, no
     push(q, 15, 1);
     for (const k of before) assert.deepEqual([...t.glow.slice(k + 6, k + 13)], [0, 0, 0, 0, 0, 0, 0]);
     for (const p of g) {
-      const row = placeOf(p.i, p.j) * ROW * 8,
-        l = city._lights(p).lights;
+      const l = city._lights(p).lights,
+        on = burning(p);
       for (let k = 0; k < l.length; k += 8) {
         const mine = Math.abs(l[k] - q.light[0]) < 0.3 && Math.abs(l[k + 2] - q.light[1]) < 0.3;
-        assert.equal(lamps.table[row + k + 3] === 0, mine, 'only this lamp is out');
+        assert.equal(!on.some(([x, z]) => Math.hypot(x - l[k], z - l[k + 2]) < 0.04), mine, 'only this lamp is out');
       }
     }
     if (q.tris.haze) {

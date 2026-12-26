@@ -17,8 +17,6 @@ import {
   float,
   hash,
   int,
-  ivec2,
-  ivec4,
   length,
   mix,
   positionGeometry,
@@ -27,7 +25,6 @@ import {
   smoothstep,
   step,
   texture,
-  textureLoad,
   uniform,
   uniformArray,
   varying,
@@ -35,9 +32,9 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { GRID, TILE, SPAN, FINE, CELL, MOST, BAKED } from '../world/city/grid.js';
 import { LAYERS } from '../world/city/light-file.js';
 import { LIGHT } from '../quality.js';
+import { patchAt, LIT } from './streetlights.js';
 import { FALL, Shelter, Weather, under } from '../game/weather.js';
 const DROPS = LIGHT ? 1400 : 4800,
   BOX = [32, 10, 32], // metres, after which the drops repeat themselves
@@ -235,24 +232,16 @@ export class Rain {
   }
   // The light that a drop at `at` (seen from the camera) sends to the camera. A drop is a lens: it is brightest where a lamp stands behind it
   _light(at, seed) {
-    const { grid, baked } = this.lamps,
+    const { table, baked } = this.lamps,
       u = this.u,
-      SIDE = SPAN * FINE,
       sum = vec3(0).toVar(),
       world = at.add(cameraPosition).toVar(),
       look = at.normalize().toVar(),
-      // the patch of the street below, as in streetlights.js
-      p = world.xz.sub(vec2(GRID.x0, GRID.z0)).div(CELL).floor().toVar(),
-      c = ivec2(p.sub(p.add(0.5).div(SIDE).floor().mul(SIDE))).toVar(),
-      row = c.y.div(FINE).mul(SPAN).add(c.x.div(FINE)).toVar(),
-      ids = ivec4(
-        textureLoad(grid.cellTex, ivec2(c.x.mul(MOST / 4), c.y))
-          .mul(255)
-          .add(0.5),
-      ).toVar(), // the four strongest are enough
-      share = float(1).toVar();
-    If(ids.x.greaterThanEqual(BAKED), () => {
-      ids.x.subAssign(BAKED);
+      patch = patchAt(table, world.xz), // of the street below
+      share = float(1).toVar(),
+      first = patch.dot(0, 0).toVar();
+    If(first.w.greaterThanEqual(LIT), () => {
+      first.w.subAssign(LIT);
       if (!baked) return;
       const flat = baked._place(world).toVar(),
         above = world.y.sub(texture(baked.high, flat).level(0).r),
@@ -263,21 +252,20 @@ export class Rain {
       share.assign(here.a);
       sum.assign(here.rgb.mul(SOFT));
     });
-    const q = p.add(0.5).div(FINE).floor().add(0.5),
-      own = world
-        .sub(vec3(GRID.x0, 0, GRID.z0))
-        .sub(vec3(q.x, 0, q.y).mul(TILE))
-        .toVar();
+    const own = vec3(patch.at.x, world.y, patch.at.y).toVar();
+    // the four strongest are enough
     Loop(4, ({ i }) => {
-      const id = ids.element(int(i)).toVar();
-      If(id.equal(0), () => {
+      const a = first.toVar();
+      If(int(i).greaterThan(0), () => {
+        a.assign(patch.dot(int(i), 0));
+      });
+      If(a.w.equal(0), () => {
         Break();
       });
-      const a = textureLoad(grid.tableTex, ivec2(id.sub(1).mul(2), row)).toVar(),
-        v = a.xyz.sub(own).toVar(),
+      const v = a.xyz.sub(own).toVar(),
         d2 = dot(v, v).toVar();
       If(d2.lessThan(a.w.mul(a.w)), () => {
-        const b = textureLoad(grid.tableTex, ivec2(id.sub(1).mul(2).add(1), row)).rgb,
+        const b = patch.dot(int(i), 1).rgb,
           to = v.div(d2.sqrt()).toVar(),
           end = d2.div(a.w.mul(a.w)).oneMinus();
         sum.addAssign(

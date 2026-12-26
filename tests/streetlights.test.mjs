@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { StreetLighting } from '../src/render/streetlights.js';
+import { StreetLighting, LIT } from '../src/render/streetlights.js';
 import { DataUtils } from 'three/webgpu';
 import {
   GRID,
@@ -12,7 +12,6 @@ import {
   FINE,
   CELL,
   MOST,
-  ROW,
   BAKED,
   bakeSquares,
   bakeLit,
@@ -28,28 +27,31 @@ for (let k = 0, s = 0; s < spine.length; k++, s += 13) {
   const p = spine.at(s, (k % 2 ? 1 : -1) * 5.6);
   lights.push({ x: p.x, y: p.y + 7.3, z: p.z, r: 300, g: 120, b: 30, range: 21, decay: 1.8 });
 }
-// what the graphics chip reads for a point on the ground: [x, y, z, range, r, g, b, decay] of each lamp
-const look = (S, x, z) => {
+// what the graphics chip reads for a point on the ground: [x, y, z, range, r, g, b, decay] of each lamp. lit: with the sign that its soft light was worked out
+const look = (S, x, z, lit) => {
   const side = SPAN * FINE,
     turn = (v) => ((v % side) + side) % side,
-    a = turn(Math.floor((x - GRID.x0) / CELL)),
-    b = turn(Math.floor((z - GRID.z0) / CELL)),
-    row = Math.floor(b / FINE) * SPAN + Math.floor(a / FINE),
-    [I, J] = squareOf(x, z),
+    [A, B] = [(x - GRID.x0) / CELL, (z - GRID.z0) / CELL].map(Math.floor),
     out = [];
   for (let i = 0; i < MOST; i++) {
-    const n = S.cells[(b * side + a) * MOST + i],
-      id = n >= BAKED && !i ? n - BAKED : n;
-    if (!id) break;
-    const o = (row * ROW + id - 1) * 8;
-    const l = Array.from(S.table.subarray(o, o + 8), DataUtils.fromHalfFloat);
-    l[0] += GRID.x0 + (I + 0.5) * TILE; // the table counts from the middle of the square
-    l[2] += GRID.z0 + (J + 0.5) * TILE;
+    const o = ((turn(B) * side + turn(A)) * MOST + i) * 8,
+      l = Array.from(S.list.subarray(o, o + 8), DataUtils.fromHalfFloat);
+    if (lit && !i) {
+      assert.ok(l[3] >= LIT, 'no sign');
+      l[3] -= LIT;
+    }
+    if (!l[3]) break;
+    l[0] += GRID.x0 + (A + 0.5) * CELL; // the table counts from the middle of the patch
+    l[2] += GRID.z0 + (B + 0.5) * CELL;
     out.push(l);
   }
   return out;
 };
-const same = (l, q) => Math.abs(l.x - q[0]) < 0.04 && Math.abs(l.z - q[2]) < 0.04 && Math.abs(l.r / q[4] - 1) < 1e-3; // as exact as 16 bits are
+const same = (l, q) =>
+  Math.abs(l.x - q[0]) < 0.02 &&
+  Math.abs(l.z - q[2]) < 0.02 &&
+  Math.abs(l.range - q[3]) < 1e-3 &&
+  Math.abs(l.r / q[4] - 1) < 1e-3; // as exact as 16 bits are
 const put = (S, list) => {
   for (const g of list) S.put(g.i, g.j, g);
 };
@@ -108,7 +110,23 @@ test('a square with light that was worked out beforehand says so on every patch,
   const before = look(S, 46, 50);
   S.put(i, j, lit);
   assert.equal(before.length, 2);
-  assert.deepEqual(look(S, 46, 50), before);
+  assert.deepEqual(look(S, 46, 50, true), before);
+  // one of them falls: the other one shines as before, and the sign stays
+  for (const [gone, left] of [
+    [0, 1],
+    [1, 0],
+  ]) {
+    const lights = lit.lights.slice();
+    lights[gone * 8 + 3] = 0;
+    S.put(i, j, { ...lit, lights });
+    const now = look(S, 46, 50, true),
+      stays = Array.from(lit.lights.subarray(left * 8, left * 8 + 8));
+    assert.equal(now.length, 1);
+    assert.ok(same({ x: stays[0], z: stays[2], range: stays[3], r: stays[4] }, now[0]), `without lamp ${gone}`);
+  }
+  // a square whose soft light is known but that has no lamps
+  S.put(i, j, { cells: new Uint8Array(FINE * FINE * MOST).map((_, k) => (k % MOST ? 0 : BAKED)), lights: new Float32Array(0) }); // prettier-ignore
+  assert.deepEqual(look(S, 46, 50, true), []);
   assert.equal(bakeLit(Array.from({ length: BAKED }, (_, k) => ({ ...lamp(k), x: GRID.x0 + (i + k / BAKED) * TILE, range: 3 })), i, j), null, 'more lamps than there is room for beside the sign'); // prettier-ignore
 });
 test('when a patch is over the limit, the strongest lamps stay', () => {
@@ -136,6 +154,7 @@ test('no square of the city has more lamps than fit, and no part of the city lie
     for (const g of bakeSquares(cityLights(m, new Ground(m, bin)))) {
       assert.equal(g.lost, 0, `${a.id} ${g.i},${g.j}`);
       assert.ok(g.lights.every(Number.isFinite));
+      for (let k = 3; k < g.lights.length; k += 8) assert.ok(g.lights[k] < LIT, `a lamp reaches ${g.lights[k]} m`);
     }
     assert.equal(m.tile, TILE);
     for (const t of m.tiles) assert.deepEqual([(t.x - GRID.x0) % TILE, (t.z - GRID.z0) % TILE].map(Math.abs), [0, 0]);

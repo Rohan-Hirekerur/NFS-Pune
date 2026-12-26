@@ -19,7 +19,7 @@ globalThis.document ??= {
 const answers = [];
 globalThis.onmessage = null;
 globalThis.postMessage = (m) => answers.push(m);
-const { BAKED, MOST, TILE, GRID, squareOf } = await import('../src/world/city/grid.js'),
+const { BAKED, MOST, TILE, GRID, half, squareOf } = await import('../src/world/city/grid.js'),
   { pack, SOFT, SHADE, AIR, LAYERS, LEVELS } = await import('../src/world/city/light-file.js'),
   { StreetLighting } = await import('../src/render/streetlights.js'),
   { BakedLight, WIDE } = await import('../src/render/light.js'),
@@ -134,9 +134,10 @@ test('only the piece of a texture that is new goes to the graphics chip, and it 
   calls.length = 0;
   const S = new StreetLighting();
   S.baked = baked;
-  S.put(2, 3, { cells: new Uint8Array(22 * 22 * MOST).fill(7), lights: new Float32Array(24).fill(GRID.x0) });
-  assert.deepEqual(calls.map((c) => [...c.to.origin, ...c.size]), [[88, 66, 0, 44, 22, 1], [0, 35, 0, 6, 1, 1]]); // prettier-ignore
-  assert.ok(calls[0].data.every((v) => v === 7));
+  S.put(2, 3, { cells: new Uint8Array(22 * 22 * MOST).fill(3), lights: new Float32Array(24).fill(21) });
+  assert.deepEqual(calls.map((c) => [...c.to.origin, ...c.size]), [[2 * 22 * MOST * 2, 66, 0, 22 * MOST * 2, 22, 1]]); // prettier-ignore
+  assert.equal(calls[0].how.bytesPerRow * 22, calls[0].data.byteLength);
+  assert.ok(calls[0].data.every((v, k) => k % 8 !== 3 || v === half(21)));
 });
 
 // A city without houses: only its lamps and its light. order: what it last asked the worker for. found: whether there is a file with light
@@ -157,19 +158,21 @@ const town = async (found) => {
   const box = { x0: -920, z0: -900, x1: 3000, z1: 1000 };
   await city.add({ id: 'a', map: 'map/a' }, { box, play: [], bars: [], tiles: [] }).light;
   const cells = (n) => new Uint8Array(22 * 22 * MOST).fill(n),
-    lights = new Float32Array(8),
+    // nine lamps, each as red as its number
+    lights = Float32Array.from({ length: 9 * 8 }, (_, k) => [40, 5, 60, 20, (k >> 3) + 1, 0, 0, 1.7][k % 8]),
     camera = { position: { x: 40, y: 5, z: 60 } };
   city.trees.update = () => {};
   return {
     city,
+    lights,
     put,
     sent,
     asked: (what) => builder.last.filter((o) => o[0] === what).map((o) => o.slice(1).join()),
     ground: (a, b) => city._hear({ ground: { i: a, j: b, cells: cells(5), lights } }),
     light: (a, b) => city._hear({ light: { i: a, j: b, few: { cells: cells(9), lights } } }),
     frame: (x = 40, z = 60) => city.update(camera, x, z),
-    // the first number of a patch of the square, as the ground reads it
-    first: (a, b) => lamps.cells[((((b % 11) + 11) % 11) * 22 * 242 + (((a % 11) + 11) % 11) * 22) * MOST],
+    // the number of the first lamp in a patch of the square, as the ground reads it
+    first: (a, b) => DataUtils.fromHalfFloat(lamps.list[((((b % 11) + 11) % 11) * 22 * 242 + (((a % 11) + 11) % 11) * 22) * MOST * 8 + 4]), // prettier-ignore
   };
 };
 test('the city asks for light only as far as one sees, and shines with its lamps until it is there', async () => {
@@ -197,7 +200,7 @@ test('the city asks for light only as far as one sees, and shines with its lamps
   t.city.bake(true);
   assert.equal(t.first(a, b), 9);
   // the garage has its own lamps only, and the street gets its light back
-  t.city.indoors([{ i: 3, j: 40, cells: new Uint8Array(22 * 22 * MOST).fill(2), lights: new Float32Array(8) }]);
+  t.city.indoors([{ i: 3, j: 40, cells: new Uint8Array(22 * 22 * MOST).fill(2), lights: t.lights }]);
   assert.deepEqual([t.first(3, 40), t.first(a, b)], [2, 0]);
   t.city.indoors(null);
   assert.deepEqual([t.first(3, 40), t.first(a, b), t.first(a + 1, b)], [0, 9, 9]);
