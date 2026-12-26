@@ -17,8 +17,9 @@ export class Lit {
     this.queue = []; // the ones whose pictures wait for the graphics chip
     this.shown = []; // whose light is in each place of the window
   }
-  // Fetches the file of one part and gives it to the worker. here(): whether that part is still open
+  // Fetches the file of one part and gives it to the worker. here(): whether that part is still open. A first draft has none yet (tools/area/light-made.mjs)
   async load(area, worker, here) {
+    if (area.ready === false) return false;
     try {
       const r = await fetch(`/${area.map}-light.bin`);
       if (!r.ok) throw new Error(`answer ${r.status}`);

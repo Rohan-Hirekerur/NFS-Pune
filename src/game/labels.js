@@ -79,12 +79,12 @@ export function sides(room, spots, icons = new Room()) {
 }
 
 // Where the signs of the parts of the city stand on the screen: each where it wants to, or as near to that as there is room. In the frame, beside whatever is in `taken` and beside the signs before it.
-// All of them are { x, y, w, h } around a middle, in pixels. Gives { x, y } for each sign, or null when nothing is free nearby: farther off it would seem to name another part
+// All of them are { x, y, w, h } around a middle, in pixels. low: how far down a sign may stand instead, when there is no room where it wants to be. Gives { x, y } for each sign, or null when nothing is free nearby: farther off it would seem to name another part
 const BESIDE = 6,
   NEARBY = 90;
 export function spread(signs, taken, frame) {
   const boxes = [...taken];
-  return signs.map(({ x, y, w, h }) => {
+  const place = (x, y, w, h) => {
     const mx = (frame.w - w) / 2,
       my = (frame.h - h) / 2,
       inside = (v, m, r) => Math.max(m - r, Math.min(m + r, v)),
@@ -109,5 +109,6 @@ export function spread(signs, taken, frame) {
       }
     if (best) boxes.push({ ...best, w, h });
     return best;
-  });
+  };
+  return signs.map(({ x, y, w, h, low }) => place(x, y, w, h) ?? (low === undefined ? null : place(x, low, w, h)));
 }

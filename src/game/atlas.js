@@ -540,7 +540,8 @@ export class Atlas {
   // Where the sign of each part stands on the screen, or null. From far away also those of parts beyond the edge, which then share the room there (#23)
   signs(X, Y, wide) {
     const V = this.V,
-      at = V.parts.map((p) => p.on && { x: X(p.at.x), y: Y(p.at.z0) - p.my + 4, w: p.mx * 2 - 16, h: p.my * 2 - 8 });
+      // above its part, or below it
+      at = V.parts.map((p) => p.on && { x: X(p.at.x), y: Y(p.at.z0) - p.my + 4, low: Y(p.at.z1) + p.my - 4, w: p.mx * 2 - 16, h: p.my * 2 - 8 }); // prettier-ignore
     if (!wide) return at;
     const taken = [V.zooms];
     this.spots.forEach((p, i) => {

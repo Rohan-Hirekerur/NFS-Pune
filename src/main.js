@@ -375,9 +375,12 @@ async function boot() {
     // for the lights, which may shine across a flyover while the car is on it
     seen = (x, z) => ground.surface(x, z, G.sim?.player.y),
     streaks = new Streaks(seen),
+    pond = new Streaks(seen, { of: streaks, long: 2.4 }), // the same lights in the river, whose water lies deeper than the road
+    river = new THREE.Object3D(),
     surround = new Surround(seen, LIGHT ? { size: 64, most: 60, near: false } : { size: 96, most: 120 }),
     inner = (cabin = new Cabin(surround)),
-    city = new CityWorld({ scene, builder, refl, streaks, surround, lamps: street, colliders, props: pool });
+    city = new CityWorld({ scene, builder, refl, streaks, pond, surround, lamps: street, colliders, props: pool });
+  river.rotation.x = -Math.PI / 2; // like the mirror, it looks up
   city.add(here, map);
   for (const k of pool.kind) k.lods[1].m.layers.set(1); // distant vehicles are left out of the puddles
   const shop = { x: (map.box.x0 + map.box.x1) / 2, y: 0, z: Math.max(...areas.map((a) => a.box.z1)) + 600 },
@@ -464,6 +467,7 @@ async function boot() {
     const paint = pipe.rp.render.bind(pipe.rp);
     pipe.rp.render = () => {
       streaks.draw(renderer, camera);
+      if (river.visible) pond.draw(renderer, camera);
       paint();
     };
   }
@@ -1224,6 +1228,14 @@ async function boot() {
     pool.update(camera, moving);
     refl.target.updateMatrixWorld();
     streaks.begin(camera, refl.target, dt, sim.time, scene.fog.density);
+    {
+      const y = S.room ? null : city.river(P.x, P.z);
+      river.visible = y !== null;
+      if (river.visible) {
+        river.position.y = y;
+        pond.begin(camera, river, dt, sim.time, scene.fog.density);
+      }
+    }
     {
       const p = player.root.position;
       surround.update(p.x, p.y + 0.6, p.z, dt, sim.time);

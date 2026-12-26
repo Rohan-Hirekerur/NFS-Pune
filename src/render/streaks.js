@@ -66,9 +66,10 @@ export function lit(L, o, time) {
   return now;
 }
 export class Streaks {
-  // surface(x, z): 3 where a house stands
-  constructor(surface) {
+  // surface(x, z): 3 where a house stands. For the river there is a second one: of: the first, whose lights it shows too, long: how much farther they run
+  constructor(surface, { of = null, long = 1 } = {}) {
     this.surface = surface;
+    this.of = of;
     this.squares = [];
     this.scene = new THREE.Scene();
     this.target = new THREE.RenderTarget(TALL * 2, TALL, { type: THREE.HalfFloatType, samples: 4 });
@@ -78,8 +79,8 @@ export class Streaks {
     this.aspect = uniform(2);
     this.turn = 0;
     this.n = this.boxes = 0;
-    const inst = (n, k) =>
-        new THREE.InstancedBufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage),
+    const LONGER = LONG.mul(long),
+      inst = (n, k) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage),
       mirror = (p) => p.sub(this.plane.xyz.mul(dot(this.plane.xyz, p).sub(this.plane.w).mul(2)));
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute(
@@ -123,7 +124,7 @@ export class Streaks {
         rest = abs(d.y)
           .sub(abs(slope.mul(d.x)))
           .mul(0.5),
-        L = LONG.mul(LONG).add(rest.mul(rest)).add(thick.mul(thick).mul(0.25)).sqrt().toVar(),
+        L = LONGER.mul(LONGER).add(rest.mul(rest)).add(thick.mul(thick).mul(0.25)).sqrt().toVar(),
         w = max(abs(d.x), THIN.mul(0.4)).toVar();
       const q = positionGeometry.xy
         .mul(vec2(w.mul(0.5).add(THIN.mul(2.4)), abs(slope.mul(d.x)).mul(0.5).add(L.mul(4.4))))
@@ -140,7 +141,7 @@ export class Streaks {
             .add(pb)
             .mul(0.5)
             .add(q)
-            .sub(vec2(0, LONG.mul(0.3)))
+            .sub(vec2(0, LONGER.mul(0.3)))
             .div(size),
           a.z.div(a.w).add(b.z.div(b.w)).mul(0.5),
           1,
@@ -223,7 +224,7 @@ export class Streaks {
     C[n * 3 + 2] = b;
     this.n = n + 1;
   }
-  // ground: the mirror's plane. time: the clock of the signals. fog: how thick the air is
+  // ground: the mirror's plane; the river's streaks come after those of the road. time: the clock of the signals. fog: how thick the air is
   begin(camera, ground, dt, time, fog) {
     const e = camera.matrixWorld.elements,
       q = (this.normal ??= new THREE.Vector3()).set(0, 0, 1).applyQuaternion(ground.quaternion),
@@ -244,9 +245,12 @@ export class Streaks {
       Z = this.cz - q.z * up,
       ease = Math.min(1, dt * 7);
     this.under = [X, Y, Z];
-    for (const s of this.squares) s.d = Math.hypot(s.x - this.cx, s.z - this.cz) - s.r;
-    this.squares.sort((a, b) => a.d - b.d); // nearest first, so that a full list drops the farthest
-    for (const s of this.squares) {
+    const { squares } = this.of ?? this;
+    if (!this.of) {
+      for (const s of squares) s.d = Math.hypot(s.x - this.cx, s.z - this.cz) - s.r;
+      squares.sort((a, b) => a.d - b.d); // nearest first, so that a full list drops the farthest
+    }
+    for (const s of squares) {
       if (s.d > REACH) break;
       const L = s.list,
         S = s.seen;

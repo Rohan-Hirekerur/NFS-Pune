@@ -2,12 +2,13 @@
 // when many are standing. So the city can be as large as it likes. Far squares show less.
 import * as THREE from 'three/webgpu';
 import { groundMaterials } from './ground.js';
+import { waterMaterial } from './water.js';
 import { wallMaterial } from './walls.js';
 import { toneMaterial, shopMaterial, Sheet, hazeMaterial, shadeMaterial } from './materials.js';
 import { CityTrees } from './trees.js';
 import { still } from '../../render/still.js';
 import { within } from '../../game/survey.js';
-import { TILE, GRID, SPAN, WINDOW, placeOf, squareOf } from './grid.js';
+import { TILE, GRID, SPAN, WINDOW, placeOf, squareOf, waterLevel } from './grid.js';
 import { Lit, LIT, AT_ONCE } from './lit.js';
 import { E, emitters } from './emitters.js';
 import { GIVES } from '../give.js';
@@ -48,7 +49,7 @@ const part = ({ attributes, index }, from, to) => {
 };
 export class CityWorld {
   // builder: Builder. lamps: StreetLighting. surround: Surround, may be missing
-  constructor({ scene, builder, refl, streaks, surround, lamps, colliders, props }) {
+  constructor({ scene, builder, refl, streaks, pond, surround, lamps, colliders, props }) {
     Object.assign(this, { scene, builder, streaks, surround, lamps, colliders, props });
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -89,9 +90,10 @@ export class CityWorld {
       shop: shopMaterial(),
       haze: hazeMaterial(),
       shade: shadeMaterial(),
+      water: waterMaterial(refl, streaks, pond),
     };
     for (const k of ['road', 'walk', 'land']) this.mats[k].ground = true; // where their light is looked up: src/render/light.js
-    for (const m of Object.values(this.mats)) still(m);
+    for (const [k, m] of Object.entries(this.mats)) if (k !== 'water') still(m); // the river moves
     for (const { mats } of this.sheets) [mats.sign, mats.board].forEach(still); // the signals count down, so they are the exception
     this.trees = new CityTrees(scene);
     builder.hear = (d) => this._hear(d);
@@ -422,6 +424,7 @@ export class CityWorld {
       glow: t.glow,
       gaps: new Map(),
       things: [],
+      wet: t.meshes.some((m) => m.mat === 'water'),
     };
     for (const m of t.meshes) {
       const o = new THREE.Mesh(this._geo(m), this.mats[m.mat] ?? sheet.mats[m.mat]);
@@ -444,6 +447,12 @@ export class CityWorld {
     this.surround?.add(key, t.glow, t.panes, x, z, s);
     this.tiles.set(key, own);
     this.at[0] = 1e9;
+  }
+  // The height of the river, or null when none of it is within r metres
+  river(x, z, r = 170) {
+    for (const t of this.tiles.values())
+      if (t.wet && CityWorld.near(t, x, z, TILE) < r) return waterLevel(this.parts.get(t.part).map.river)(x, z);
+    return null;
   }
   // Takes a square away for good
   drop(key) {
@@ -558,6 +567,7 @@ export class CityWorld {
         sig: { uv: z(6), s: z(12) },
         haze: { uv: z(6) },
         shade: { uv: z(6) },
+        water: {},
       },
       G = new THREE.Group();
     for (const [k, e] of Object.entries(X))

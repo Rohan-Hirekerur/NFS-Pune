@@ -6,6 +6,7 @@ import { City, CityMap } from '../src/game/city.js';
 import { Town, openNet } from '../src/game/town.js';
 import { NEIGHBOUR } from '../src/world/city/grid.js';
 import { joinNet, makeNet, readMap } from '../tools/area/join.mjs';
+import { SCENE_PAD } from '../tools/area/world.mjs';
 import { Colliders } from '../src/world/colliders.js';
 const at = (f) => new URL(`../public/${f}`, import.meta.url),
   list = JSON.parse(fs.readFileSync(at('areas/index.json'))),
@@ -75,6 +76,7 @@ test('all parts together answer like the part one is in', () => {
       const x = b.x0 + rnd() * (b.x1 - b.x0),
         z = b.z0 + rnd() * (b.z1 - b.z0);
       if (own.surface(x, z) === NEIGHBOUR || (!own.surface(x, z) && touches(m.area).length)) continue;
+      if (own.wall(x, z).d < -SCENE_PAD) continue; // a park may go on in its map, but nothing is drawn there, and another part may have built
       assert.equal(town.surface(x, z), own.surface(x, z));
       assert.ok(Math.abs(town.height(x, z) - own.height(x, z)) < 1e-9); // the same corners, reached from another origin
       const w = town.wall(x, z),

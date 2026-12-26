@@ -36,9 +36,13 @@ function along({ json, bin }, ring, layer) {
         [n[k], n[k + 1]],
         [n[k + 1], n[k + 2]],
         [n[k + 2], n[k]],
-      ])
-        if (s[a] !== undefined && s[b] !== undefined && Math.abs(s[a] - s[b]) > 0.01 && Math.abs(s[a] - s[b]) < 20)
-          out.push([Math.min(s[a], s[b]), Math.max(s[a], s[b])]);
+      ]) {
+        if (s[a] === undefined || s[b] === undefined) continue;
+        let [q, r] = s[a] < s[b] ? [s[a], s[b]] : [s[b], s[a]];
+        // the line is closed: its first corner is also its last
+        if (r - q > len[N] / 2) [q, r] = q < NEAR ? [r, len[N]] : [0, q];
+        if (r - q > 0.01 && r - q < 20) out.push([q, r]);
+      }
   }
   out.sort((a, b) => a[0] - b[0]);
   return out.reduce((l, q) => {
@@ -76,7 +80,11 @@ export function seamOf(newer, older, scene = sceneOf(older.json.play)) {
     ])
       for (const q of mine) {
         const [x, z] = point(ring, (q[0] + q[1]) / 2);
-        if (q[1] - q[0] < 1 || (mine === a && N.wall(x, z).d < 0)) continue;
+        // beyond the line a third part may have built, one that is older than this one
+        const third = () => [[2, 0], [-2, 0], [0, 2], [0, -2]].every(([i, j]) => N.surface(x + i, z + j) === NEIGHBOUR); // prettier-ignore
+        // and a street that the newer part cuts off at the end of its own scene has no other edge to compare
+        const cut = q.some((s) => N.wall(...point(ring, s)).d < 1 - SCENE_PAD);
+        if (q[1] - q[0] < 1 || (mine === a && (N.wall(x, z).d < 0 || third())) || cut) continue;
         const m = other.reduce(
             (l, o) =>
               Math.abs(o[0] - q[0]) + Math.abs(o[1] - q[1]) < l[0]
@@ -121,6 +129,14 @@ export function seamOf(newer, older, scene = sceneOf(older.json.play)) {
     if (d < 10) out.tight.push([b.x, b.z, +d.toFixed(1)]);
   }
   out.open = open;
+  // a bridge of the newer part that comes down in the older one is a way across as well, without any barricade
+  out.bridges = (newer.json.decks ?? []).flatMap(({ p, half, walk }) => {
+    const ends = [[p[0], p[1], p[2], p[3]], [p.at(-2), p.at(-1), p.at(-4), p.at(-3)]], // prettier-ignore
+      feet = ends.filter(([x, z]) => ![0, NEIGHBOUR].includes(O.surface(x, z)));
+    return walk && feet.length === 1
+      ? feet.map(([x, z, i, j]) => ({ x, z, tx: (i - x) / Math.hypot(i - x, j - z), tz: (j - z) / Math.hypot(i - x, j - z), hw: half - walk })) // prettier-ignore
+      : [];
+  });
   return out;
 }
 if (import.meta.main) {

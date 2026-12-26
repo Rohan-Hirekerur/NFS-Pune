@@ -39,8 +39,9 @@ const LAMP = [300, 160, 70],
   COOL = lit(3.4, 4, 4.4),
   DIYA = lit(9, 4.2, 0.9);
 
-// --- arches: q = { u, s: sill, sp: spring line, hw: half width, k: 'p' pointed | 'r' round | 's' shallow | 'f' flat }
-const rise = (q) => (q.k === 'p' ? q.hw * (q.pt ?? 1.32) : q.k === 'r' ? q.hw : q.k === 's' ? q.hw * 0.34 : 0),
+// --- arches: q = { u, s: sill, sp: spring line, hw: half width, k: 'p' pointed | 'r' round | 's' shallow, fl: how much for each metre of hw | 'f' flat }
+const rise = (q) =>
+    q.k === 'p' ? q.hw * (q.pt ?? 1.32) : q.k === 'r' ? q.hw : q.k === 's' ? q.hw * (q.fl ?? 0.34) : 0,
   crown = (q) => q.sp + rise(q);
 const half = (q, v) => {
   const y = Math.max(0, v - q.sp),

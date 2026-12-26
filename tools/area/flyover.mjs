@@ -1,10 +1,11 @@
 // Flyovers to drive over and under ("flyovers" in area.json).
 // Here is what they need from the map: the line and its heights, tarmac at the feet of the ramps, room between the two halves of the road, the lanes that leave
 // the street and join it again, and the pieces that the model draws (tools/landmarks/parts/i.js). In the game the road up there is a Deck (src/game/deck.js).
-// { name, ways, p, half, up, piers, signs, board }
+// { name, ways, p, half, up, solid, piers, signs, board }
 //   ways   numbers of the ways on the map that run over it, ramps included: they are no streets on the ground. Each one-way line of them becomes a lane.
 //   p      the middle line from foot to foot, [[x, z], ...]; half: half its width
 //   up     metres that the ramp climbs, at the first and at the last foot
+//   solid  up to this height its ramps stand on earth between walls (5.7), more for one that is a dam with a short bridge in the middle
 //   piers  metres along the line where its own pillars stand; without them it hangs on the pillars of the metro above, which come up through the deck
 //   signs  letterings on its side, [[key in tools/landmarks/texts.json, metres along, side: 1 right or -1 left, size]]; board: the two lines over the way up
 const STEP = 4, // metres between two points of the line
@@ -25,35 +26,43 @@ const lerp = (a, b, k) => a + (b - a) * k,
     return t * t * (3 - 2 * t);
   },
   r2 = (v) => Math.round(v * 100) / 100;
+// A line with everything that is asked of it: its length L, at(d): the point d metres along and the way it runs there, where(x, z): how far along and how far to the
+// right a place lies, spot(d, o): the place o metres to the right of it. Beyond its ends the line goes on straight. Bridges use it too (river.mjs)
+export function lineOf(p) {
+  const s = [0];
+  for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  const L = s.at(-1),
+    at = (d) => {
+      let i = 1;
+      while (i < s.length - 1 && s[i] < d) i++;
+      const a = p[i - 1],
+        b = p[i],
+        k = (d - s[i - 1]) / (s[i] - s[i - 1]),
+        l = s[i] - s[i - 1];
+      return { q: [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] };
+    },
+    where = (x, z) => {
+      let m = { d: 1e9 };
+      for (let i = 1; i < p.length; i++) {
+        const a = p[i - 1],
+          l = s[i] - s[i - 1],
+          t = [(p[i][0] - a[0]) / l, (p[i][1] - a[1]) / l],
+          v = (x - a[0]) * t[0] + (z - a[1]) * t[1],
+          u = Math.max(i === 1 ? -1e9 : 0, Math.min(i === p.length - 1 ? 1e9 : l, v)),
+          d = Math.hypot(x - a[0] - t[0] * u, z - a[1] - t[1] * u);
+        if (d < m.d) m = { d, s: s[i - 1] + u, o: (z - a[1]) * t[0] - (x - a[0]) * t[1], t };
+      }
+      return m;
+    },
+    spot = (d, o) => {
+      const { q, t } = at(d);
+      return [q[0] - t[1] * o, q[1] + t[0] * o];
+    };
+  return { L, at, where, spot };
+}
 export function flyovers(list, ground) {
   return list.map((f) => {
-    const s = [0];
-    for (let i = 1; i < f.p.length; i++)
-      s.push(s[i - 1] + Math.hypot(f.p[i][0] - f.p[i - 1][0], f.p[i][1] - f.p[i - 1][1]));
-    const L = s.at(-1),
-      at = (d) => {
-        let i = 1;
-        while (i < s.length - 1 && s[i] < d) i++;
-        const a = f.p[i - 1],
-          b = f.p[i],
-          k = (d - s[i - 1]) / (s[i] - s[i - 1]),
-          l = s[i] - s[i - 1];
-        return { q: [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], t: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] };
-      },
-      // metres along the line and to its right; beyond the feet the line goes on straight
-      where = (x, z) => {
-        let m = { d: 1e9 };
-        for (let i = 1; i < f.p.length; i++) {
-          const a = f.p[i - 1],
-            l = s[i] - s[i - 1],
-            t = [(f.p[i][0] - a[0]) / l, (f.p[i][1] - a[1]) / l],
-            v = (x - a[0]) * t[0] + (z - a[1]) * t[1],
-            u = Math.max(i === 1 ? -1e9 : 0, Math.min(i === f.p.length - 1 ? 1e9 : l, v)),
-            d = Math.hypot(x - a[0] - t[0] * u, z - a[1] - t[1] * u);
-          if (d < m.d) m = { d, s: s[i - 1] + u, o: (z - a[1]) * t[0] - (x - a[0]) * t[1], t };
-        }
-        return m;
-      },
+    const { L, at, where, spot } = lineOf(f.p),
       n = Math.round(L / STEP),
       flat = Array.from({ length: n + 1 }, (_, i) => ground(...at((L * i) / n).q)),
       // the ground without its small bumps
@@ -64,17 +73,13 @@ export function flyovers(list, ground) {
       }),
       rise = (d) => RISE * Math.min(soft(d / f.up[0]), soft((L - d) / f.up[1])),
       top = base.map((v, i) => v + rise((L * i) / n)),
-      spot = (d, o) => {
-        const { q, t } = at(d);
-        return [q[0] - t[1] * o, q[1] + t[0] * o];
-      },
       // how much it climbs for each metre to the right: at its feet as much as the street
       tilt = top.map((_, i) => {
         const d = (L * i) / n,
           k = 1 - soft(Math.min(d, L - d) / EVEN);
         return k && (k * (ground(...spot(d, f.half)) - ground(...spot(d, -f.half)))) / (2 * f.half);
       }),
-      solid = top.map((v, i) => v - flat[i] < SOLID),
+      solid = top.map((v, i) => v - flat[i] < (f.solid ?? SOLID)),
       first = solid.indexOf(false),
       last = solid.lastIndexOf(false),
       side = (i, o) => spot((L * i) / n, o),
@@ -349,6 +354,6 @@ export function addLanes(lanes, { edges, roads, graph, number, line, name }) {
   for (const l of lanes) {
     const n = name(l.name),
       id = roads.push({ n, c: 0, w: r2(l.hw), p: dm(l.p), up: 1 }) - 1;
-    graph.edges.push({ id, a: node.get(l.from), b: node.get(l.to), one: 1, imp: 0, hw: r2(l.hw), p: l.p.flat().map(r2), up: 1, room: l.room.map(r2) }); // prettier-ignore
+    graph.edges.push({ id, a: node.get(l.from), b: node.get(l.to), one: l.one ?? 1, imp: l.imp ?? 0, hw: r2(l.hw), p: l.p.flat().map(r2), up: 1, room: l.room.map(r2), ...(l.slim ? { slim: 1 } : {}) }); // prettier-ignore
   }
 }

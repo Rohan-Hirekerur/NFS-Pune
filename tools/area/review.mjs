@@ -41,6 +41,9 @@ export function review(o) {
       SIGNS,
       places,
       gEdges,
+      graph,
+      UP,
+      RIVER,
       bars,
       nearest,
       CLASS,
@@ -73,7 +76,7 @@ export function review(o) {
   const high = new Map();
   for (const { w, over } of SPAN.high) {
     const p = pts(w);
-    if (A.flyovers.some((f) => f.ways.includes(w.id))) continue;
+    if (UP.has(w.id)) continue;
     if (!p.some(([x, z]) => inPlay(x, z))) continue;
     const k = w.tags.name ?? `over ${over.tags.name ?? over.tags.railway ?? 'another road'}`,
       q = high.get(k) ?? { w, L: 0, p, over };
@@ -112,13 +115,15 @@ export function review(o) {
         while (up.has(n) && up.get(n) !== n) n = up.get(n);
         return n;
       };
-    for (const e of gEdges) {
+    // with the lanes of flyovers and bridges. Those cut a street into pieces: only the first is still in `edges`
+    for (const e of graph.edges) {
       up.set(e.a, up.get(e.a) ?? e.a);
       up.set(e.b, up.get(e.b) ?? e.b);
       up.set(root(e.a), root(e.b));
     }
     const G = new Map();
-    for (const e of gEdges) {
+    for (const e of graph.edges) {
+      if (!edges[e.id]) continue;
       const r = root(e.a),
         g = G.get(r) ?? { L: 0, e };
       g.L += edges[e.id].len;
@@ -310,7 +315,9 @@ export function review(o) {
       'Optional. A wall, a gate or a sign where you pass close by.',
     );
   const water = ways.filter(
-    (w) => (w.tags.waterway || w.tags.natural === 'water') && pts(w).some(([x, z]) => inPlay(x, z)),
+    (w) =>
+      (w.tags.waterway || w.tags.natural === 'water') &&
+      pts(w).some(([x, z]) => inPlay(x, z) && RIVER.shore(x, z) > 25), // the Mutha is drawn (river.mjs)
   );
   if (water.length)
     add(

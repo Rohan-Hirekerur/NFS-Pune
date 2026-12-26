@@ -35,6 +35,8 @@ const rank = (id, seen = []) => {
 // Parts that touch overlap a little. shape: the outline without what belongs to an older part, so that no two overlap. rim: the edge without the pieces where another part goes on.
 const C = ClipperLib,
   toC = (p) => p.map(([x, z]) => ({ X: Math.round(x * 1000), Y: Math.round(z * 1000) })),
+  // all the same way round, or two parts that overlap each other would count as none
+  ringC = (p) => (C.Clipper.Orientation(toC(p)) ? toC(p) : toC(p).reverse()),
   fromC = (p) => p.map((q) => [Math.round(q.X / 100) / 10, Math.round(q.Y / 100) / 10]);
 function borders(a, l) {
   const others = l.filter((o) => o !== a && (a.joins.includes(o.id) || o.joins.includes(a.id)));
@@ -45,10 +47,10 @@ function borders(a, l) {
     line = new C.Clipper(),
     rim = new C.PolyTree();
   c.AddPath(toC(a.play), C.PolyType.ptSubject, true);
-  for (const o of older) c.AddPath(toC(o.play), C.PolyType.ptClip, true);
+  for (const o of older) c.AddPath(ringC(o.play), C.PolyType.ptClip, true);
   c.Execute(C.ClipType.ctDifference, shape, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
   line.AddPath(toC([...a.play, a.play[0]]), C.PolyType.ptSubject, false);
-  for (const o of others) line.AddPath(toC(o.play), C.PolyType.ptClip, true);
+  for (const o of others) line.AddPath(ringC(o.play), C.PolyType.ptClip, true);
   line.Execute(C.ClipType.ctDifference, rim, C.PolyFillType.pftNonZero, C.PolyFillType.pftNonZero);
   return { shape: shape.map(fromC), rim: C.Clipper.OpenPathsFromPolyTree(rim).map(fromC) };
 }

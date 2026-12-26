@@ -12,9 +12,10 @@ import { ORIGIN, KX, KZ, ZERO, TILE, STEP, SCENE_PAD, readArea, dataDir, gameDir
 import { op, grow, U, I, D, keepIn, tidy } from './city/cut.mjs';
 import { neighbours, leaveSeam, toEdge } from './area/seam.mjs';
 import { flyovers, groundUnder, makeRoom, lanesOver, addLanes } from './area/flyover.mjs';
+import { readRiver, spans, lanesAcross, bankWall, WALL as BANK } from './area/river.mjs';
 import { giveWay } from './area/giveway.mjs';
 import { inDivider, linesBeside, roomBeside } from './area/late.mjs';
-import { overDecks, overMetro, prune } from './area/trees.mjs';
+import { overDecks, overWalks, overMetro, prune } from './area/trees.mjs';
 import { UPSTAIRS } from '../src/world/city/tile.js';
 import { NEIGHBOUR } from '../src/world/city/grid.js';
 import { CityMap } from '../src/game/city.js';
@@ -116,7 +117,12 @@ const RISES = A.rises,
     }, 0);
 for (let j = 0; j < HH; j++)
   for (let i = 0; i < HW; i++) heights[j * HW + i] += rise(BOX.x0 + i * STEP, BOX.z0 + j * STEP);
+const RIVER = readRiver(BOX),
+  SPANS = spans(RIVER.bridges, (x, z) => ground(x, z)), // its bridges, those of other parts too: every part leaves them room
+  carve = () => RIVER.carve(heights, BOX, HW, HH, STEP, SPANS);
+carve(); // before the older parts are asked, so that they are not far apart, and once more after what they said
 OLD.level(heights, BOX, HW, HH);
+carve();
 const ground = (x, z) => {
   const fx = clamp((x - BOX.x0) / STEP, 0, HW - 1.001),
     fz = clamp((z - BOX.z0) / STEP, 0, HH - 1.001),
@@ -222,11 +228,12 @@ const tangent = (p, i) => {
 const AUTO = A.auto,
   NAMED = AUTO ? Auto.roadNames(ways) : new Map(),
   FLY = flyovers(A.flyovers, ground), // to drive over and under
-  UP = new Set(A.flyovers.flatMap((f) => f.ways)),
+  CROSS = SPANS.map((f) => f.settle()).filter((f) => f.by === ID), // the bridges that this part builds
+  UP = new Set([...A.flyovers, ...CROSS].flatMap((f) => f.ways)),
   onRamp = (x, z) => FLY.some((f) => f.ramps.some((r) => inside(r, x, z))),
   SPAN = AUTO ? Auto.bridges(ways, pts) : { flat: new Set(), high: [] },
   LINE = AUTO
-    ? Auto.metro(ways, nodesT, nodes, pts, inScene, groundUnder(FLY, ground, Auto.RAIL.track), OLD.rail)
+    ? Auto.metro(ways, nodesT, nodes, pts, inScene, groundUnder([...FLY, ...CROSS], ground, Auto.RAIL.track), OLD.rail)
     : { sites: [], stations: [] },
   nameFor = (n) => A.names[n] ?? ROADS[n] ?? NAMED.get(n) ?? [n, n];
 
@@ -316,6 +323,7 @@ const SITES = [
     }),
     ...A.sites,
     ...LINE.sites,
+    ...(A.late?.gone ?? []), // models that stood here once: they leave at the end
   ],
   LAND = A.special.kinds.map(([re, k]) => [new RegExp(re, 'i'), k]); // hand-made places are kept in world positions, whichever area they are in
 // Landmarks are modelled by hand, so the plain buildings standing in their place are left out, and nothing grows or parks inside them
@@ -352,7 +360,7 @@ const inSite = (x, z, pad = 0) =>
   );
 const OVERHEAD = [
     ...SITES.filter((s) => ['metro', 'skywalk'].includes(s.k)).map((s) => [two(s.p), s.k === 'metro' ? 9 : 4.5]),
-    ...FLY.map((f) => [f.p, f.half + 3]),
+    ...[...FLY, ...CROSS].map((f) => [f.p, f.half + 3]),
   ],
   underDeck = (x, z) => OVERHEAD.some(([l, d]) => toLine(x, z, l) < d);
 for (const w of ways) {
@@ -437,7 +445,9 @@ const rways = ways.filter((w) => {
   if (k === 'service' && (g.access === 'private' || g.service || !pts(w).some(([x, z]) => inPlay(x, z)))) return false;
   return pts(w).some(([x, z]) => near(x, z));
 });
-const uses = new Map();
+const ACROSS = lanesAcross(CROSS, { ways, nodes }), // the lanes over the bridges
+  FEET = new Set(ACROSS.flatMap((l) => [l.from.node, l.to.node])), // a street has a junction there, also when it only goes on
+  uses = new Map();
 for (const w of rways)
   w.nodes.forEach((n, i) => uses.set(n, (uses.get(n) ?? 0) + (i === 0 || i === w.nodes.length - 1 ? 1 : 2)));
 let edges = [];
@@ -445,7 +455,7 @@ for (const w of rways) {
   let run = [w.nodes[0]];
   for (let i = 1; i < w.nodes.length; i++) {
     run.push(w.nodes[i]);
-    if (i === w.nodes.length - 1 || uses.get(w.nodes[i]) > 2) {
+    if (i === w.nodes.length - 1 || uses.get(w.nodes[i]) > 2 || FEET.has(w.nodes[i])) {
       edges.push({
         n: run,
         name: w.tags.name ?? '',
@@ -469,7 +479,7 @@ for (let again = true; again;) {
     }
   });
   for (const [n, l] of ends) {
-    if (l.length !== 2 || l[0] === l[1]) continue;
+    if (l.length !== 2 || l[0] === l[1] || FEET.has(n)) continue;
     let [a, b] = l;
     if (a.name !== b.name || a.c !== b.c || a.one !== b.one) continue;
     if (a.n.at(-1) !== n) [a, b] = [b, a];
@@ -487,6 +497,7 @@ for (let again = true; again;) {
 for (const e of edges) {
   const p = e.n.map((n) => nodes.get(n)).filter(Boolean);
   e.p = p.length > 1 ? smooth(resample(p, 5), 3) : p;
+  if (!A.late) e.p = RIVER.bend(e.name, e.p) ?? e.p;
   e.a = e.n[0];
   e.b = e.n.at(-1);
 }
@@ -546,13 +557,16 @@ const dividers = AUTO
   : [];
 const crossing = OLD.streets(edges); // where a street runs on from an older part, its line and width come from there
 edges = crossing.edges;
-const OVER = lanesOver(FLY, {
-  ways,
-  nodes,
-  edges,
-  pillars: LINE.sites.flatMap((q) => q.pier ?? []),
-  stations: LINE.sites.filter((q) => q.k === 'station'),
-});
+const OVER = [
+  ...lanesOver(FLY, {
+    ways,
+    nodes,
+    edges,
+    pillars: LINE.sites.flatMap((q) => q.pier ?? []),
+    stations: LINE.sites.filter((q) => q.k === 'station'),
+  }),
+  ...ACROSS,
+];
 const strip = (e, extra) => {
   const out = [],
     disc = (q, r) =>
@@ -586,6 +600,7 @@ const strip = (e, extra) => {
 const R0 = op(U, [
     ...edges.flatMap((e) => strip(e, 0)),
     ...FLY.flatMap((f) => [...f.mouths.flatMap((m) => strip(m, 0)), ...f.tar.map((p) => toC(ccw(p)))]),
+    ...CROSS.flatMap((f) => f.tar.map((p) => toC(ccw(p)))),
   ]),
   Rf = grow(grow(R0, 4.2), -4.2), // closing rounds every inside corner like a real kerb
   // a divider ends a little before an older part that has none
@@ -606,15 +621,15 @@ const R0 = op(U, [
     return whole.length && plain.length ? op(D, whole, grow(plain, 6)) : whole;
   },
   split = raised(dividers);
-// GROUND: what this part builds. It reaches a little under the older ones, so that no gap shows
+// It reaches a little under the older ones, so that no gap shows
 const cut = OLD.scenes.length
     ? grow(
         OLD.scenes.map((r) => toC(ccw(r))),
         -0.04,
       )
     : null,
-  GROUND = cut ? op(D, SCENE, cut) : SCENE,
   tidyUp = (l) => C.Clipper.CleanPolygons(l, 0.04 * S).filter((p) => p.length > 2);
+let GROUND = cut ? op(D, SCENE, cut) : SCENE; // what this part builds
 // Tarmac that would end at a garden of an older part gets a kerb there. That happens where the line runs through a junction: the older part does not round a corner that lies beyond it.
 // First as much is kept clear beside the older streets as is added afterwards, so streets that go on lose nothing.
 const EDGING = 1.3,
@@ -723,11 +738,12 @@ const tiles = new Map(),
         wall: [],
         sig: [],
         misc: [],
+        water: { v: [], i: [] },
       });
     return tiles.get(k);
   };
 const landType = (x, z) => {
-  const c = at(x, z);
+  const c = RIVER.shore(x, z) < BANK ? 4 : at(x, z); // weeds and grass all along the river
   return c === 4 ? 1 : c === 5 ? 2 : 0;
 };
 const layGround = () => {
@@ -826,9 +842,17 @@ const layGround = () => {
 layGround();
 
 // --- kerbs, following the road's outline
-const BORDER = GROUND.map(fromC),
-  offScene = (x, z) =>
-    BORDER.reduce((n, p) => n ^ inside(p, x, z), 0) === 0 || BORDER.some((p) => polyDist(p, x, z) < 0.6);
+let BORDER = GROUND.map(fromC);
+const offScene = (x, z) =>
+  BORDER.reduce((n, p) => n ^ inside(p, x, z), 0) === 0 || BORDER.some((p) => polyDist(p, x, z) < 0.6);
+// on the road of a bridge, or r metres beside it
+const overRiver = (x, z, r) =>
+  SPANS.some((f) => {
+    const w = f.where(x, z);
+    return w.d < f.half + r && w.s > -r && w.s < f.L + r;
+  });
+// on the tarmac that leads up to one
+const atFoot = (x, z, what = 'tar') => SPANS.some((f) => f[what].some((r) => inside(r, x, z)));
 let kerbLen = 0;
 const layKerbs = () => {
   for (const ring of R) {
@@ -839,7 +863,7 @@ const layKerbs = () => {
         b = p[(i + 1) % p.length],
         L = dist(a, b),
         m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      if (L < 0.02 || offScene(...m)) continue;
+      if (L < 0.02 || offScene(...m) || overRiver(...m, 0)) continue;
       const paint = main(...m),
         n = Math.max(1, Math.round(L / (paint ? 1.25 : 5)));
       for (let k = 0; k < n; k++) {
@@ -1300,6 +1324,7 @@ for (const q of LINE.sites)
       .filter(Boolean);
 const carriers = LINE.sites.flatMap((q) => q.pier ?? []);
 for (const f of FLY) landmarks.push(...f.pieces(f.piers ? [] : carriers));
+for (const f of CROSS) landmarks.push(...f.pieces());
 // a station over a divided road stands on one row of legs in the middle, not on two rows beside the track
 for (const q of LINE.sites)
   if (q.k === 'station') {
@@ -1321,25 +1346,30 @@ for (const q of LINE.sites)
       delete q.legs;
       // the street runs under one side of it: two rows then, each leg wherever there is no tarmac
       q.posts = [];
-      for (let u = -60; u <= 60; u += 15)
-        for (const s of [-1, 1]) {
-          const w = [9.5, 10.5, 8.5, 11.5, 7.5, 6.5, 5.5, 4.5, 3.5]
-            .map((d) => d * s)
-            .find((d) =>
-              [0, 0.7, 1.1].every((r) =>
-                [0, 1, 2, 3, 4, 5].every((k) => {
-                  const a = u + Math.cos(k * 1.047) * r,
-                    b = d + Math.sin(k * 1.047) * r;
-                  return ![2, 3].includes(
-                    at(q.x + Math.cos(q.h) * a - Math.sin(q.h) * b, q.z + Math.sin(q.h) * a + Math.cos(q.h) * b),
-                  );
-                }),
-              ),
-            );
-          if (w === undefined) continue;
-          q.posts.push([u, w]);
-          take(q.x + Math.cos(q.h) * u - Math.sin(q.h) * w, q.z + Math.sin(q.h) * u + Math.cos(q.h) * w, 1.2);
-        }
+      const row = (from) => {
+        for (let u = -60; u <= 60; u += 15)
+          for (const s of [-1, 1]) {
+            if (q.posts.some((p) => p[0] === u && p[1] * s > 0)) continue;
+            const w = from
+              .map((d) => d * s)
+              .find((d) =>
+                [0, 0.7, 1.1].every((r) =>
+                  [0, 1, 2, 3, 4, 5].every((k) => {
+                    const a = u + Math.cos(k * 1.047) * r,
+                      b = d + Math.sin(k * 1.047) * r;
+                    return ![2, 3].includes(
+                      at(q.x + Math.cos(q.h) * a - Math.sin(q.h) * b, q.z + Math.sin(q.h) * a + Math.cos(q.h) * b),
+                    );
+                  }),
+                ),
+              );
+            if (w === undefined) continue;
+            q.posts.push([u, w]);
+            take(q.x + Math.cos(q.h) * u - Math.sin(q.h) * w, q.z + Math.sin(q.h) * u + Math.cos(q.h) * w, 1.2);
+          }
+      };
+      row([9.5, 10.5, 8.5, 11.5, 7.5, 6.5, 5.5, 4.5, 3.5]);
+      if (q.posts.length < 6) row([12.5, 13.5, 14.5, 2.5, 1.5, 0]); // over a wide road only its edges are left
       if (q.posts.length < 9) found.push({ k: 'legs', x: q.x, z: q.z, t: q.en });
     }
   }
@@ -2020,6 +2050,16 @@ for (const s of signals) for (const a of s.app) sigEdge[`${a.edge}|${a.end}`] = 
 // --- what a finished area gets afterwards (tools/area/late.mjs). Nothing from here on draws a random number, so everything else stays where it is.
 let lateDividers = [];
 if (A.late) {
+  for (const s of A.late.gone ?? []) {
+    const i = landmarks.findIndex((l) => l.k === s.k && l.x === s.x && l.z === s.z);
+    if (i < 0) throw Error(`areas/${ID}/area.json: "late" takes away a ${s.k} that is not there`);
+    landmarks.splice(i, 1);
+  }
+  for (const [x, z, ...to] of A.late.piers ?? []) {
+    const l = landmarks.find((q) => q.pier?.some?.((p) => p[0] === x && p[1] === z));
+    if (!l) throw Error(`areas/${ID}/area.json: "late" moves a pillar that is not there: ${x}, ${z}`);
+    l.pier = l.pier.map((p) => (p[0] === x && p[1] === z ? to : p));
+  }
   // the houses first: only their walls. The shops stay on them, and the floor at its height
   const late = buildings.filter((b) => A.late.houses?.includes(b.id));
   // a model that takes the place of a house: the house goes with its shops, now that all numbers are drawn, and nothing may stand inside the new walls
@@ -2129,6 +2169,104 @@ if (A.late) {
   console.log(`${bins.length} twin bins`);
 }
 
+// --- the river, also at the very end and without a random number: its water, the wall on both banks, and what would stand in it or on a bridge
+if (RIVER.water.length || SPANS.length) {
+  const ends = SPANS.flatMap((f) => f.holes.map((p) => toC(ccw(p)))),
+    feet = SPANS.flatMap((f) => f.tar.map((p) => toC(ccw(p)))),
+    beside = SPANS.flatMap((f) => f.walks.map((p) => toC(ccw(p)))),
+    mine = (l) => (l.length ? op(I, l, GROUND) : []),
+    // streets that go under an arch: the ground that they leave, and what stands where they run now
+    bent = edges.map((e) => ({ e, was: e.p, p: A.late && RIVER.bend(e.name, e.p) })).filter((q) => q.p),
+    inBend = (x, z) => bent.some(({ e }) => toLine(x, z, e.p) < Math.max(...e.hw) + 0.4);
+  if (bent.length) {
+    const lay = (l, more) => l.flatMap((e) => strip(e, more && e.c[1])),
+      moved = bent.map((q) => q.e),
+      rest = edges.filter((e) => !moved.includes(e)),
+      was = [0, 1].map((k) => lay(moved, k));
+    for (const { e, p } of bent) e.p = p;
+    const now = [0, 1].map((k) => mine(lay(moved, k)));
+    R = op(U, [...op(D, R, op(D, was[0], lay(rest, 0))), ...now[0]]);
+    W = op(D, op(U, [...op(D, W, op(D, was[1], lay(rest, 1))), ...now[1]]), R);
+    fill(op(U, was[1]).map(fromC), 0, cls, [1, 2]);
+    fill(W.map(fromC), 1, cls, [0, 4, 5]);
+  }
+  if (bent.length || mine(ends).length || mine(feet).length) {
+    R = tidyUp(op(D, op(U, [...R, ...mine(feet)]), ends));
+    W = tidyUp(op(D, op(U, [...W, ...mine(beside)]), [...R, ...ends]));
+    GROUND = tidyUp(op(D, GROUND, ends));
+    BORDER = GROUND.map(fromC);
+    fill(R.map(fromC), 2, cls, [0, 1, 4, 5]);
+    const stripes = new Map(),
+      key = (k) =>
+        k
+          .slice(0, 4)
+          .map((v) => v.toFixed(2))
+          .join();
+    for (const t of tiles.values()) {
+      for (const k of t.kerb) stripes.set(key(k), k[4]);
+      t.g = [0, 1, 2].map(() => ({ v: [], i: [], t: [] }));
+      t.kerb = [];
+    }
+    layGround();
+    layKerbs();
+    for (const t of tiles.values()) for (const k of t.kerb) k[4] = stripes.get(key(k)) ?? k[4];
+  }
+  const gone = {},
+    goes = (what, x, z) => {
+      const far = { tree: 3, wall: 2, lamp: BANK }[what] ?? BANK - 1; // trees do stand on the banks
+      if (RIVER.shore(x, z) > far && !overRiver(x, z, what === 'tree' ? 2.5 : 0.6) && !inBend(x, z) && !atFoot(x, z)) return false; // prettier-ignore
+      gone[what] = (gone[what] ?? 0) + 1;
+      return true;
+    };
+  for (const t of tiles.values()) {
+    for (const [what, i] of Object.entries({ lamp: 0, tree: 0, prop: 1, sig: 0, misc: 1 }))
+      t[what] = t[what].filter((q) => !goes(what, q[i], q[i + 1]));
+    t.wall = t.wall.filter(
+      (q) =>
+        !goes('wall', (q[0] + q[2]) / 2, (q[1] + q[3]) / 2) &&
+        !atFoot(q[0], q[1], 'walks') &&
+        !atFoot(q[2], q[3], 'walks'),
+    );
+    t.mark = t.mark.filter(
+      (q) =>
+        !overRiver(q[0], q[1], -0.3) &&
+        !(at(q[0], q[1]) !== 2 && bent.some(({ e, was }) => toLine(q[0], q[1], was) < Math.max(...e.hw))),
+    );
+  }
+  // a little more than the outline: where the ground comes up through it is the edge of the water
+  const wet = RIVER.water.length
+    ? grow(
+        RIVER.water.map((r) => toC(ccw(r))),
+        5,
+      )
+    : [];
+  let pieces = 0;
+  for (const t of wet.length ? [...tiles.values()] : []) {
+    const square = [t.x, t.z, t.x + TILE, t.z + TILE],
+      [x0, z0, x1, z1] = square,
+      own = op(I, op(I, wet, [toC([[x0, z0], [x1, z0], [x1, z1], [x0, z1]])]), GROUND); // prettier-ignore
+    for (const ring of tidyUp(own)) {
+      const flat = fromC(ring).flat(),
+        first = t.water.v.length / 2;
+      t.water.v.push(...flat);
+      t.water.i.push(...earcut(flat).map((k) => k + first));
+      pieces++;
+    }
+  }
+  const low = (x, z) =>
+      SPANS.some((f) => {
+        const w = f.where(x, z);
+        return w.d < f.half + 0.25 && w.s > -1 && w.s < f.L + 1 && (w.s < f.open[0] || w.s > f.open[1]);
+      }),
+    // nor on a street or its footpath, with some room for its ends
+    paved = (x, z) => [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([a, b]) => [1, 2, 3].includes(at(x + a, z + b))), // prettier-ignore
+    wall = bankWall(RIVER.water, (x, z) => !offScene(x, z) && !low(x, z) && !paved(x, z));
+  wall.forEach((w, i) => tileOf((w[0] + w[2]) / 2, (w[1] + w[3]) / 2).wall.push([...w, 10, i]));
+  console.log(
+    `the river: ${pieces} pieces of water, ${wall.length} of its wall, out of the way: ${JSON.stringify(gone)}`,
+  );
+}
+
 // --- write it out: a small JSON for layout and one binary for ground, height and surface
 const chunks = [];
 let off = 0;
@@ -2148,7 +2286,8 @@ const put = (arr) => {
 // the crowns of trees stay out of the flyovers and the metro. At the very end, so that nothing else changes its place
 {
   const metro = landmarks.filter((l) => l.k === 'metro'),
-    spans = [...overDecks(FLY.map((f) => f.deck)), ...overMetro(metro, ground)];
+    walks = landmarks.filter((l) => l.half && l.up !== undefined),
+    spans = [...overDecks([...FLY, ...SPANS].map((f) => f.deck)), ...overWalks(walks), ...overMetro(metro, ground)];
   const sum = { turned: 0, palms: 0, gone: 0 };
   for (const t of spans.length ? tiles.values() : []) {
     const { trees, said } = prune(t.tree, spans, ground);
@@ -2158,6 +2297,8 @@ const put = (arr) => {
   treeCount -= sum.gone;
   console.log(`crowns kept out of flyovers and the metro: ${JSON.stringify(sum)}`);
 }
+// a model is drawn by the square it stands on. A bridge begins in an older part, where this one may have no square of its own yet
+for (const l of landmarks) tileOf(l.x, l.z);
 const outTiles = [];
 for (const t of [...tiles.values()].sort((a, b) => a.j - b.j || a.i - b.i)) {
   const L = t.g.map((g, k) => ({
@@ -2195,6 +2336,9 @@ for (const t of [...tiles.values()].sort((a, b) => a.j - b.j || a.i - b.i)) {
     wall: rel(t.wall, 5),
     sig: rel(t.sig, 8),
     misc: rel(t.misc, 4),
+    water: t.water.i.length
+      ? { v: put(Int16Array.from(t.water.v, (v, i) => cm(v, i % 2 ? t.z : t.x))), i: put(Uint16Array.from(t.water.i)) }
+      : undefined,
   });
 }
 const surface = cls.slice(); // the car asks the older part wherever that has built
@@ -2310,7 +2454,11 @@ const map = {
   names: names.map(nameFor),
   roads,
   graph,
-  decks: FLY.length ? FLY.map((f) => ({ n: names.indexOf(f.lanes[0].name), ...f.deck })) : undefined,
+  decks:
+    FLY.length || CROSS.length
+      ? [...FLY, ...CROSS].map((f) => ({ n: names.indexOf(f.lanes[0].name), ...f.deck }))
+      : undefined,
+  river: RIVER.water.length ? RIVER.ends : undefined, // the height of its water at two places, for the squares that have some
   signals,
   bars,
   landmarks: landmarks.map((l) => ({ ...l, x: r2(l.x), z: r2(l.z), h: r2(l.h), y: r2(ground(l.x, l.z)) })),
@@ -2465,6 +2613,9 @@ if (AUTO) {
         SIGNS,
         places,
         gEdges,
+        graph,
+        UP,
+        RIVER,
         bars,
         tangent,
         nearest,

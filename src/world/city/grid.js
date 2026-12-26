@@ -13,6 +13,11 @@ export const FINE = 22, // patches of ground along a square
   MOST = 8, // lamps that can light one patch
   ROW = 128, // lamps that can light one square
   BAKED = 128; // is added to the first number of a patch whose soft light was worked out beforehand (light-file.js)
+// The height of the river. ends: its water at two places, [[x, z, height], [x, z, height]] ("river" in the map). It falls evenly from one to the other
+export const waterLevel = ([[ax, az, ay], [bx, bz, by]]) => {
+  const l2 = (bx - ax) ** 2 + (bz - az) ** 2;
+  return (x, z) => ay + (by - ay) * Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
+};
 const mod = (v, n) => ((v % n) + n) % n;
 export const squareOf = (x, z) => [Math.floor((x - GRID.x0) / TILE), Math.floor((z - GRID.z0) / TILE)],
   placeOf = (i, j) => mod(j, SPAN) * SPAN + mod(i, SPAN); // where a square lies in the window

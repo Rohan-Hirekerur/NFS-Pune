@@ -88,6 +88,12 @@ test('a sign that finds its place taken stands beside it, and nowhere when all i
   assert.deepEqual(spread([one], [{ x: 200, y: 100, w: 400, h: 200 }], frame), [null]);
   const half = { x: 300, y: 100, w: 200, h: 200 };
   assert.deepEqual(spread([one], [half], frame), [null], 'free only far from its own place');
+  const over = { x: 200, y: 65, w: 400, h: 130 };
+  assert.deepEqual(
+    spread([{ ...one, low: 170 }], [over], frame),
+    [{ x: 350, y: 170 }],
+    'below its part, when there is no room above',
+  );
 });
 // The city map on a screen: the same numbers that size() and draw() in atlas.js work out
 const screen = ([W, H, top, foot], area, s, x, z, pick) => {

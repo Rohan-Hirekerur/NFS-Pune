@@ -1,27 +1,30 @@
-// ===== flyovers to drive over and under (tools/area/flyover.mjs). World frame: u = x, w = z =====
-// l.p, l.top, l.tilt: middle line, height of the road up there, and how much it climbs for each metre to the right; l.half: half its width;
-// l.solid: [n, m] = ramps on earth up to point n and from point m on; l.piers: metres along where its own pillars stand; l.arms: pillars of the metro that carry it;
-// l.posts: those that come up through the road; l.signs: [[lettering, metres along, side, size]]; l.foot, l.end: here it begins or ends;
-// l.ways: 1 for a lane that runs along the line, -1 for one that comes back; l.board: the two lines over the way up
-function flyover(g, l, ctx) {
+// A road up on a deck, here and on the bridges (o.js): everything that is measured along its line. l.p, l.top, l.tilt, l.half and l.n as below
+const onDeck = (g, l, ctx) => {
   const W = world(g, ctx),
     P = pairs(l.p),
     A = along(P),
     N = l.n, // the last point is only there to close the bend
-    END = (A.L * N) / (P.length - 1),
     H = l.half,
-    pts = P.map(([x, z], i) => [x, l.top[i], z]),
     tilt = l.tilt ?? P.map(() => 0),
-    topAt = (q, o = 0) => lerp(l.top[q.i - 1] + tilt[q.i - 1] * o, l.top[q.i] + tilt[q.i] * o, q.k),
-    // a cross-section along the deck, as Fr.sweep does it, but it leans with the road
-    along3 = P.map((_, i) => {
-      const a = P[Math.max(0, i - 1)],
-        b = P[Math.min(P.length - 1, i + 1)],
+    way = P.map((_, i) => {
+      const a = P[i - 1] ?? l.before ?? P[0], // where the line comes from and goes on to, when this is only a piece of it
+        b = P[i + 1] ?? l.after ?? P[i],
         m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [(b[0] - a[0]) / m, (b[1] - a[1]) / m];
     }),
-    spot = (i, o, v = 0) => [P[i][0] - along3[i][1] * o, l.top[i] + tilt[i] * o + v, P[i][1] + along3[i][0] * o],
-    run = (sec, t, close = false) => {
+    topAt = (q, o = 0) => lerp(l.top[q.i - 1] + tilt[q.i - 1] * o, l.top[q.i] + tilt[q.i] * o, q.k),
+    spot = (i, o, v = 0) => [P[i][0] - way[i][1] * o, l.top[i] + tilt[i] * o + v, P[i][1] + way[i][0] * o];
+  return {
+    W,
+    P,
+    A,
+    N,
+    H,
+    tilt,
+    topAt,
+    spot, // at point i of the line, o metres to the right and v above the road
+    // a cross-section along the deck, as Fr.sweep does it, but it leans with the road
+    run(sec, t, close = false) {
       for (let i = 0; i + 1 < P.length; i++)
         for (let k = 0; k < (close ? sec.length : sec.length - 1); k++) {
           const [a, b] = [sec[k], sec[(k + 1) % sec.length]];
@@ -34,6 +37,52 @@ function flyover(g, l, ctx) {
           );
         }
     },
+    // Wet asphalt like on any street, with lane paint. IN: metres from the middle to the kerb, MID: half the divider.
+    // How far the kerb is decides where puddles and grit gather
+    tarmac(IN, MID) {
+      const nor = P.map((_, i) => {
+          const a = Math.max(0, i - 1),
+            b = Math.min(P.length - 1, i + 1),
+            m = (l.top[b] - l.top[a]) / (Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]) || 1),
+            [tx, tz] = way[i],
+            n = [-(m * tx - tilt[i] * tz), 1, -(m * tz + tilt[i] * tx)],
+            k = Math.hypot(...n);
+          return n.map((v) => v / k);
+        }),
+        edge = (o) => Math.min(IN - Math.abs(o), MID ? Math.max(0, Math.abs(o) - MID) : 99),
+        // kind: 0 asphalt, 1 white, 2 yellow (materials.js)
+        lay = (i, o0, o1, v, kind) =>
+          ctx.road(
+            [
+              [i, o0],
+              [i, o1],
+              [i + 1, o1],
+              [i + 1, o0],
+            ].map(([k, o]) => ({ p: spot(k, o, v), n: nor[k], edge: edge(o) })),
+            kind,
+          ),
+        half = (IN + MID) / 2,
+        cols = MID ? [-IN, -half, -MID, MID, half, IN] : [-IN, 0, IN],
+        dashes = MID ? (IN - MID > 5 ? [-half, half] : []) : [0];
+      for (let i = 0; i < N; i++) {
+        for (let k = 1; k < cols.length; k++) if (cols[k] !== MID || !MID) lay(i, cols[k - 1], cols[k], 0.012, 0);
+        for (const g of [-1, 1]) {
+          lay(i, g * (IN - 0.4) - 0.07, g * (IN - 0.4) + 0.07, 0.026, 1);
+          if (MID) lay(i, g * (MID + 0.4) - 0.07, g * (MID + 0.4) + 0.07, 0.026, 2);
+        }
+        if (i % 3 === 0) for (const o of dashes) lay(i, o - 0.06, o + 0.06, 0.026, 1);
+      }
+    },
+  };
+};
+// ===== flyovers to drive over and under (tools/area/flyover.mjs). World frame: u = x, w = z =====
+// l.p, l.top, l.tilt: middle line, height of the road up there, and how much it climbs for each metre to the right; l.half: half its width;
+// l.solid: [n, m] = ramps on earth up to point n and from point m on; l.piers: metres along where its own pillars stand; l.arms: pillars of the metro that carry it;
+// l.posts: those that come up through the road; l.signs: [[lettering, metres along, side, size]]; l.foot, l.end: here it begins or ends;
+// l.ways: 1 for a lane that runs along the line, -1 for one that comes back; l.board: the two lines over the way up
+function flyover(g, l, ctx) {
+  const { W, P, A, N, H, tilt, topAt, spot, run, tarmac } = onDeck(g, l, ctx),
+    END = (A.L * N) / (P.length - 1),
     // a frame on its side, facing outwards. s: 1 right of the line, -1 left
     face = (d, s, o = H) => {
       const q = A.at(d);
@@ -97,41 +146,7 @@ function flyover(g, l, ctx) {
     ],
     true,
   );
-  // wet asphalt like on any street, with lane paint. How far the kerb is decides where puddles and grit gather
-  {
-    const nor = P.map((_, i) => {
-        const a = Math.max(0, i - 1),
-          b = Math.min(P.length - 1, i + 1),
-          m = (l.top[b] - l.top[a]) / (Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]) || 1),
-          [tx, tz] = along3[i],
-          n = [-(m * tx - tilt[i] * tz), 1, -(m * tz + tilt[i] * tx)],
-          k = Math.hypot(...n);
-        return n.map((v) => v / k);
-      }),
-      edge = (o) => Math.min(IN - Math.abs(o), MID ? Math.max(0, Math.abs(o) - MID) : 99),
-      // kind: 0 asphalt, 1 white, 2 yellow (materials.js)
-      lay = (i, o0, o1, v, kind) =>
-        ctx.road(
-          [
-            [i, o0],
-            [i, o1],
-            [i + 1, o1],
-            [i + 1, o0],
-          ].map(([k, o]) => ({ p: spot(k, o, v), n: nor[k], edge: edge(o) })),
-          kind,
-        ),
-      half = (IN + MID) / 2,
-      cols = MID ? [-IN, -half, -MID, MID, half, IN] : [-IN, 0, IN],
-      dashes = MID ? [-half, half] : [0];
-    for (let i = 0; i < N; i++) {
-      for (let k = 1; k < cols.length; k++) if (cols[k] !== MID || !MID) lay(i, cols[k - 1], cols[k], 0.012, 0);
-      for (const g of [-1, 1]) {
-        lay(i, g * (IN - 0.4) - 0.07, g * (IN - 0.4) + 0.07, 0.026, 1);
-        if (MID) lay(i, g * (MID + 0.4) - 0.07, g * (MID + 0.4) + 0.07, 0.026, 2);
-      }
-      if (i % 3 === 0) for (const o of dashes) lay(i, o - 0.06, o + 0.06, 0.026, 1);
-    }
-  }
+  tarmac(IN, MID);
   if (MID)
     run(
       [

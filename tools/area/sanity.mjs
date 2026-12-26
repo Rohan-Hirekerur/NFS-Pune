@@ -15,7 +15,7 @@ const EDGE = 0.5, // metres: a post or wall this little inside a road stands at 
   CAR = 1.9,
   CLEAR = 4.5, // metres free above a road
   // models that are meant to be lower: buses stand under the roofs of a bus stand, and a lane along the river ducks under the Z bridge
-  LOWER = { busstand: 3.2, zbridge: 2 };
+  LOWER = { busstand: 3.2, zbridge: 2, pul: 3.6 }; // an arch is lower at its sides, and a bus is 2.8 m high
 
 export function world(json, bin, osm) {
   const ground = new Ground(json, bin),
@@ -50,6 +50,8 @@ const street = (w, x, z) => w.map.road(x, z)?.name?.[1] || 'a lane';
 const fault = (kind, x, z, what) => ({ kind, x: Math.round(x), z: Math.round(z), what });
 
 const FINE = new Set(['barrier', 'car', 'bike', 'rail']); // barricades and parked cars belong on a road, and a rail stands up on a flyover
+// The first metres of a flyover or a bridge: whoever drives there is on it already, meets its railing, and none of the walls below
+const raised = (w, x, z) => !!w.map.deck(x, z, w.map.height(x, z));
 // The wall of a flyover begins on the tarmac, where its ramp leaves the street. tests/flyover.test.mjs sees to it that the lanes beside it keep clear.
 const fork = (w, x, z) =>
   (w.map.decks ?? []).some((d) =>
@@ -66,7 +68,7 @@ function solid(w) {
     const tag = c.at(-1);
     if (FINE.has(tag)) continue;
     let hit = null;
-    along(ends(c), 0.5, (x, z) => (hit ??= onRoad(w, x, z) && !(tag === 'wall' && fork(w, x, z)) ? [x, z] : null));
+    along(ends(c), 0.5, (x, z) => (hit ??= onRoad(w, x, z) && !raised(w, x, z) && !(tag === 'wall' && fork(w, x, z)) ? [x, z] : null)); // prettier-ignore
     if (hit) out.push(fault('solid', ...hit, `Something solid (${tag}) stands on ${street(w, ...hit)}`));
   }
   return once(out);
@@ -96,7 +98,7 @@ function lane(w) {
         const o = left ? Math.max(left[i], Math.min(right[i], l)) : l,
           x = d.x[i] - d.tz[i] * o,
           z = d.z[i] + d.tx[i] * o;
-        if (w.map.inPlay(x, z)) walls.query(x, z, CAR / 2 - 0.05, (nx, nz, deep, c) => (hit ??= [x, z, c.tag]), !!d.up);
+        if (w.map.inPlay(x, z)) walls.query(x, z, CAR / 2 - 0.05, (nx, nz, deep, c) => (hit ??= [x, z, c.tag]), !!d.up || raised(w, x, z)); // prettier-ignore
       }
     if (hit)
       out.push(

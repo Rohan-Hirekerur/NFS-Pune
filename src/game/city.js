@@ -36,7 +36,7 @@ export class CityMap {
   }
   height(x, z, y) {
     const q = this.deck(x, z, y);
-    if (q) return q.y;
+    if (q && !q.lip) return q.y;
     const n = this.cols,
       fx = clamp((x - this.box.x0) / this.step, 0, n - 1.001),
       fz = clamp((z - this.box.z0) / this.step, 0, this.rows - 1.001),
@@ -57,7 +57,8 @@ export class CityMap {
     };
   }
   surface(x, z, y) {
-    if (this.deck(x, z, y)) return 2;
+    const up = this.deck(x, z, y);
+    if (up) return up.deck.surface(up.o);
     const i = Math.floor(x - this.box.x0),
       j = Math.floor(z - this.box.z0);
     return i < 0 || j < 0 || i >= this.W || j >= this.H ? 0 : this.cells[j * this.W + i];
@@ -410,7 +411,8 @@ export class Net {
           L: f.L,
           ds: f.L / (f.x.length - 1),
           name: roads[e.id].n,
-          up: !!e.up, // over a flyover
+          up: !!e.up, // over a flyover or a bridge
+          slim: !!e.slim, // for two-wheelers
         },
         sig = (end) => {
           const s = graph.sig[`${e.id}|${end}`];
@@ -578,7 +580,7 @@ export class Net {
       }
     for (const d of dirs) for (const t of d.turns) t.w = t.like * (t.d.core ? 1 : 0.03);
     // Buses and trucks stay on wide roads. rest = how much wide road is left ahead.
-    for (const d of dirs) d.rest = d.hw >= (d.one && !d.imp ? BIG_ONE : BIG) && open(d) ? d.L : 0;
+    for (const d of dirs) d.rest = d.hw >= (d.one && !d.imp ? BIG_ONE : BIG) && !(d.up && d.slim) && open(d) ? d.L : 0;
     const wide = dirs.filter((d) => d.rest);
     for (let k = 0, more = true; more && k < 80; k++) {
       more = false;

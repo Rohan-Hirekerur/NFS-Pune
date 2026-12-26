@@ -39,8 +39,9 @@ const LAMP = [300, 160, 70],
   COOL = lit(3.4, 4, 4.4),
   DIYA = lit(9, 4.2, 0.9);
 
-// --- arches: q = { u, s: sill, sp: spring line, hw: half width, k: 'p' pointed | 'r' round | 's' shallow | 'f' flat }
-const rise = (q) => (q.k === 'p' ? q.hw * (q.pt ?? 1.32) : q.k === 'r' ? q.hw : q.k === 's' ? q.hw * 0.34 : 0),
+// --- arches: q = { u, s: sill, sp: spring line, hw: half width, k: 'p' pointed | 'r' round | 's' shallow, fl: how much for each metre of hw | 'f' flat }
+const rise = (q) =>
+    q.k === 'p' ? q.hw * (q.pt ?? 1.32) : q.k === 'r' ? q.hw : q.k === 's' ? q.hw * (q.fl ?? 0.34) : 0,
   crown = (q) => q.sp + rise(q);
 const half = (q, v) => {
   const y = Math.max(0, v - q.sp),
@@ -3496,212 +3497,6 @@ function station(g, l, ctx) {
       }
 }
 
-// ===== bridges: deck, railing, piers and lamps along l.p. l.w half width, l.up rise in the middle =====
-function bridge(g, l, ctx) {
-  const W = world(g, ctx),
-    P = pairs(l.p),
-    A = along(P),
-    hw = l.w ?? 2.2,
-    C = l.c ?? [0.36, 0.38, 0.4],
-    R = l.r ?? [0.06, 0.16, 0.3],
-    ya = ctx.y(...P[0]) + 0.2,
-    yb = ctx.y(...P.at(-1)) + 0.2,
-    dy = (s) => {
-      const k = s / A.L;
-      return lerp(ya, yb, k) + (l.up ?? 1.5) * Math.min(1, 9 * k * (1 - k));
-    },
-    n = Math.max(2, Math.round(A.L / 8)),
-    pts = range(n + 1, (i) => {
-      const q = A.at((A.L * i) / n);
-      return [q.x, dy((A.L * i) / n), q.z];
-    }),
-    th = l.th ?? 1.1;
-  W.sweep(
-    pts,
-    [
-      [-hw, 0.22],
-      [-hw + 0.25, 0.22],
-      [-hw + 0.25, 0],
-      [hw - 0.25, 0],
-      [hw - 0.25, 0.22],
-      [hw, 0.22],
-      [hw, -0.35],
-      [hw * 0.7, -th],
-      [-hw * 0.7, -th],
-      [-hw, -0.35],
-    ],
-    [C, C, [0.1, 0.1, 0.1], C, C, mul(C, 1.1), mul(C, 0.7), mul(C, 0.5), mul(C, 0.7), mul(C, 1.1)],
-    true,
-  );
-  for (const s of [-1, 1])
-    for (const [v, t] of [
-      [1.15, 0.09],
-      [0.75, 0.05],
-      [0.45, 0.05],
-    ])
-      W.sweep(
-        pts,
-        [
-          [s * (hw - 0.12) - 0.04, v],
-          [s * (hw - 0.12) + 0.04, v],
-          [s * (hw - 0.12) + 0.04, v - t],
-          [s * (hw - 0.12) - 0.04, v - t],
-        ],
-        R,
-        true,
-      );
-  const m = Math.round(A.L / 3.4);
-  for (let i = 0; i <= m; i++) {
-    const s = (A.L * i) / m,
-      q = A.at(s),
-      y = dy(s);
-    for (const e of [-1, 1]) {
-      const x = q.x - q.tz * e * (hw - 0.12),
-        z = q.z + q.tx * e * (hw - 0.12);
-      W.bx(x - 0.06, x + 0.06, y + 0.2, y + 1.1, z - 0.06, z + 0.06, R, 'bt');
-    }
-  }
-  const step = l.lamp ?? 22,
-    k = Math.max(1, Math.round(A.L / step));
-  for (let i = 0; i < k; i++) {
-    const s = (A.L * (i + 0.5)) / k,
-      q = A.at(s),
-      y = dy(s),
-      e = i % 2 ? 1 : -1,
-      f = new Fr(
-        g,
-        q.x - q.tz * e * (hw - 0.15),
-        y,
-        q.z + q.tx * e * (hw - 0.15),
-        Math.atan2(q.tx * -e, q.tz * e),
-        ctx.rnd,
-      );
-    f.tube(
-      [
-        [0, 0.2, 0, 0.07],
-        [0, 5.4, 0, 0.05],
-        [0, 6, 0.4, 0.04],
-        [0, 6.1, 1.3, 0.04],
-      ],
-      5,
-      STEEL,
-    );
-    f.bx(-0.12, 0.12, 6.02, 6.12, 1.0, 1.6, STEEL, 'b');
-    f.q(
-      [-0.1, 6.01, 1.02],
-      [0.1, 6.01, 1.02],
-      [0.1, 6.01, 1.58],
-      [-0.1, 6.01, 1.58],
-      lit(14, 8.6, 3.6),
-      undefined,
-      [0, -1, 0],
-    );
-    if (i % 3 === 1 && l.light !== 0) ctx.light(...f.P(0, 5.6, 1.3), [220, 130, 60], 18);
-  }
-  const pc = Math.max(1, Math.round(A.L / (l.span ?? 24)));
-  for (let i = 1; i < pc; i++) {
-    const s = (A.L * i) / pc,
-      q = A.at(s),
-      y = dy(s) - th,
-      y0 = ctx.y(q.x, q.z),
-      f = new Fr(g, q.x, y0, q.z, Math.atan2(q.tz, q.tx), ctx.rnd);
-    if (y - y0 < 1.5) continue;
-    f.lathe(
-      0,
-      0,
-      [
-        [0.55 + hw * 0.08, -1.5],
-        [0.5 + hw * 0.08, y - y0 - 1],
-      ],
-      10,
-      C,
-    );
-    f.bx(-hw * 0.72, hw * 0.72, y - y0 - 1, y - y0 + 0.05, -0.55, 0.55, C, '');
-    ctx.collide.post(q.x, q.z, 1, 'pier');
-  }
-}
-function zbridge(g, l, ctx) {
-  bridge(g, { w: 3.9, th: 1.5, span: 26, up: 1.2, lamp: 24, ...l }, ctx);
-}
-// the cable-stayed footbridge by Sambhaji Udyan station, shaped like a tanpura and lit in changing colours
-function tanpura(g, l, ctx) {
-  bridge(g, { w: 2.6, th: 0.7, span: 26, up: 5, lamp: 18, light: 0, c: [0.3, 0.3, 0.32], r: STEEL, ...l }, ctx);
-  const P = pairs(l.p),
-    A = along(P),
-    q = A.at(A.L * (l.at ?? 0.42)),
-    yb = ctx.y(...P[0]) + 0.2,
-    ye = ctx.y(...P.at(-1)) + 0.2,
-    y = lerp(yb, ye, l.at ?? 0.42) + 5,
-    F = new Fr(g, q.x, y, q.z, Math.atan2(q.tz, q.tx), ctx.rnd),
-    B = [lit(0.14, 0.75, 3.8), lit(3.6, 0.12, 0.35), lit(2.9, 1.2, 0.1)][l.v ?? 0],
-    B2 = B.map((v) => GLOW + (v - GLOW) * 0.45);
-  for (const s of [-1, 1]) {
-    F.tube(
-      [
-        [s * 4.6, -1, 0, 0.55],
-        [s * 2.6, 7, 0, 0.5],
-        [s * 0.55, 15.5, 0, 0.45],
-      ],
-      6,
-      B,
-    );
-    F.tube(
-      [
-        [s * 0.34, 15.2, 0, 0.36],
-        [s * 0.3, 31, 0, 0.3],
-      ],
-      4,
-      B,
-    );
-  }
-  for (let i = 0; i < 8; i++) F.bx(-0.4, 0.4, 16 + i * 1.95, 16.35 + i * 1.95, -0.25, 0.25, B2, '');
-  F.bx(-0.75, 0.75, 31, 31.8, -0.4, 0.4, B, '');
-  const sh = (a, k) => {
-      const r = 8.6 * Math.sin(Math.min(1, k * 1.04) * PI * 0.5) ** 0.8;
-      return [Math.sin(a) * r, 13.6 * (1 - k ** 2.2) + 0.4, -Math.abs(Math.cos(a)) * r * 1.25 - 0.4];
-    },
-    rib = (p, w = 0.11) => {
-      for (let i = 0; i + 1 < p.length; i++) {
-        const [a, b] = [p[i], p[i + 1]];
-        F.q(
-          [a[0] - w, a[1] - w, a[2]],
-          [a[0] + w, a[1] + w, a[2]],
-          [b[0] + w, b[1] + w, b[2]],
-          [b[0] - w, b[1] - w, b[2]],
-          B2,
-        );
-      }
-    };
-  for (let i = 0; i < 12; i++)
-    for (const s of [-1, 1])
-      rib(
-        range(9, (j) => {
-          const k = 0.06 + (j / 8) * 0.94,
-            a = lerp(-PI / 2, PI / 2, (i + 0.5) / 12) + s * (j / 8) * 0.62;
-          return sh(Math.max(-PI / 2, Math.min(PI / 2, a)), k);
-        }),
-      );
-  for (const k of [0.45, 0.75, 1])
-    rib(
-      range(15, (j) => sh(lerp(-PI / 2, PI / 2, j / 14), k)),
-      0.14,
-    );
-  for (const z of [-1, 1])
-    for (let i = 0; i < 4; i++)
-      for (const s of [-1, 1]) {
-        const d = 14 + i * 9;
-        F.tube(
-          [
-            [s * 0.3, 30 - i * 2.6, 0, 0.05],
-            [s * 2.5, 0.6, z * d, 0.05],
-          ],
-          3,
-          i % 2 ? [0.5, 0.35, 0.08] : B2,
-        );
-      }
-  ctx.light(...F.P(0, 6, 4), l.v ? [210, 40, 50] : [40, 90, 260], 26);
-}
-
 // ===== brown covered skywalk. l.p path (world), l.v deck height above the road, l.st = [[x, z], ...] foot of each stair, l.pier; or l.x, l.z, l.h and l.w for a straight crossing =====
 function skywalk(g, l, ctx) {
   const W = world(g, ctx),
@@ -4261,8 +4056,7 @@ const KINDS = {
   pump,
   metro,
   station,
-  bridge,
-  zbridge,
+  pul,
   tanpura,
   skywalk,
   busstand,
@@ -4298,7 +4092,8 @@ const KINDS = {
 export const LANDMARKS = Object.fromEntries(
   Object.entries(KINDS).map(([k, f]) => [
     k,
-    (g, l, ctx) => f(g, { ...l, ...SITES.find((s) => s.k === k && Math.hypot(s.x - l.x, s.z - l.z) < 25) }, ctx),
+    // what is said here wins, so that a model can be tried without building the map. Only its pillars are where the map has them: it may have moved some ("late" in area.json)
+    (g, l, ctx) => f(g, { ...l, ...SITES.find((s) => s.k === k && Math.hypot(s.x - l.x, s.z - l.z) < 25), ...(l.pier && { pier: l.pier }) }, ctx), // prettier-ignore
   ]),
 );
 // ===== figures sculpted as distance fields offline (statue.mjs, karve.mjs, shivaji.mjs), about 1.7k vertices each, front = +w =====
@@ -6743,30 +6538,33 @@ function mrutyunjay(g, l, ctx) {
   }
   glowAt(F, ctx, 0, 3.6, 2.6, [62, 56, 46], 11);
 }
-// ===== flyovers to drive over and under (tools/area/flyover.mjs). World frame: u = x, w = z =====
-// l.p, l.top, l.tilt: middle line, height of the road up there, and how much it climbs for each metre to the right; l.half: half its width;
-// l.solid: [n, m] = ramps on earth up to point n and from point m on; l.piers: metres along where its own pillars stand; l.arms: pillars of the metro that carry it;
-// l.posts: those that come up through the road; l.signs: [[lettering, metres along, side, size]]; l.foot, l.end: here it begins or ends;
-// l.ways: 1 for a lane that runs along the line, -1 for one that comes back; l.board: the two lines over the way up
-function flyover(g, l, ctx) {
+// A road up on a deck, here and on the bridges (o.js): everything that is measured along its line. l.p, l.top, l.tilt, l.half and l.n as below
+const onDeck = (g, l, ctx) => {
   const W = world(g, ctx),
     P = pairs(l.p),
     A = along(P),
     N = l.n, // the last point is only there to close the bend
-    END = (A.L * N) / (P.length - 1),
     H = l.half,
-    pts = P.map(([x, z], i) => [x, l.top[i], z]),
     tilt = l.tilt ?? P.map(() => 0),
-    topAt = (q, o = 0) => lerp(l.top[q.i - 1] + tilt[q.i - 1] * o, l.top[q.i] + tilt[q.i] * o, q.k),
-    // a cross-section along the deck, as Fr.sweep does it, but it leans with the road
-    along3 = P.map((_, i) => {
-      const a = P[Math.max(0, i - 1)],
-        b = P[Math.min(P.length - 1, i + 1)],
+    way = P.map((_, i) => {
+      const a = P[i - 1] ?? l.before ?? P[0], // where the line comes from and goes on to, when this is only a piece of it
+        b = P[i + 1] ?? l.after ?? P[i],
         m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [(b[0] - a[0]) / m, (b[1] - a[1]) / m];
     }),
-    spot = (i, o, v = 0) => [P[i][0] - along3[i][1] * o, l.top[i] + tilt[i] * o + v, P[i][1] + along3[i][0] * o],
-    run = (sec, t, close = false) => {
+    topAt = (q, o = 0) => lerp(l.top[q.i - 1] + tilt[q.i - 1] * o, l.top[q.i] + tilt[q.i] * o, q.k),
+    spot = (i, o, v = 0) => [P[i][0] - way[i][1] * o, l.top[i] + tilt[i] * o + v, P[i][1] + way[i][0] * o];
+  return {
+    W,
+    P,
+    A,
+    N,
+    H,
+    tilt,
+    topAt,
+    spot, // at point i of the line, o metres to the right and v above the road
+    // a cross-section along the deck, as Fr.sweep does it, but it leans with the road
+    run(sec, t, close = false) {
       for (let i = 0; i + 1 < P.length; i++)
         for (let k = 0; k < (close ? sec.length : sec.length - 1); k++) {
           const [a, b] = [sec[k], sec[(k + 1) % sec.length]];
@@ -6779,6 +6577,52 @@ function flyover(g, l, ctx) {
           );
         }
     },
+    // Wet asphalt like on any street, with lane paint. IN: metres from the middle to the kerb, MID: half the divider.
+    // How far the kerb is decides where puddles and grit gather
+    tarmac(IN, MID) {
+      const nor = P.map((_, i) => {
+          const a = Math.max(0, i - 1),
+            b = Math.min(P.length - 1, i + 1),
+            m = (l.top[b] - l.top[a]) / (Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]) || 1),
+            [tx, tz] = way[i],
+            n = [-(m * tx - tilt[i] * tz), 1, -(m * tz + tilt[i] * tx)],
+            k = Math.hypot(...n);
+          return n.map((v) => v / k);
+        }),
+        edge = (o) => Math.min(IN - Math.abs(o), MID ? Math.max(0, Math.abs(o) - MID) : 99),
+        // kind: 0 asphalt, 1 white, 2 yellow (materials.js)
+        lay = (i, o0, o1, v, kind) =>
+          ctx.road(
+            [
+              [i, o0],
+              [i, o1],
+              [i + 1, o1],
+              [i + 1, o0],
+            ].map(([k, o]) => ({ p: spot(k, o, v), n: nor[k], edge: edge(o) })),
+            kind,
+          ),
+        half = (IN + MID) / 2,
+        cols = MID ? [-IN, -half, -MID, MID, half, IN] : [-IN, 0, IN],
+        dashes = MID ? (IN - MID > 5 ? [-half, half] : []) : [0];
+      for (let i = 0; i < N; i++) {
+        for (let k = 1; k < cols.length; k++) if (cols[k] !== MID || !MID) lay(i, cols[k - 1], cols[k], 0.012, 0);
+        for (const g of [-1, 1]) {
+          lay(i, g * (IN - 0.4) - 0.07, g * (IN - 0.4) + 0.07, 0.026, 1);
+          if (MID) lay(i, g * (MID + 0.4) - 0.07, g * (MID + 0.4) + 0.07, 0.026, 2);
+        }
+        if (i % 3 === 0) for (const o of dashes) lay(i, o - 0.06, o + 0.06, 0.026, 1);
+      }
+    },
+  };
+};
+// ===== flyovers to drive over and under (tools/area/flyover.mjs). World frame: u = x, w = z =====
+// l.p, l.top, l.tilt: middle line, height of the road up there, and how much it climbs for each metre to the right; l.half: half its width;
+// l.solid: [n, m] = ramps on earth up to point n and from point m on; l.piers: metres along where its own pillars stand; l.arms: pillars of the metro that carry it;
+// l.posts: those that come up through the road; l.signs: [[lettering, metres along, side, size]]; l.foot, l.end: here it begins or ends;
+// l.ways: 1 for a lane that runs along the line, -1 for one that comes back; l.board: the two lines over the way up
+function flyover(g, l, ctx) {
+  const { W, P, A, N, H, tilt, topAt, spot, run, tarmac } = onDeck(g, l, ctx),
+    END = (A.L * N) / (P.length - 1),
     // a frame on its side, facing outwards. s: 1 right of the line, -1 left
     face = (d, s, o = H) => {
       const q = A.at(d);
@@ -6842,41 +6686,7 @@ function flyover(g, l, ctx) {
     ],
     true,
   );
-  // wet asphalt like on any street, with lane paint. How far the kerb is decides where puddles and grit gather
-  {
-    const nor = P.map((_, i) => {
-        const a = Math.max(0, i - 1),
-          b = Math.min(P.length - 1, i + 1),
-          m = (l.top[b] - l.top[a]) / (Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]) || 1),
-          [tx, tz] = along3[i],
-          n = [-(m * tx - tilt[i] * tz), 1, -(m * tz + tilt[i] * tx)],
-          k = Math.hypot(...n);
-        return n.map((v) => v / k);
-      }),
-      edge = (o) => Math.min(IN - Math.abs(o), MID ? Math.max(0, Math.abs(o) - MID) : 99),
-      // kind: 0 asphalt, 1 white, 2 yellow (materials.js)
-      lay = (i, o0, o1, v, kind) =>
-        ctx.road(
-          [
-            [i, o0],
-            [i, o1],
-            [i + 1, o1],
-            [i + 1, o0],
-          ].map(([k, o]) => ({ p: spot(k, o, v), n: nor[k], edge: edge(o) })),
-          kind,
-        ),
-      half = (IN + MID) / 2,
-      cols = MID ? [-IN, -half, -MID, MID, half, IN] : [-IN, 0, IN],
-      dashes = MID ? [-half, half] : [0];
-    for (let i = 0; i < N; i++) {
-      for (let k = 1; k < cols.length; k++) if (cols[k] !== MID || !MID) lay(i, cols[k - 1], cols[k], 0.012, 0);
-      for (const g of [-1, 1]) {
-        lay(i, g * (IN - 0.4) - 0.07, g * (IN - 0.4) + 0.07, 0.026, 1);
-        if (MID) lay(i, g * (MID + 0.4) - 0.07, g * (MID + 0.4) + 0.07, 0.026, 2);
-      }
-      if (i % 3 === 0) for (const o of dashes) lay(i, o - 0.06, o + 0.06, 0.026, 1);
-    }
-  }
+  tarmac(IN, MID);
   if (MID)
     run(
       [
@@ -10986,6 +10796,1071 @@ function shivaji(g, l, ctx) {
   glowAt(F, ctx, 0, TP + 0.4, 5.4, [56, 39, 23], 12);
   glowAt(F, ctx, 0, TP + 3.6, -5, [40, 28, 16], 12);
 }
+// ===== bridges over the river, to drive over and to look at from the bank (tools/area/river.mjs) =====
+// One model is a piece of a bridge of up to 60 m. l.look: which one, in PUL. l.p, l.top, l.tilt, l.half, l.n: as for a flyover. l.walk: footpath with its parapet, l.mid: half the divider.
+// In metres from where the piece begins: l.piers: middles of its pillars, l.bays: from pillar to pillar, l.ends: where the abutments stop, l.open: from where on somebody can get under it.
+// l.foot, l.end: the bridge begins or ends here. l.s: metres along the whole bridge at which the piece begins
+const wash = (c, k = 1) => lit(c[0] * k, c[1] * k, c[2] * k), // painted with light
+  KERB_UP = 0.15,
+  IVORY = [0.5, 0.46, 0.36],
+  RUSTY = [0.2, 0.07, 0.035],
+  IN_BLUE = [0.05, 0.6, 2.6],
+  IN_CYAN = [0.05, 1.5, 1.9],
+  IN_GREEN = [0.08, 1.9, 0.5],
+  IN_RED = [2.2, 0.12, 0.08],
+  IN_PINK = [2.3, 0.25, 1.7],
+  IN_AMBER = [2.3, 1.15, 0.32];
+// The deck as a wall that can be painted on: u metres along it, v above the road, w outwards from a line `off` metres to one side of the middle (s: 1 right, -1 left).
+// Bends and climbs with the bridge, so a parapet needs no steps
+class Bent extends Fr {
+  constructor(g, D, s, off, d = 0, rnd) {
+    const q = D.A.at(d);
+    super(g, 0, 0, 0, Math.atan2(q.tx * s, -q.tz * s), rnd);
+    Object.assign(this, { D, s, off, d });
+    this.o = this.P(0, 0, 0);
+  }
+  P(u, v, w) {
+    const { D, s, off, d } = this,
+      q = D.A.at(d + s * u),
+      o = s * (off + w),
+      a = D.spot(q.i - 1, o, v),
+      b = D.spot(q.i, o, v);
+    return [lerp(a[0], b[0], q.k), lerp(a[1], b[1], q.k), lerp(a[2], b[2], q.k)];
+  }
+}
+// what each of them is made of
+const PUL = {
+  // The Z bridge: cream panels with small arched openings between blue-grey posts, red footpaths, round pillars with heads like hammers
+  gadgil: {
+    side: 'slots',
+    in: 0.24,
+    deep: 1.55,
+    girders: 3,
+    stand: 'hammer',
+    paint: [0.1, 0.14, 0.17],
+    panel: IVORY,
+    body: [0.4, 0.37, 0.3],
+    pave: [
+      [0.23, 0.07, 0.045],
+      [0.19, 0.055, 0.04],
+    ],
+    lamps: [27, 'both'],
+  },
+  chavan: {
+    side: 'slots',
+    in: 0.24,
+    deep: 1.7,
+    girders: 4,
+    stand: 'hammer',
+    paint: [0.1, 0.13, 0.18],
+    panel: IVORY,
+    body: [0.42, 0.38, 0.27],
+    pave: [
+      [0.3, 0.27, 0.22],
+      [0.25, 0.23, 0.19],
+    ],
+    lamps: [30, 'both'],
+    dots: [IN_RED, IN_AMBER], // lamps along its side
+    glow: [IN_GREEN, IN_BLUE, IN_AMBER], // its pillars at night
+  },
+  // Balgandharva: ribbons like waves over arches with fans
+  shinde: {
+    side: 'waves',
+    in: 0.2,
+    deep: 1.75,
+    girders: 5,
+    stand: 'pair',
+    paint: [0.05, 0.16, 0.36],
+    body: [0.42, 0.4, 0.36],
+    pave: [
+      [0.36, 0.13, 0.1],
+      [0.42, 0.3, 0.1],
+    ],
+    lamps: [30, 'both'],
+    wash: [IN_PINK, [1.5, 0.3, 2.4]],
+    under: IN_BLUE,
+    glow: [IN_GREEN, IN_CYAN],
+  },
+  tilak: {
+    side: 'pipes',
+    in: 0.16,
+    deep: 1.35,
+    girders: 5,
+    stand: 'row',
+    paint: [0.035, 0.06, 0.085],
+    body: [0.33, 0.31, 0.27],
+    pave: [
+      [0.26, 0.24, 0.2],
+      [0.22, 0.2, 0.17],
+    ],
+    lamps: [30, 'both'],
+  },
+  // low, so that the river runs over it after heavy rain
+  bhide: {
+    side: 'pipes',
+    in: 0.14,
+    deep: 0.75,
+    girders: 0,
+    stand: 'wall',
+    paint: [0.02, 0.12, 0.13],
+    body: [0.3, 0.28, 0.24],
+    pave: [
+      [0.27, 0.25, 0.21],
+      [0.24, 0.22, 0.19],
+    ],
+    lamps: [30, 'left'],
+  },
+  // Lakdi Pul: shallow arches of basalt with pale rings, and a black truss that carries the footpaths outside
+  sambhaji: {
+    side: 'bars',
+    in: 0.14,
+    arches: {
+      pier: 2.5,
+      fl: 0.56,
+      crown: -1.75,
+      ring: 0.62,
+      ringed: [0.42, 0.38, 0.3],
+      bore: IN_BLUE,
+      face: 2.05,
+      holes: 1,
+    },
+    truss: 1,
+    paint: [0.3, 0.27, 0.2],
+    body: [0.25, 0.24, 0.22],
+    pave: [
+      [0.3, 0.26, 0.19],
+      [0.26, 0.22, 0.17],
+    ],
+    lamps: [30, 'side'],
+    glow: [IN_RED, IN_RED, IN_PINK, IN_RED, IN_GREEN, IN_RED, IN_BLUE, IN_PINK],
+  },
+  // Shivaji bridge: wide arches of black basalt, and one narrow pointed one between two round towers
+  shivaji: {
+    side: 'stone',
+    in: 0.5,
+    arches: {
+      pier: 3,
+      fl: 0.82,
+      crown: -2.1,
+      ring: 0.85,
+      ringed: [0.22, 0.2, 0.175],
+      bore: IN_AMBER,
+      face: 0,
+      rosettes: 1,
+    },
+    paint: BLACK,
+    body: BASALT,
+    pave: [
+      [0.24, 0.225, 0.2],
+      [0.2, 0.185, 0.165],
+    ],
+    lamps: [21, 'lantern'],
+    gold: 1,
+    glow: [IN_CYAN, IN_BLUE, IN_GREEN, IN_CYAN, IN_RED],
+  },
+};
+function pul(g, l, ctx) {
+  const L = PUL[l.look],
+    D = onDeck(g, l, ctx),
+    { A, N, H, spot } = D,
+    LEN = A.L,
+    spotAt = (d, o, v = 0) => {
+      const q = A.at(d),
+        a = spot(q.i - 1, o, v),
+        b = spot(q.i, o, v);
+      return [lerp(a[0], b[0], q.k), lerp(a[1], b[1], q.k), lerp(a[2], b[2], q.k)];
+    },
+    B = {
+      ...D,
+      g,
+      l,
+      ctx,
+      L,
+      LEN,
+      K: H - l.walk, // the kerb
+      IN: H - L.in, // the inside of the parapet
+      spotAt,
+      // one side of it, off metres from the middle, from its left end as seen from outside; fine: for what is only drawn near the car
+      side: (s, off, d = s > 0 ? 0 : LEN) => new Bent(g, D, s, off, d, ctx.rnd),
+      fine: (s, off, d = s > 0 ? 0 : LEN) => new Bent(ctx.fine ?? g, D, s, off, d, ctx.rnd),
+      u: (s, d) => (s > 0 ? d : LEN - d), // where a place is on such a side
+      // the ground there, as seen from the road
+      low(d, o) {
+        const p = spotAt(d, o);
+        return ctx.y(p[0], p[2]) - p[1];
+      },
+      // a wall in somebody's way, from one place to another, both [metres along, to the right]
+      stop(a, b, tag = 'wall') {
+        const [p, q] = [spotAt(...a), spotAt(...b)];
+        ctx.collide.segment(p[0], p[2], q[0], q[2], tag);
+      },
+    };
+  D.tarmac(B.K, l.mid);
+  floor(B);
+  for (const s of [-1, 1]) {
+    PARAPET[L.side](B, s);
+    for (let i = 0; i < N; i++) {
+      const [a, b] = [spot(i, s * (B.IN - 0.04)), spot(i + 1, s * (B.IN - 0.04))];
+      ctx.collide.segment(a[0], a[2], b[0], b[2], 'rail');
+    }
+    if (L.truss) truss(B, s);
+  }
+  if (L.arches) vaults(B);
+  else beams(B);
+  abutments(B);
+  lamps(B);
+  if (l.foot) names(B, -1);
+  if (l.end) names(B, 1);
+}
+// footpaths, kerbs in black and white, and a divider that a car can climb
+function floor({ l, L, ctx, side, H, IN, K, LEN }) {
+  const n = Math.max(1, Math.round(LEN / 1.25)),
+    WHITES = [0.5, 0.49, 0.45],
+    blocks = (F, w0, w1, v0) => {
+      const face = (a, b, c, d, t) => (w0 > w1 ? F.q(b, a, d, c, t) : F.q(a, b, c, d, t));
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [(LEN * i) / n, (LEN * (i + 1)) / n],
+          t = mul((i + (F.s > 0 ? 0 : n + 1)) % 2 ? BLACK : WHITES, 0.8 + 0.35 * ctx.rnd());
+        // its face towards the road, and its top
+        face([a, v0, w1], [b, v0, w1], [b, KERB_UP, w1], [a, KERB_UP, w1], t);
+        face([a, KERB_UP, w1], [b, KERB_UP, w1], [b, KERB_UP, w0], [a, KERB_UP, w0], mul(t, 1.1));
+      }
+    };
+  for (const s of [-1, 1]) {
+    const F = side(s, 0),
+      m = Math.max(1, Math.round(LEN / 1.1)),
+      o0 = K + 0.22,
+      half = (o0 + IN) / 2;
+    blocks(F, K + 0.22, K, -0.02);
+    for (let i = 0; i < m; i++)
+      for (const [k, a, b] of [
+        [0, o0, half],
+        [1, half, H], // under the parapet as well: railings let one look through
+      ]) {
+        const [u0, u1] = [(LEN * i) / m, (LEN * (i + 1)) / m],
+          t = mul(L.pave[(i + k) % 2], 0.85 + 0.3 * ctx.rnd());
+        F.q([u0, KERB_UP, b], [u1, KERB_UP, b], [u1, KERB_UP, a], [u0, KERB_UP, a], t);
+      }
+    if (l.mid) blocks(side(s, 0), 0, l.mid, -0.02);
+  }
+}
+// parapets. One side at a time, s: 1 right, -1 left
+const PARAPET = {
+  slots({ L, side, fine, H, LEN, l }, s) {
+    const F = side(s, H - 0.12),
+      S = fine(s, H - 0.12),
+      n = Math.max(1, Math.round(LEN / 2.3)),
+      v0 = KERB_UP,
+      lo = v0 + 0.2,
+      hi = v0 + 0.86,
+      top = v0 + 0.98,
+      e = 0.055;
+    for (let i = 0; i < n; i++) {
+      const a = (LEN * i) / n + 0.13,
+        b = (LEN * (i + 1)) / n - 0.13,
+        k = Math.round((b - a) / 0.34),
+        gap = 0.17,
+        w = (b - a - k * gap) / (k + 1);
+      F.bx(a - 0.26, a, -0.45, v0 + 1.16, -0.14, 0.14, L.paint, 'b');
+      F.bx(a, b, top - 0.04, top + 0.07, -0.1, 0.1, mul(L.paint, 1.15), 'lr');
+      F.bx(a, b, v0 - 0.02, lo, -e, e, L.panel, 'lrb');
+      F.bx(a, b, hi, top - 0.04, -e, e, L.panel, 'lrt');
+      for (let j = 0; j <= k; j++) {
+        const u = a + j * (w + gap),
+          t = mul(L.panel, 0.92);
+        F.bx(u, u + w, lo, hi, -e, e, L.panel, 'lrtb');
+        S.bx(u, u + w, lo, hi, -e, e, mul(L.panel, 0.7), 'fktb');
+        if (j === k) continue;
+        // the opening ends in small round lobes
+        const [x0, x1] = [u + w, u + w + gap];
+        for (const [x, d] of [
+          [x0, 1],
+          [x1, -1],
+        ])
+          for (const z of [e, -e]) {
+            S.q([x, hi - 0.15, z], [x + d * 0.035, hi - 0.11, z], [x + d * 0.035, hi, z], [x, hi, z], t);
+            S.tri([x + d * 0.035, hi - 0.065, z], [x + d * 0.075, hi - 0.02, z], [x + d * 0.035, hi, z], t);
+          }
+      }
+    }
+    if (l.end && s > 0) F.bx(LEN - 0.13, LEN + 0.13, -0.45, v0 + 1.16, -0.14, 0.14, L.paint, 'b');
+  },
+  waves({ L, side, fine, H, LEN }, s) {
+    const F = side(s, H - 0.1),
+      S = fine(s, H - 0.1),
+      m = Math.max(1, Math.round(LEN / 2.6)),
+      p = LEN / m / 2, // one wave
+      v0 = KERB_UP,
+      R = 8,
+      SKY = [0.12, 0.42, 0.72],
+      LEAF = [0.12, 0.55, 0.36],
+      SUN = [0.72, 0.46, 0.04],
+      ribbon = (u, f, h, w, t) => {
+        for (let j = 0; j < R; j++) {
+          const [a, b] = [j / R, (j + 1) / R],
+            [x, y] = [f(a), f(b)];
+          F.q(
+            [u + a * p, x - h, w],
+            [u + b * p, y - h, w],
+            [u + b * p, y + h, w],
+            [u + a * p, x + h, w],
+            mul(t, 0.8 + 0.25 * Math.sin(a * PI)),
+          );
+        }
+      };
+    for (let i = 0; i < m; i++) {
+      const a = (LEN * i) / m;
+      F.bx(a - 0.045, a + 0.045, -0.3, v0 + 1.62, -0.06, 0.06, BLACK, 'b');
+      for (const v of [0.02, 0.84, 1.55]) F.bx(a, a + LEN / m, v0 + v, v0 + v + 0.05, -0.03, 0.03, BLACK, 'lr');
+      for (const k of [0, 1]) {
+        const u = a + k * p;
+        ribbon(u, (x) => v0 + 1.2 + 0.23 * Math.sin(x * 2 * PI), 0.065, 0.035, SKY);
+        ribbon(u, (x) => v0 + 1.2 - 0.23 * Math.sin(x * 2 * PI), 0.065, -0.035, LEAF);
+        ribbon(u, (x) => v0 + 0.2 + 0.5 * Math.sin(x * PI), 0.085, 0.03, SUN);
+        // a fan under each arch
+        const at = (x, r) => [u + p / 2 - Math.cos(x * PI) * p * 0.42 * r, v0 + 0.06 + 0.52 * Math.sin(x * PI) * r];
+        for (let j = 0; j < 9; j++)
+          S.tri(
+            [u + p / 2, v0 + 0.06, 0],
+            [...at((j + 0.12) / 9, 1), 0],
+            [...at((j + 0.88) / 9, 1), 0],
+            j % 2 ? [0.03, 0.3, 0.17] : [0.05, 0.42, 0.26],
+          );
+      }
+    }
+  },
+  pipes({ L, side, run, H, LEN }, s) {
+    const F = side(s, H - 0.08),
+      n = Math.max(1, Math.round(LEN / 2)),
+      o = s * (H - 0.08),
+      t = L.paint;
+    for (let i = 0; i < n; i++) {
+      const u = (LEN * (i + 0.5)) / n;
+      F.bx(u - 0.045, u + 0.045, -0.2, KERB_UP + 1.12, -0.045, 0.045, t, 'b');
+      F.bx(u - 0.16, u + 0.16, KERB_UP, KERB_UP + 0.16, -0.14, 0.08, i % 2 ? BLACK : [0.5, 0.49, 0.45], 'b');
+    }
+    for (const v of [0.42, 0.76, 1.08])
+      run(
+        [
+          [o - 0.03, KERB_UP + v],
+          [o, KERB_UP + v + 0.04],
+          [o + 0.03, KERB_UP + v],
+          [o, KERB_UP + v - 0.04],
+        ],
+        [mul(t, 1.2), mul(t, 1.2), mul(t, 0.7), mul(t, 0.7)],
+        true,
+      );
+  },
+  bars({ L, side, fine, H, LEN }, s) {
+    const F = side(s, H - 0.07),
+      n = Math.max(1, Math.round(LEN / 2.4));
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [(LEN * i) / n, (LEN * (i + 1)) / n],
+        m = Math.round((b - a) / 0.15);
+      F.bx(a - 0.04, a + 0.04, -0.2, KERB_UP + 1.16, -0.04, 0.04, L.paint, 'b');
+      for (const [v, h] of [
+        [0.08, 0.04],
+        [1.04, 0.07],
+      ])
+        F.bx(a, b, KERB_UP + v, KERB_UP + v + h, -0.03, 0.03, L.paint, 'lr');
+      for (let j = 1; j < m; j++) {
+        const u = lerp(a, b, j / m);
+        F.f(u - 0.018, u + 0.018, KERB_UP + 0.1, KERB_UP + 1.06, 0, L.paint);
+      }
+    }
+  },
+  // solid, of black stone, over two bands
+  stone({ L, side, run, H, IN, LEN }, s) {
+    side(s, H).wall(0, LEN, -0.3, 1.02, { t: BASALT, course: 0.44, block: 1.3 });
+    const box = (a, b, v0, v1, t) =>
+      run(
+        [
+          [s * a, v0],
+          [s * a, v1],
+          [s * b, v1],
+          [s * b, v0],
+        ],
+        [mul(t, 0.8), mul(t, 1.25), t, mul(t, 0.5)],
+        true,
+      );
+    run(
+      [
+        [s * IN, 0.1],
+        [s * IN, 1.02],
+      ],
+      mul(BASALT, 1.1),
+    );
+    box(IN - 0.06, H + 0.1, 1.02, 1.2, [0.21, 0.19, 0.165]);
+    box(H, H + 0.3, -0.62, -0.3, [0.19, 0.17, 0.145]);
+    box(H, H + 0.15, -1, -0.8, [0.17, 0.15, 0.13]);
+    if (L.gold)
+      run(
+        [
+          [s * (H + 0.31), -0.56],
+          [s * (H + 0.31), -0.42],
+        ],
+        lit(3.4, 1.75, 0.5),
+      );
+  },
+};
+
+// --- what carries them
+// a wall of coursed stone in coloured light from its foot
+function uplit(F, u0, u1, v0, v1, w, c, { course = 0.5, block = 0.95, reach = 7 } = {}) {
+  const n = Math.max(1, Math.round((v1 - v0) / course));
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [lerp(v0, v1, i / n), lerp(v0, v1, (i + 1) / n)],
+      far = (v) => 0.1 + 0.9 * Math.exp(-Math.max(0, v - v0 - 1) / reach) * Math.min(1, 0.35 + (v - v0) / 2),
+      m = Math.max(1, Math.round((u1 - u0) / block));
+    for (let j = 0; j < m; j++) {
+      const k = 0.72 + 0.5 * F.rnd();
+      F.f(lerp(u0, u1, j / m), lerp(u0, u1, (j + 1) / m), a, b, w, wash(c, far(a) * k * 0.72), wash(c, far(b) * k));
+    }
+  }
+}
+// girders and pillars of concrete
+function beams({ g, l, L, ctx, A, H, run, side, spotAt, stop, topAt, LEN }) {
+  const C = L.body,
+    D = L.deep,
+    n = L.girders,
+    paths = Array.from({ length: n }, (_, i) => lerp(H - 0.75, -H + 0.75, n > 1 ? i / (n - 1) : 0.5)),
+    sec = [
+      [H, KERB_UP],
+      [H, -0.42],
+      ...(n
+        ? paths.flatMap((o) => [
+            [o + 0.3, -0.58],
+            [o + 0.24, -D],
+            [o - 0.24, -D],
+            [o - 0.3, -0.58],
+          ])
+        : [
+            [H - 0.5, -D],
+            [-H + 0.5, -D],
+          ]),
+      [-H, -0.42],
+      [-H, KERB_UP],
+    ];
+  run(sec, [
+    L.paint,
+    ...(n ? paths.flatMap(() => [mul(C, 0.5), mul(C, 0.75), mul(C, 0.45), mul(C, 0.75)]) : [mul(C, 0.6), mul(C, 0.45)]),
+    mul(C, 0.5),
+    L.paint,
+  ]);
+  for (const s of [-1, 1]) {
+    // the outermost girder is what one sees from the bank
+    const F = side(s, H - 0.45),
+      m = Math.round(LEN / 2);
+    if (n) F.f(0, LEN, -D, -0.45, 0, C, mul(C, 1.1));
+    if (L.wash)
+      for (let i = 0; i < m; i++) {
+        const c = mixT(...L.wash, 0.5 + 0.5 * Math.sin((l.s + (s > 0 ? i : m - i) * 2) * 0.045)),
+          [a, b] = [(LEN * i) / m, (LEN * (i + 1)) / m];
+        F.f(a, b, -D, -0.45, 0.02, wash(c, 0.8), wash(c, 0.36));
+        F.f(a, b, -0.4, KERB_UP - 0.08, 0.47, wash(c, 0.42), wash(c, 0.16));
+      }
+    if (L.under) F.bx(0, LEN, -D - 0.07, -D, -0.1, 0.05, wash(L.under, 1.6), 'lrk');
+    if (L.dots)
+      for (let i = 0; i < m; i++) {
+        const u = (LEN * (i + 0.5)) / m,
+          k = Math.floor((l.s + (s > 0 ? u : LEN - u)) / 14) % L.dots.length;
+        F.bx(u - 0.24, u + 0.24, -0.72, -0.58, 0, 0.07, wash(L.dots[k], 2.6), 'k');
+        F.f(u - 0.6, u + 0.6, -D, -0.74, 0.02, wash(L.dots[k], 0.1), wash(L.dots[k], 0.5));
+      }
+  }
+  l.piers.forEach((d, i) => {
+    const q = A.at(d),
+      y0 = ctx.y(q.x, q.z),
+      f = new Fr(g, q.x, y0, q.z, Math.atan2(q.tz, q.tx), ctx.rnd), // u: across the bridge
+      h = topAt(q) - y0 - D,
+      glow = L.glow?.[(i + Math.round(l.s / 14)) % L.glow.length],
+      rows = [-1.6, 0.6, h * 0.4, h * 0.7, h],
+      // a round pillar, at night in coloured light from its foot
+      round = (u, r, top) => {
+        const v = rows.map((k) => (k > 0.6 ? 0.6 + ((k - 0.6) * (top - 0.6)) / (h - 0.6) : k));
+        f.lathe(
+          u,
+          0,
+          v.map((k) => [r, k]),
+          12,
+          glow ? [0.9, 0.62, 0.36, 0.2].map((k) => wash(glow, k)) : [0.5, 0.62, 0.8, 0.95].map((k) => mul(C, k)),
+        );
+        const p = f.P(u, 0, 0);
+        ctx.collide.post(p[0], p[2], r + 0.15, 'pier');
+      };
+    if (L.stand === 'hammer') {
+      const r = 0.72 + H * 0.045,
+        e = H - 0.95,
+        foot = h - 1.75,
+        head = [
+          [-r, foot],
+          [r, foot],
+          [e, h - 0.5],
+          [e, h],
+          [-e, h],
+          [-e, h - 0.5],
+        ],
+        t = mul(C, 0.85);
+      round(0, r, foot);
+      for (const w of [0.85, -0.85]) f.at(0, 0, 0, w > 0 ? 0 : PI).poly(head, 0.85, t);
+      for (const [a, b, k] of [
+        [head[5], head[0], 0.55],
+        [head[0], head[1], 0.4],
+        [head[1], head[2], 0.55],
+        [head[2], head[3], 0.9],
+        [head[4], head[5], 0.9],
+      ])
+        f.q([...a, 0.85], [...a, -0.85], [...b, -0.85], [...b, 0.85], glow ? wash(glow, k * 0.3) : mul(C, k));
+    } else if (L.stand === 'pair')
+      for (const u of [-H * 0.45, H * 0.45]) {
+        round(u, 0.95, h - 0.9);
+        f.bx(u - 1.9, u + 1.9, h - 0.9, h, -0.95, 0.95, mul(C, 0.85), '');
+      }
+    else if (L.stand === 'row') {
+      for (const u of [-H * 0.62, 0, H * 0.62]) round(u, 0.62, h - 0.85);
+      f.bx(-H + 0.8, H - 0.8, h - 0.85, h, -0.65, 0.65, mul(C, 0.85), '');
+    } else {
+      f.bx(-H + 0.35, H - 0.35, -1.6, h, -0.3, 0.3, mul(C, 0.55), 'tb', mul(C, 0.85));
+      for (const s of [-1, 1]) stop([d + s * 0.35, -H + 0.35], [d + s * 0.35, H - 0.35]);
+    }
+  });
+}
+// vaults of stone: the bays from pillar to pillar, with everything that hangs on their faces
+function vaults({ l, L, ctx, side, fine, u: along, low, stop, H, LEN }) {
+  const a = L.arches,
+    off = H - a.face,
+    S = L.gold ? BASALT : [0.2, 0.17, 0.13],
+    top = -0.3,
+    arch = (F, [d0, d1]) => {
+      const len = d1 - d0,
+        tower = len < 14, // the narrow one, between two towers
+        hw = (len - (tower ? 4.6 : a.pier)) / 2,
+        at = [0.1, 0.35, 0.65, 0.9].flatMap((k) => [-off, off].map((o) => low(lerp(d0, d1, k), o))),
+        q = { u: along(F.s, (d0 + d1) / 2), hw, k: tower ? 'p' : 's', fl: a.fl, s: Math.min(...at) - 0.4 };
+      q.sp = a.crown - rise(q);
+      return q;
+    };
+  for (const s of [-1, 1]) {
+    const F = side(s, off),
+      X = fine(s, off);
+    for (const bay of l.bays) {
+      const q = arch(F, bay),
+        [u0, u1] = [along(s, bay[0]), along(s, bay[1])].sort((x, y) => x - y);
+      F.wall(u0, u1, q.s, top, { op: [q], t: S, course: 0.52, block: 1.5 });
+      F.band(q, a.ring, 0, 0.07, a.ringed, L.gold ? mul(a.ringed, 0.8) : a.ringed, 9);
+      if (a.rosettes && q.k === 's')
+        for (const e of [-1, 1]) {
+          const u = q.u + e * (q.hw - 1.1);
+          eye(F, u, -2.15, 0.62, 0.86, [0.26, 0.235, 0.2], [0.17, 0.15, 0.13]);
+          for (let k = 0; k < 6; k++) {
+            const t = (k / 6) * 2 * PI + 0.5,
+              p = (r, b, w) => [u + Math.cos(t + b) * r, -2.15 + Math.sin(t + b) * r, w];
+            X.q(p(0.1, 0, 0.09), p(0.36, -0.36, 0.07), p(0.55, 0, 0.12), p(0.36, 0.36, 0.07), [0.3, 0.27, 0.23]);
+          }
+        }
+    }
+    l.piers.forEach((d, i) => {
+      const u = along(s, d),
+        glow = L.glow[(i + Math.round(l.s / 9) + (s > 0 ? 0 : 1)) % L.glow.length],
+        deep = Math.min(low(d - 1, s * off), low(d + 1, s * off)) - 0.4,
+        near = l.bays.filter((b) => Math.abs(b[0] - d) < 0.2 || Math.abs(b[1] - d) < 0.2);
+      if (L.gold && near.some((b) => b[1] - b[0] < 14)) {
+        // a round tower, up to the parapet
+        const n = 9,
+          v = (k) => lerp(deep, -1.05, k / n);
+        F.lathe(
+          u,
+          0.2,
+          range(n + 1, (k) => [2.35, v(k)]),
+          16,
+          range(n, (k) => wash(glow, 0.62 * Math.exp(-k / 3.2) + 0.07)),
+          false,
+          0,
+          -PI / 2,
+          PI / 2,
+        );
+        F.lathe(
+          u,
+          0.2,
+          [
+            [2.35, -1.05],
+            [2.65, -0.85],
+            [2.65, -0.55],
+            [2.4, -0.45],
+            [2.4, 1.02],
+            [2.6, 1.02],
+            [2.6, 1.24],
+            [0.02, 1.24],
+          ],
+          16,
+          [mul(TRIM, 0.6), mul(TRIM, 0.5), mul(TRIM, 0.6), BASALT, mul(TRIM, 0.5), mul(TRIM, 0.6), mul(TRIM, 0.4)],
+          false,
+          0,
+          -PI / 2,
+          PI / 2,
+        );
+        F.lathe(u, 0.2, [[2.68, -0.72], [2.68, -0.6]], 16, lit(3.4, 1.75, 0.5), false, 0, -PI / 2, PI / 2); // prettier-ignore
+      } else if (L.gold) {
+        // a flat pillar on the wall
+        uplit(F, u - 1.1, u + 1.1, deep, -1.05, 0.6, glow);
+        F.bx(u - 1.1, u + 1.1, deep, -1.05, 0, 0.59, mul(S, 0.9), 'fkb');
+        F.bx(u - 1.25, u + 1.25, -1.05, 1.24, -0.45, 0.72, mul(BASALT, 1.15), 'b');
+        F.bx(u - 1.32, u + 1.32, 1.12, 1.3, -0.5, 0.78, mul(TRIM, 0.6), '');
+      } else {
+        const v = a.crown - ((14.2 - a.pier) / 2) * a.fl,
+          w = a.pier / 2;
+        F.bx(u - w - 0.12, u + w + 0.12, v - 0.4, v, -0.2, 0.62, a.ringed, '');
+        F.wall(u - w, u + w, deep, v - 0.4, { w: 0.5, t: mul(S, 0.85), course: 0.42, block: 0.9 });
+        F.bx(u - w, u + w, deep, v - 0.4, 0, 0.49, mul(S, 0.7), 'fkbt');
+        eye(F, u, v + 1.35, 0.62, 0.9, a.ringed, DARK);
+      }
+    });
+  }
+  // the undersides, from one face to the other, in the light of lamps on the pillars
+  const F = side(1, off),
+    W = 2 * off;
+  for (const bay of l.bays) {
+    const q = arch(F, bay),
+      c = q.k === 'p' ? [1.35, 0.9, 2.3] : a.bore,
+      p = arc(q, 0, 9),
+      jamb = (e) => [
+        [q.u + e * q.hw, q.s],
+        [q.u + e * q.hw, lerp(q.s, q.sp, 0.5)],
+      ],
+      line = [...jamb(-1), ...p, ...jamb(1).reverse()],
+      light = (v, mid) => (mid ? 0.16 : 0.44) * Math.max(0.3, 1 - Math.abs(v - q.sp - 0.6) / 7);
+    for (let i = 0; i + 1 < line.length; i++)
+      for (const [w0, w1, mid] of [
+        [0, 1.6, 0],
+        [1.6, W - 1.6, 1],
+        [W - 1.6, W, 0],
+      ])
+        F.q(
+          [...line[i + 1], -w0],
+          [...line[i], -w0],
+          [...line[i], -w1],
+          [...line[i + 1], -w1],
+          wash(c, light(line[i][1], mid) * (i % 2 ? 0.94 : 1.04)),
+        );
+  }
+  // pillars that one can run into
+  for (const d of l.piers) {
+    const w = a.pier / 2;
+    for (const e of [-1, 1]) {
+      stop([d + e * w, -off - 0.5], [d + e * w, off + 0.5]);
+      stop([d - w, e * (off + 0.5)], [d + w, e * (off + 0.5)]);
+    }
+  }
+}
+// a round stone ring with a hollow
+function eye(F, u, v, r0, r1, t, hole, n = 14) {
+  const at = (r, i, w) => [u + Math.cos((i / n) * 2 * PI) * r, v + Math.sin((i / n) * 2 * PI) * r, w];
+  for (let i = 0; i < n; i++) {
+    F.q(at(r0, i, 0.09), at(r1, i, 0.09), at(r1, i + 1, 0.09), at(r0, i + 1, 0.09), mul(t, i % 2 ? 1 : 0.88));
+    F.q(at(r1, i, 0.09), at(r1, i, 0), at(r1, i + 1, 0), at(r1, i + 1, 0.09), mul(t, 0.7));
+    F.tri([u, v, 0.03], at(r0, i, 0.03), at(r0, i + 1, 0.03), hole);
+  }
+}
+// the black steel that carries the footpaths of Lakdi Pul, and the red and green lamps behind it
+function truss({ l, L, side, fine, run, low, u: along, H, LEN }, s) {
+  const o = H - 0.2,
+    F = side(s, o),
+    X = fine(s, o),
+    IRON = [0.028, 0.029, 0.033],
+    n = Math.max(2, Math.round(LEN / 1.25)),
+    [v0, v1] = [-1.62, -0.5],
+    back = L.arches.face - 0.2; // to the stone
+  run(
+    [
+      [s * H, KERB_UP],
+      [s * H, -0.22],
+      [s * (H - L.arches.face - 0.1), -0.3],
+    ],
+    [L.paint, mul(L.body, 0.45)],
+  );
+  F.bx(0, LEN, v1, v1 + 0.13, -0.07, 0.07, IRON, 'lr');
+  F.bx(0, LEN, v0, v0 + 0.13, -0.07, 0.07, IRON, 'lr');
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [(LEN * i) / n, (LEN * (i + 1)) / n],
+      m = (a + b) / 2,
+      c = L.glow[Math.floor((l.s + (s > 0 ? m : LEN - m)) / 9.5) % L.glow.length];
+    F.bar([a, v0 + 0.13], [m, v1], 0.085, -0.03, 0.03, IRON, false);
+    F.bar([m, v1], [b, v0 + 0.13], 0.085, -0.03, 0.03, IRON, false);
+    if (i % 2) X.bx(m - 0.04, m + 0.04, v1 - 0.03, v1 + 0.05, -back, 0, IRON, 'b');
+    // a lamp on the stone behind, and the fan of light above and below it
+    const k = 0.8 + 0.4 * F.rnd();
+    F.f(m - 0.09, m + 0.09, -0.62, -0.5, -back + 0.12, wash(c, 2.2));
+    F.q([m - 0.5, -1.55, 0.04 - back], [m + 0.5, -1.55, 0.04 - back], [m + 0.14, -0.62, 0.04 - back], [m - 0.14, -0.62, 0.04 - back], wash(c, 0.1 * k), wash(c, 0.8 * k)); // prettier-ignore
+  }
+  // sloping struts from the pillars
+  for (const d of l.piers) {
+    const u = along(s, d);
+    for (const e of [-0.75, 0.75])
+      F.tube(
+        [
+          [u + e * 0.4, -3.6, -back, 0.09],
+          [u + e, v0 + 0.06, 0, 0.09],
+        ],
+        4,
+        IRON,
+      );
+    F.bx(u - 0.11, u + 0.11, -3.7, v1, -back - 0.02, -back + 0.16, IRON, 'kb');
+  }
+}
+// Where a bridge still stands on earth: walls of stone on both sides, and the end of the earth under its first span
+function abutments({ l, L, ctx, side, u: along, low, stop, H, LEN, spotAt, g, A, topAt }) {
+  const a = L.arches,
+    off = H - (a?.face ?? 0),
+    t = L.gold ? BASALT : [0.2, 0.175, 0.145],
+    first = l.bays[0]?.[0] ?? LEN,
+    last = l.bays.at(-1)?.[1] ?? LEN,
+    fit = (v) => Math.max(0, Math.min(LEN, v)),
+    solid = a
+      ? [
+          [0, first],
+          [last, LEN],
+        ]
+      : [
+          [0, fit(l.ends[0])],
+          [fit(l.ends[1]), LEN],
+        ],
+    shut = [
+      [0, Math.max(fit(l.open[0]), a && l.foot ? first : 0)],
+      [Math.min(fit(l.open[1]), a && l.end ? last : LEN), LEN],
+    ];
+  for (const [i, [d0, d1]] of solid.entries()) {
+    if (d1 - d0 < 0.3) continue;
+    const n = Math.max(1, Math.round((d1 - d0) / 4));
+    for (const s of [-1, 1])
+      for (let k = 0; k < n; k++) {
+        const [b, c] = [lerp(d0, d1, k / n), lerp(d0, d1, (k + 1) / n)],
+          deep = Math.min(low(b, s * off), low(c, s * off)) - 0.4,
+          [u0, u1] = [along(s, b), along(s, c)].sort((x, y) => x - y);
+        if (deep < -0.45)
+          side(s, off).wall(u0, u1, -0.3 - 0.46 * Math.ceil((-0.3 - deep) / 0.46), -0.3, {
+            t,
+            course: 0.46,
+            block: 1.35,
+          });
+        if (a) stop([b, s * off], [c, s * off]);
+      }
+    if (a) continue;
+    const d = i ? d0 : d1;
+    if (d <= 0 || d >= LEN) continue;
+    const q = A.at(d),
+      y = ctx.y(q.x, q.z),
+      f = new Fr(g, q.x, topAt(q), q.z, Math.atan2(q.tz, q.tx) + (i ? PI : 0), ctx.rnd);
+    f.wall(-H + 0.1, H - 0.1, y - topAt(q) - 1.4, -0.4, { t, course: 0.46, block: 1.35 });
+  }
+  for (const [i, [d0, d1]] of shut.entries()) {
+    if (d1 - d0 < 0.3) continue;
+    const n = Math.max(1, Math.round((d1 - d0) / 4));
+    if (!a)
+      for (const s of [-1, 1])
+        for (let k = 0; k < n; k++) stop([lerp(d0, d1, k / n), s * H], [lerp(d0, d1, (k + 1) / n), s * H]);
+    const d = i ? d0 : d1;
+    if (d > 0 && d < LEN) stop([d, -H], [d, H]);
+  }
+}
+function lamps({ g, l, L, ctx, A, H, IN, LEN, topAt }) {
+  const [pitch, kind] = L.lamps;
+  for (let i = Math.ceil((l.s - pitch / 2) / pitch); ; i++) {
+    const d = pitch * (i + 0.5) - l.s;
+    if (d >= LEN) break;
+    const q = A.at(d),
+      at = (o) => [q.x - q.tz * o, topAt(q, o), q.z + q.tx * o];
+    if (kind === 'lantern') {
+      for (const s of [-1, 1]) {
+        const f = new Fr(g, ...at(s * (H - 0.22)), Math.atan2(q.tx * s, -q.tz * s), ctx.rnd);
+        f.lathe(0, 0, [[0.16, 1.2], [0.16, 1.36], [0.07, 1.42], [0.05, 3.5], [0.13, 3.56]], 6, BLACK); // prettier-ignore
+        f.lathe(0, 0, [[0.12, 3.56], [0.21, 3.95]], 6, lit(8, 6.4, 4.2)); // prettier-ignore
+        f.lathe(0, 0, [[0.27, 3.95], [0.05, 4.2], [0.02, 4.34]], 6, BLACK); // prettier-ignore
+        ctx.light(...f.P(0, 3.7, -0.8), [230, 170, 100], 17);
+      }
+      continue;
+    }
+    const both = kind === 'both' && l.mid,
+      s = kind === 'left' ? -1 : i % 2 ? 1 : -1,
+      p = at(both ? 0 : s * (IN - 0.28)),
+      arm = (e) => ctx.lamp(p[0], p[1] + KERB_UP, p[2], q.tz * e, -q.tx * e, both ? 1.7 : 1.5, both ? 8.4 : 7.4);
+    if (both) arm(-1);
+    arm(both ? 1 : s);
+    ctx.collide.post(p[0], p[2], 0.2, 'rail');
+  }
+}
+// The name at the foot, on the left of those who arrive, and across from it what else there is to say. e: -1 where the line begins, 1 where it ends
+function names({ g, l, L, ctx, A, H, LEN }, e) {
+  const q = A.at(e < 0 ? 0 : LEN),
+    at = (o, d) => {
+      const x = q.x - q.tz * o + q.tx * d,
+        z = q.z + q.tx * o + q.tz * d;
+      return new Fr(g, x, ctx.y(x, z) + KERB_UP, z, Math.atan2(q.tz * e, q.tx * e), ctx.rnd);
+    },
+    F = at(e * (H + (L.arches ? 1.15 : 1.5)), -e * 1.2),
+    key = `pul_${l.look}`,
+    legs = (f, w) => {
+      for (const u of [-w, w]) postAt(f, ctx, u, 0, 0.16);
+    };
+  if (L.arches) {
+    // a stone with a marble plate
+    F.poly(
+      [
+        [-1.05, -0.2],
+        [1.05, -0.2],
+        [1.12, 1.75],
+        [0, 2.05],
+        [-1.12, 1.75],
+      ],
+      0.2,
+      [0.52, 0.45, 0.3],
+    );
+    F.at(0, 0, 0, PI).poly([[-1.05, -0.2], [1.05, -0.2], [1.12, 1.75], [0, 2.05], [-1.12, 1.75]], 0.2, [0.4, 0.35, 0.24]); // prettier-ignore
+    for (const s of [-1, 1]) F.q([s * 1.05, -0.2, 0.2], [s * 1.05, -0.2, -0.2], [s * 1.12, 1.75, -0.2], [s * 1.12, 1.75, 0.2], [0.42, 0.37, 0.25]); // prettier-ignore
+    for (const s of [-1, 1]) F.q([s * 1.12, 1.75, 0.2], [s * 1.12, 1.75, -0.2], [0, 2.05, -0.2], [0, 2.05, 0.2], [0.55, 0.48, 0.33]); // prettier-ignore
+    F.bx(-0.92, 0.92, 0.35, 1.6, 0.2, 0.24, [0.16, 0.02, 0.025], 'kb');
+    F.f(-0.82, 0.82, 0.44, 1.51, 0.25, lit(0.62, 0.58, 0.5));
+    F.txt(key, 0, 1.12, 0.27, 0.27, BLACK, { fit: 1.5 });
+    F.txt(`${key}2`, 0, 0.78, 0.27, 0.17, BLACK, { fit: 1.45 });
+    wallOf(F, ctx, -1.05, 0.2, 1.05, 0.2);
+    wallOf(F, ctx, -1.05, -0.2, 1.05, -0.2);
+  } else {
+    // black with yellow letters in a rusty frame
+    for (const s of [-1, 1]) F.bx(s * 1.3 - 0.045, s * 1.3 + 0.045, -0.2, 2.1, -0.045, 0.045, RUSTY, 'b');
+    F.bx(-1.3, 1.3, 1.2, 2.05, -0.03, 0.03, RUSTY, '');
+    F.f(-1.22, 1.22, 1.28, 1.97, 0.035, [0.012, 0.013, 0.02]);
+    F.txt(key, 0, 1.53, 0.045, 0.42, lit(1.5, 1, 0.12), { fit: 2.25 });
+    legs(F, 1.3);
+  }
+  // a notice of the kind that this city is known for
+  if (!letters(`${key}n1`)) return;
+  const N = at(-e * (H + 1.3), -e * 1.2);
+  for (const s of [-1, 1]) N.bx(s * 0.85 - 0.035, s * 0.85 + 0.035, -0.2, 1.95, -0.035, 0.035, [0.05, 0.12, 0.3], 'b');
+  N.bx(-0.95, 0.95, 1.05, 1.95, -0.025, 0.025, [0.05, 0.12, 0.3], '');
+  N.f(-0.9, 0.9, 1.1, 1.9, 0.03, lit(0.95, 0.72, 0.1));
+  N.txt(`${key}n1`, 0, 1.59, 0.04, 0.24, BLACK, { fit: 1.65 });
+  N.txt(`${key}n2`, 0, 1.24, 0.04, 0.24, BLACK, { fit: 1.65 });
+  legs(N, 0.85);
+}
+
+// ===== the footbridge by Sambhaji Udyan station, shaped like a tanpura: a leaning mast with strings, and a gourd of steel hoops round its foot =====
+// l.p: its middle line from the Peth side, l.half: half its width, l.up: height of the deck over the river, l.at: metres along where the mast stands, l.piers: its other pillars
+function tanpura(g, l, ctx) {
+  const line = along(pairs(l.p)),
+    n = Math.round(line.L / 4),
+    P = range(n + 1, (i) => line.at((line.L * i) / n)),
+    foot = (q) => ctx.y(q.x, q.z) + 0.16,
+    ease = (t) => {
+      t = Math.max(0, Math.min(1, t));
+      return t * t * (3 - 2 * t);
+    },
+    top = P.map((_, i) => {
+      const d = (line.L * i) / n;
+      return d < line.L / 2 ? lerp(foot(P[0]), l.up, ease(d / 32)) : lerp(foot(P[n]), l.up, ease((line.L - d) / 28));
+    }),
+    H = l.half,
+    D = onDeck(g, { ...l, p: P.flatMap((q) => [q.x, q.z]), top, n }, ctx),
+    { A, run, topAt, spot } = D,
+    side = (s, off, d = s > 0 ? 0 : A.L) => new Bent(g, D, s, off, d, ctx.rnd),
+    CON = [0.46, 0.45, 0.42],
+    DEEP = [0.07, 0.4, 2.3],
+    HOOP = [0.06, 1.25, 2.1];
+  // the deck: tiles with a yellow line to follow, a smooth edge in blue light
+  const m = Math.round(A.L / 1.2);
+  for (const s of [-1, 1]) {
+    const F = side(s, 0);
+    for (let i = 0; i < m; i++) {
+      const [a, b] = [(A.L * i) / m, (A.L * (i + 1)) / m];
+      for (const [w0, w1, k] of [
+        [0.2, H / 2, 0],
+        [H / 2, H - 0.12, 1],
+      ])
+        F.q([a, 0, w1], [b, 0, w1], [b, 0, w0], [a, 0, w0], mul((i + k) % 2 ? [0.2, 0.085, 0.055] : [0.27, 0.22, 0.17], 0.85 + 0.3 * ctx.rnd())); // prettier-ignore
+      F.q([a, 0, 0.2], [b, 0, 0.2], [b, 0, 0], [a, 0, 0], mul([0.55, 0.36, 0.05], 0.85 + 0.2 * ctx.rnd()));
+    }
+  }
+  run(
+    [
+      [H - 0.12, 0],
+      [H, 0.1],
+      [H + 0.3, -0.2],
+      [H + 0.1, -0.62],
+      [H - 1.6, -0.95],
+      [-H + 1.6, -0.95],
+      [-H - 0.1, -0.62],
+      [-H - 0.3, -0.2],
+      [-H, 0.1],
+      [-H + 0.12, 0],
+    ],
+    [CON, wash(DEEP, 0.55), wash(DEEP, 0.4), wash(DEEP, 0.12), mul(CON, 0.4), wash(DEEP, 0.12), wash(DEEP, 0.4), wash(DEEP, 0.55), CON], // prettier-ignore
+  );
+  for (const s of [-1, 1]) {
+    const F = side(s, H - 0.05),
+      k = Math.round(A.L / 1.9);
+    run(
+      [
+        [s * (H + 0.31), -0.24],
+        [s * (H + 0.31), -0.16],
+      ],
+      wash(HOOP, 1.9),
+    );
+    // silver railing
+    for (const v of [0.35, 0.6, 0.85, 1.14])
+      run(
+        [
+          [s * (H - 0.05) - 0.022, v],
+          [s * (H - 0.05), v + 0.03],
+          [s * (H - 0.05) + 0.022, v],
+        ],
+        [0.5, 0.51, 0.53],
+      );
+    for (let i = 0; i <= k; i++) {
+      const u = (A.L * i) / k;
+      F.bx(u - 0.025, u + 0.025, 0, 1.16, -0.03, 0.03, [0.42, 0.43, 0.45], 'tb');
+    }
+    // slim black posts with a tube of light
+    for (let d = s > 0 ? 6 : 10; d < A.L - 3; d += 8) {
+      const q = A.at(d),
+        o = s * (H - 0.3),
+        f = new Fr(g, q.x - q.tz * o, topAt(q), q.z + q.tx * o, 0, ctx.rnd);
+      f.lathe(0, 0, [[0.05, 0], [0.045, 1.5]], 5, BLACK); // prettier-ignore
+      f.lathe(0, 0, [[0.055, 1.5], [0.055, 2.75], [0.01, 2.78]], 6, lit(9, 6.6, 3.7)); // prettier-ignore
+      if (Math.round(d / 8) % 3 === 1) ctx.light(...f.P(0, 2.2, 0), [240, 165, 90], 15);
+    }
+  }
+  // the mast stands with one leg on each side of the deck and leans back to the Peths
+  const q = A.at(l.at),
+    F = new Fr(g, q.x, topAt(q), q.z, Math.atan2(q.tz, q.tx), ctx.rnd), // u: across, w: along the line
+    G = ctx.y(q.x, q.z) - F.o[1] - 0.8,
+    lean = (v) => -0.364 * v,
+    JOIN = 16,
+    TOP = l.top ?? 38,
+    beam = (a, b, t, t2) => {
+      const c = ([u, v, w, x, y]) => [
+          [u - x, v, w + y],
+          [u + x, v, w + y],
+          [u + x, v, w - y],
+          [u - x, v, w - y],
+        ],
+        [p, r] = [c(a), c(b)];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4,
+          k = [1, 0.62, 0.85, 0.62][i];
+        F.q(p[i], p[j], r[j], r[i], wash(DEEP, t * k), wash(DEEP, t2 * k));
+      }
+    },
+    glowing = (v) => 0.42 + 0.5 * Math.exp(-Math.max(0, v) / 9);
+  for (const s of [-1, 1]) {
+    const at = (v) => {
+      const k = (v - G) / (JOIN - G);
+      return [s * lerp(H + 2.1, 0.62, k), v, lean(v), lerp(0.85, 0.62, k), lerp(1.35, 1.1, k)];
+    };
+    const v = [G, 0, 4, 8, 12, JOIN];
+    for (let i = 0; i + 1 < v.length; i++) beam(at(v[i]), at(v[i + 1]), i ? glowing(v[i]) : 0.3, glowing(v[i + 1]));
+    const p = F.P(s * (H + 1.9), 0, lean(G));
+    ctx.collide.post(p[0], p[2], 1.5, 'pier');
+  }
+  for (let i = 0; i < 6; i++) {
+    const at = (k) => [
+        0,
+        lerp(JOIN - 1.5, TOP, k),
+        lean(lerp(JOIN - 1.5, TOP, k)),
+        lerp(1.24, 0.8, k),
+        lerp(1.12, 0.78, k),
+      ],
+      [a, b] = [at(i / 6), at((i + 1) / 6)];
+    beam(a, b, glowing(a[1]), glowing(b[1]));
+    // the dark slots in which the strings end
+    if (i) for (const e of [-1, 1]) F.bx(-0.42, 0.42, a[1] - 0.14, a[1] + 0.14, a[2] + e * (a[4] + 0.02) - 0.02, a[2] + e * (a[4] + 0.02) + 0.02, DARK, ''); // prettier-ignore
+  }
+  F.bx(-0.8, 0.8, TOP, TOP + 0.05, lean(TOP) - 0.78, lean(TOP) + 0.78, mul(CON, 0.6), 'b');
+  for (const [u, w] of [[-0.75, -0.7], [0.75, -0.7], [-0.75, 0.7], [0.75, 0.7]]) F.bx(u - 0.03, u + 0.03, TOP, TOP + 1.1, lean(TOP) + w - 0.03, lean(TOP) + w + 0.03, wash(DEEP, 0.5), 'b'); // prettier-ignore
+  for (const v of [0.6, 1.1]) for (const w of [-0.7, 0.7]) F.bx(-0.78, 0.78, TOP + v - 0.03, TOP + v + 0.03, lean(TOP) + w - 0.03, lean(TOP) + w + 0.03, wash(DEEP, 0.5), ''); // prettier-ignore
+  F.spark(0, TOP + 1.5, lean(TOP), 0.14, lit(12, 0.6, 0.3));
+  // strings: seven on each side to the station, three back
+  for (const s of [-1, 1])
+    for (const [count, dir, first, step] of [
+      [7, 1, 17, 9.6],
+      [3, -1, 16, 11],
+    ])
+      for (let i = 0; i < count; i++) {
+        const d = l.at + dir * (first + step * i),
+          [x, y, z] = ((e) => [e.x - e.tz * s * (H + 0.05), topAt(e) + 0.05, e.z + e.tx * s * (H + 0.05)])(A.at(d)),
+          v = lerp(20.5, TOP - 1.4, count > 3 ? i / 6 : (i + 1.5) / 3.6),
+          a = F.P(s * 0.45, v, lean(v) + dir * 0.9),
+          at = (k) => [lerp(x, a[0], k), lerp(y, a[1], k), lerp(z, a[2], k)],
+          k = 3.4 / Math.hypot(a[0] - x, a[1] - y, a[2] - z);
+        D.W.tube([[...at(0), 0.15], [...at(k), 0.12]], 6, wash(DEEP, 0.85)); // prettier-ignore
+        D.W.tube([[...at(k), 0.05], [...at(0.5), 0.05]], 4, wash(HOOP, 0.5)); // prettier-ignore
+        D.W.tube([[...at(0.5), 0.05], [...at(1), 0.05]], 4, wash(DEEP, 0.55)); // prettier-ignore
+      }
+  // the gourd
+  const HOOPS = 6,
+    M = 24,
+    hoop = (j) => {
+      const e = (j - (HOOPS - 1) / 2) / (HOOPS / 2), // -1 to 1
+        W = 9.2 * Math.sqrt(1 - 0.62 * e * e),
+        T = 14.6 - 2.6 * Math.abs(e),
+        B = 3.9 * Math.sqrt(1 - 0.55 * e * e),
+        w0 = e * 7.2;
+      return range(M + 1, (i) => {
+        const t = (i / M) * 2 * PI,
+          c = Math.cos(t),
+          up = Math.max(0, c),
+          v = c > 0 ? T * c ** 1.25 : B * c;
+        return [
+          W * Math.sin(t) * (1 - 0.3 * up * up),
+          v,
+          lerp(w0 + lean(2), lean(T) * 0.96, (Math.max(0, v) / T) ** 1.4),
+        ];
+      });
+    },
+    all = range(HOOPS, hoop);
+  all.forEach((p, j) => {
+    F.tube(p.map((q) => [...q, 0.17]), 5, wash(HOOP, 0.42)); // prettier-ignore
+    F.tube(p.map(([u, v, w]) => [u * 1.018, v * 1.018, w + 0.2, 0.05]), 3, wash(HOOP, 2.3)); // prettier-ignore
+    if (j + 1 === HOOPS) return;
+    const r = all[j + 1];
+    for (let i = 1; i < M; i++) F.tube([[...p[i], 0.06], [...r[i % 2 ? i + 1 : i], 0.06]], 3, wash(HOOP, 0.2)); // prettier-ignore
+  });
+  for (const [w, c] of [[9, DEEP], [-9, DEEP]]) ctx.light(...F.P(0, 5, w), c.map((v) => v * 130), 30); // prettier-ignore
+  // its other pillars, and what keeps cars out where it comes down
+  for (const d of l.piers) {
+    const e = A.at(d),
+      y = ctx.y(e.x, e.z),
+      f = new Fr(g, e.x, y, e.z, Math.atan2(e.tz, e.tx), ctx.rnd),
+      h = topAt(e) - y - 0.95;
+    if (h < 0.8) continue;
+    f.bx(-1.9, 1.9, h - 0.55, h, -0.55, 0.55, mul(CON, 0.8), '');
+    f.lathe(0, 0, [[0.7, -1.6], [0.7, 0.8], [0.66, h - 0.55]], 12, [wash(DEEP, 0.5), wash(DEEP, 0.24)]); // prettier-ignore
+    ctx.collide.post(e.x, e.z, 0.9, 'pier');
+  }
+  for (let i = 0; i < n; i++)
+    for (const s of [-1, 1]) {
+      const [a, b] = [spot(i, s * (H + 0.1)), spot(i + 1, s * (H + 0.1))],
+        high = Math.min(a[1] - ctx.y(a[0], a[2]), b[1] - ctx.y(b[0], b[2]));
+      if (high > 3.2) continue;
+      ctx.collide.segment(a[0], a[2], b[0], b[2], 'wall');
+      if (high > 0.2) D.W.q([a[0], ctx.y(a[0], a[2]) - 0.3, a[2]], [b[0], ctx.y(b[0], b[2]) - 0.3, b[2]], [b[0], b[1] - 0.4, b[2]], [a[0], a[1] - 0.4, a[2]], mul(BASALT, 1.2), mul(BASALT, 1.6)); // prettier-ignore
+    }
+  for (const i of [0, n]) {
+    for (const o of [-2.4, -0.8, 0.8, 2.4]) {
+      const [x, y, z] = spot(i, o);
+      new Fr(g, x, y, z, 0, ctx.rnd).lathe(0, 0, [[0.09, -0.3], [0.09, 0.75], [0.02, 0.82]], 7, [0.5, 0.51, 0.53]); // prettier-ignore
+    }
+    const [a, b] = [spot(i, -H), spot(i, H)];
+    ctx.collide.segment(a[0], a[2], b[0], b[2], 'wall');
+  }
+  // people who came to look at it, most of them by the railing
+  for (let i = 0; i < 18; i++) {
+    const d = 24 + ((A.L - 48) * (i + 0.7 * ctx.rnd())) / 18,
+      s = ctx.rnd() < 0.5 ? -1 : 1,
+      e = A.at(d),
+      by = ctx.rnd() < 0.65,
+      o = s * (by ? H - 0.42 : ctx.rnd() * (H - 1)),
+      out = Math.atan2(e.tx * s, -e.tz * s);
+    ctx.prop(`person${1 + Math.floor(ctx.rnd() * 5)}`, e.x - e.tz * o, e.z + e.tx * o, by ? out : Math.atan2(e.tz * s, e.tx * s), 1, ctx.rnd(), topAt(e) + 0.02); // prettier-ignore
+  }
+}
 // ===== Shivdarshan, the Art Deco house on the wedge between FC Road and JM Road: a front that curves inwards, thin slabs with pointed corners, ribbed balconies =====
 // Measured from four photos together, to a few pixels: the front is 6.6 m from corner to corner, the flanks spread by 26 degrees each, as the two roads do.
 // Origin: the middle between the two front corners. a runs along a flank from its front corner, o outwards from it
@@ -11498,9 +12373,6 @@ export const SITES = [
   {k: 'metro', x: -476.1, z: 761.7, h: 2.751, p: [-426.2,739.7,-438.5,745.5,-450.9,751.3,-463.5,756.5,-476.1,761.7,-488.7,766.9,-501.4,772.1,-514,777.3,-526.6,782.5], pier: [[-438.5,745.5],[-463.5,756.5],[-488.7,766.9],[-514,777.3]]},
   {k: 'skywalk', x: -220.7, z: 316, h: 0, p: [-255.8,290.7,-241.5,302.1,-222.8,314.9,-205.8,323.6,-195.6,327.5,-165.4,346.5,-141.6,340.9,-130.7,348.8], pier: [[-254.7,291.6],[-237.5,300.1],[-225.1,308.5],[-213,316.6],[-199.6,322.7],[-189.7,336],[-175.4,341.4],[-161.6,349.9],[-147.1,342.2],[-134,346.4]], st: [[-236.2,267.3,0],[-267.5,304.6,0]], n: 'mdek', k2: 0},
   {k: 'skywalk', x: -337.8, z: 478.8, h: 0, p: [-378.2,475.9,-354.7,479.9,-348.5,474.7,-306.7,490.9,-272.9,507.8,-259.1,520.9,-253,512], pier: [[-376.9,477.2],[-362.6,482.6],[-304.7,487.4],[-294.4,501.5],[-280.5,508.5],[-265.2,520.7],[-255.7,510.7]], st: [[-384.7,485.3,0]], n: 'mdek'},
-  {k: 'zbridge', x: -266, z: 524.1, h: 0, p: [-180.6,725,-218.1,684.9,-299.2,598.2,-302.5,591.2,-300.7,580.8,-211.2,434.7,-203.5,424.6,-152,369.6], up: 5, span: 28},
-  {k: 'bridge', x: -195.2, z: 558.6, h: 0, p: [-163.4,581.6,-180.4,569.3,-227.3,535.3], w: 3.6, up: 0.6, lamp: 20, span: 12, th: 0.8},
-  {k: 'tanpura', x: 98.4, z: 126.4, h: 0, p: [209.8,181.8,185.4,165.6,130.6,142.4,61.6,108.1,-5.5,58.2]},
 ];
 // the map's own list wins; everything it does not have yet is added from SITES
 export function placeLandmarks(have = []) {
@@ -11624,6 +12496,25 @@ const LETTERS = {
   mudra2: '3ASbAAkBuADv+Pbu7gnnB+EB6/vs8fz1AfLDAML/AetF///x8ATx/+33+PT98ATuD/AY+hMDAOwcAAFrG/8AlhwAAGoQAgAU7gH/BwsMFAQP/hX5EvYS7wC67PjvAPYFAAYGBRkBABXsAvcE+gkADAQEBwAE+v3zF/sFEvsP9wn1BO0A8Pn38ALrEPHy8QLqC/UQ+h3/EgQB7RwAAWsU/wHSBfQH+Qv7D/4bBg35Ef4WBAsJBg8BLxMBAZnw9wrwEQQF+wD69/r0AfEH8Q3w8Q/xFPYT/RMCDggJD/4T8Q8BaBr/AJYcAAFrTgAA8PAE8f/s9/fvAOoH8g32FvsSBAHrHAAAag8BARXvAfESAggGBRL/BhL8A+4E8P31+fjz3wvZ//H59vX9+ADwiwCLAPgNAAwLBw7+BhPyBQaALgKYAB76GvCyAAAJBAcDgEsBawAaAQHlBoCCAWsAFgAA1/r19wD7BQWASQFaABvm//30/PUFCIAtAEkADAAK+//u+PjyAPgH/w4IgFYCSQAMAAn7APD49vIA9wgADnUAuwOuAO/79Pf58gHwsQCx//+85woICgQN/hH5C/UH9ALr+/f3+/UB8QX3BvoSCvoNBgkK/gP4/fjy9dTwC+wsDwf87vb59QDtC/EM+xH/DQMIBgHxGgABPQA8UP//8fAE8f/t9/j0/fAE7g/wGPoTAwHsGwABaxv/AZYbAABqRgEA8uX97vT58ADtCO4N9Rn6EwIJ5RoJ8h0ECv4R9Qjw//j7BO70//MI/Q8ECgsGJQIBI1z/AO7V/fL5+PT+9QHrB+wL7RkK9Bj8EgUNCgQYAADAHAAAahsBAZUcAABqEAIAFJ0BnQDrFuwN6AgGgMYDmAAX/BvuvAADDwcFCIBPA0kADAAK+//u+PjyAPgH/w4HgOICKAAX/f/z+Pfu/vcHAAwIAG8DrQD2+P/zCfcMAAgHAQ34CQ==',
   mudra3: 'XQVjAGwEvwD7/gPrEQAK/BHk7BPuBe77Bu8XAA34oACfAKAA5BjaEM4F3/n0+fn2/vYC9fL/AOsQ/wCWHAAAahACABTtAQEJDAoWBBP+GPoi7gDuBv4BlhsAAWtQAADw6QTw/fb69/T97QTvD/EY+hIEAusbAABqNAEF8v7t9fz2CPn/+Pv++QXzKMYZEeAkDAMT+RsBDPQT+BT/EAQA5RwAAmsU/wHUCe8I+w/8GQMB2RsAAWoaAQGVHAAAahABABWlAaUA9CT2EPAICoArBGsALwEF9wD49/fu/f/17f/+AQIYCYB4BGsAFgAAzPL47AL2DBAICAoCEQOA3gRrABwBAOQFgNwEWgAd5fL89QT8BwiAqANJAAwACfsA8Pj28gD3CAAObgAPArYA8PsJ6A8DDP0L9gnzigCKAIr/igAA7Ab+AJYcAAFrG/8BlhsAAGpFAQD04f/2+/r5/u4J8Pjz/+0G8A3zFPcZ/QYW6wT0BvkI/w0KChD/Bvj98xb2CBD+EvEQ7QXr/v4KBwQqAQEhNwAG8v7s9vz1Cfj/+Pr/+Ci/A/0YD+MkDgQS+hoAANnx+vf3/PID8gf3DPoS/g0D+RTzAPwEAwkMARD0EuYUC+4e6REAaVH/AOXL/vj6/fQG7xH5DAQAEh3/AcgcAABqGgEBlRwAAGozAQEVxwHxG/MP8ggGgHEBawAgAADe9PvwAAIUIAArAIMA7/v2+Pv1APEI8hH4CxH3B/8JBQUJAAf0/e/18vH48gr5/vr4APUI9RD6It8WEeEYEgwLDwYRABP7DvUL8wUgABYDgwDv+/b3+/YA8QjyEfgLEfcH/wgFBgkAB/b+7vXx8PjyCvn++/r/9Af1Efki3xYR4RgPCg0PBxIAFPsO9QvzBQgAawJcAPf4APQI+AwACAgAC/kICABrAi8A9/gA9Aj4DAAICAAL+Qg=',
   mudra4: 'qQRNAFYEtgDw+wnoDwMM/Qv2CfOmAKUApv+lAADsKf8G8AD0/Pn3/vYJ+P/4+//0Kr4ZDuMmDwUOEAIW+xAfAQGVHAABa3IAAO65/wDsEv0K9wH2+vf2/fYD8hHt9QnwDfYQ+xUBEAcLDgIQ+RAUAQG9GwABalYBAOzW/u30+uoD6hDeGQrzHP8VCQkcAgG/GwABahACABTrAfEb8w/xCFQAYQGDAPD79fT98wTvB/YG/Q8N+QoCDAYDBf4C+ADg8/YB7gr1EfwNBQEPGAAB1RwAAWtI///z7P/y+/T1+vMA7AT1CfUO+OnyEe0sHwnkGQnzHQQKAAr5DPQE8vz8/QXv+/7wA/gMAQ0JCioDASMg/wGWGwABaycABPsC+Pz26PkE6AzuC/kO/BP/EAQB5RwAAGoQAQAVjQCOAY0A/+sP/gDY6P//JvsO8QsJgKYCawAYAADL8fnqAvYNDwYJCgMORgD+/4IA/+sT/v/b+Pz89QL1BvcM+g4ABgMBEBz/ANbx9wrwEQQF+wD7+vrxAPEH8Azx8RnsGPkTARIICQ7/FPEPAGlJ///z7P/y+/T1+vMA7AT1CfUO+OnyEO4tHgnkGQnzHQQKAAr5DPQE8vz8/QXv+/7wA/gMAQ0JCioDASMg/wCWHAAAahABABWiAKMBBIAsAGsAHAEA2uQA',
+  fly5: 'uAVEAFEAtgDw+wjpEAIL/Qr4C/HCAML/Aes9///z7P/0/Pj79/T99gDuBfMH9gn6D/sP/w4CCeUZCfMdBAoBB/4I+wfzBPL8/P0E7vX+9wT7Bf0QBAkLBiUCASMgAACVHAABa1EAAOTR//j++PcA8QjzD/wLBAASHQABxxwAAGoPAQEVvwG+APAc9gzvClwApAK2APD7COgPAwz9DPUI9LEA7RLwC+cL6wTm/+z49PH+9gH24wDmGOwL7wbdA+r79vn59/32AfP1/wDrEP8AlhwAAWsb///b+Pz89QPzCPcJ/A4ABgMBEBwAAdEcAABrG/8AlhwAAWtOAAHk0f/4/vj4AO8I9A/8CwQAEh3/AMgcAAFrSwAA7uD49/v39/rtA+sM8Ar6EPsfABYH+hXt++sA8gf7DQMKCActCwAjDwIAFO0B8B3wEPEGCIB6AZgADf8R+xvwsQABCgQHBwQHgCMCmAAb+x3vsgAACQQHBwQEgKEBawAcAQDa5ABuAK8EswDu+/b2+/EC7aQApACj/6QAAetF///x8ATx//T8+Pv37gHoC/AN+RH9EgQB6xsAAWoaAQGVHAABa2gAAcf5/Ov++AT9BwEGBQYTAgAWtgAA6xj+/PcA9QbzCPkM+w3+DQAPBAHnGwABalYBAe3W/fb89/j67wPjEOAXCQEC8x0AFAgIHAIBvxwAAGobAQGVGwACa3IAAO/xAPH59AbzAun79vf79/71Ae8M6A/zD/gSFO8L9Qz8CwIOCAUP/v3lHAAFFwQFBwIBuxwAAGoQAQAVrgGtAPUa9A7zBweAsAScAAcAB/wM6uIA/REBBQmATwNJAAwACfsA8Pj28gD3CAAOAwULAKEFIgD4/vr7/fkA+AP5BfwO/goHAg75Cw==',
+  fly6: 'nQU9AHsCtgDw+wnoDwML/Qv3CvK6ALn/AOwK/gHUBfQJ+Ar8Ef8PAgDd8PcL8AsECP4D+v779/zyAvQG8Q3w8RLvGfYT/xIFCggGDP4T8Q8AZzMBBPwE7vz09/31CfwA9fv9+AT1J8QZD+MlEgcLDgIX/BAUAQAU3gHwHPYM7woHgDwCawAdAP/W/v70/fUF/gV2AKIEtgDw+wnoDwML/Qv3CvKuAK4AAOsK/gDi+f3oAAkMAg39DfYL8wbxAu7+8/sH7A0ECwAH/QT7APX8+/b87/8A6xn9B/oC9/v29/zxAfMF+O0Z9xUADwQLCAYLAQz8DRX/Ac4cAABqGwEBlRsAAWpFAQD04f/3/Pr6/O8E9Qb4+PT+8AbtDPMW9hn9BhbrBPIH+gkADAQGBgMPAAf2/fQW9gUIAwv9EfgK8wfvAu///gYCBQYCKQEBIVsAAOzW/vf89/j68v/3BOgP4RkJ8x7+DQIJBAUIAxgBAb8cAABqEAEAFboBuQDwHPYM7woWAFkDswD1/vT5+ff99QPs/v4A7Qb+AJYcAABqGwEBlRsAAWoQAgAU6wH1GvQO8wcHgFoDnAAHAAf8DOriAP0RAQUiAAUDgwDv+/b4+/UA8QjyCfoI/gsR9wf/CQUFCQAF+wL5/e/18vH48gr5/vr4APUI9RD6It8WEeEYEgwLDwYRABP7DvUL8wVlAP7/ggAA6l3/AMj3++7/+QP8BgAHBQYUA/8WtwD/6xj//PIB9wb0C/gY+xoDAegbAAFrRf8A9uf/8vz4+P32AfUJ8vn3/fYD6Qj0CPkV9xn9BhXoBfUH+QwDDQgFD/8F/AL6/PUX9gcOAA/6DfYI7QXq//4IBwUqAQEhHv8AlhwAAWt0///w8QDx+e8H7ADw+fbz/ekI6Q/vFPQSFO8L9A79EAQJCgQL/f7lGwAFFwQFCAIBuxsAAWoaAQGVHAAAahABABWdAJ0AngGdAAsAhgUiAPj++vv9+QD4A/kF/A7+CgcCDvkL',
+  pul_gadgil: 'lAeBAFMFrgD2/vb78fAA9QnxngCeAJ0AngD/7CAABvQD8//v+/P7CPMG/Pz9+ADxCPUK+QwBCwYKDwMT+hfzFS0BAZgZ9AFzHAEBmBn0AXRTAAD43P36/vfy//Ah4gkBHAsKAQP9Afn69+736f/tCOcW+/wV5xD0FvgVAQ4FDQoHDf8K9Q/yDtX2+QD9BQAHBgouAQIbQQAG9QP1APD99f36/AfyB/v5/fMC+AvzBvwIAAsECQgGDAIL/w78DfIYLQABmBn0AXMUAQGYGfUBc3gAAenl5+EY9AT3/PX39vP99BbkGewHAx4cI+UJ/woFDQwIDAEI+A3lHAAYJwEAFKAAoADdK/kFCIBNBZoACv8K+hPq2AD4DP4HBAYIgMMFPwALABPx7u74+vYE+QsCDwuAEwY+AAQACvsG9P/4/Pn6+/j+9wPwDg4PuACmAqgA5vsN8BUEDP8M+RDumACXAJgAlwCYAJcAmAD/7VD+AOjpDvX/9Pr09/f0/vYR5RD0Ef4TCwDnGfQBOAkPEwsLAAb6APf69fj67vcT7woEDQkJDAMK/wf7COQc8AHv+QEUUwAAmBn0AnRXAADm7A7zAPL59vj39f71EOYR8wn+CwEPCwHmGfQBOAQJBwgLBwoDB/4G+v/2+/j2+PD4E+8WDQoMAwr/B/kK5BvyAO/4ABVU/wCZGfQBczwBBer/9fz4+/v5/fwP9wb6Afr4/PQK7RDuLeAFCegT8RAUDhj0CwELBAHZGvUAcxf/AJkZ9AF0UQAA9dv+9ff89//1AvoN9PPz+/QF8Q3xJ+MGB+Eb+gsBCwcKDgoMBQn/BPz/+Pv59fgP8QsHCAkDBwAJ7hXxCvP/6vb6CQUMCAQvAQEcYAAB5+kO9f/y+fb49/T+9w/nCvYJ+wr+CQEQCwDmGfUBcg8CABK7AboA7hfwEPcECID/AWgALwAA3fj38fnuAgMKABEGgC4DSAAM/wn8APX39ukWDIAyAEcACwAN/P/z9fX1+vT/9gP8BP8EBQoICAyAEwFHAAsADPwB9PT09fr0//YD/AT/BAQJCQkFgBoDPgAZ6u/88gX+CEIAiAZ9AP/tDP4CyhbpEfUOABAIAOvv+Pf5EPIYDAb+B/gB+Pr3+Pv3/vID8wbqEvr8AP4O8BfvD/sVAQ8HBwcDBwAI/AnuEwFwdQAA6e/57/ToE/YC9vzw8/r3//kF9A3uH+AFB/ER9Bf+DgQHCwUS+frxEPMPEhIQAcQZ9QByEAL/E6cApwAHgK0GaAAtAADU9vTu9/YA+QQ=',
+  pul_gadgiln1: 'wwStALsCswDm+vL2+PEB7okAiP+JAAHrPf//8+j+8Pj39PzuA+8L7xf2HQEF8fL3C/AMBAn7/vfy/fEF6w/x8Q/yEfcU/BUCDggJD/4T8Q7yHAUR+g7yBfL8/P0F7/r+8QP4DQIOCAcqBAEjbgAAx/r86/75A/wHAQgEBBQDABa2AP/rGP/99gHwBfcM+Bn7GAQB5xwAAGsb/wCWGwACa0wAAO7zBPEA7ff38ADrBvIP9BP9EAQB6hoAAjkECgcECv4G+wL5+/Tw/P/rFAARBwoMBBH8EvMO7AXr+wATSgABlRsAAWoxAQfv/e/2/PYJ+P/3+//4BvIlyRkO4iUNAxT7GQEB0xwAAWsa/wCWHAABa0MAAPDm+PDy+u0C7Q3tEvYW/RgDFg8HDQIP/RH7CfUL8ggAEDIBAJUdAABqDQEBFe0B8hjlFOYF5fr19/v1//QD9agAqQCoAO4Y7A/qCAiAugKcAA8AEPwM+A7ytgD+CQQIB4A9BJwACwAN+wr4CfPKAP8QBoBkA2sAHwEA3fT78AACFQiAfwJIAAv/B/z+7fj68wL6CgIMCoApBEYACfwH+AHr+vf4/OwA8gwAEgkKCAAVA6gA+PgA9gj5CQAHBgEL+gc8AP7/ggD/6wr+AdQG8wj5C/wfAQDe7fj6+P32A+8M9BP7EwP5E/cA+AQABwkFCf4M9hHlFQvvHugRAWlz/wDx8P/x+fQG8wLp+/b3+/f/5AzoD/MP+BIU7wv1DPwLAg4IBQ/+/eUcAAUXBAUHAgG7HAAAahABABWrAKwBBoAjAGsAHQAA1v3+9P31BQgArAQiAPT7+/EI8w7+CgcCD/kK',
+  pul_gadgiln2: 'LgR3AFEAtgDw+wjpEAIL/Qr4C/HC/8L/Aew9///z5f3u9PnwAO0I7g31GfoTAgnlGgnyHQQK/hH1CPD/+PsE7vT/8wj9DwQKCwYlAgEjIP8BlhwAAGsVAAHsDfX19vzyA/IJ9Bb4FwAPBAHqGwABahgBAZUbAAFqMQEH7/3v9vz2Cfj/9/v/+AbyJckZDuIlDQMU+xkBAdMcAAFrGv8AlhwAAWtDAADw5vjw8vrtAu0N7RL2Fv0YAxYPBw0CD/0R+wn1C/IIABAyAQCVHQAAag0BARXtAfgP8xDnD+AC6vf28P/0A/WTAJMAkgCTAPAc9gzvCgeAbAKcAAsADfsK+AnzygD/EA2AygBrACcAAMX+/ub78gf/BwQGFgQAFfMB9gT9BwaAkwFrAB8BAN30+/AAAhUKgFgCRgAJ/Af4Aev69/j87ADyDAASCQpCAKsDtgDw+wjoDwMM/Qz1CPSOAI7/AOtG///l0f/0+/vyBfEL+A8ABQP/ER0BAcccAAFrPwA/AAD04v/z+ucF6vry8P3rB+0M9g/7GAAH7w/yEvkZ/QUW7ATyB/oI/w0KCRD/B/b89Rf2Bw7+FfIP7QXq//4HBwYqAQAgEwEBFekB8B3zDvMHCICMA0cACwAH/Qrt+vnt/fQH/xAIADUBrAD0+/z0BPUM+w0FBAz7CwgAFwQiAPL5/fEI9Q7+CgcCDvkL',
+  pul_bhide: 'MARjAMIBrQDt9/P1/vQH8fT+Ae0P/wCYGfYAcg8BABPtAfwQBQcJAh37Oe3y/gjtHf8A0OL//yj5B+cV+QP1/vX1/fYC9xvoCf4A9PL++Pz7+v33A/UX7Qz/CgUFCAQSHQAB3hn1AXNT///43P77/vbxAPAg5AoAIg0G/QH3+vj0+ej86gjkF/z8BfkQ7g32GfYVARIHDg8CBv8K6B32/9r2+wT/BwQKBQMsAQAZJQEAFNYA5x/3CPcE6f/t+w7wFwUO/Q32CvOMAKgnBoD1AWwACP4B7fQA+QMCCgaA9wEjAAcA/vf8/PoFAAQuAP7/fQAA7FD/AOjpDvX/8vn19/f0//cR5RD0Cv4JARALAeYZ9QFzG/8AmRn0AXRcAADm6g/0/+729vb69gD4D+gS8gr+CQEQCwHmGPUBchsBAJga9QByDwEAFI0AjQAGgDkASAAM/wn8APT39+kVBoDkAEgADP8J/AD09/bpFwaAJQA+ABjq8vzxBP0EAAYFgNAAPgAZ6u/88gX+CD0AJQN9AP/tDP4CyhbpEfUOABAIAO70+/T3+vj+9gX0G+gOARUJ8w/u+vkD+wX+BwMHDAgM/wz6KeIEBNAsAWt0AADp7/nv9OgT9gL2/PDz+vf/+QX0De4f4AUH8RH0F/4OBAcLBRL5+vEQ8w8SEhABxBn1AHIQAv8TpwCoAAeASgNoAC0AANT29O739gD5BA==',
+  pul_bhiden1: 'SgZiAGcFtgDw+wnoDwMM/RTptAC0/wDsCv4A4vr96AAJDQEQ/Av2CuUH4vkG7A0ECwEL+AH2+vjn/ADrGf0H+QL2+/j2/PIB8gX47Rr3IQMNCAUIAhL8Cxb/AM4cAAFqMgEH8f7u9vv1Cfj/+Pv++QXzJccaDuMlDQQT+hkBAdMbAAJrcgAA7/EA8fn0BvMC6fv29/v3/+QM6A/zD/gSFO8L9Qz8CwIOCAUP/v3lHAAFFwQFBwIBuxwAAGoQAQAVrgGtAPEb8w/xCAaAbwVrAB8BANz0/PEAARdtACoEswDv+/b3+/QB6ZYAlwCWAJYAlgCXAJYA/+sK/gHUBvMI+Qv8HwEB2RsAAWsa/wGWHAABaxT/ANQG7Av3FfwVBA4OAwsBMSAABfT99vr87fwF5QvxD/cZ/RAEAuUbAAFrG/8BlhsAAWsu/gTt/PP6/vkK+wH2/P34CeIT6hvzI/0ZBQL5GwABaxr/AZYbAAFrcwAA7/EA8fnvB+wA8Pn28/3pCOkP7xT0EhTvC/QO/RAECQoEC/3+5RsABRcEBQgCAbsbAAFqGgEBlRwAAGoQAQAV6wH2GfQP8wcGgCsEnAAIAAf8C+riAP4TBoBMAWsAHQAA1v3+9P31BQaA7gFrABQAANX69fgA+wcJgF0CawAUAADL8vnsA/cMDwYJCgMOFIAQA2sAOAEA9O4B8Pn69/3zA/MH9hD5EQEA+On66QHuBvEM/QcRBQsOAhcGgDwDTgAN//7s9v/6Bf8KPAD+/4IA/+sK/gHUBvMI+Qv8HwEA3u34+vj99gPvDPQT+xMD+RP3APgEAAcJBQn+DPYR5RUL7x7oEQFpc/8A8fD/8fn0BvMC6fv29/v3/+QM6A/zD/gSFO8L9Qz8CwIOCAUP/v3lHAAFFwQFBwIBuxwAAGoQAQAVqwCsAQaAIwBrAB0AANb9/vT99QU=',
+  pul_bhiden2: 'UAVOAEkBtgDw+wjoDwMM/Q30B/XD/8P/AO0K/gDcA/EI9Qv7FP4OAwHYHAABaxr/AZYbAAFrRf8A9t399fj89gHzCfL38QDrCu4R9CX5BhXoBfEL/Q4ICwoCC/wE9/71FPcGCAIV9hHuCOMA/gQBBgUDKwEBIVsAAOzW/u30+uoD6hDeGQrzHP8VCQkcAgG/HAAAahACABSJAYgA7x3zDvMHBoAcAWsAHQD/1v7+9P31BSwAzgS2APD7COkQAgv9CvgK8aAAn/8B60b//+XM/vf6/fQG7wf7Cv4MBAASHQABxxwAAWsnAAT6Afb9+ef5BOkN7Q34EvwTAQoDAOUdAABqDwEBFesB8BzxEPQGCYDdBGsAGAAAzPL46wL1DBAICAoCESUA/v+CAADqS///7db+8vn49P3wAvAR2RkK9Rf8EwQMCwUYAADAHAABazT/BvD+8fb79Qn1/vr7APQpvxoO4iYRBgsMBBb7ExQBABWZAU4AoQKBAAHrZ///77kAAOsW+wb5Avj79vf88AX1D+32C+0S9Rr+FAgJCgQM/w36CxQBAb0cAAFrGv8BlhsAAWs6/wz4Afb7+eX7AOwU/gv7Bfj+8/j78gD2BfcK7/UH9BD1G/wWBg8QBhsMCAv+BvX79fH5A+oQAg8HCQoFCwAR/Qn5CvQH6ALy+/T19wQJBgYJAQ38DEwAARWmAKYApQAIADkFIgD0+/vxCPMO/goHAg/5Cg==',
+  pul_shinde: 'pwhdAI4BtAD4/vf69vD0DfcF9P71+vHuAvcJ8pQAkwCUAADsJP//0PL++Pz69//0B/YQ8w3+DQcHGCcAAd4Z9AF0TgAA9dv+9ff89//1AvoN9PPz+/QF8Q3xJ+MGB+Eb+gsBCwcKDgoMBQn/BPz/+PDxD/ELBwgJAwcACe4V8Qrz/+v1+wb/CQUIBwMvAQEcHAADyBXrEfYSAhAIAeUZ9QByFQEBmBn1AXIPAQAT5gL6Cv8LBAsHBggAEvgEBe0OCIBWAZoABwAM+hXq1wD5Cv4IAwYEgDsAaAAoAQHP1wADgB8BaAAsAQHWBYAaAVwAK9js9vX/9gQHgBoAIwAHAP73/Pz7Av8EAQRSAIoFrgDs+fHwAPUJ8Z4AnQCeAJ0A/+wyAATzAO328vr+/A7yB/n4/PMJ7w3wGewY8QUI6g/uExMMChEBFvgXIwABmBn1AHIwAQHQ8f32+vv1AvMV7g7+CQQEBQYWJwAB3hn0AXREAEMAAemz/xXtD/4C8/n4+f33//QE7w3rGPr8ItIL9Qr8HgYRDgIN8xEbAADEGfQBcxQBAZgZ9QFyDwIAEuYC3ykIgIQFmgAK/wr6E+rYAPgM/gcEBgSArwRoACgBAc/XAAeAjgQjAAcA/vf8/PsC/wQBBFwADQKtAPP68vT9+gD3B/L0/gDuD/4BmBn2AHJdAADo6Q71/+jx9/T+9g7pFPAT/xALAOYZ9QFyUgEA9uD9+Pz28v3yA/MP6xDyE/wB+tn69PH98QL2CPMW6Q77EgIRCQoKCBT/DPwI7xAAGBESBRP6EvAOABRCAEIAAeru+O/z6hP0A/X78fT69gD3E+Md4gUI8g/1E/wLAw0EBAgDEfoC/vnzEfIPExEPAcQa9QByDwEAFJsAnACbALUmCIAQApUADAAS/DLtr//7CP4JAgQOgM8CTwAjAAT4A/T+9/n19vn3/fEA9wT8Bf0JAQ0GDAuAVwJHAA0ADPwA9PT09fr3//QD+gUEDAkJDoDNAvH/JAAC/gX1APP79vT29Pz1APcD+gb9CQEOBgxGADwGrQDt9/P1/vQH8fT+Ae0P/wCYGfYAcg8BABPuAfoQBQYMAiH7OO8D//z+CO0S/wCZGfUBclABAPba/ff69OcA7BTpGe0R/hUIF+QIBeodCgsDB/0K9gv2A/P5+fcG8u769gL5BfoM/wsEEgkKKwIAGx4BABTgAOcf7gzp/+37DvAXBQ79DfYK840ApCYIAL8GowD1+P35BvcK+QsIBQj4ChkAdwZ/AOr2+fj99QT4CvUi6Pj38/jrD/T3/vkM7wv9FQEn3wgJ3BwNCgsSBRL/E/sL8BHzCgmAgAZtAAn+BfcA6fz17A33CwMLCAc8AJwHfQD/7Q3+AcoZ5w73DgAQCAHu8vr2+Pn3/vcF9BrpDP8YCvQP7vr0B/4GAggNCQv/Cfws4AQE0SsAbHUAAOnw+u3y6hP0A/X78fT7+P/2EOYg3gYH8RD1E/wOBAsFBAcCEvn58hHyEBQRDgDEGvUAcg8BABSnAKcAB4DBB2gALgD/0/X08Pj1APkE',
+  pul_tilak: 'RgZpABUDrQDw+PPz//MH8/T/AO0P/gCZF/UCAAFzUwAA9tr9+fz17vzvAvML8hnqD/kQAQwFDAoMD+8P6ur5/fMA9Af6DAAUBQwFBQYDKAAAHEQAQ/8A6uXn5Bb0BvH67uz99QT4HuAN9wcDHhwm5AYACgUREQQHAQnzEuoWARlwAADm6w70APD48/T69gD4DukS8RH+CwUIBwDmGPUCAAA4BgoICAsGCAIH/gX7APb69ubxE+8WDAcIBgsACf0G4x/5A/b/7vkAE0gB/xSiAKIAoQCiALclCIAXA5UADQAS/DLtrv/7Cf4IAgQLgHwERwAMAAz8APTz8/b79P/3A/sFAwsICQiAywM/AAsAE/Hu7vj69gT5CwIPC4AbBD4ABAAK+wb0//j8+fr7+P73A/AODg8IAD0BqgD2+vr3B/YK+goHBQn6CW4A//99AADsPwA+AADoswAV7Q//A/n/+Pz79/v2//MF8AzrGPr8Js4J+Aj9CQAVBhAMBAgABvMSGgEBwxn0AXQw/wT3/vr18+3wAvka5xf0C/8IAhQPAeEZ9QFzZAAA6cj/8fb16/72BfUp2AcH7hP3EAAQBQkHBAkCJQABwxn1AHI9AQXq/vX8+PX4+w/yB/r5+/MK7Q3wF+4Z8AYI6BDwEhIMCxMAFvgVJP8AmRn0AXRcAADn6g70//H48/T69gD4EOcR8wr+CQEQCwHmGfUAcg8C/xOOAI0AjgCOAI0AC4DWAGgAMAAA3fz67ezs+fID9ggVFAgMAAsLgG0CRwANAAv9APP09PX69//0A/sHAwkJCj0AOwV9AP/tDP4CyhbpEfUOABAIAO70+/T3+vj+9gX0G+gOARUJ8w/u+vkD+wX+BwMHDAgM/wz6KeIEBNAsAWt0AADp7/nv9OgT9gL2/PDz+vf/+QX0De4f4AUH8RH0F/4OBAcLBRL5+vEQ8w8SEhABxBn1AHIQAv8TpwCoAAeAYAVoAC0AANT29O739gD5BA==',
+  pul_chavan: 'uwYIAJ0BqgD1+Pz5BvcK+QsIBQj5CRsAsgB/APb99Pn5+P31BPgK9RPxD/f49/P46w/09/75DO8L/RUBJ98ICdwcDQoLEgUS/xP7C/AR8woJgLsAbQAJ/gX3AOn89ewN9wsDCwgHEwD//30A/+wiAAT5//f6+OfpB/YX6xD3Cv0RAxIOAeEZ9QByDwEAFLwADIAwAGgAMAAA3fz67u33+/P98wP1CBUTCQ7/DFwA2gB9AP//CO0S/wCZGPUCAAFzWAAA5+oO9P/x+PP0+vYA+BDnEfMK/gkBEAsB5hn1AXNk/wDqzgD3/vT39Or/9gb0J9oHB+kb/Av/CAMJBAUHBQsBI/8AxBr1AXM8/wTp/vX7+Pb7/A73BvoB+vj88wnvDfAZ7BjxBQjqD+4TEwwKEQEW+Bcj/wCZGfQBc1wBAOfqDvX/8vn09vj1//cQ5hHzCv4JARALAeYa9QByDgEAFI8AjwCQAI8AC4BOAUcADQAL/QDz9PT1+vf/9AP7BwMJCQoLgM0CRwANAAv9AfP19fP59v/0BPwHBAkKCmgARgN9AADsPwA+AADc6Ojr9vQC/gIABgoKEwrtEL8AE+8RAPz1AfoR7hDzCv4MAg0GDQoB4Rj0AnRJAEkAAPbY/Pv8+fXmEvT/9Pr09/n3/fYD9gzvC/gM/AgACQQbGAP89PT79wLzEesm5AYH4Rv6CwEMBwkOCgwFCf8E+//5+ff3+g/xCwcHCAQJAAfuFfEL8//q9vwF/gYCBgQFBwMvAQEcHQABmBn0AXQY/wPJG+cL+Qn+DAIKBRAPAwgAOw8BAZga9QByDgH/FJIAkwCSAJMAB4DxBGgAKQD/0PXz9fv3APgFDIAgBEgACwAK/Qb9APrx9fH59P76AvwHBAkICD0AsAV9AADsDP8ByhjoD/YPAA8IAe70+/T3+vj99gT2G+cM/xgK9A/u+vUG/QgCBw0JC/8L+yrhBQTPLAFrdQAA6fL77PLrEfME9vzw8/r3//gG8wvxH98GB/IP9BX9DgMKBQQHAhL5+fIR8hAUEQ4BxBn1AHIPAQAUpwCnAAeA1QVoAC4A/9P08/H59gD5BA==',
+  pul_sambhaji: 'aQYvAHkAswDs+fn5+/QA8Qfv/8jpBQoPAhD7D/UK9QTsAPH59/X+9wH0C/ETC/sMBAgJAQT8Avr9+Pb31O4N6CgPD/nO5hDpPiYB3RwAAWsa/wCWHAAAahABABXrAfYZ9A/zBweAegCcAAgAB/wL6uIA/ggAC1UAtgKzAO/79fb77wLvlgCWAJUAlgD/6wz+/vkB8AT5DPj1+fv3/vUC9QvwFvUi/RcFDwgKCgsYABj5D/cIAQ1YAADg8gvyBev/8PkM6BAHCwAT9NDlDuopHAHfGwABahMBAtQG8gr4Cf0S/wwDAdgcAAFrVgAA7Nb++P32+Pz5/fMD5hDfFwkCAfIfABMGBwYCGQEBvxsAAWoaAQGVHAAAahABABXrAfYZ9A/yBweAtwKcAAgAB/wL6uIA/RACBhaAGgFrADAAAPb0/Pj4/O4E9An3F/j5+fL66v/yBPkG/QkDCAcFDAIAFfID+QcACgeADQJrABwAANb9/vT9+QL7BAeAUgFMAAj9Avj/+PgC+gYAB2YA9wSzAO/79vf79AHpmACY/wDrD///1+gA/S75C/UG8gLz/vX6+vj+D7gAt/8A7Cj/BvD/8fv69wD4CPj/9/oA9Sq/GQ7jJQ0EE/oZAQHTHAAAag4AAuwF9wj5EA36Cv8GAwcIAgT4Ad72+/v4APYE9w33Ev8IBAAPGAAB1RsAAWoaAQGVHAABa3IAAO65/wDsEv0K9wH2+vf2/fYD+Qb5C+31CfAN9hD7FQEQBwsOAhD5EBQBAb0bAAFqGgEBlRwAAGoQAQAV6wH2GfQP8wcHgPgEnAAIAAf8C+riAP4IAAsGgHADawAfAQDc9PzxAAEXCQCaA60A9/r98wP6BvsNAAgIAQv5CT8AbAWCAP/rCv4B1AbzCPkL/BL/DQIA3u34+vj99gPvDPQT+xMD+RP3APgEAAcJBQn+DPYR5RUL7x71CvMHAWlz/wDx8P/x+fQG8wLp+/b3+/f+9QHvDOgP8w/4EhTvC/UM/AsCDggFD/795RwABRcEBQcCAbscAABqEAEAFasArAEHgJEFawAdAADW/f70/fUF/gc=',
+  pul_sambhaji2: 'TwcSANQBhADVz/Xu+/AA8AjvDPcQ+xwAGgn2Fu747v73BfsIAAoGDis0IABQAoQA7PUH8wH0+vXy9fIJ+QkBDQYM5wz38v3vA/IL8w/28PD+6wnxDvgR/RIDDQcJCwMN/Qz4CvQIFhAIEfwX+AsIgC8CLwAJ/AX3/fb3/PkC+gcCCh0AgQaEAPTg/+4D8gjzD/cR/RYGBPP/9fn28/gM7AkCEgsJEv8X9BgEC/8N9Qrw//f0BvD3/PUC+Qn/DgsgFwBcAYMA7Prz8f/oBvUN9ez4/+0g6wf2APYZ9gQO/BH4CusPFw0NDAkSABH7DPYK8QYIgF8BbQAH/gX4//T39vUJ/QkDCRcAmwODAOz68/H/6Ab1DfXs+P/tIOsH9gD2GfYEDvwR+ArrDxcNDQwJEgAR+wz2CvEGCICeA20AB/4F+P/09/b1Cf0JAwkVAPoDgwDx+vf4+vIA8wrrJNoD8ff1E+0QEQMV+BLtFBAHCQoEDf8M/Ar1C/AGB4AABG0ADP0E9vv29fv5EAMJGgBnBIMA4vgF8QP6EgUU/Qj2//D29PL68wvz/vn5//YJ9BH6I9EVEOMiEwwLDQYQABH5EfIM8AYVAM8EgwDz+/X2+/UA7gvsI9wC8vjzE+4PEAQT+RPsFg4GCgoECwAO+wz1CvEGCIDWBG0ACv4F9v339Pn7Bv0KAgcXAM0FgwDs+vPx/+gG9Q317Pj/7SDrB/YA9hn2BA78EfgK6w8XDQ0MCRIAEfsM9grxBgiA0AVtAAf+Bfj/9Pf29Qn9CQMJFQAsBoMA8fr3+PryAPMK6yTaA/H39RPtEBEDFfgS7RQQBwkKBA3/DPwK9QvwBgeAMgZtAAz9BPb79vX7+RADCRsADgeDAOv89voJ7RIGDP8J/Qf1//H29PL68wvz/vn5//UJ9RD7JNAVEOIiFQ0KDAUNARL5EvIN7wYmAP7/ggAA6icABPgC7Pz4+P71CfwA9vz8+AT0J8UZDuMlDQQT+hkBAdMcAAFrUf8A5cn9+PgA7wj0D/wLBAASHf8AyB0AAGoPAQAWqwCrAAaAQwBrAB8BANz1/PAAARkQAJ8CagDs+vP0+ewB7AbyDvMQ+xMAEAUNDAcSABP5EvUL8AYIgKMCVAAM/Qfx/ez19/ME+gwCFggAJANUAPL5/fEI9Q7+CgcCDvkLCABWBVQA8vn98Qj1Dv4KBwIO+Qs=',
+  pul_sambhajin1: 'NQZXALAFtgDw+wjoDwMM/Qz1CPSuAK7/AOwK/gDi+v3oAAkNARD8C/YK5Qfi+QbsDQQLAQv4Afb6+Of8AOsZ/Qf5Avb7+Pb88gHyBfjtGvchAw0IBQgCEvwLFv8AzhwAAWoaAQGVHAAAakUBAfXe/fL0/vEK7vfy//AF8A7xFfcZ/QUW7ATyB/oI/w0KCRD/B/b89Rf2Bw7+FfIP7QXq//4HBwYqAQAgEwEBFecB8B3zDvMHbgCIAbMA7vv29/vzAuqlAKYApQClAADqaP//8PEA8fn0Bu8C9P7z+fXsA+MQ6RjxERTxCvMO/A4DCggFDv7+5RwABRgEBAcCAbscAAFrTAAA7vME8QDt9/fwAOsG8g/0E/0QBAHqGwABOQQKBwQK/gb7Avn79PD8/+sUABEHCgwEEfwS8w7sBev7ABNAAEAAAPThAPL7+Pf98gbwDPUI/CABBvz/+Pj87QDiDPXtD/cT+iQAEAYJCQQP/Q34C/UF6wPu//wKCAMvAQEgGwEBlRwAAWoPAQEV6wH1GvUN8ggGgIkBnAAHAAf8C+rjAP0SCIC+AEgAC/8H/P7t+PrzAvoKAgxgAGYEswDv+/b3+/QB6Z8AoP+fAADrPf8A9OT87vP57gPnCvIP9xP9EgIJ5RcIAgPzGwUP+w/3BfD/+fsE7vP/9wT7Bv4LAwoMCCUCASMqAAjt/+3+/fcG9/76+f/1A/gI+Qn9DQEPCQgRARn5FBkBAZUcAAFrTAAB9eH/7/n6+P7xBvIP8yT/Bv0B+ff67QDiDfXsD/cT+iQADgUKCQQK/hPyDvEE4//8CggELwEBIRsAAZUcAABqEAEAFesB9hn0D/MHBoBnBJwACAAH/Avq4gD+EzwA/AGBAP/sCv4B1gbxCvgJ/R8BAN7u+PfxAuwM9BP7EwP5FPMA/AQCCQgCCv0L9xHkFQzuHukRAGlzAADv8QDx+fMG8ALz/vX69O0B5QbzC/IZ8REU7wv0Dv0LAgsIBg3/A/795hsABRcEBQgCAbscAABqDwEAFqsArP8GgCICawAcAADW/f70/fQGCAAeBiIA8vn98Qj1Dv4KBwIO+Qs=',
+  pul_sambhajin2: 'zQRNAHEAvwD7/gPrEQAK/Aj3Ce3uEuwG7/wG7RMCEfe4ALf/Aetd/wDI8/ruAfoF/gYGChQDABW1AAHrF//9+ADyDO8a+B0DAOgcAAFrG/8AlhwAAWtM/wDv8wTxAO749/P98QTvDfAU+hUDAesbAAA6CAsQ/wb0+fTy/f7rGgESDAcSAA37DfYK8wXuAPX8/xJDAQAVqQGpAPYg9BTwCAiA6wBIAAgACfv/7vj58wH6CgINLABLBLYA8PsI6RACC/0K+ArxoACf/wHrRv//5cz+9/r99AbvB/sK/gwEABIdAAHHHAABaycABPoB9v355/kE6Q3tDfgS/BMBCgMA5R0AAGoPAQEV6wHwHPEQ9AYJgFoEawAYAADM8vjrAvUMEAgICgIRFADbAbMA7Pn5+fv0Aun+6wf+AJYcAABqGgEBlRwAAGoQAQAV6wH2GfQP8wcGgNwBnAAIAAf8C+riAP4TIACHAYMA7/v29/v1APMI8RH4DBH3Bv4KBQUJAAf3/u328u/38wr6//n5//YG9BL5It4WEeIYEg0KDQYPARL7EfcK9AZCAFACggAA6kH//+/0BPEA7fj49P3wBO4N8RT6FQMA6xwAATwHCRD/BvT59PL9/usVAAwECwkGDQAU9xHuCe4A9P0BEmr/Bu798fb99gn4//f6//gG8ynIGQ/eJRYJCPAS+AYS+AkABQQEBQAG+gzRGwf2K/gP9QjxA/P+9vr6F1EBABWYAJkBCICAAkgACAAJ+//v+Pj0AfkJAQ0IALYEIgD0+/vxCPMO/goHAg/5Cg==',
+  pul_shivaji: 'mQVVAMYBswDv+/X2++8C75YAlgCVAJYA/+sM/v75AfAE+Qz49fn79/71AvUL8Bb1Iv0XBQ8ICgoLGAAY+Q/3CAENWAAA4PIL8gXr//D5DOgQBwsAE/TQ5Q7qKRwB3xsAAWoTAQLUBvIK+An9Ev8MAwHYHAABa1YAAOzW/vj99vj8+f3zA+YQ3xcJAgHyHwATBgcGAhkBAb8bAAFqGgEBlRwAAGoQAQAV6wH2GfQP8gcHgMcBnAAIAAf8C+riAP0QAgYWgCoAawAwAAD29Pz4+PzuBPQJ9xf4+fny+ur/8gT5Bv0JAwgHBQwCABXyA/kHAAoHgB0BawAcAADW/f70/fkC+wQHgGIATAAI/QL4//j4AvoGAAddACgEswDu+/b3+/MB6qMAowCjAOMY2hDXBvH/6vv0+vb2/PQC9PL/AOwQ/gCWHAAAahABABXuAf8EAgYHBwsEDwIU/hf6FvYM+ADuB/4AlhwAAWtPAADw9wPyAfH99Pn49P3wBewO8hj6EgQC6xsAAWsa/wGWHAABa3EAAO65/wHrEf4K+AH1+vf2/fYD8hLt9ArvDPcQ+xUBEggJDAIT+g8TAAG9HAAAahsBAJUcAAFqDwEBFesB9Rr1DfIIB4ApBJwABwAH/Ab3BfPjAP0SCIAxA0kADAAK+//v+PfyAPcJAQ8hAJ8CgwDv+/b3+/UA8wjxEfgMEfcG/goFBQkAB/f+7fby7/fzCvr/+fn/9gb0CPsK/iLeFhHiGBINCg0GDwES+xH3CvQGQQCcBIEA/+wK/gHWBvEK+An9Ef8OAgDe7vj6+f34AuwM9BP7EwP5FPMA/AQCCQgCCv0L9xHkFQzuHvUK9AcAaXMAAO/xAPH58wbwAvP+9fr6+vrz//AC9QbzC/IZ8REU7wv0Dv0LAgsIBg3/A/795hsABRcEBQgCAbscAABqDwEAFqsArP8HgMIEawAcAADW/f70/fkC+wQ=',
+  pul_shivaji2: '+glqAJ0GtgDw+wjoDwMM/Qz1CPSmAKf/pgAA62f//++6AADqFvwF+wL3/ff3+vAE9BDs9gnwD/QO/BAAFggMEgAQ+g0TAAG9HAAAahsBAZUcAABqUQEB5Mj9+PUB8Qj1EPwKBP8RHQEBxxwAAWtQAADw8ATx/+z39+8A6gfyDfYW+xIEAesbAAFqGgEBlRwAAGo0AQfu/fD2/fYJ+P/3+v/5BvIlyBkO4iYRBgwOAxX7Eh0BAZUcAABqDgIAFO0B8hrqEucF8v7y+ffxAPIE9ZcAlgDvHfMO8wcIgNEHnAAJAAn8CfcH89oA+woACAiAHAdJAAwACfsA8Pj28gD3CAAOCACIAKwA9fv79AX1DPsMBQQO+wpwAMkAgwDq+PbxAuoQ8PP0/vYC9QrzEvkd/xIEAe0cAAFrSwAA7uwF7Pvz8vzuBO4N8RT6FAQB6hwAADgGDBABBfsC+fv08Pz/6xQADQQLCgYNABL3Eu0J7gD1/AATTQABlRwAAWsc/wDc+Pv89QL1BvcM+g0ABwMBEBsAAdEbAAFqGwEBlRsAAWozAQby/uz2/PUJ+P/4+v/3Kr0ZDuMlDQQT+hoAANQcAABqEAIAFI8AjwCOAI8AjwD/rvX67v3yA/wJBwYYAAAV7AL3BPoJ/wsFBQcABPr98xf7BAoADvwJ9wkEgCICawAdAP/b5QAGgOQCawAgAADe9PvwAAIUCIBRAUgACQAJ+//v9/j1AfkIAQ4XAH8IgwDs+vLw/vID8xHu7PgA7R/sB/YB9Rj2BQ78EPUN7g0XDQ0NCA8BEvoO9QrzBQiAgQhtAAn9BPb+9vj39gf8CQMMFQDdCIMA8fr29vvyAfEK7iPbAvD49hTtEBICFfkQ7BUQBwgIBQ0ADPoO9gnwBgiA4whtAAv+Bff89fX6+gf+CQIHGwBKCYMA6fv5/QD9CO4ZBg/7B/X+8fb18vr0C/X/9/n+9wjzEvkj0RYQ4iISCw0PBQ4AE/kQ9AvuBxgA/v+CAADqR///8fAE8P/y+/X1+/MA7wP3CfQV9x0CAewcAABqGQEBlRwAAGoOAgAUrQEEgDIASQAIAAr8AOwFgCUAQwAT5vUB+AX9C28AWwOCAADqJwAE+ALs/Pj4/vUJ/AD2/Pz4BPQnxRkP4yQNBBP6GgAA2PD3C/ALBAj+A/v/+/f78gLlEvDyFe0f9xABDQUKCQUN+xTzCgFpMwAD/ATw/fL2/fYJ+P/3+v/5BvIlyBkP4yYLAhgPEv8F+P72+vvz/ATrEQIOBgcGBw0AFfgP7wntAPb8+hdDAEMAAPDwBPH/7Pf37wDqB/IN9hb7EgQB6xsAAWoaAQGVGwACa1YAAOzT/fX6+PX98ALtEdsZCvUW/BECDQwHGQAAwBwAAGoQAv8VkACQAI8AkAAGgKADawAfAQDc9fzwAAEZCICgBEkADAAJ+wDw+PbyAPcIAA4QALwJagDt+vLz+u4B6gfxDfUQ+xsCDwgKDwMO/hb6DPQL8QUIgMAJVAAO/Abx/u709/ID+g8DEw==',
+  pul_shivajin1: 'bQImAP7/ggAA6kb//+XM/vf6/fQG7wf7Cv4MAwATHv8AyBwAAWtQ/wDx6QTw/ff79fH98QXtDfIa+RIDAewbAABqGwEBlRwAAGoQAgAUowCjAQiAmwBJAAwACvv/7fj48wH2CAEPPAA/AYEAAOwK/gDZBu4K+An9HwEA3u749/AC7gzzFPsSA/kU9//4BQIICAMK/Qr4EuMVDO4e6REAaXMAAO/xAPH58wbwAvT+8/n17QHnDekM9RH3ERTuDPcK+w8CCggGDf8D/v3mGwAGGAQFBwEBuxwAAGoQAgAUqwCrAAaAZQFrABwAANb9/fT+9QYIAFUCIgDz+f3xB/UO/goGAw/6Cg==',
+  pul_shivajin2: 'cQUXADIAgwDs+vPx/+gG9Q317Pj/7SDrB/YA9hn2BA78EfgK6w8XDQ0MCRIAEfsM9grxBgiANQBtAAf+Bfj/9Pf29Qn9CQMJFQCRAIMA8fr3+PryAPMK6yTaA/H39RPtEBEDFfgS7RQQBwkKBA3/DPwK9QvwBgeAlwBtAAz9BPb79vX7+RADCRoA/gCDAOL4BfED+hIFFP0I9v/w9vTy+vML8/75+f/2CfQR+iPRFRDjIhMMCw0GEAAR+RHyDPAGRADZAYEAAOwK/gDaA/MI9Qv7E/4PAgHZHAAAaxv/AZYbAAFrM/8G7/3w9vz2Cff/+PoA9CrAGQ/iJA4EE/oZAQDY7vj38APsB/gL+hL+DQP5FPf/+AUCCAgDCv0K+BLjFQzuHukRAWlQAADkyf349wDxCPMP/AsEABIdAAHHHAAAag8BABaYAJgAl/8GgP8BawAcAADW/f30/vUGBoDBAmsAHwEA3fT78AACFTwApQOBAAHrRf8A5cv++Pr99AbvEfkMBAASHf8ByBwAAGtQAADw6QTw/fb69/T97QTvD/EY+hIEAusbAABqGwAAlhsAAmtoAAHH+fzr/vgE/QcBBgUGEwIAFrYAAOsY/vz3AfIF9gr4GvoZBAHnHAAAahAC/xWZAJkAmf8IgEMESQAMAAn7APD49vIA9wgADhAAcAFqAOz69PX57wDqB+8M9RH6EwAQBQ4NBg8AF/oP9AzwBgmAdAFUAA39BvL+7PX38gP6DQIUBQcIAFkFIgDz+f3xB/UO/goGAw/6Cg==',
   shd: 'oQIoABYCuADw+Pn3/vkB7wnz+v8A7Af+AJYcAABqUQEA5NH/+P77/P36APID+Qb6Bv0J/woDABMdAAHHHAAAahABABW+Ab4A+Q0BDQQEBgIO/gYT8QVaADkArwDq+/D3+vn9+QD0Afvy/wDsEP4BlhsAAGoQAQAV7gH/AwIHBgYMBRkBFP0Q+xP3DPgA7gf+AJYcAABqUAEA8PAE8f/0/Pn7+fb99wHqBfYG+Q35Ev0RBAHrGwABAQFqSAAA8vIA8v30+fr6+/b+9wD1A/QK8RD3Ev0TAQjnGgjyHQULAAj+B/sG8wTz/Pz9BO/6/fYB+QX8Bv4JBAwIBgsCHgEAIhcBABaJAIgA6BXiD98ICoD0AEkADAAK+//u/fv7/fIA+Af/DgQHJgBiAIMA7/v29/v1APMI8Qj7Cf0MEfcG/gUABQUFCQAF/AL7AfT9+fby7/fzCvr/+fn/9gL5BPsI+wr+It4WEeIYEg0KDQYPARL7EfcK9AYmAM0BgwDv+/b3+/UA8wjxCPsJ/QwR9wb+BQAFBQUJAAX8AvsB9P359vLv9/MK+v/5+f/2AvkE+wj7Cv4i3hYR4hgSDQoNBg8BEvsR9wr0Bg==',
   shdD: 'rwSjAEMBrwDu/PH49fAB7/L/AOwQ/gGWGwABa2gAAcf5/Ov++AT9BwEGBQYTAgAWtgAA6xj+/PcB8gb1C/gZ+xgEAucbAAFrGv8BlhwAAGtKAADu8wTxAO339+8A7AjwDvYT/Q8EAeobAAE3BAwHAwoABvoC+fv08Pz/6xUAEAcKDAQR+hb1CuwF6/sAE1QAVAAF9gLz/vf5+vkB8A3kBuv88PT68//rB+gM7BkK8xn9FAYMDAUQ/Ab0JcgZDuMlDQQT+hoAANQcAAFrG/8AlhsAAmtyAAHw8P/x+e8H7ADx+fbz/egH6xHtE/USFO8L8w7+EQQICgQL/f7lGwAFFwYGBgAAvBwAAGooAQX4/vL2+/H9Au0I8Ar2EPkX/hEEAeUbAAFqEAL/FYgAiACJAIgAiADsFfQJ6wrrBOT+8Pn08ADt4wDnFuUO4AgIgEkBmAATABP9FvgU9ZsA/wgEBgiABwKYAAz/EPsX8LgA/wgEBwYEBoAhA2sAIAAA3vT78AACFAqAbARrABgAAMvx+eoC+Aj+BQ8GCQoDDgiALQJIAAkACfv/7/f49QH5CAEOCABFAK0A9/n+8wn2DQAICAAN+AgzAP7/ggAA6j3/APTr/vL79fb69f7zA+8G9Qz1EfscAQnlGQnzHQUP+w/3Be7++vwE7vT/+AP6B/0LAwkNCSUCASNbAAHt1v32/Pf4+u8D4xDgFwkBAvMdABQICBwCAb8cAABqEAEAFY8B',
   shdDE: 'GQUWABwDgQDj9u7u9+UC4QzpFPEX+iECDAX6FeX77Ab2CvwJ/hsIEw4KFAIU+gcX7gYWAOUEgQDj9u7u9+UC4QzpFPEX+iECDAX6FeX77Ab2CvwJ/hsIEw4KFAIU+gcX7gYMAA0AfwAAwf/BOgERBQ4IDxEHFAAd9xbxDuwICoAsAGcAE/8M/Ar3BPgC7v3w+PPz+ej+DQCRAH8AAMH/wVUAABfKAQAdMAIAFtABARg0AAAYDQD5AH8AAMEAwRwAAFMQ4SPMHQAAPwA/4wABq8xVCAB0AX8AAOgh/wCbHwAAZSIBABgKAP4BfwDpwenBIAAJGikBCeUhAOo/6T4DgA4CXgAN1eb/BwBdAn8AAMH/wVEAABfPAf9lBwBdA38AAMH/wVAAABjQAP9lBgC7A38AAMH/wR8AAD8APg0A9AN/AADB/8EcAABUD+Ikyh0AAD8AP+QAAKzNVAYAegR/AADB/8EeAAE/AD4=',

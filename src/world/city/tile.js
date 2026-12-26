@@ -5,6 +5,7 @@ import { LANDMARKS, addLetters } from './landmarks.js';
 import { moods, MAIN, WINDOWS } from './mood.js';
 import { GIVES } from '../give.js';
 import { lives } from '../folk.js';
+import { waterLevel } from './grid.js';
 import { paving, pave, placed, Paving, CONCRETE, TURNS, DECK } from './paving.js';
 export const KERB = 0.15,
   GLOW = 64,
@@ -349,6 +350,24 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     }
     l.i = index(l.i, l.p.length / 3);
     out.push({ mat: 'land', ...l });
+  }
+  if (t.water) {
+    const v = new Int16Array(bin, ...t.water.v),
+      level = waterLevel(map.river),
+      p = new Float32Array((v.length / 2) * 3);
+    for (let i = 0; i < v.length / 2; i++) {
+      const x = t.x + v[i * 2] / 200,
+        z = t.z + v[i * 2 + 1] / 200;
+      p.set([x, level(x, z), z], i * 3);
+    }
+    // seen from above, whichever way round the builder has cut it
+    const i = Uint16Array.from(new Uint16Array(bin, ...t.water.i));
+    for (let k = 0; k < i.length; k += 3) {
+      const [a, b, c] = [i[k] * 3, i[k + 1] * 3, i[k + 2] * 3];
+      if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) < 0)
+        [i[k + 1], i[k + 2]] = [i[k + 2], i[k + 1]];
+    }
+    out.push({ mat: 'water', p, i });
   }
 
   // S: seen in wet reflections, D: detail that is not, F: fine detail drawn only near the car. All use the plain material.
@@ -880,6 +899,17 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       rr = rng(Math.abs(Math.round(mx * 13 + mz * 7)) + 1),
       T = [tx, tz],
       front = Math.atan2(tx, -tz); // walls face the road
+    if (kind === 10) {
+      // the old stone wall above the river: courses of basalt, a coping, and a pillar where two pieces meet
+      const low = Math.min(y(ax, az), y(bx, bz), g) - 0.7,
+        top = g + 0.72;
+      wall.box([mx, (low + top) / 2, mz], [L / 2 + 0.03, (top - low) / 2, 0.24], T, { info: [rr(), 0, 1, 0], tone: STONE }); // prettier-ignore
+      wall.box([mx, top + 0.07, mz], [L / 2 + 0.05, 0.08, 0.32], T, { info: [rr(), 0, 0.5, 0], tone: [0.24, 0.23, 0.22] }); // prettier-ignore
+      if (Math.round(no) % 2 === 0)
+        wall.box([ax, (low + top) / 2 + 0.12, az], [0.36, (top - low) / 2 + 0.14, 0.36], T, { info: [rr(), 0, 1, 0], tone: [0.2, 0.195, 0.2] }); // prettier-ignore
+      seg(ax, az, bx, bz, 'wall');
+      continue;
+    }
     if (kind === 9) {
       const w = L / 2,
         r0 = (Math.round(no) % 16) / 16;

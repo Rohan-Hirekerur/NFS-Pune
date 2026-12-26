@@ -41,7 +41,12 @@
     "JP Naik Road | Navketan Socity 6th Lane | Lane Number 6": ["जे. पी. नाईक रस्ता","J. P. Naik Road"],
     "8th Lane": ["आठवी गल्ली","8th Lane"],
     "ARAI Road": ["एआरएआय रस्ता","ARAI Road"],
-    "Jayant Pandurang Naik Path": ["जयंत पांडुरंग नाईक पथ","Jayant Pandurang Naik Path"]
+    "Jayant Pandurang Naik Path": ["जयंत पांडुरंग नाईक पथ","Jayant Pandurang Naik Path"],
+    "Riverside Road": ["नदीकाठचा रस्ता","Riverside Road"],
+    "SBI Lane": ["एसबीआय गल्ली","SBI Lane"],
+    "Admiral Somnath Path": ["अ‍ॅडमिरल सोमनाथ पथ","Admiral Somnath Path"],
+    "Lotus Residency Road": ["लोटस रेसिडेन्सी रस्ता","Lotus Residency Road"],
+    "Patil Regency Internal Road": ["पाटील रिजन्सी अंतर्गत रस्ता","Patil Regency Internal Road"]
   },
   "sites": [
     {"k":"station","x":-1849.2,"z":1453.2,"h":-0.48,"look":"film"},

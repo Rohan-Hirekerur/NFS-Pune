@@ -30,6 +30,20 @@ export const overDecks = (decks, margin = MARGIN) =>
       },
     };
   });
+// a footbridge (`half`, and `up` for its height in the middle): over the river its strings hang above it, at its feet a crown may
+export const overWalks = (models, margin = MARGIN) =>
+  models.map(({ p, half, up }) => {
+    const flat = Array(p.length / 2).fill(0),
+      d = new Deck({ p, half: half + margin, top: flat, tilt: flat });
+    return {
+      box: d.box,
+      at(x, z, ground) {
+        if (!d.at(x, z)) return null;
+        const y = Math.max(up, ground);
+        return y - ground < 3 ? { y, low: y - ground + 1, high: HEAD } : { y, low: 1.6, high: 99 };
+      },
+    };
+  });
 // where a piece has no height of its own, it follows the ground, as in landmarks.js
 export const overMetro = (pieces, height, margin = MARGIN) =>
   pieces.map(({ p, top: own }) => {

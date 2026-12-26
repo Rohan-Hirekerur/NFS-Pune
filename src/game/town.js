@@ -60,7 +60,8 @@ export class Town {
     return null;
   }
   surface(x, z, y) {
-    if (this.deck(x, z, y)) return 2;
+    const up = this.deck(x, z, y);
+    if (up) return up.deck.surface(up.o);
     for (const m of this.parts) {
       const s = m.surface(x, z); // 0 outside its box
       if (s && s !== NEIGHBOUR) return s;
@@ -68,7 +69,8 @@ export class Town {
     return 0;
   }
   height(x, z, y) {
-    return this.deck(x, z, y)?.y ?? this.part(x, z).height(x, z);
+    const q = this.deck(x, z, y);
+    return q && !q.lip ? q.y : this.part(x, z).height(x, z);
   }
   slope(x, z, y, e = 3) {
     const q = this.deck(x, z, y);

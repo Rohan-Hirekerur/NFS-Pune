@@ -1,6 +1,6 @@
 # Pune Underground
 
-Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them, and on down Karve Road, past Nal Stop and Paud Phata, to Kothrud. Built with Three.js on WebGPU, and tuned on a Samsung S26.
+Free-roam night driving in the browser, on the real streets of Pune: JM Road, FC Road, Deccan, Shivajinagar and the lanes between them, and on down Karve Road, past Nal Stop and Paud Phata, to Kothrud. Across the Mutha, over seven of its bridges, lie the Peths of the old city, still a first draft. Built with Three.js on WebGPU, and tuned on a Samsung S26.
 
 ## Run it
 
@@ -133,7 +133,7 @@ The figures in the garage are measured with the driving model, so they are true 
 
 - **From map data:** the course of every road and lane, building footprints, mapped trees, traffic signal positions, petrol pumps, the metro line and stations, and the type and position of mapped shops.
 - **From measurements:** the terrain, and most building heights (a satellite-derived estimate).
-- **Modelled from reference photos:** Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks, in Kothrud the Yashwantrao Chavan theatre, the bus stand, the Karve statue, the gate of Mrutyunjayeshwar and the stations, on Karve Road the flyovers, the stations with the film strip, the copper panels and the blue ribs, the old hall of the SNDT, Garware College, Savarkar Smarak, Dashabhuja Mandir, Vimlabai Garware Prashala and St. Crispin's, and others in `src/world/city/landmarks.js`. The memorial of Chhatrapati Shivaji Maharaj in Kothrud follows other statues of him in Pune, because there is no free photo of this one.
+- **Modelled from reference photos:** the bridges of the Mutha with the lit tanpura footbridge, Bal Gandharva Ranga Mandir, Fergusson College and its gate, the metro stations, Deccan bus stand and post office, Pataleshwar cave, Jangli Maharaj Mandir, the Sambhaji Maharaj statue, the skywalks, in Kothrud the Yashwantrao Chavan theatre, the bus stand, the Karve statue, the gate of Mrutyunjayeshwar and the stations, on Karve Road the flyovers, the stations with the film strip, the copper panels and the blue ribs, the old hall of the SNDT, Garware College, Savarkar Smarak, Dashabhuja Mandir, Vimlabai Garware Prashala and St. Crispin's, and others in `src/world/city/landmarks.js`. The memorial of Chhatrapati Shivaji Maharaj in Kothrud follows other statues of him in Pune, because there is no free photo of this one.
 - **Invented:** façade details, what walls, roads and footpaths are made of, which kind of tree stands where, shop names, adverts, extra kerbside trees, parked vehicles and road markings. Real shops are replaced by made-up ones of the same kind. Road widths are estimates. Some road directions are simplified.
 
 ## How it fits together

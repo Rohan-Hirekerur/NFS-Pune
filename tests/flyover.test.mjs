@@ -1,10 +1,11 @@
-// Roads above roads: every flyover of the city, driven over and under between its real walls and pillars, with traffic on both levels.
+// Roads above roads and above the river: every flyover and bridge of the city, driven over and under between its real walls and pillars, with traffic on both levels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { City } from '../src/game/city.js';
 import { Town, openNet } from '../src/game/town.js';
 import { Deck, deckAt, UP } from '../src/game/deck.js';
+import { within } from '../src/game/survey.js';
 import { Colliders } from '../src/world/colliders.js';
 import { buildTile, Ground } from '../src/world/city/tile.js';
 import { readMap } from '../tools/area/join.mjs';
@@ -18,33 +19,52 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
   town = new Town(net),
   decks = [];
 for (const m of maps) decks.push(...town.add(m.area, m.json, m.bin).decks.map((d) => ({ d, m })));
-// walls and pillars of all squares that a flyover runs through
+// walls and pillars of all squares that a flyover or bridge runs through
 const solid = new Colliders(),
   SQUARE = 128;
 for (const m of maps) {
   const mine = decks.filter((q) => q.m === m).map((q) => q.d.box);
   if (!mine.length) continue;
   const bin = m.bin.buffer.slice(m.bin.byteOffset, m.bin.byteOffset + m.bin.length),
-    ground = new Ground(m.json, bin);
+    ground = new Ground(m.json, bin),
+    goesOn = (x, z) => maps.some((o) => o !== m && within(o.json.play, x, z)); // no barricade there
   for (const t of m.json.tiles)
     if (mine.some((b) => t.x < b[2] + 90 && t.x + SQUARE > b[0] - 90 && t.z < b[3] + 90 && t.z + SQUARE > b[1] - 90))
-      for (const c of buildTile(m.json, bin, t, ground).collide)
+      for (const c of buildTile(m.json, bin, t, ground, goesOn).collide)
         c.length === 5 ? solid.segment(...c) : solid.post(...c);
 }
 const over = net.dirs.filter((d) => d.up),
   spot = (d, i, lat = 0) => [d.x[i] - d.tz[i] * lat, d.z[i] + d.tx[i] * lat],
-  title = (d) => town.road(...spot(d, d.n >> 1), {}, UP).name[1];
-// steers along points, as fast as `want` metres a second. Gives what happened on the way
-function drive(sim, way, want, seconds = 90) {
+  title = (d) => town.road(...spot(d, d.n >> 1), {}, UP).name[1],
+  under = (d) => decks.find((q) => q.d.at(...spot(d, d.n >> 1))).d,
+  bridge = (d) => d.walk > 0, // only a bridge over the river has a footpath
+  // where the city ends so far, a street may have nothing before or behind it
+  ends = (d) => [0, d.n - 1].some((i) => town.wall(...spot(d, i)).d < 70);
+// how fast a bend allows it from point i on: 0.35 g in it, and braking softly before it
+function calm(way, i) {
+  let v = 1e9,
+    far = 0;
+  for (let q = i; q < Math.min(way.length - 4, i + 14); q++) {
+    const [a, b, c] = [way[Math.max(0, q - 2)], way[q], way[q + 3]],
+      turn = Math.abs(wrap(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]))),
+      l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (turn > 0.05) v = Math.min(v, Math.sqrt((0.35 * 9.81 * l) / turn + 6 * far));
+    far += Math.hypot(way[q + 1][0] - b[0], way[q + 1][1] - b[1]);
+  }
+  return Math.max(4, v);
+}
+// steers along points, as fast as `most` metres a second where no bend is. close: looks less far ahead, so it cuts no corner. Gives what happened on the way
+function drive(sim, way, most, { seconds = 90, close = false } = {}) {
   const P = sim.player.phys,
-    log = { hits: 0, step: 0, up: 0, low: 1e9, high: -1e9, names: new Set(), at: 0 };
+    log = { hits: [], step: 0, up: 0, low: 1e9, high: -1e9, names: new Set(), at: 0 };
   for (let k = 0; k < seconds * 60 && log.at < way.length - 3; k++) {
     let best = 1e9;
     for (let q = log.at, end = Math.min(way.length, log.at + 25); q < end; q++) {
       const r = Math.hypot(way[q][0] - P.x, way[q][1] - P.z);
       if (r < best) [best, log.at] = [r, q];
     }
-    const to = way[Math.min(way.length - 1, log.at + 2 + Math.round(P.speed / 4))],
+    const to = way[Math.min(way.length - 1, log.at + 2 + Math.round(P.speed / (close ? 9 : 4)))],
+      want = Math.min(most, calm(way, log.at)),
       { y } = sim.player,
       [x, z] = [P.x, P.z];
     sim.update(1 / 60, {
@@ -56,7 +76,7 @@ function drive(sim, way, want, seconds = 90) {
     });
     assert.ok(Math.hypot(P.x - x, P.z - z) < 2, `put back on the road at ${x.toFixed(0)},${z.toFixed(0)}`);
     log.step = Math.max(log.step, Math.abs(sim.player.y - y));
-    log.hits += sim.events.some((e) => e.type === 'hit');
+    if (sim.events.some((e) => e.type === 'hit')) log.hits.push(`${P.x.toFixed(0)},${P.z.toFixed(0)}`);
     log.up += sim.world.up;
     const h = sim.player.y - town.height(P.x, P.z);
     log.low = Math.min(log.low, h);
@@ -65,17 +85,25 @@ function drive(sim, way, want, seconds = 90) {
   }
   return log;
 }
+// the street that goes straight on from a lane, and the one that leads straight into it
+const straight = (l, f) => l.reduce((a, q) => (!a || Math.abs(f(q)) < Math.abs(f(a)) ? q : a), null),
+  ahead = (d) => straight(d.turns.filter((t) => !t.d.up), (t) => t.turn)?.d,
+  behind = (d) => straight(net.dirs.filter((q) => !q.up && q.turns.some((t) => t.d === d)), (q) => q.turns.find((t) => t.d === d).turn); // prettier-ignore
 const along = (d) => {
   // from the street before it, over the lane, to the street behind it
-  const before = net.dirs.find((q) => q.turns.some((t) => t.d === d) && !q.up),
-    after = d.turns.find((t) => !t.d.up)?.d;
-  assert.ok(before && after, `${title(d)} is not joined to a street at both ends`);
-  const l = [];
-  for (const q of [before, d, after])
+  const before = behind(d),
+    after = ahead(d);
+  assert.ok((before && after) || (ends(d) && (before || after)), `${title(d)} is not joined to a street at both ends`);
+  const l = [],
+    row = [before, d].filter(Boolean);
+  // behind it 40 m, over a short street into the next one
+  for (let q = after, L = 0; q && L < 40; L += q.L, q = q.turns.find((t) => !t.d.up && Math.abs(t.turn) < 0.8)?.d)
+    row.push(q);
+  for (const q of row)
     for (let i = 0; i < q.n; i++) {
       const s = i * q.ds;
-      if ((q === before && s < q.L - 40) || (q === after && s > 40) || s < q.t0 || s > q.e1) continue;
-      l.push(spot(q, i));
+      if ((q === before && s < q.L - 40) || (q !== before && q !== d && s > 40) || s < q.t0 || s > q.e1) continue;
+      l.push(spot(q, i, q.one ? 0 : -q.hw / 2));
     }
   return l;
 };
@@ -106,16 +134,24 @@ test('walls up there and walls down here do not get in each other’s way', () =
   assert.deepEqual([met(false), met(true)], [['tree'], ['rail']]);
 });
 
-test('both flyovers have their lanes, and they reach the streets level', () => {
-  assert.equal(decks.length, 2);
-  assert.equal(over.length, 3, 'two lanes at Nal Stop, one at Paud Phata');
+test('every flyover and bridge has its lanes, and they reach the streets level', () => {
+  for (const { d, m } of decks) {
+    const l = over.filter((q) => under(q) === d);
+    assert.ok(l.length > 0 && l.length < 3, `${m.area.id}: ${l.length} lanes on a deck of ${d.L.toFixed(0)} m`);
+    if (bridge(d)) assert.equal(l.length, 2, `${title(l[0])} is crossed one way only`);
+    for (const [g, s] of [
+      [d.segs[0], 0],
+      [d.segs.at(-1), d.segs.at(-1).l],
+    ])
+      // prettier-ignore
+      for (const o of [-0.6, 0, 0.6]) {
+        const p = [g.x + g.tx * s - g.tz * o * d.half, g.z + g.tz * s + g.tx * o * d.half],
+          step = d.height(g.s + s, o * d.half) - town.height(...p);
+        assert.ok(Math.abs(step) < 0.12, `${title(l[0])}: a step of ${step.toFixed(2)} m at its foot`);
+      }
+  }
   for (const d of over) {
-    assert.ok(d.live && d.core, `${title(d)} has no traffic`);
-    for (const i of [0, d.n - 1]) {
-      const p = spot(d, i),
-        step = town.height(...p, UP) - town.height(...p);
-      assert.ok(Math.abs(step) < 0.12, `${title(d)}: a step of ${step.toFixed(2)} m at its foot`);
-    }
+    assert.ok((d.live && d.core) || ends(d), `${title(d)} has no traffic`);
     // no pillar and no wall where the traffic keeps
     for (let i = 0; i < d.n; i++)
       for (const lat of [...d.lanes, ...d.narrow]) {
@@ -137,8 +173,9 @@ test('the streets beside a ramp keep clear of its walls', () => {
           const [x, z] = spot(q, i, q.left ? clamp(lat, q.left[i], q.right[i]) : lat),
             [bx0, bz0, bx1, bz1] = d.box;
           if (x < bx0 - 40 || x > bx1 + 40 || z < bz0 - 40 || z > bz1 + 40) continue;
+          const foot = !!town.deck(x, z, town.height(x, z)); // whoever drives over its first metres is on it already
           seen++;
-          solid.query(x, z, 0.8, (nx, nz, deep, o) => o.tag === 'wall' && assert.fail(`a wall in the lane at ${x.toFixed(0)},${z.toFixed(0)}`)); // prettier-ignore
+          solid.query(x, z, 0.8, (nx, nz, deep, o) => ['wall', 'rail'].includes(o.tag) && assert.fail(`a ${o.tag} in the lane at ${x.toFixed(0)},${z.toFixed(0)}`), foot); // prettier-ignore
         }
       }
     }
@@ -158,26 +195,25 @@ for (const d of over)
       sim = new City(town, solid, { seed: 3, density: 0 }),
       h = Math.atan2(way[3][1] - way[0][1], way[3][0] - way[0][0]);
     sim.place(...way[0], h);
-    const r = drive(sim, way, 17);
+    const r = drive(sim, way, d.slim ? 9 : 17, { close: d.slim });
     assert.ok(r.at >= way.length - 3, `came only to point ${r.at} of ${way.length}`);
-    assert.equal(r.hits, 0, 'hit something');
-    assert.ok(r.high > 6 && r.high < 7.6, `${r.high.toFixed(1)} m above the street`);
+    assert.deepEqual(r.hits, [], 'hit something');
+    if (bridge(under(d))) assert.ok(r.high > 2.5 && r.high < 14, `${r.high.toFixed(1)} m above the river`);
+    else assert.ok(r.high > 6 && r.high < 7.6, `${r.high.toFixed(1)} m above the street`);
     assert.ok(r.low > -0.2, `${r.low.toFixed(2)} m under the street`);
     assert.ok(r.step < 0.08, `a step of ${r.step.toFixed(2)} m`);
-    assert.ok([...r.names].some((n) => /Flyover/.test(n)), [...r.names].join()); // prettier-ignore
+    assert.ok(r.names.has(title(d)), [...r.names].join());
     assert.equal(sim.world.up, false, 'down again at the end');
   });
 
-test('the street under a flyover is still a street', () => {
-  const least = (l, f) => l.reduce((a, q) => (!a || Math.abs(f(q)) < Math.abs(f(a)) ? q : a), null),
-    ahead = (d) => least(d.turns.filter((t) => !t.d.up), (t) => t.turn)?.d,
-    behind = (d) => least(net.dirs.filter((q) => !q.up && q.turns.some((t) => t.d === d)), (q) => q.turns.find((t) => t.d === d).turn); // prettier-ignore
+test('the street under a flyover or bridge is still a street', () => {
+  let total = 0;
   for (const { d, m } of decks) {
     // every street that passes under it where it is high, with the streets before and after it
     let done = 0;
     for (const q of net.dirs) {
       if (q.up || !q.live || q.n < 3) continue;
-      const free = (x, z) => (d.at(x, z)?.y ?? -1) - town.height(x, z) > 5;
+      const free = (x, z) => (d.at(x, z)?.y ?? -1e3) - town.height(x, z) > 5; // by the river streets lie lower than 0
       if (!Array.from({ length: q.n }, (_, i) => spot(q, i)).some((p) => free(...p))) continue;
       const row = [behind(q), q, ahead(q)].filter(Boolean),
         way = [];
@@ -196,23 +232,28 @@ test('the street under a flyover is still a street', () => {
       }
       const sim = new City(town, solid, { seed: 3, density: 0 });
       sim.place(...way[0], Math.atan2(way[2][1] - way[0][1], way[2][0] - way[0][0]));
-      const r = drive(sim, way, 5, 40),
+      const r = drive(sim, way, 5, { seconds: 20 + way.length }),
         name = town.road(...way[way.length >> 1], {}).name?.[1];
-      assert.ok(r.at >= way.length - 3, `${name}: came only to point ${r.at} of ${way.length}`);
+      assert.ok(
+        r.at >= way.length - 3,
+        `${name}: came only to point ${r.at} of ${way.length}, ${sim.player.phys.x.toFixed(0)},${sim.player.phys.z.toFixed(0)}`,
+      );
       assert.equal(r.up, 0, `${name}: lifted onto the deck`);
       assert.ok(r.high < 0.3, `${name}: ${r.high.toFixed(1)} m above the street`);
       done++;
     }
-    assert.ok(done >= 2, `${m.area.id}: only ${done} streets under a flyover`);
+    if (!bridge(d)) assert.ok(done >= 2, `${m.area.id}: only ${done} streets under a flyover`);
+    total += done;
   }
+  assert.ok(total >= 8, `only ${total} streets pass under something`);
 });
 
-test('nobody gets off a flyover but at its ends, and a new start stays up there', () => {
+test('nobody gets off a flyover or bridge but at its ends, and a new start stays up there', () => {
   for (const { d } of decks)
     for (const g of [-1, 1]) {
       const sim = new City(town, solid, { seed: 3, density: 0 }),
         P = sim.player.phys,
-        lane = over.find((q) => d.at(...spot(q, q.n >> 1))),
+        lane = over.find((q) => under(q) === d),
         i = lane.n >> 1;
       sim.place(...spot(lane, i), Math.atan2(lane.tz[i], lane.tx[i]) + g * 0.5, true);
       assert.ok(sim.world.up);
@@ -220,9 +261,15 @@ test('nobody gets off a flyover but at its ends, and a new start stays up there'
       P.vz = Math.sin(P.h) * 50;
       for (let k = 0; k < 150; k++) {
         sim.update(1 / 60, { throttle: 1, brake: 0, steer: g * 0.4, handbrake: 0, nitro: 1 });
-        assert.ok(sim.world.up, `fell off after ${(k / 60).toFixed(1)} s`);
+        const q = d.at(P.x, P.z);
+        if (bridge(d) && (!q || Math.min(q.s, d.L - q.s) < 15)) break; // over a short bridge it is at the other end by then
+        assert.ok(sim.world.up, `${title(lane)}: fell off after ${(k / 60).toFixed(1)} s`);
       }
-      assert.ok(sim.player.y - town.height(P.x, P.z) > 3, 'too near the foot to say anything');
+      if (bridge(d)) {
+        assert.ok(d.at(P.x, P.z), `${title(lane)}: left it beside its end, at ${P.x.toFixed(0)},${P.z.toFixed(0)}`);
+        sim.place(...spot(lane, i), Math.atan2(lane.tz[i], lane.tx[i]), true);
+      }
+      assert.ok(sim.player.y - town.height(P.x, P.z) > 3, `${title(lane)}: too near the foot to say anything`);
       sim.respawn();
       assert.ok(sim.world.up && sim.player.y - town.height(P.x, P.z) > 3, 'put back on the street below');
     }

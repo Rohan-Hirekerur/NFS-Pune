@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { giveWay } from '../tools/area/giveway.mjs';
 import { readWorld } from '../tools/area/sanity.mjs';
-import { overDecks, overMetro, prune, reaches } from '../tools/area/trees.mjs';
+import { overDecks, overWalks, overMetro, prune, reaches } from '../tools/area/trees.mjs';
 
 // a main road along x, eight metres wide, and a lane that leaves it
 const road = (p, hw, imp) => ({ p, hw: p.map(() => hw), c: [hw, 1, imp] }),
@@ -65,6 +65,13 @@ test('no crown hangs over a flyover, however high', () => {
   assert.ok(!out.some(([x, , kind]) => x === 20 && kind === 0), 'a rain tree cannot stand under the deck');
 });
 
+test('no trunk grows through a footbridge, but beside its foot a tree may stand', () => {
+  const walk = overWalks([{ p: [-60, 0, 60, 0], half: 3, up: 1 }]),
+    { trees: out } = prune([[0, 1, 0, 0.3], [10, -2, 1, 0.6], [20, 30, 0, 0.9]], walk, flat); // prettier-ignore
+  assert.deepEqual(out, [[20, 30, 0, 0.9]]);
+  const river = overWalks([{ p: [-60, 0, 60, 0], half: 3, up: 1 }])[0].at(0, 0, -8);
+  assert.ok(river.low < 2 && river.high > 90, 'over the river its strings are above it, and below is air');
+});
 test('buses find a way on wherever a main road has room for them', () => {
   // Paud Road narrows to 5.8 m for each direction. Buses once stood there for good, because only the width of both together counted
   for (const id of ['karve-road', 'kothrud'])
