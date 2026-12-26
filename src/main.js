@@ -819,6 +819,10 @@ async function boot() {
     const reach = async () => {
       await around.open(area);
       if (n !== trip) return;
+      // without a network, or when it takes too long, the drive begins without them
+      const beside = around.seen(area, p.x, p.z).map((a) => around.open(a).catch((e) => console.warn(e.message)));
+      await Promise.race([Promise.all(beside), rest(4000)]);
+      if (n !== trip) return;
       await city.ready(p.x, p.z, 210);
       await city.parts.get(area.id).painted;
     };

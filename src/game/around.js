@@ -3,6 +3,20 @@ export const OPEN = 1000, // metres from the car to a part at which it is opened
   CLOSE = 1600, // and at which it is closed. Well beyond OPEN, so that driving to and fro opens nothing twice
   AGAIN = 20; // seconds until a part that did not come is asked for once more
 const far = ({ box: b }, x, z) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
+// the same from its real outline: parts wrap around each other, so their boxes overlap
+const beyond = ({ play: P }, x, z) => {
+  let best = 1e9,
+    inside = false;
+  P.forEach(([bx, bz], i) => {
+    const [ax, az] = P.at(i - 1),
+      ex = bx - ax,
+      ez = bz - az,
+      t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
+    best = Math.min(best, Math.hypot(ax + ex * t - x, az + ez * t - z));
+    if (az > z !== bz > z && x < (ex * (z - az)) / ez + ax) inside = !inside;
+  });
+  return inside ? 0 : best;
+};
 export class Around {
   // areas: all parts of the city. most: how many may be open at the same time. load(area): fetches one and resolves with what put needs.
   // put(area, loaded): into the game, as a promise too. take(area): out of it, also when it was only loaded
@@ -20,6 +34,13 @@ export class Around {
     for (const a of l)
       for (const b of this.areas) if (!l.includes(b) && (a.joins.includes(b.id) || b.joins.includes(a.id))) l.push(b);
     return l;
+  }
+  // The parts that one sees from a place in this one, nearest first: the other bank of the river is a part of its own
+  seen(area, x, z, r = 260) {
+    return this.chain(area)
+      .filter((a) => a !== area && beyond(a, x, z) < r)
+      .sort((a, b) => beyond(a, x, z) - beyond(b, x, z))
+      .slice(0, this.most - 1);
   }
   _fits(a) {
     const { here, x, z } = this.at;

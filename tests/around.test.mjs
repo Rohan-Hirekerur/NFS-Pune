@@ -135,3 +135,18 @@ test('a full house makes room, also for a jump', async () => {
   await t.a.open(l[3]);
   assert.equal(t.now(), 'bcd');
 });
+test('a jump to the edge of a part also brings the one that is seen from there', () => {
+  const square = (id, x0, x1, joins = []) => ({
+      id,
+      joins,
+      box: { x0: 0, x1: 4000, z0: 0, z1: 1000 }, // they overlap, as those of parts that wrap around each other
+      play: [[x0, 0], [x1, 0], [x1, 1000], [x0, 1000]], // prettier-ignore
+    }),
+    l = [square('a', 0, 1000), square('b', 1000, 2000, ['a']), square('c', 2000, 3000, ['b']), square('d', 0, 1000)],
+    { a } = make(l),
+    ids = (area, x) => a.seen(area, x, 500).map((q) => q.id);
+  assert.deepEqual(ids(l[0], 500), []);
+  assert.deepEqual(ids(l[0], 900), ['b']);
+  assert.deepEqual(ids(l[1], 1900), ['c']);
+  assert.deepEqual(ids(l[1], 1100), ['a'], 'not one that this part does not touch');
+});
