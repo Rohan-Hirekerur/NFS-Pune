@@ -41,7 +41,7 @@ The Wi-Fi address from `npm run phone` cannot do this, because Chrome does not s
 ### One file for a tablet or another computer
 
 ```sh
-npm run file    # builds, then writes release/Pune-Underground.html (about 124 MB)
+npm run file    # builds, then writes release/Pune-Underground.html (about 133 MB)
 npm run release -- "What changed"    # publishes the committed version as a GitHub release, built and tested by GitHub
 npm run release -- --experimental "What to try"    # the same as a pre-release: the link below stays on the last good version
 ```
@@ -87,7 +87,7 @@ If the frame rate cannot hold, the game lowers its resolution in steps. Browsers
 
 There are four cameras: close behind the car, higher up, on the bonnet, and the **cockpit**, from the driver's seat of either car. There the hands steer, press the horn, flick the headlamps, pull the handbrake, move the gear lever and press the button for the next song, the dials show speed, revs and gear, and what hangs from the mirror swings. The head leans a little in bends; Settings, Display, Head movement turns that off.
 
-It has just rained, and it can start again: Settings, Display, **Drizzle** brings fine rain, always or now and then. It is off at first.
+It has just rained, and it can start again: Settings, Display, **Drizzle** says whether fine rain falls now and then, as at first, always or never.
 
 Connect a controller over Bluetooth or USB before or during the game, and press any button. The controller shakes in crashes, slides and with nitrous. The triggers of a PS5 controller also push back: a brake with a weight of its own in each car, ABS that pulses, a loose accelerator when the wheels spin, and a click at every change of gear. Press Connect once under Settings, Game, Adaptive triggers. That needs Chrome or Edge on a computer, where the one-file version can do it too (on Windows with the controller on a cable), or Chrome on an Android 17 that gives access to such devices. One UI 9.0 on the Galaxy S26 does not. If it disconnects while you drive, the game pauses.
 

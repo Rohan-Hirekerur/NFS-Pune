@@ -134,18 +134,18 @@ test('the nearest roofs are found, few enough, also when parts of the city come 
   assert.equal(s.known.size, 1);
 });
 
-test('the setting: off for a new player, kept on the device, and nonsense falls back to off', () => {
+test('the setting: now and then for a new player, what was chosen is kept on the device, and nonsense falls back to the first', () => {
   const kept = {},
     store = { get: () => kept, set: (v) => Object.assign(kept, v) },
     places = [{ id: 'one' }],
     c = new Choices(places, store);
-  assert.equal(c.drizzle, 'off');
+  assert.equal(c.drizzle, 'sometimes');
   assert.deepEqual(
     DRIZZLE.map((q) => q[0]),
     ['off', 'sometimes', 'on'],
   );
   for (const [, name, text] of DRIZZLE) assert.ok(name && text.length > 10);
-  c.set({ drizzle: 'sometimes' });
-  assert.equal(new Choices(places, store).drizzle, 'sometimes');
-  assert.equal(new Choices(places, { get: () => ({ drizzle: 'storm' }) }).drizzle, 'off');
+  c.set({ drizzle: 'off' });
+  assert.equal(new Choices(places, store).drizzle, 'off', 'whoever wants it dry keeps it dry');
+  assert.equal(new Choices(places, { get: () => ({ drizzle: 'storm' }) }).drizzle, 'sometimes');
 });
