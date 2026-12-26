@@ -433,20 +433,22 @@ test('five minutes parked on JM Road, near a signal', () => {
   assert.ok(r.stops > 10 && r.green > 20, `${r.stops} stops, ${r.green} on green`);
   assert.ok(r.events.honk > 3);
 });
-test('five minutes driving round FC and JM Road', () => {
+// Round by FC and JM Road. from: which piece of road to start at, if not the top of JM Road
+const drive = (seed, secs, from) => {
   const [a, b] = street('JM Road', -1),
     [f, g] = street('FC Road', 1),
     back = joinJM(g),
-    way = [between(back, b), between(b, f).slice(1), between(f, g).slice(1), between(g, back).slice(1, -1)].flat(),
+    all = [between(back, b), between(b, f).slice(1), between(f, g).slice(1), between(g, back).slice(1, -1)].flat(),
+    n = from ? all.findIndex(from) : 0,
+    way = [...all.slice(n), ...all.slice(0, n)],
     s = way[0],
-    // not every traffic is clean: 6 of 14 wedge two vehicles into each other, mostly in the queue at the end of JM Road (#34). This one is clean
-    c = new City(map, solid, { seed: 2, start: map.nearestRoadPoint(s.x[4], s.z[4], Math.atan2(s.tz[4], s.tx[4])) });
+    c = new City(map, solid, { seed, start: map.nearestRoadPoint(s.x[4], s.z[4], Math.atan2(s.tz[4], s.tx[4])) });
   let d = 0,
     x = c.player.phys.x,
     z = c.player.phys.z;
   const names = new Set(),
     go = pilot(way),
-    r = watch(c, 300, (q, k) => {
+    r = watch(c, secs, (q, k) => {
       const p = q.player.phys,
         m = Math.hypot(p.x - x, p.z - z);
       if (m < 5) d += m;
@@ -455,11 +457,24 @@ test('five minutes driving round FC and JM Road', () => {
       for (const e of q.events) if (e.type === 'road') names.add(e.name[1]);
       return go(q, k);
     });
+  return { r, d, names, c };
+};
+test('five minutes driving round FC and JM Road', () => {
+  const { r, d, names, c } = drive(2, 300);
   show('driving', r);
   console.log(`  drove ${d.toFixed(0)} m, ${c.resets ?? 0} resets, on ${[...names].join(', ')}`);
   common(r);
   assert.ok(d > 1500, `${d} m`);
   assert.ok(names.has('JM Road'));
+});
+// Here lanes get tighter, short pieces of road lie between two junctions and two streams meet: vehicles wedged into each other in every third traffic (#34).
+// watch() fails when two are more than half a metre inside each other for 0.75 s
+test('no wedges in the queues at the lower end of JM Road, whatever the traffic', () => {
+  for (const seed of [3, 7, 8, 12]) {
+    const { r } = drive(seed, 100, (d) => nameOf(d) === 'JM Road' && d.z[0] > 250);
+    show(`traffic ${seed}`, r);
+    common(r);
+  }
 });
 test('queues build on red and clear on green', () => {
   const S = net.dirs.filter((d) => d.stop && d.one && d.hw > 5 && nameOf(d) === 'JM Road').sort((a, b) => b.L - a.L)[0];

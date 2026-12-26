@@ -218,7 +218,7 @@ export function openNet(json, buf) {
         z = take(n);
       Object.assign(d, along(x, z, 1), tight && { left: take(n), right: take(n) });
     }
-    Object.assign(d, { a, b, t0, t1, e1: L - t1, wait }, lanes(hw, one));
+    Object.assign(d, { a, b, t0, t1, e1: L - t1, wait }, lanes(d));
     d.stop = stop ? { sig: sigs[stop[0]], k: stop[1], line: stop[2] } : null;
     dirs.push(d);
   });

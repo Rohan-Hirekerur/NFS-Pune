@@ -287,15 +287,25 @@ const spread = (lo, hi, gap) => {
   const n = Math.max(1, Math.round((hi - lo) / gap));
   return Array.from({ length: n + 1 }, (_, i) => lo + ((hi - lo) * i) / n);
 };
-// Where vehicles keep on a road of this half width: the lanes, and the many lines a scooter can take
-export const lanes = (w, one) => ({
-  lanes: one
-    ? (w > 6.3 ? [-0.75, -0.25, 0.25, 0.75] : w > 5.3 ? [-2 / 3, 0, 2 / 3] : w > 3 ? [-0.5, 0.5] : [0]).map(
-        (l) => l * w,
-      )
-    : [-w / 2],
-  narrow: one ? spread(-w + 0.75, w - 0.75, 0.95) : spread(-w + 0.75, -0.75, 0.95),
-});
+// Where vehicles keep on a road: the lanes, and the many lines a scooter can take. Where a street has less room than its width on the map, from one end to the other
+// (the lower end of JM Road, beside the flyover), they share the room there is: two lanes pressed onto one line put a rickshaw into the scooter beside it (#34)
+export const lanes = ({ hw: w, one, left, right }) => {
+  const a = left ? Math.min(...left) : -w,
+    b = right ? Math.max(...right) : w,
+    L = one
+      ? (w > 6.3 ? [-0.75, -0.25, 0.25, 0.75] : w > 5.3 ? [-2 / 3, 0, 2 / 3] : w > 3 ? [-0.5, 0.5] : [0]).map(
+          (l) => l * w,
+        )
+      : [-w / 2],
+    lo = Math.max(a, L[0]),
+    hi = Math.min(b, L.at(-1));
+  return {
+    lanes: one && L.length > 1 && (lo > L[0] || hi < L.at(-1)) ? spread(lo, hi, L[1] - L[0]) : L,
+    narrow: one
+      ? spread(Math.max(a, -w + 0.75), Math.min(b, w - 0.75), 0.95)
+      : spread(Math.max(a, -w + 0.75), -0.75, 0.95),
+  };
+};
 // The points of a road in the way it is driven (g = 1, or -1 for the other way), with the way it runs at each of them
 export const along = (x, z, g) => {
   const m = x.length,
@@ -421,7 +431,6 @@ export class Net {
     dirs.forEach((d, i) => {
       d.i = i;
       const w = d.hw;
-      Object.assign(d, lanes(w, d.one));
       // Some old lanes are tighter than the map says. left/right = how far off the centre a vehicle can be at each point without scraping a wall.
       // Two one-way roads side by side in opposite directions (FC and JM Road at Deccan) overlap on the map: each keeps to its own half.
       const facing = [];
@@ -465,6 +474,7 @@ export class Net {
         d.right = room(map, d, 1, facing);
       }
       d.tight = d.left.some((v) => v > -w + 0.01) || d.right.some((v) => v < w - 0.01);
+      Object.assign(d, lanes(d));
       if (!d.one && d.left.some((v) => v > -0.6)) d.shut = true;
     });
     for (const d of dirs) if (d.back?.shut) d.shut = true; // too tight for two scooters to pass
@@ -534,7 +544,7 @@ export class Net {
         if (Math.abs(turn) > HAIR) turn = Math.abs(turn) * Math.sign((O.z - hz) * ax - (O.x - hx) * az || 1);
         d.turns.push({ d: q, turn, w: 0, like: [10, 3, 0.7][q.imp] * (0.25 + (1 + Math.cos(turn)) * 0.5) ** 1.5 });
       }
-      const t = { s: 0, out: 0, in: 0, nlat: 0, C: curve() },
+      const t = { s: 0, out: 0, in: 0, nlat: 0, half: 0, C: curve() },
         good = d.turns.filter((q) => {
           const hair = Math.abs(q.turn) > HAIR;
           if (hair && !(d.one && q.d.one && d.imp + q.d.imp === 0)) return false;
@@ -625,13 +635,15 @@ export class Net {
 }
 
 // ---------------------------------------------------------------- curves through junctions
+// The point after the last is where a vehicle is clear of the junction: some metres into the next road, and at the end of that one if it is too short to wait in
 const M = 14,
+  CLEAR = 8,
   curve = () => ({
-    x: new Float32Array(M),
-    z: new Float32Array(M),
+    x: new Float32Array(M + 1),
+    z: new Float32Array(M + 1),
     tx: new Float32Array(M),
     tz: new Float32Array(M),
-    l: new Float32Array(M),
+    l: new Float32Array(M + 1),
     L: 0,
     node: -1,
     from: null,
@@ -696,6 +708,31 @@ function bend(C, x0, z0, ax, az, x3, z3, bx, bz) {
   for (let i = 1; i < M; i++) C.l[i] = C.l[i - 1] + len(C.x[i] - C.x[i - 1], C.z[i] - C.z[i - 1]);
   C.L = C.l[M - 1];
 }
+// How far a point is from the line between two others, squared
+const off2 = (x, z, ax, az, bx, bz) => {
+  const ex = bx - ax,
+    ez = bz - az,
+    u = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1), 0, 1),
+    dx = x - ax - ex * u,
+    dz = z - az - ez * u;
+  return dx * dx + dz * dz;
+};
+// on which side of a line a point is, by its sign
+const hand = (x, z, ax, az, bx, bz) => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+// Between two such lines: nothing where they cross
+const apart = (ax, az, bx, bz, cx, cz, dx, dz) => {
+  if (
+    hand(cx, cz, ax, az, bx, bz) * hand(dx, dz, ax, az, bx, bz) < 0 &&
+    hand(ax, az, cx, cz, dx, dz) * hand(bx, bz, cx, cz, dx, dz) < 0
+  )
+    return 0;
+  return Math.min(
+    off2(ax, az, cx, cz, dx, dz),
+    off2(bx, bz, cx, cz, dx, dz),
+    off2(cx, cz, ax, az, bx, bz),
+    off2(dx, dz, ax, az, bx, bz),
+  );
+};
 // Join lane `lat` of road d to the exit lane. Tight corners start earlier and end later, so that nobody turns on the spot. fixed = the vehicle is there, start from here.
 function join(t, d, n, lat, R, fixed) {
   t.out = fixed ? t.s : d.e1;
@@ -730,6 +767,11 @@ function join(t, d, n, lat, R, fixed) {
   bend(t.C, x, z, ax, az, O.x, O.z, O.tx, O.tz);
   t.C.node = d.b;
   t.C.from = d;
+  const on = n.wait - t.in < 2 * t.half ? n.e1 : Math.min(n.e1, t.in + CLEAR);
+  if (on > t.in) onEdge(n, on, t.nlat);
+  t.C.x[M] = O.x;
+  t.C.z[M] = O.z;
+  t.C.l[M] = t.C.L + Math.max(0, on - t.in);
 }
 const onCurve = (C, u) => {
   let i = 0;
@@ -799,6 +841,14 @@ const NS = new Float32Array(400),
   NO = [];
 const safe = (gap, v) =>
   Math.sqrt(BRAKE * BRAKE * REACT * REACT + v * v + 2 * BRAKE * Math.max(0, gap)) - BRAKE * REACT; // fastest speed from which you can still stop behind something doing v
+// how far off the middle a vehicle in that lane really is, where a wall leaves less room
+const fit = (d, s, lat) => {
+  if (!d.tight) return lat;
+  const i = clamp(Math.round(s / d.ds), 0, d.n - 1),
+    a = d.left[i],
+    b = d.right[i];
+  return a > b ? (a + b) / 2 : clamp(lat, a, b);
+};
 // Where a vehicle will be `a` metres further along: this road, the bend at its end, then the next road. False past that.
 function path(t, a) {
   let r;
@@ -1069,6 +1119,16 @@ export class City {
       this._route(t);
       t.brake = 0;
       this._pose(t, 1);
+      // not faster than it can stop behind whoever stands there already
+      for (const o of this.all) {
+        const dx = o.x - t.x,
+          dz = o.z - t.z,
+          a = dx * t.tx + dz * t.tz,
+          l = Math.abs(dz * t.tx - dx * t.tz);
+        if (o === t || !(o.d || o.player) || a < 0 || l > o.wide + t.wide + 0.3 || Math.abs(o.y - t.y) > LEVEL)
+          continue;
+        t.v = Math.min(t.v, safe(a - o.half - t.half - t.k.room, o.v));
+      }
       return true;
     }
     t.rest = 1.5;
@@ -1145,25 +1205,37 @@ export class City {
   }
 
   // --- junctions: nobody starts across a path that is already taken
+  // Does the way of t come within r metres of what is left of the way C? Both are lines through a few points, and the straight pieces can be 20 m long,
+  // so it is not enough to look at the points of one of them (#34)
   _cross(t, C, from, r = 0.5) {
     let i0 = 0;
-    while (i0 < M - 2 && C.l[i0 + 1] < from) i0++;
+    while (i0 < M - 1 && C.l[i0 + 1] < from) i0++;
     const A = t.C,
-      lim = (t.girth + OW + r) ** 2;
-    for (let j = i0; j < M - 1; j++) {
+      w = t.girth + OW + r,
+      lim = w * w;
+    let x0 = 1e9,
+      x1 = -1e9,
+      z0 = 1e9,
+      z1 = -1e9;
+    for (let i = 0; i <= M; i++) {
+      const x = A.x[i],
+        z = A.z[i];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+    x0 -= w;
+    x1 += w;
+    z0 -= w;
+    z1 += w;
+    for (let j = i0; j < M; j++) {
       const ax = C.x[j],
         az = C.z[j],
-        ex = C.x[j + 1] - ax,
-        ez = C.z[j + 1] - az,
-        L = ex * ex + ez * ez || 1;
-      for (let i = 0; i < M; i++) {
-        const px = A.x[i] - ax,
-          pz = A.z[i] - az,
-          u = clamp((px * ex + pz * ez) / L, 0, 1),
-          dx = px - ex * u,
-          dz = pz - ez * u;
-        if (dx * dx + dz * dz < lim) return true;
-      }
+        bx = C.x[j + 1],
+        bz = C.z[j + 1];
+      if ((ax < x0 && bx < x0) || (ax > x1 && bx > x1) || (az < z0 && bz < z0) || (az > z1 && bz > z1)) continue;
+      for (let i = 0; i < M; i++) if (apart(A.x[i], A.z[i], A.x[i + 1], A.z[i + 1], ax, az, bx, bz) < lim) return true;
     }
     return false;
   }
@@ -1174,14 +1246,16 @@ export class City {
       n = t.n;
     for (let i = 0; i < T.length; i++) {
       const o = T[i];
-      if (o === t || !o.d) continue;
+      if (o === t || !o.d || Math.abs(o.x - t.x) + Math.abs(o.z - t.z) > 70 || Math.abs(o.y - t.y) > LEVEL) continue;
       OW = o.girth;
       const same = o.d === t.d,
         goes = o.seg || o.go,
         first =
           goes ||
           (o.wait > (o.d.imp > t.d.imp ? 6 : 3) && o.held < 2 && o.wait > t.wait && (same || left > (t.v * t.v) / 8)); // whoever has waited longest goes next
-      if (o.C.node === node && first && !(same && Math.abs(o.lat - t.lat) < (o.wide + t.wide) * 0.7)) {
+      // On short pieces of road the next junction begins before this one ends: a path through that one can cross as well. Who is before or behind on the same way does not count
+      const at = o.C.node === node ? first : goes && o.d !== n && o.n !== t.d;
+      if (at && !(same && Math.abs(o.lat - t.lat) < (o.wide + t.wide) * 0.7)) {
         const rest = o.C.L + (o.seg ? -o.u : o.out - o.s),
           mine = t.C.L + left,
           gap = o.half + t.half + 2,
@@ -1194,8 +1268,9 @@ export class City {
         if (!zip && this._cross(t, o.C, o.seg ? o.u - o.half : 0, same ? 0.1 : 0.5)) return 1;
       } // merging well behind or ahead of somebody needs no pause: _drive keeps the order
       if (
-        o.P.node === node &&
+        o.P.node >= 0 &&
         o.P.from !== t.d &&
+        o.d !== t.d &&
         !(o.d === n && o.v > 1.5 && Math.abs(o.lat - t.nlat) < o.wide + t.wide) &&
         this._cross(t, o.P, o.P.L + o.s - o.pin - o.half)
       )
@@ -1247,6 +1322,9 @@ export class City {
       } else if (o.d === d && !o.seg && Math.abs(o.s - t.s) < 60) {
         NS[m] = o.s - t.s;
         NL[m] = o.lat + o.off;
+      } else if (o.seg && o.n === d && Math.abs(o.in + o.u - o.C.L - t.s) < 60) {
+        NS[m] = o.in + o.u - o.C.L - t.s; // still in the bend, and it comes out in that lane
+        NL[m] = o.nlat;
       } else {
         if (!o.d || o.tx * t.tx + o.tz * t.tz < 0.9 || Math.abs(o.y - t.y) > LEVEL) continue;
         const dx = o.x - t.x,
@@ -1410,7 +1488,7 @@ export class City {
         }
         const w = d.wait - t.s - t.half,
           f = w > -0.5 ? Math.min(w, left - t.half) : left - t.half;
-        if (t.go && f > 0.5 && t.v < 0.4 && t.cause !== FREE) t.go = false;
+        if (t.go && w > 0.5 && t.v < 0.4 && t.cause !== FREE) t.go = false; // once past the place to wait it keeps its turn, or somebody else gets the way that it stands on
         if (!t.go && line > 1e8 && f < (t.v * t.v) / 6 + t.v * 0.5 + 3) {
           if (!t.late) {
             t.late = true;
@@ -1429,9 +1507,17 @@ export class City {
             if (t.ask < 0) {
               t.ask = 0.12;
               if (t.held === 2 && t.n.one && !k.big) {
-                const L = k.bike ? t.n.narrow : t.n.lanes;
+                this._exit(t, lat); // full there: the lane beside it, but not across the whole road
+                const own = t.nlat,
+                  L = (k.bike ? t.n.narrow : t.n.lanes).filter((l) => Math.abs(l - own) < 4);
                 t.nlat = L[(t.try = (t.try + 1) % L.length)];
-              }
+                this._bend(t, lat);
+                if (t.out < t.s + t.half) {
+                  t.nlat = own; // that way begins behind its front: it would be in the junction unasked
+                  this._bend(t, lat);
+                }
+                t.cn = t.nlat;
+              } else if (t.held === 1) this._exit(t, lat); // the lane it tried lies across somebody else's way: back to its own, or both wait for each other
             }
             hold(safe(f - 0.2, 0), YIELD, null);
             if (t.v < 0.6) t.wait += dt;
@@ -1490,6 +1576,8 @@ export class City {
       const c = Math.abs(O.tx * az - O.tz * ax);
       if (c > 0.02) hold(Math.sqrt((k.turn * 1.6) / c), FREE, null);
     }
+    const over = t.seg ? 0 : t.want - t.lat;
+    let shut = false;
     const merging = t.n && (t.go || t.seg),
       rest = t.C.L + (t.seg ? -t.u : t.out - t.s),
       all = this.all,
@@ -1515,7 +1603,28 @@ export class City {
       const lx = dx * t.tx + dz * t.tz,
         side = dz * t.tx - dx * t.tz,
         lz = Math.abs(side),
-        wide = o.half * Math.abs(o.tx * t.tz - o.tz * t.tx) + o.wide + t.wide + 0.3 + o.v;
+        dir = o.tx * t.tx + o.tz * t.tz,
+        both = t.half + o.half;
+      // somebody has come up beside it since it chose that line: it goes no further across
+      if (
+        side * over > 0 &&
+        dir > 0.9 &&
+        lz - t.wide - o.wide - 0.15 < Math.abs(over) &&
+        lx < both &&
+        lx > -both - 0.3 - Math.max(0, o.v - t.v) * 0.6
+      )
+        shut = true;
+      // where the street gets tighter two lines become one: whoever is ahead goes first
+      if (d.tight && !t.seg && o.d === d && !o.seg) {
+        const q = o.s - t.s;
+        if ((q > 0 || (q === 0 && o.id < t.id)) && q < both + 2)
+          for (let a = 0; a < 13; a += 4)
+            if (Math.abs(fit(d, o.s + a, o.lat) - fit(d, o.s + a, t.lat)) < t.wide + o.wide + 0.1) {
+              hold(safe(q - both - k.room, o.v), LEAD, o);
+              break;
+            }
+      }
+      const wide = o.half * Math.abs(o.tx * t.tz - o.tz * t.tx) + o.wide + t.wide + 0.3 + o.v;
       if (side < l0 - wide || side > l1 + wide || (lx < -t.half - o.half - 1 && l1 - l0 < 3)) continue;
       if (o.v < 1.5 && lz < t.wide + o.wide + 1 && lx < t.half + o.half + 4 && lx > -o.half)
         hold(k.bike ? 4 : 6, FREE, null); // squeeze past slowly
@@ -1525,7 +1634,6 @@ export class City {
         t.v < 0.5 &&
         o.v < 0.5 &&
         (Math.floor(this.time / 2) & 1 ? t.id < o.id : t.id > o.id);
-      const dir = o.tx * t.tx + o.tz * t.tz;
       if (tie && t.stuck > 2.5) {
         hold(1.5, FREE, null);
         continue;
@@ -1572,9 +1680,9 @@ export class City {
     }
     // along the path, then across it
     t.s += t.v * dt;
-    if (t.P.node >= 0 && t.s - t.half > t.pin && !t.seg) t.P.node = -1;
+    if (t.P.node >= 0 && t.s - t.half - t.pin > t.P.l[M] - t.P.L && !t.seg) t.P.node = -1;
     if (!t.seg) {
-      const w = t.slant * t.v;
+      const w = shut ? 0 : t.slant * t.v;
       t.latV += clamp(clamp((t.want - t.lat) * 1.8, -w, w) - t.latV, -5 * dt, 5 * dt);
       t.lat += clamp(t.latV, -w, w) * dt;
       if (t.n && t.s >= t.out) {
