@@ -542,7 +542,7 @@ kbd path {
   font-size: 14.5px;
   line-height: 1.3;
 }
-.update .what + .how:not([hidden]) {
+.update .what:not([hidden]) + .how {
   margin-top: -6px;
 }
 .update div {
