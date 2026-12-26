@@ -943,7 +943,7 @@ function fergusson(g, l, ctx) {
     f.tiles([-T, TE + 0.05, -D - 3.5], [-T, TE + 0.05, -0.5], [0, TA + 0.02, -0.5], [0, TA + 0.02, -D - 3.5], 9);
     f.tiles([T, TE + 0.05, -0.5], [T, TE + 0.05, -D - 3.5], [0, TA + 0.02, -D - 3.5], [0, TA + 0.02, -0.5], 9);
     // inside: floor, ceiling, lit doorway into the hall
-    f.q([-T, 0, 0], [T, 0, 0], [T, 0, -D], [-T, 0, -D], [0.2, 0.18, 0.16]);
+    f.q([-T, 0.015, 0], [T, 0.015, 0], [T, 0.015, -D], [-T, 0.015, -D], [0.2, 0.18, 0.16]); // just above the thresholds of the arches
     f.q([-T, 5, -D], [T, 5, -D], [T, 5, 0], [-T, 5, 0], [0.42, 0.37, 0.29]);
     f.bx(-T, T, -2.4, 0, -D, 0.12, mul(BASALT, 0.8), 'kbt');
     const hall = F.at(0, 0, 0.03);
@@ -2013,7 +2013,7 @@ function temple(g, l, ctx) {
     }
   for (let i = 1; i < 5; i++) for (const u of [-X + 0.4, X - 0.4]) post(u, lerp(-Z + 0.4, Z - 0.4, i / 5), 2.75);
   for (const w of [-Z + 0.4, Z - 0.4]) {
-    F.bx(-X + 0.3, X - 0.3, 2.72, 2.88, w - 0.08, w + 0.08, B, '');
+    F.bx(-X + 0.3, X - 0.3, 2.69, 2.88, w - 0.08, w + 0.08, B, '');
     for (const [a, b] of w > 0
       ? [
           [-X + 0.4, -1.5],
@@ -2023,7 +2023,7 @@ function temple(g, l, ctx) {
       F.bx(a, b, 1.02, 1.12, w - 0.05, w + 0.05, B, '');
   }
   for (const u of [-X + 0.4, X - 0.4]) {
-    F.bx(u - 0.08, u + 0.08, 2.72, 2.88, -Z + 0.4, Z - 0.4, B, '');
+    F.bx(u - 0.08, u + 0.08, 2.69, 2.88, -Z + 0.4, Z - 0.4, B, '');
     F.bx(u - 0.05, u + 0.05, 1.02, 1.12, -Z + 0.4, Z - 0.4, B, '');
   }
   for (let i = 0; i <= 4; i++)
@@ -2318,7 +2318,7 @@ function shrine(g, l, ctx) {
     D = 7.6,
     H = 3.9,
     inner = lit(2.2, 1.3, 0.5);
-  F.bx(-X - 0.5, X + 0.5, -1.2, 0.45, -D - 0.5, 0.9, [0.4, 0.13, 0.1]);
+  F.bx(-X - 0.5, X + 0.5, -1.2, 0.43, -D - 0.5, 0.9, [0.4, 0.13, 0.1]);
   F.steps(-1.1, 1.1, -0.4, 0.45, 0.9, 1.7, 3, [0.3, 0.26, 0.24]);
   const bay = (f, u, hw, open) => {
     const q = { u, s: 0.45, sp: 2.35, hw, k: 'p', pt: 0.85 };
@@ -3579,7 +3579,7 @@ function skywalk(g, l, ctx) {
     );
     {
       const o = (q.x - x) * f.U[0] + (q.z - z) * f.U[1];
-      f.bx(Math.min(-0.7, o - 1.55), Math.max(0.7, o + 1.55), h - 0.88, h - 0.22, -0.75, 0.75, CREAM, '');
+      f.bx(Math.min(-0.7, o - 1.55), Math.max(0.7, o + 1.55), h - 0.88, h - 0.2, -0.75, 0.75, CREAM, '');
     }
     ctx.collide.post(x, z, 0.62, 'pier');
   }
@@ -4959,7 +4959,7 @@ function natyagruha(g, l, ctx) {
         BLACK,
       );
     }
-    F.bx(-0.5, 0.25, -1.6, V, 0, 0.75, GRANITE, 'bt');
+    F.bx(-0.5, 0.25, -1.6, V, 0.01, 0.75, GRANITE, 'bt');
     // glass doors of the foyer, along the drive
     west.f(-9.2, -2.4, 0, 2.6, 0.02, lit(1.5, 0.95, 0.42), lit(1.9, 1.2, 0.55));
     for (let i = 0; i <= 6; i++) west.f(-9.24 + i * 1.13, -9.16 + i * 1.13, 0, 2.6, 0.05, BLACK);
@@ -5870,6 +5870,21 @@ const metroBoard = (F, n, u, v, w, W, H, k = 1) => {
   F.txt(n, c, v + H * 0.06, w + 0.04, H * 0.42, t, { fit: (W - H) * 0.86 });
   F.txt(n + 'E', c, v - H * 0.32, w + 0.04, H * 0.27, t, { fit: (W - H) * 0.86 });
 };
+// The inside of a shell, d metres behind its outline prof, measured at a right angle to each panel. Moved sideways and down by a fixed amount instead,
+// a panel that slopes just that way lies in the same plane as its outside, and the two show in turns, dot by dot.
+const within = (prof, d) => {
+  const n = prof.slice(1).map(([w, v], i) => {
+    const [a, b] = [w - prof[i][0], v - prof[i][1]],
+      L = Math.hypot(a, b);
+    return [-b / L, a / L];
+  });
+  return prof.map(([w, v], i) => {
+    const p = n[Math.max(0, i - 1)],
+      q = n[Math.min(n.length - 1, i)],
+      k = d / (1 + p[0] * q[0] + p[1] * q[1]);
+    return [w + (p[0] + q[0]) * k, v + (p[1] + q[1]) * k];
+  });
+};
 function stationPlain(g, l, ctx) {
   const d = l.top ?? deckY(ctx, l.x, l.z),
     F = new Fr(g, l.x, d, l.z, l.h - PI / 2, ctx.rnd),
@@ -5894,6 +5909,7 @@ function stationPlain(g, l, ctx) {
     const f = F.at(0, 0, 0, s * PI),
       skin = SKIN[l.look]; // j.js
     skin?.(f, s, X, prof);
+    const back = within(prof, 0.1);
     for (let k = 0; k + 1 < prof.length && !LINED.includes(l.look); k++) {
       const [w0, v0] = prof[k],
         [w1, v1] = prof[k + 1],
@@ -5912,10 +5928,10 @@ function stationPlain(g, l, ctx) {
           b = lerp(-X, X, (i + 1) / 6),
           c = (v) => lit(0.05 + 0.018 * (v + 7), 0.06 + 0.02 * (v + 7), 0.062 + 0.021 * (v + 7));
         f.q(
-          [b, v0 - 0.08, w0 - 0.1],
-          [a, v0 - 0.08, w0 - 0.1],
-          [a, v1 - 0.08, w1 - 0.1],
-          [b, v1 - 0.08, w1 - 0.1],
+          [b, back[k][1], back[k][0]],
+          [a, back[k][1], back[k][0]],
+          [a, back[k + 1][1], back[k + 1][0]],
+          [b, back[k + 1][1], back[k + 1][0]],
           c(v0),
           c(v1),
         );
@@ -5967,7 +5983,7 @@ function stationPlain(g, l, ctx) {
         e.f(a, b, c, h, 0, mul(BL, k * (0.88 + ctx.rnd() * 0.2)), mul(BL, k * 1.05));
     for (const u of [-1, 1]) {
       e.bx(u * 9 - 1.4, u * 9 + 1.4, -5.1, -4.7, 0, 0.4, BL, 'k');
-      e.bx(u * 7.8 - 3, u * 7.8 + 3, -0.6, 0.95, -1, 0.35, CRM, 'k');
+      e.bx(u * 7.8 - 3, u * 7.8 + 3, -0.6, 0.97, -1, 0.35, CRM, 'k');
       e.f(u * 7.8 - 3, u * 7.8 + 3, 0.95, 2, 0.2, lit(0.1, 0.24, 0.3));
       e.bx(u * 7.8 - 3, u * 7.8 + 3, 2, 2.08, 0.15, 0.25, WS, 'k');
     }
@@ -7375,7 +7391,8 @@ const kOf = (prof, v) => {
 const sheets = (f, prof, u0, u1, k0, k1, n, c, { out = 0, inside = 0.055 } = {}) => {
   const ks = [k0, ...range(prof.length, (i) => i).filter((i) => i > k0 && i < k1), k1],
     up = (v) => 0.3 + 0.9 * Math.max(0, 1 - (v + 7) / 14),
-    pale = (v) => lit(...[0.9, 1, 1.02].map((x) => x * (inside + inside * 0.36 * (v + 7))));
+    pale = (v) => lit(...[0.9, 1, 1.02].map((x) => x * (inside + inside * 0.36 * (v + 7)))),
+    back = within(prof, 0.1);
   for (let j = 0; j + 1 < ks.length; j++) {
     const [w0, v0] = shellAt(prof, ks[j]),
       [w1, v1] = shellAt(prof, ks[j + 1]),
@@ -7388,18 +7405,12 @@ const sheets = (f, prof, u0, u1, k0, k1, n, c, { out = 0, inside = 0.055 } = {})
       f.q(at(a, v0, w0), at(b, v0, w0), at(b, v1, w1), at(a, v1, w1), t(v0), t(v1));
     }
     const m = Math.max(1, Math.round((u1 - u0) / 12)),
-      e = 0.1 - out;
+      [i0, y0] = shellAt(back, ks[j]),
+      [i1, y1] = shellAt(back, ks[j + 1]);
     for (let i = 0; i < m; i++) {
       const a = lerp(u0, u1, i / m),
         b = lerp(u0, u1, (i + 1) / m);
-      f.q(
-        [b, v0 - 0.08, w0 - e],
-        [a, v0 - 0.08, w0 - e],
-        [a, v1 - 0.08, w1 - e],
-        [b, v1 - 0.08, w1 - e],
-        pale(v0),
-        pale(v1),
-      );
+      f.q(at(b, y0, i0), at(a, y0, i0), at(a, y1, i1), at(b, y1, i1), pale(v0), pale(v1));
     }
   }
 };
@@ -7808,7 +7819,15 @@ function dashabhuja(g, l, ctx) {
   }
   // beam, a dark hollow under the eave, the slab with its row of small blocks
   F.bx(-X - 0.25, X + 0.25, Y1, Y1 + 0.2, -D - 0.1, 0.25, PALE, 't');
-  F.q([-X, Y1, -D], [X, Y1, -D], [X, Y1, 0], [-X, Y1, 0], lit(0.3, 0.26, 0.2), undefined, [0, -1, 0]);
+  F.q(
+    [-X, Y1 - 0.02, -D],
+    [X, Y1 - 0.02, -D],
+    [X, Y1 - 0.02, 0],
+    [-X, Y1 - 0.02, 0],
+    lit(0.3, 0.26, 0.2),
+    undefined,
+    [0, -1, 0],
+  );
   {
     const E = 0.85,
       z = -12,
@@ -11263,7 +11282,7 @@ function beams({ g, l, L, ctx, A, H, run, side, spotAt, stop, topAt, LEN }) {
         F.f(a, b, -D, -0.45, 0.02, wash(c, 0.8), wash(c, 0.36));
         F.f(a, b, -0.4, KERB_UP - 0.08, 0.47, wash(c, 0.42), wash(c, 0.16));
       }
-    if (L.under) F.bx(0, LEN, -D - 0.07, -D, -0.1, 0.05, wash(L.under, 1.6), 'lrk');
+    if (L.under) F.bx(0, LEN, -D - 0.07, -D + 0.01, -0.1, 0.05, wash(L.under, 1.6), 'lrk');
     if (L.dots)
       for (let i = 0; i < m; i++) {
         const u = (LEN * (i + 0.5)) / m,

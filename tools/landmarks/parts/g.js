@@ -343,7 +343,7 @@ function natyagruha(g, l, ctx) {
         BLACK,
       );
     }
-    F.bx(-0.5, 0.25, -1.6, V, 0, 0.75, GRANITE, 'bt');
+    F.bx(-0.5, 0.25, -1.6, V, 0.01, 0.75, GRANITE, 'bt');
     // glass doors of the foyer, along the drive
     west.f(-9.2, -2.4, 0, 2.6, 0.02, lit(1.5, 0.95, 0.42), lit(1.9, 1.2, 0.55));
     for (let i = 0; i <= 6; i++) west.f(-9.24 + i * 1.13, -9.16 + i * 1.13, 0, 2.6, 0.05, BLACK);

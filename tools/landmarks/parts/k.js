@@ -150,7 +150,15 @@ function dashabhuja(g, l, ctx) {
   }
   // beam, a dark hollow under the eave, the slab with its row of small blocks
   F.bx(-X - 0.25, X + 0.25, Y1, Y1 + 0.2, -D - 0.1, 0.25, PALE, 't');
-  F.q([-X, Y1, -D], [X, Y1, -D], [X, Y1, 0], [-X, Y1, 0], lit(0.3, 0.26, 0.2), undefined, [0, -1, 0]);
+  F.q(
+    [-X, Y1 - 0.02, -D],
+    [X, Y1 - 0.02, -D],
+    [X, Y1 - 0.02, 0],
+    [-X, Y1 - 0.02, 0],
+    lit(0.3, 0.26, 0.2),
+    undefined,
+    [0, -1, 0],
+  );
   {
     const E = 0.85,
       z = -12,

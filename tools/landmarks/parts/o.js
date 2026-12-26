@@ -465,7 +465,7 @@ function beams({ g, l, L, ctx, A, H, run, side, spotAt, stop, topAt, LEN }) {
         F.f(a, b, -D, -0.45, 0.02, wash(c, 0.8), wash(c, 0.36));
         F.f(a, b, -0.4, KERB_UP - 0.08, 0.47, wash(c, 0.42), wash(c, 0.16));
       }
-    if (L.under) F.bx(0, LEN, -D - 0.07, -D, -0.1, 0.05, wash(L.under, 1.6), 'lrk');
+    if (L.under) F.bx(0, LEN, -D - 0.07, -D + 0.01, -0.1, 0.05, wash(L.under, 1.6), 'lrk');
     if (L.dots)
       for (let i = 0; i < m; i++) {
         const u = (LEN * (i + 0.5)) / m,

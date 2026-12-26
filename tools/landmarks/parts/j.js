@@ -455,7 +455,8 @@ const kOf = (prof, v) => {
 const sheets = (f, prof, u0, u1, k0, k1, n, c, { out = 0, inside = 0.055 } = {}) => {
   const ks = [k0, ...range(prof.length, (i) => i).filter((i) => i > k0 && i < k1), k1],
     up = (v) => 0.3 + 0.9 * Math.max(0, 1 - (v + 7) / 14),
-    pale = (v) => lit(...[0.9, 1, 1.02].map((x) => x * (inside + inside * 0.36 * (v + 7))));
+    pale = (v) => lit(...[0.9, 1, 1.02].map((x) => x * (inside + inside * 0.36 * (v + 7)))),
+    back = within(prof, 0.1);
   for (let j = 0; j + 1 < ks.length; j++) {
     const [w0, v0] = shellAt(prof, ks[j]),
       [w1, v1] = shellAt(prof, ks[j + 1]),
@@ -468,18 +469,12 @@ const sheets = (f, prof, u0, u1, k0, k1, n, c, { out = 0, inside = 0.055 } = {})
       f.q(at(a, v0, w0), at(b, v0, w0), at(b, v1, w1), at(a, v1, w1), t(v0), t(v1));
     }
     const m = Math.max(1, Math.round((u1 - u0) / 12)),
-      e = 0.1 - out;
+      [i0, y0] = shellAt(back, ks[j]),
+      [i1, y1] = shellAt(back, ks[j + 1]);
     for (let i = 0; i < m; i++) {
       const a = lerp(u0, u1, i / m),
         b = lerp(u0, u1, (i + 1) / m);
-      f.q(
-        [b, v0 - 0.08, w0 - e],
-        [a, v0 - 0.08, w0 - e],
-        [a, v1 - 0.08, w1 - e],
-        [b, v1 - 0.08, w1 - e],
-        pale(v0),
-        pale(v1),
-      );
+      f.q(at(b, y0, i0), at(a, y0, i0), at(a, y1, i1), at(b, y1, i1), pale(v0), pale(v1));
     }
   }
 };

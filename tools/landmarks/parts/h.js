@@ -345,6 +345,21 @@ const metroBoard = (F, n, u, v, w, W, H, k = 1) => {
   F.txt(n, c, v + H * 0.06, w + 0.04, H * 0.42, t, { fit: (W - H) * 0.86 });
   F.txt(n + 'E', c, v - H * 0.32, w + 0.04, H * 0.27, t, { fit: (W - H) * 0.86 });
 };
+// The inside of a shell, d metres behind its outline prof, measured at a right angle to each panel. Moved sideways and down by a fixed amount instead,
+// a panel that slopes just that way lies in the same plane as its outside, and the two show in turns, dot by dot.
+const within = (prof, d) => {
+  const n = prof.slice(1).map(([w, v], i) => {
+    const [a, b] = [w - prof[i][0], v - prof[i][1]],
+      L = Math.hypot(a, b);
+    return [-b / L, a / L];
+  });
+  return prof.map(([w, v], i) => {
+    const p = n[Math.max(0, i - 1)],
+      q = n[Math.min(n.length - 1, i)],
+      k = d / (1 + p[0] * q[0] + p[1] * q[1]);
+    return [w + (p[0] + q[0]) * k, v + (p[1] + q[1]) * k];
+  });
+};
 function stationPlain(g, l, ctx) {
   const d = l.top ?? deckY(ctx, l.x, l.z),
     F = new Fr(g, l.x, d, l.z, l.h - PI / 2, ctx.rnd),
@@ -369,6 +384,7 @@ function stationPlain(g, l, ctx) {
     const f = F.at(0, 0, 0, s * PI),
       skin = SKIN[l.look]; // j.js
     skin?.(f, s, X, prof);
+    const back = within(prof, 0.1);
     for (let k = 0; k + 1 < prof.length && !LINED.includes(l.look); k++) {
       const [w0, v0] = prof[k],
         [w1, v1] = prof[k + 1],
@@ -387,10 +403,10 @@ function stationPlain(g, l, ctx) {
           b = lerp(-X, X, (i + 1) / 6),
           c = (v) => lit(0.05 + 0.018 * (v + 7), 0.06 + 0.02 * (v + 7), 0.062 + 0.021 * (v + 7));
         f.q(
-          [b, v0 - 0.08, w0 - 0.1],
-          [a, v0 - 0.08, w0 - 0.1],
-          [a, v1 - 0.08, w1 - 0.1],
-          [b, v1 - 0.08, w1 - 0.1],
+          [b, back[k][1], back[k][0]],
+          [a, back[k][1], back[k][0]],
+          [a, back[k + 1][1], back[k + 1][0]],
+          [b, back[k + 1][1], back[k + 1][0]],
           c(v0),
           c(v1),
         );
@@ -442,7 +458,7 @@ function stationPlain(g, l, ctx) {
         e.f(a, b, c, h, 0, mul(BL, k * (0.88 + ctx.rnd() * 0.2)), mul(BL, k * 1.05));
     for (const u of [-1, 1]) {
       e.bx(u * 9 - 1.4, u * 9 + 1.4, -5.1, -4.7, 0, 0.4, BL, 'k');
-      e.bx(u * 7.8 - 3, u * 7.8 + 3, -0.6, 0.95, -1, 0.35, CRM, 'k');
+      e.bx(u * 7.8 - 3, u * 7.8 + 3, -0.6, 0.97, -1, 0.35, CRM, 'k');
       e.f(u * 7.8 - 3, u * 7.8 + 3, 0.95, 2, 0.2, lit(0.1, 0.24, 0.3));
       e.bx(u * 7.8 - 3, u * 7.8 + 3, 2, 2.08, 0.15, 0.25, WS, 'k');
     }

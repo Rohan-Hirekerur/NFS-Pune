@@ -406,7 +406,7 @@ function skywalk(g, l, ctx) {
     );
     {
       const o = (q.x - x) * f.U[0] + (q.z - z) * f.U[1];
-      f.bx(Math.min(-0.7, o - 1.55), Math.max(0.7, o + 1.55), h - 0.88, h - 0.22, -0.75, 0.75, CREAM, '');
+      f.bx(Math.min(-0.7, o - 1.55), Math.max(0.7, o + 1.55), h - 0.88, h - 0.2, -0.75, 0.75, CREAM, '');
     }
     ctx.collide.post(x, z, 0.62, 'pier');
   }

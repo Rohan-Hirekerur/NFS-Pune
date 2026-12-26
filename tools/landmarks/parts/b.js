@@ -307,7 +307,7 @@ function fergusson(g, l, ctx) {
     f.tiles([-T, TE + 0.05, -D - 3.5], [-T, TE + 0.05, -0.5], [0, TA + 0.02, -0.5], [0, TA + 0.02, -D - 3.5], 9);
     f.tiles([T, TE + 0.05, -0.5], [T, TE + 0.05, -D - 3.5], [0, TA + 0.02, -D - 3.5], [0, TA + 0.02, -0.5], 9);
     // inside: floor, ceiling, lit doorway into the hall
-    f.q([-T, 0, 0], [T, 0, 0], [T, 0, -D], [-T, 0, -D], [0.2, 0.18, 0.16]);
+    f.q([-T, 0.015, 0], [T, 0.015, 0], [T, 0.015, -D], [-T, 0.015, -D], [0.2, 0.18, 0.16]); // just above the thresholds of the arches
     f.q([-T, 5, -D], [T, 5, -D], [T, 5, 0], [-T, 5, 0], [0.42, 0.37, 0.29]);
     f.bx(-T, T, -2.4, 0, -D, 0.12, mul(BASALT, 0.8), 'kbt');
     const hall = F.at(0, 0, 0.03);
