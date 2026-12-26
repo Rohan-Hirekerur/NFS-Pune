@@ -23,6 +23,13 @@ Areas now: !`npm run -s area`
 5. **Show pictures on the way,** above all of signs and places.
 6. **Sanity tests, then a drive** on the phone at 60 fps: `npm run check -- --area=<id>`.
    Add its main street to the way in `tests/across.test.mjs`, which drives between the real walls and pillars. On Karve Road it found a house in the lane that no list and no picture had shown. When the area touches another one, fly over the seam at top speed too (`WAY`, skill `phone-test`).
+   **What was forgotten before,** and what no script finds yet (#89). Go through it for every new part and every large new model, and write the result into `todo.md`:
+   - Do two models stand in each other? Decks, stations, houses, metro pillars, also across the edge of two parts. The Z bridge ran through the shell of a metro station.
+   - Can one see the terrain? Name the streets that climb in real life, and look at them from the driver's seat.
+   - Does every footbridge and skywalk have a way in at both ends?
+   - Do lamps and posts give way, also those that a landmark draws?
+   - Do the colours at night follow the newest night photos, not a guess?
+   - Look at every bridge from its deck, from the bank and from the next bridge, and at every landmark from the side that people know.
 7. **Open it** with `"ready": true` and `npm run area`, then skill `finish-change`.
 
 If the same correction is needed in a second area, only then teach it to the script. No area is named in the tools.

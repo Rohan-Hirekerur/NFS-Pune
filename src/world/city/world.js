@@ -22,7 +22,7 @@ const ATTR = {
   s: ['sg', 4],
   uv: ['uv', 2],
 };
-const MIRRORED = new Set(['tone0', 'wall', 'shop', 'sign', 'board', 'sig']),
+const MIRRORED = new Set(['tone0', 'show', 'wall', 'shop', 'sign', 'board', 'sig']),
   REACH = { fine: 70, shade: 60, haze: 150, board: 170 },
   VIEW = 430,
   MIRROR = 150;
@@ -86,6 +86,7 @@ export class CityWorld {
       tone0: plain,
       tone1: plain,
       fine: plain,
+      show: toneMaterial(true),
       wall: wallMaterial(),
       shop: shopMaterial(),
       haze: hazeMaterial(),
@@ -560,6 +561,7 @@ export class CityWorld {
         walk: { pk: u() },
         land: { pk: u() },
         tone0: { c: u() },
+        show: { c: u() },
         wall: { uv: z(6), c: u(), a: u() },
         shop: { uv: z(6), a: u() },
         sign: { uv: z(6), g: z(3) },

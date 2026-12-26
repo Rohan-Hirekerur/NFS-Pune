@@ -31,6 +31,7 @@ import { THIN } from '../geo-core.js';
 import { noise2, noise3 } from '../noise.js';
 import { tamed } from '../../render/reflection.js';
 import { packed } from '../../render/pack.js';
+import { SHOWS, playing } from './shows.js';
 const tl = new THREE.TextureLoader();
 export const REP = THREE.RepeatWrapping;
 const address = (f) => (f[0] === '/' ? f : /\./.test(f) ? `/tex/${f}` : `/tex/${f}.jpg`);
@@ -57,7 +58,27 @@ const pixel = uniform(0) // half the width of a pixel, one metre from the eye
     return 1 / (camera.projectionMatrix.elements[5] * h);
   });
 const size = new THREE.Vector2();
-export function toneMaterial() {
+// Light that changes its colour (shows.js). In the place of its colour stands how bright it is, which show it belongs to, and where in it, from 0 to 1
+const shared = (v) => uniform(v).setGroup(renderGroup);
+function played(c) {
+  const now = SHOWS.map((s) => {
+      const U = { from: shared(new THREE.Vector3()), to: shared(new THREE.Vector3()), far: shared(0) };
+      U.far.onRenderUpdate(() => {
+        const p = playing(s, time.value);
+        U.from.value.set(...p.from);
+        U.to.value.set(...p.to);
+        return p.far;
+      });
+      return U;
+    }),
+    k = max(c.r, 0.01),
+    which = step(0.5, c.g.div(k)),
+    at = c.b.div(k),
+    [a, b] = now.map((U) => mix(U.from, U.to, smoothstep(at, at.add(0.2), U.far.mul(1.2))));
+  return mix(a, b, which).mul(c.r);
+}
+// changing: for light that changes its colour
+export function toneMaterial(changing = false) {
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide }),
     t = attribute('tint', 'vec4'),
     c = sq(t.rgb),
@@ -80,7 +101,7 @@ export function toneMaterial() {
     .mul(noise3(positionWorld.mul(1.3)).mul(0.32).add(0.86))
     .mul(lit.oneMinus())
     .mul(dim);
-  m.emissiveNode = tamed(c.mul(t.a.mul(24))).mul(dim);
+  m.emissiveNode = tamed((changing ? played(c) : c).mul(t.a.mul(24))).mul(dim);
   return m;
 }
 

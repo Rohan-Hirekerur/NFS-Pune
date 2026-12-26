@@ -7,6 +7,7 @@ import { makeIndex } from '../tools/area/index.mjs';
 import { CityMap } from '../src/game/city.js';
 import { Deck, UP } from '../src/game/deck.js';
 import { buildTile, Ground } from '../src/world/city/tile.js';
+import { SHOWS, playing } from '../src/world/city/shows.js';
 
 const maps = makeIndex().map(readMap),
   REAL = readRiver(),
@@ -158,4 +159,38 @@ test('a railing keeps cars on every bridge, on both sides from end to end', () =
             assert.ok(found, `${m.json.names[d.n][1]}: no railing ${side < 0 ? 'left' : 'right'} at ${x.toFixed(0)},${z.toFixed(0)}`); // prettier-ignore
           }
   }
+});
+
+test('light that changes its colour: it wanders, never jumps, and stands on the tanpura and Lakdi Pul only', () => {
+  for (const s of SHOWS) {
+    const seen = new Set();
+    for (let t = 0; t < s.each * s.colours.length * 2; t += 0.5) {
+      const p = playing(s, t);
+      assert.ok(p.far >= 0 && p.far <= 1);
+      seen.add(s.colours.indexOf(p.to));
+    }
+    assert.equal(seen.size, s.colours.length, 'a colour never comes');
+    // when the next one sets out, the one that goes is the one that was there
+    const [a, b] = [playing(s, s.each * 3 - 0.01), playing(s, s.each * 3 + 0.01)];
+    assert.equal(a.far, 1);
+    assert.ok(b.far < 0.01);
+    assert.equal(b.from, a.to);
+  }
+  const r = maps.find((m) => m.json.landmarks.some((l) => l.k === 'tanpura')),
+    bin = r.bin.buffer.slice(r.bin.byteOffset, r.bin.byteOffset + r.bin.length),
+    G = new Ground(r.json, bin),
+    has = new Set();
+  for (const t of r.json.tiles) {
+    const at = (l) =>
+        Math.floor((l.x - r.json.box.x0) / r.json.tile) === t.i &&
+        Math.floor((l.z - r.json.box.z0) / r.json.tile) === t.j,
+      mine = r.json.landmarks.filter(at),
+      m = mine.length && buildTile(r.json, bin, t, G).meshes.find((q) => q.mat === 'show');
+    if (!m) continue;
+    const which = mine.map((l) => l.look ?? l.k).filter((k) => ['tanpura', 'sambhaji'].includes(k));
+    assert.ok(which.length, `${t.i},${t.j} changes its colour`);
+    which.forEach((k) => has.add(k));
+    for (let i = 3; i < m.c.length; i += 4) assert.ok(m.c[i], 'a triangle without light');
+  }
+  assert.deepEqual([...has].sort(), ['sambhaji', 'tanpura']);
 });

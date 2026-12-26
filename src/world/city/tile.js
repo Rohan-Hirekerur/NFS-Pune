@@ -143,7 +143,7 @@ const ball = (p) => {
     r = Math.max(r, (p[i] - c[0]) ** 2 + (p[i + 1] - c[1]) ** 2 + (p[i + 2] - c[2]) ** 2);
   return [...c, Math.sqrt(r)];
 };
-const PLAIN = new Set(['tone0', 'tone1', 'fine']); // toneMaterial draws them, which looks at the fourth byte of the normal (geo-core.js)
+const PLAIN = new Set(['tone0', 'tone1', 'fine', 'show']); // toneMaterial draws them, which looks at the fourth byte of the normal (geo-core.js)
 export const pack = (mat, g, extra = {}) => ({
   mat,
   ball: ball(g.pos),
@@ -370,10 +370,11 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     out.push({ mat: 'water', p, i });
   }
 
-  // S: seen in wet reflections, D: detail that is not, F: fine detail drawn only near the car. All use the plain material.
+  // S: seen in wet reflections, D: detail that is not, F: fine detail drawn only near the car, show: light that changes its colour (shows.js). All use the plain material.
   const S = new GeoCore({ tone: 3 }),
     D = new GeoCore({ tone: 3 }),
     F = new GeoCore({ tone: 3 }),
+    show = new GeoCore({ tone: 3 }),
     wall = new GeoCore({ info: 4, tone: 3 }),
     shop = new GeoCore({ info: 4 }),
     sign = new GeoCore({ glow: 1 }),
@@ -1343,6 +1344,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
       landmark(l.k === 'theka' ? D : S, l, {
         y,
         fine: F,
+        show,
         collide: { segment: seg, post },
         road,
         lamp: (x, g, z, tx, tz, reach, H) => lantern(x, z, tx, tz, reach, 0, MAIN, g, H),
@@ -1395,6 +1397,7 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
     ['tone0', S],
     ['tone1', D],
     ['fine', F],
+    ['show', show],
   ])
     if (g.n) out.push(pack(name, g, { c: col(g.extra.tone.d) }));
   if (wall.n)

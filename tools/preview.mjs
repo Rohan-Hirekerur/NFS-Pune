@@ -22,6 +22,7 @@ const G = new Ground(map, bin),
     sign: [200, 60, 60],
     board: [60, 110, 200],
     sig: [20, 20, 20],
+    show: [50, 110, 235],
   },
   built = new Map(),
   img = new PNG({ width: W, height: H * views.length }),
@@ -112,7 +113,7 @@ views.forEach((v, n) => {
       draw(
         m.p,
         m.i,
-        m.c
+        m.c && m.mat !== 'show'
           ? (i) => {
               const e = m.c[i * 4 + 3];
               return [0, 1, 2].map((q) => Math.min(255, m.c[i * 4 + q] * (e ? 1.3 : 1.12)));

@@ -3,6 +3,8 @@
 // In metres from where the piece begins: l.piers: middles of its pillars, l.bays: from pillar to pillar, l.ends: where the abutments stop, l.open: from where on somebody can get under it.
 // l.foot, l.end: the bridge begins or ends here. l.s: metres along the whole bridge at which the piece begins
 const wash = (c, k = 1) => lit(c[0] * k, c[1] * k, c[2] * k), // painted with light
+  // Light that changes its colour, only for triangles in ctx.show: how bright, which show (src/world/city/shows.js), and where in it, from 0 to 1
+  play = (k, which, at = 0) => lit(k, k * which, k * Math.max(0, Math.min(1, at))),
   KERB_UP = 0.15,
   IVORY = [0.5, 0.46, 0.36],
   RUSTY = [0.2, 0.07, 0.035],
@@ -11,7 +13,8 @@ const wash = (c, k = 1) => lit(c[0] * k, c[1] * k, c[2] * k), // painted with li
   IN_GREEN = [0.08, 1.9, 0.5],
   IN_RED = [2.2, 0.12, 0.08],
   IN_PINK = [2.3, 0.25, 1.7],
-  IN_AMBER = [2.3, 1.15, 0.32];
+  IN_AMBER = [2.3, 1.15, 0.32],
+  IN_WHITE = [1.35, 1.55, 2.3];
 // The deck as a wall that can be painted on: u metres along it, v above the road, w outwards from a line `off` metres to one side of the middle (s: 1 right, -1 left).
 // Bends and climbs with the bridge, so a parapet needs no steps
 class Bent extends Fr {
@@ -134,7 +137,6 @@ const PUL = {
       [0.26, 0.22, 0.17],
     ],
     lamps: [30, 'side'],
-    glow: [IN_RED, IN_RED, IN_PINK, IN_RED, IN_GREEN, IN_RED, IN_BLUE, IN_PINK],
   },
   // Shivaji bridge: wide arches of black basalt, and one narrow pointed one between two round towers
   shivaji: {
@@ -158,7 +160,7 @@ const PUL = {
     ],
     lamps: [21, 'lantern'],
     gold: 1,
-    glow: [IN_CYAN, IN_BLUE, IN_GREEN, IN_CYAN, IN_RED],
+    glow: [IN_RED, IN_WHITE, IN_BLUE, IN_RED, IN_CYAN], // lamps under the ledge of each pillar. Night photos of February 2024: red, white, red, blue; of January: teal, green, blue
   },
 };
 function pul(g, l, ctx) {
@@ -174,6 +176,7 @@ function pul(g, l, ctx) {
     },
     B = {
       ...D,
+      D,
       g,
       l,
       ctx,
@@ -407,16 +410,17 @@ const PARAPET = {
 };
 
 // --- what carries them
-// a wall of coursed stone in coloured light from its foot
-function uplit(F, u0, u1, v0, v1, w, c, { course = 0.5, block = 0.95, reach = 7 } = {}) {
-  const n = Math.max(1, Math.round((v1 - v0) / course));
+// Coursed stone in coloured light from a lamp at its top: every block catches it differently, the joints hardly. at(j, v): a point of it, j from 0 to m across, v its height
+function downlit(F, at, m, v0, v1, c, { course = 0.4, reach = 2.1 } = {}) {
+  const n = Math.max(1, Math.round((v1 - v0) / course)),
+    far = (v) => 0.05 + 0.95 * Math.exp(-Math.max(0, v1 - v - 0.7) / reach) * Math.min(1, 0.45 + (v1 - v) / 1.3);
   for (let i = 0; i < n; i++) {
     const [a, b] = [lerp(v0, v1, i / n), lerp(v0, v1, (i + 1) / n)],
-      far = (v) => 0.1 + 0.9 * Math.exp(-Math.max(0, v - v0 - 1) / reach) * Math.min(1, 0.35 + (v - v0) / 2),
-      m = Math.max(1, Math.round((u1 - u0) / block));
-    for (let j = 0; j < m; j++) {
-      const k = 0.72 + 0.5 * F.rnd();
-      F.f(lerp(u0, u1, j / m), lerp(u0, u1, (j + 1) / m), a, b, w, wash(c, far(a) * k * 0.72), wash(c, far(b) * k));
+      s = i % 2 ? 0.5 : 0;
+    for (let j = -s; j < m; j++) {
+      const k = 0.28 + 0.62 * F.rnd() ** 1.6,
+        [x, y] = [Math.max(0, j), Math.min(m, j + 1)];
+      F.q(at(x, a), at(y, a), at(y, b), at(x, b), wash(c, far(a) * k * 0.6), wash(c, far(b) * k));
     }
   }
 }
@@ -563,24 +567,15 @@ function vaults({ l, L, ctx, side, fine, u: along, low, stop, H, LEN }) {
     }
     l.piers.forEach((d, i) => {
       const u = along(s, d),
-        glow = L.glow[(i + Math.round(l.s / 9) + (s > 0 ? 0 : 1)) % L.glow.length],
+        glow = L.glow?.[(i + Math.round(l.s / 9) + (s > 0 ? 0 : 1)) % L.glow.length],
         deep = Math.min(low(d - 1, s * off), low(d + 1, s * off)) - 0.4,
         near = l.bays.filter((b) => Math.abs(b[0] - d) < 0.2 || Math.abs(b[1] - d) < 0.2);
+      // what falls on the bank in front of it
+      if (L.gold) ctx.light(...F.P(u, deep + 1.6, 3.4), glow.map((v) => v * 62), 13); // prettier-ignore
       if (L.gold && near.some((b) => b[1] - b[0] < 14)) {
         // a round tower, up to the parapet
-        const n = 9,
-          v = (k) => lerp(deep, -1.05, k / n);
-        F.lathe(
-          u,
-          0.2,
-          range(n + 1, (k) => [2.35, v(k)]),
-          16,
-          range(n, (k) => wash(glow, 0.62 * Math.exp(-k / 3.2) + 0.07)),
-          false,
-          0,
-          -PI / 2,
-          PI / 2,
-        );
+        const m = 8;
+        downlit(F, (j, v) => [u + 2.35 * Math.sin((j / m - 0.5) * PI), v, 0.2 + 2.35 * Math.cos((j / m - 0.5) * PI)], m, deep, -1.05, glow); // prettier-ignore
         F.lathe(
           u,
           0.2,
@@ -604,7 +599,7 @@ function vaults({ l, L, ctx, side, fine, u: along, low, stop, H, LEN }) {
         F.lathe(u, 0.2, [[2.68, -0.72], [2.68, -0.6]], 16, lit(3.4, 1.75, 0.5), false, 0, -PI / 2, PI / 2); // prettier-ignore
       } else if (L.gold) {
         // a flat pillar on the wall
-        uplit(F, u - 1.1, u + 1.1, deep, -1.05, 0.6, glow);
+        downlit(F, (j, v) => [u - 1.1 + 1.1 * j, v, 0.6], 2, deep, -1.05, glow);
         F.bx(u - 1.1, u + 1.1, deep, -1.05, 0, 0.59, mul(S, 0.9), 'fkb');
         F.bx(u - 1.25, u + 1.25, -1.05, 1.24, -0.45, 0.72, mul(BASALT, 1.15), 'b');
         F.bx(u - 1.32, u + 1.32, 1.12, 1.3, -0.5, 0.78, mul(TRIM, 0.6), '');
@@ -623,6 +618,7 @@ function vaults({ l, L, ctx, side, fine, u: along, low, stop, H, LEN }) {
     W = 2 * off;
   for (const bay of l.bays) {
     const q = arch(F, bay),
+      off1 = L.gold && q.k === 's' && Math.round((l.s + bay[0]) / 9) % 4 === 1, // in every photo the lamps of some arches are out
       c = q.k === 'p' ? [1.35, 0.9, 2.3] : a.bore,
       p = arc(q, 0, 9),
       jamb = (e) => [
@@ -642,7 +638,7 @@ function vaults({ l, L, ctx, side, fine, u: along, low, stop, H, LEN }) {
           [...line[i], -w0],
           [...line[i], -w1],
           [...line[i + 1], -w1],
-          wash(c, light(line[i][1], mid) * (i % 2 ? 0.94 : 1.04)),
+          wash(c, light(line[i][1], mid) * (i % 2 ? 0.94 : 1.04) * (off1 ? 0.08 : L.gold ? 0.62 : 1)),
         );
   }
   // pillars that one can run into
@@ -663,10 +659,11 @@ function eye(F, u, v, r0, r1, t, hole, n = 14) {
     F.tri([u, v, 0.03], at(r0, i, 0.03), at(r0, i + 1, 0.03), hole);
   }
 }
-// the black steel that carries the footpaths of Lakdi Pul, and the red and green lamps behind it
-function truss({ l, L, side, fine, run, low, u: along, H, LEN }, s) {
+// the black steel that carries the footpaths of Lakdi Pul, and the coloured lamps behind it
+function truss({ g, l, L, D, ctx, side, fine, run, low, u: along, H, LEN }, s) {
   const o = H - 0.2,
     F = side(s, o),
+    E = new Bent(ctx.show ?? g, D, s, o, s > 0 ? 0 : LEN, ctx.rnd),
     X = fine(s, o),
     IRON = [0.028, 0.029, 0.033],
     n = Math.max(2, Math.round(LEN / 1.25)),
@@ -685,14 +682,15 @@ function truss({ l, L, side, fine, run, low, u: along, H, LEN }, s) {
   for (let i = 0; i < n; i++) {
     const [a, b] = [(LEN * i) / n, (LEN * (i + 1)) / n],
       m = (a + b) / 2,
-      c = L.glow[Math.floor((l.s + (s > 0 ? m : LEN - m)) / 9.5) % L.glow.length];
+      far = ((l.s + (s > 0 ? m : LEN - m)) / 90) % 2,
+      at = far > 1 ? 2 - far : far;
     F.bar([a, v0 + 0.13], [m, v1], 0.085, -0.03, 0.03, IRON, false);
     F.bar([m, v1], [b, v0 + 0.13], 0.085, -0.03, 0.03, IRON, false);
     if (i % 2) X.bx(m - 0.04, m + 0.04, v1 - 0.03, v1 + 0.05, -back, 0, IRON, 'b');
     // a lamp on the stone behind, and the fan of light above and below it
     const k = 0.8 + 0.4 * F.rnd();
-    F.f(m - 0.09, m + 0.09, -0.62, -0.5, -back + 0.12, wash(c, 2.2));
-    F.q([m - 0.5, -1.55, 0.04 - back], [m + 0.5, -1.55, 0.04 - back], [m + 0.14, -0.62, 0.04 - back], [m - 0.14, -0.62, 0.04 - back], wash(c, 0.1 * k), wash(c, 0.8 * k)); // prettier-ignore
+    E.f(m - 0.09, m + 0.09, -0.62, -0.5, -back + 0.12, play(5, 1, at));
+    E.q([m - 0.5, -1.55, 0.04 - back], [m + 0.5, -1.55, 0.04 - back], [m + 0.14, -0.62, 0.04 - back], [m - 0.14, -0.62, 0.04 - back], play(0.2 * k, 1, at), play(1.9 * k, 1, at)); // prettier-ignore
   }
   // sloping struts from the pillars
   for (const d of l.piers) {
@@ -864,8 +862,18 @@ function tanpura(g, l, ctx) {
     { A, run, topAt, spot } = D,
     side = (s, off, d = s > 0 ? 0 : A.L) => new Bent(g, D, s, off, d, ctx.rnd),
     CON = [0.46, 0.45, 0.42],
-    DEEP = [0.07, 0.4, 2.3],
-    HOOP = [0.06, 1.25, 2.1];
+    STRING = [0.5, 0.3, 0.17], // copper, with only a hint of the colour
+    // One colour at a time for mast, hoops and the edge of the deck. It starts at the mast and runs outwards
+    E = ctx.show ?? g,
+    from = (d) => 0.1 + Math.abs(d - l.at) / 150,
+    // a cross-section along the deck in that light
+    glowRun = (sec, k) => {
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j + 1 < sec.length; j++) {
+          const [a, b] = [i, i + 1].map((q) => play(k[j], 0, from((A.L * q) / n)));
+          world(E, ctx).q(spot(i, ...sec[j]), spot(i, ...sec[j + 1]), spot(i + 1, ...sec[j + 1]), spot(i + 1, ...sec[j]), a, b); // prettier-ignore
+        }
+    };
   // the deck: tiles with a yellow line to follow, a smooth edge in blue light
   const m = Math.round(A.L / 1.2);
   for (const s of [-1, 1]) {
@@ -893,18 +901,13 @@ function tanpura(g, l, ctx) {
       [-H, 0.1],
       [-H + 0.12, 0],
     ],
-    [CON, wash(DEEP, 0.55), wash(DEEP, 0.4), wash(DEEP, 0.12), mul(CON, 0.4), wash(DEEP, 0.12), wash(DEEP, 0.4), wash(DEEP, 0.55), CON], // prettier-ignore
+    [CON, ...range(3, () => mul(CON, 0.4)), mul(CON, 0.4), ...range(3, () => mul(CON, 0.4)), CON],
   );
+  for (const s of [-1, 1]) glowRun([[s * (H + 0.02), 0.11], [s * (H + 0.32), -0.2], [s * (H + 0.12), -0.64], [s * (H - 1.6), -0.97]], [1.3, 0.95, 0.28]); // prettier-ignore
   for (const s of [-1, 1]) {
     const F = side(s, H - 0.05),
       k = Math.round(A.L / 1.9);
-    run(
-      [
-        [s * (H + 0.31), -0.24],
-        [s * (H + 0.31), -0.16],
-      ],
-      wash(HOOP, 1.9),
-    );
+    glowRun([[s * (H + 0.34), -0.24], [s * (H + 0.34), -0.16]], [4.6]); // prettier-ignore
     // silver railing
     for (const v of [0.35, 0.6, 0.85, 1.14])
       run(
@@ -932,6 +935,7 @@ function tanpura(g, l, ctx) {
   // the mast stands with one leg on each side of the deck and leans back to the Peths
   const q = A.at(l.at),
     F = new Fr(g, q.x, topAt(q), q.z, Math.atan2(q.tz, q.tx), ctx.rnd), // u: across, w: along the line
+    Q = new Fr(E, q.x, topAt(q), q.z, Math.atan2(q.tz, q.tx), ctx.rnd),
     G = ctx.y(q.x, q.z) - F.o[1] - 0.8,
     lean = (v) => -0.364 * v,
     JOIN = 16,
@@ -947,7 +951,7 @@ function tanpura(g, l, ctx) {
       for (let i = 0; i < 4; i++) {
         const j = (i + 1) % 4,
           k = [1, 0.62, 0.85, 0.62][i];
-        F.q(p[i], p[j], r[j], r[i], wash(DEEP, t * k), wash(DEEP, t2 * k));
+        Q.q(p[i], p[j], r[j], r[i], play(2.3 * t * k, 0, a[1] / 60), play(2.3 * t2 * k, 0, b[1] / 60));
       }
     },
     glowing = (v) => 0.42 + 0.5 * Math.exp(-Math.max(0, v) / 9);
@@ -975,8 +979,8 @@ function tanpura(g, l, ctx) {
     if (i) for (const e of [-1, 1]) F.bx(-0.42, 0.42, a[1] - 0.14, a[1] + 0.14, a[2] + e * (a[4] + 0.02) - 0.02, a[2] + e * (a[4] + 0.02) + 0.02, DARK, ''); // prettier-ignore
   }
   F.bx(-0.8, 0.8, TOP, TOP + 0.05, lean(TOP) - 0.78, lean(TOP) + 0.78, mul(CON, 0.6), 'b');
-  for (const [u, w] of [[-0.75, -0.7], [0.75, -0.7], [-0.75, 0.7], [0.75, 0.7]]) F.bx(u - 0.03, u + 0.03, TOP, TOP + 1.1, lean(TOP) + w - 0.03, lean(TOP) + w + 0.03, wash(DEEP, 0.5), 'b'); // prettier-ignore
-  for (const v of [0.6, 1.1]) for (const w of [-0.7, 0.7]) F.bx(-0.78, 0.78, TOP + v - 0.03, TOP + v + 0.03, lean(TOP) + w - 0.03, lean(TOP) + w + 0.03, wash(DEEP, 0.5), ''); // prettier-ignore
+  for (const [u, w] of [[-0.75, -0.7], [0.75, -0.7], [-0.75, 0.7], [0.75, 0.7]]) Q.bx(u - 0.03, u + 0.03, TOP, TOP + 1.1, lean(TOP) + w - 0.03, lean(TOP) + w + 0.03, play(1.1, 0, 0.6), 'b'); // prettier-ignore
+  for (const v of [0.6, 1.1]) for (const w of [-0.7, 0.7]) Q.bx(-0.78, 0.78, TOP + v - 0.03, TOP + v + 0.03, lean(TOP) + w - 0.03, lean(TOP) + w + 0.03, play(1.1, 0, 0.6), ''); // prettier-ignore
   F.spark(0, TOP + 1.5, lean(TOP), 0.14, lit(12, 0.6, 0.3));
   // strings: seven on each side to the station, three back
   for (const s of [-1, 1])
@@ -991,9 +995,9 @@ function tanpura(g, l, ctx) {
           a = F.P(s * 0.45, v, lean(v) + dir * 0.9),
           at = (k) => [lerp(x, a[0], k), lerp(y, a[1], k), lerp(z, a[2], k)],
           k = 3.4 / Math.hypot(a[0] - x, a[1] - y, a[2] - z);
-        D.W.tube([[...at(0), 0.15], [...at(k), 0.12]], 6, wash(DEEP, 0.85)); // prettier-ignore
-        D.W.tube([[...at(k), 0.05], [...at(0.5), 0.05]], 4, wash(HOOP, 0.5)); // prettier-ignore
-        D.W.tube([[...at(0.5), 0.05], [...at(1), 0.05]], 4, wash(DEEP, 0.55)); // prettier-ignore
+        world(E, ctx).tube([[...at(0), 0.15], [...at(k), 0.12]], 6, play(1.9, 0, from(d))); // prettier-ignore
+        D.W.tube([[...at(k), 0.05], [...at(0.5), 0.05]], 4, wash(STRING, 0.5)); // prettier-ignore
+        D.W.tube([[...at(0.5), 0.05], [...at(1), 0.05]], 4, wash(STRING, 0.8)); // prettier-ignore
       }
   // the gourd
   const HOOPS = 6,
@@ -1018,13 +1022,14 @@ function tanpura(g, l, ctx) {
     },
     all = range(HOOPS, hoop);
   all.forEach((p, j) => {
-    F.tube(p.map((q) => [...q, 0.17]), 5, wash(HOOP, 0.42)); // prettier-ignore
-    F.tube(p.map(([u, v, w]) => [u * 1.018, v * 1.018, w + 0.2, 0.05]), 3, wash(HOOP, 2.3)); // prettier-ignore
+    Q.tube(p.map((q) => [...q, 0.17]), 5, play(0.95, 0, 0.1 + j / 40)); // prettier-ignore
+    Q.tube(p.map(([u, v, w]) => [u * 1.018, v * 1.018, w + 0.2, 0.05]), 3, play(5.2, 0, 0.1 + j / 40)); // prettier-ignore
     if (j + 1 === HOOPS) return;
     const r = all[j + 1];
-    for (let i = 1; i < M; i++) F.tube([[...p[i], 0.06], [...r[i % 2 ? i + 1 : i], 0.06]], 3, wash(HOOP, 0.2)); // prettier-ignore
+    for (let i = 1; i < M; i++) Q.tube([[...p[i], 0.06], [...r[i % 2 ? i + 1 : i], 0.06]], 3, play(0.45, 0, 0.1 + j / 40)); // prettier-ignore
   });
-  for (const [w, c] of [[9, DEEP], [-9, DEEP]]) ctx.light(...F.P(0, 5, w), c.map((v) => v * 130), 30); // prettier-ignore
+  // the light on the ground cannot change its colour, so it is what all of them have in common
+  for (const w of [9, -9]) ctx.light(...F.P(0, 5, w), [92, 70, 120], 30);
   // its other pillars, and what keeps cars out where it comes down
   for (const d of l.piers) {
     const e = A.at(d),
@@ -1033,7 +1038,7 @@ function tanpura(g, l, ctx) {
       h = topAt(e) - y - 0.95;
     if (h < 0.8) continue;
     f.bx(-1.9, 1.9, h - 0.55, h, -0.55, 0.55, mul(CON, 0.8), '');
-    f.lathe(0, 0, [[0.7, -1.6], [0.7, 0.8], [0.66, h - 0.55]], 12, [wash(DEEP, 0.5), wash(DEEP, 0.24)]); // prettier-ignore
+    new Fr(E, e.x, y, e.z, Math.atan2(e.tz, e.tx), ctx.rnd).lathe(0, 0, [[0.7, -1.6], [0.7, 0.8], [0.66, h - 0.55]], 12, [play(1.15, 0, from(d)), play(0.55, 0, from(d))]); // prettier-ignore
     ctx.collide.post(e.x, e.z, 0.9, 'pier');
   }
   for (let i = 0; i < n; i++)

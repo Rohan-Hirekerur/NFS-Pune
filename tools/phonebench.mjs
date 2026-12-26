@@ -52,7 +52,7 @@ const VARIANTS = file
       hide(['walk', 'land']),
       hide(['wall']),
       hide(['shop', 'sign', 'board']),
-      hide(['tone0', 'tone1', 'fine']),
+      hide(['tone0', 'tone1', 'fine', 'show']),
       [
         'no trees',
         'G.hid=[];G.scene.traverse((o)=>{if(/leaves|trees|bushes|trunks/.test(o.name)){G.hid.push(o);o.layers.mask=0}})',
