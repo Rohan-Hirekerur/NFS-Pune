@@ -16,6 +16,7 @@ paths:
 What was tried and measured before is in `docs/history.md`. Read it before changing reflections or graphics speed.
 
 - **Do not set `storeMultisampledColorBuffer: false` on the mirror.** three.js clears it when no wet ground is in view, and the graphics chip refuses that. It saved nothing either (25 Dec 2026).
+- **`?scale=` switches the size control off** (`src/render/steady.js`), and with it the choice between 60 and 30 pictures per second. What a player really gets shows only without it.
 - **The picture has no alpha** (`src/render/slim.js`): `alphaToCoverage` fails in it. A new cut-out material writes its own points with `covered`, as the leaves do. A new render target that lamps shine into goes through `slim` as well. `?slim=0` compares.
 - **Mirror layers:** layer 0 appears in the wet-road reflection, layer 1 only in the main view, layer 2 (`REFLECTED`) only in the reflection. The player's car uses all three (`src/vehicle/simpler.js`). Wet ground must stay on layer 1.
 - **Street lamps are baked** square by square (`bakeSquares` in `src/world/city/grid.js`). `cityLights` in `src/world/city/tile.js` collects them all when the map is opened. A square can have 128 lamps; a test counts them. `put` in `src/render/streetlights.js` writes them into a table in which **every patch of ground has its lamps right beside it.** Never go back to a list of numbers that is looked up first: that detour alone took a fifth of the tablet's time (26 Dec 2026). The table holds numbers of 16 bits, so places in it count from the middle of the patch.

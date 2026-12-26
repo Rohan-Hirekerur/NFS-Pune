@@ -1376,8 +1376,9 @@ async function boot() {
   const times = [];
   renderer.setAnimationLoop(() => {
     const now = performance.now();
-    if ((LIGHT || TOUCH) && !Q.has('uncapped') && now - last < 10.5) return;
-    /* 120 Hz phones: 60 steady beats 120 that overheats */ const raw = (now - last) / 1000,
+    // 120 Hz phones: 60 steady beats 120 that overheats. And what cannot hold 60 gets 30, evenly (steady.js)
+    if ((LIGHT || TOUCH || steady.goal < 60) && !Q.has('uncapped') && now - last < 1000 / steady.goal - 6.2) return;
+    const raw = (now - last) / 1000,
       dt = Math.min(0.05, raw);
     last = now;
     // after minutes in which nobody came the picture stands still, and only the controller is still listened to

@@ -209,14 +209,14 @@ test('a hot device draws fewer pixels, and gets them back when it has cooled dow
     if (v) half.push(v);
   }
   assert.deepEqual(half, [0.92]);
-  assert.deepEqual(drive(3, 1 / 30), [0.78], 'two steps at once when far behind');
-  assert.deepEqual(drive(3, 1 / 30), ['stuck']);
+  assert.deepEqual(drive(3, 1 / 40), [0.78], 'two steps at once when far behind');
+  assert.deepEqual(drive(3, 1 / 40), ['stuck']);
   drive(12, 1 / 60);
   assert.equal(s.rest(), null, 'not yet');
   drive(15, 1 / 60);
   assert.equal(s.rest(), 0.85);
   assert.equal(s.rest(), null, 'one step at a time');
-  drive(3, 1 / 30);
+  drive(3, 1 / 40);
   assert.equal(s.steps[s.at], 0.78);
   drive(27, 1 / 60);
   assert.equal(s.rest(), null, 'it came back too soon, so it waits longer');
@@ -272,8 +272,11 @@ test('a computer that is far too slow gets its size at once, not step by step', 
     to = s.drove(1 / 18);
     t += 1 / 18;
   }
-  assert.equal(to, 0.54);
-  assert.ok(t < 3.2);
+  assert.deepEqual([s.goal, to], [30, 1]);
+  assert.ok(t < 6.2);
+  for (to = null; !to && t < 20; t += 1 / 18) to = s.drove(1 / 18);
+  assert.equal(to, 0.7);
+  assert.ok(t < 12.4);
 });
 
 test('every corner of a thin part knows how thick it is and which way leads out of it', () => {
@@ -327,4 +330,50 @@ test('every corner of a thin part knows how thick it is and which way leads out 
   // only the plain material looks at that byte
   const wall = new GeoCore({ tone: 3 }).box([0, 0, 0], [0.02, 1, 0.02], turn, tone);
   assert.ok(packMesh('wall', wall).n.every((v, i) => i % 4 < 3 || !v));
+});
+
+test('a device that is far from 60 gets 30, evenly, with the whole picture', () => {
+  const steps = [1, 0.92, 0.85, 0.78, 0.7, 0.62],
+    // need(size): seconds that a picture takes. The screen shows one every 60th of a second, and never two before the goal allows it
+    play = (s, seconds, need) => {
+      const log = [];
+      for (let t = 0; t < seconds;) {
+        const dt = Math.max(Math.ceil(need(s.steps[s.at]) * 60 - 0.01), 60 / s.goal) / 60,
+          v = s.drove(dt);
+        t += dt;
+        if (v) log.push([Math.round(t), s.goal, v]);
+      }
+      return log;
+    },
+    tablet = new Steady(steps);
+  assert.deepEqual(
+    play(tablet, 280, () => 0.031),
+    [[6, 30, 1]],
+    'after two looks, and it stays there',
+  );
+  play(tablet, 30, () => 0.031);
+  assert.deepEqual([tablet.goal, tablet.at], [30, 0], 'the one short look at 60 after five minutes changes nothing');
+  // hotter: now 30 does not hold either at full size
+  const hot = play(tablet, 60, (k) => 0.012 + 0.028 * k * k);
+  assert.ok(
+    hot.length && hot.every((q) => q[1] === 30) && tablet.steps[tablet.at] < 1 && tablet.steps[tablet.at] > 0.7,
+  );
+  // and comes back within a minute when it was only a crowded corner
+  play(tablet, 60, () => 0.031);
+  assert.deepEqual([tablet.goal, tablet.at], [30, 0]);
+  // it was only heat: once it has cooled down, 60 comes back
+  const phone = new Steady(steps);
+  play(phone, 20, () => 0.03);
+  assert.equal(phone.goal, 30);
+  play(phone, 330, () => 0.015);
+  assert.deepEqual([phone.goal, phone.at], [60, 0]);
+});
+
+test('a hitch while streets arrive does not take 60 away', () => {
+  const s = new Steady([1, 0.92, 0.85]);
+  for (let round = 0; round < 5; round++) {
+    for (let i = 0; i < 8; i++) s.drove(0.3); // two and a half seconds of standstill
+    for (let i = 0; i < 400; i++) s.drove(1 / 60);
+    assert.equal(s.goal, 60);
+  }
 });
