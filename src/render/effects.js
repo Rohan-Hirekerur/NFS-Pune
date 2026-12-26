@@ -1,6 +1,7 @@
 // Contact shadows, tyre marks, tail-light trails, tyre smoke, and what flies about in a crash: sparks, dust, splinters and glass. Three draws in total.
 import * as THREE from 'three/webgpu';
 import { attribute, uv, float, vec3, smoothstep, length } from 'three/tsl';
+import { adds } from './even.js';
 class Dyn {
   // a buffer of quads rewritten every frame
   constructor(max, mat) {
@@ -92,9 +93,9 @@ export class Effects {
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
       fog: false,
     });
+    adds(add);
     add.colorNode = t.rgb;
     add.opacityNode = t.a;
     this.dark = new Dyn(MARKS + 840 + BITS, dark);

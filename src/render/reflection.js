@@ -3,6 +3,7 @@ import { reflector, uniform, renderGroup, max, float } from 'three/tsl';
 import { LIGHT } from '../quality.js';
 import { CAP } from '../world/city/emitters.js';
 import { slim } from './slim.js';
+import { apart } from './even.js';
 export const REFLECTED = 2;
 // A small lamp in the mirror picture sparkles while the car moves. So the mirror shows lights only up to CAP, and the streaks (streaks.js) add the rest.
 const mirrors = new WeakSet(),
@@ -27,6 +28,7 @@ export function makeReflection(scene, camera) {
   v.layers.set(0);
   v.layers.enable(REFLECTED);
   mirrors.add(v);
+  apart(r.reflector);
   slim(r.reflector.getRenderTarget(v));
   return r;
 }

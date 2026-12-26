@@ -34,6 +34,7 @@ import {
 } from 'three/tsl';
 import { LAYERS } from '../world/city/light-file.js';
 import { LIGHT } from '../quality.js';
+import { adds } from './even.js';
 import { patchAt, LIT } from './streetlights.js';
 import { FALL, Shelter, Weather, under } from '../game/weather.js';
 const DROPS = LIGHT ? 1400 : 4800,
@@ -135,13 +136,13 @@ export class Rain {
       m = new THREE.MeshBasicNodeMaterial({
         transparent: true,
         depthWrite: false,
-        blending: THREE.AdditiveBlending,
         fog: false,
         side: THREE.DoubleSide,
         forceSinglePass: true, // or it would be drawn twice
       }),
       light = varying(vec3(0), 'rainLight'),
       place = varying(vec2(0), 'rainPlace');
+    adds(m);
     m.name = 'drizzle';
     m.vertexNode = Fn(() => {
       const seed = attribute('seed', 'vec4'),

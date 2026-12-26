@@ -1,6 +1,8 @@
 // How the game spends less per frame. Two of these reach into three.js, and a new version of it may change what they rely on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 globalThis.self ??= globalThis;
 const { still } = await import('../src/render/still.js'),
   { packed, Packer } = await import('../src/render/pack.js'),
@@ -376,4 +378,23 @@ test('a hitch while streets arrive does not take 60 away', () => {
     for (let i = 0; i < 400; i++) s.drove(1 / 60);
     assert.equal(s.goal, 60);
   }
+});
+
+test('three.js still lets one pass press its light together, and materials with an output of their own too', () => {
+  // src/render/even.js: without this hook lamps would be lifted that were never pressed, and the picture would burn out
+  const setup = String(THREE.NodeMaterial.prototype.setup);
+  assert.match(setup, /context\.getOutput/);
+  assert.ok(setup.indexOf('isCustomOutput') < setup.indexOf('context.getOutput'), 'also for the paint of the cars');
+  assert.match(String(THREE.PassNode.prototype.updateBefore), /renderer\.contextNode = /);
+  assert.match(String(THREE.PassNode.prototype.compileAsync), /renderer\.contextNode = /);
+});
+
+test('whatever adds light to the picture does it through adds()', () => {
+  const own = new Set(['even.js', 'streaks.js' /* a picture of its own, in plain light */]),
+    dir = new URL('../src/', import.meta.url),
+    wrong = fs
+      .readdirSync(dir, { recursive: true })
+      .filter((f) => f.endsWith('.js') && !own.has(path.basename(f)))
+      .filter((f) => fs.readFileSync(new URL(f, dir), 'utf8').includes('AdditiveBlending'));
+  assert.deepEqual(wrong, []);
 });

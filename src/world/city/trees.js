@@ -72,7 +72,7 @@ class LeafLight extends THREE.PhongLightingModel {
 function leafSheet() {
   const t = new THREE.TextureLoader().load('/tex/tree_leaves.webp');
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.minFilter = THREE.LinearMipmapNearestFilter; // four quick lookups for the outline (slim.js) are worth more than one thorough one, which took 10 ms more on the tablet
   return packed(t, 'alpha');
 }
 // The leaves at night. No arithmetic for each lamp but what LeafLight does, and no picture but the one the leaves are cut from.
@@ -141,15 +141,13 @@ export class CityTrees {
       own = attribute('own', 'vec4'),
       raw = attribute('shade', 'float'),
       bloom = step(own.z.add(1), raw.mul(37.3).fract()),
-      lt = texture(
-        leafSheet(),
-        vertexStage(
-          uv()
-            .mul(mix(own.z, 0.25, step(own.z, 0)))
-            .add(own.xy)
-            .add(mix(vec2(...BLOOM), vec2(...MANY), step(own.z, -0.5)).mul(bloom)),
-        ),
+      at = vertexStage(
+        uv()
+          .mul(mix(own.z, 0.25, step(own.z, 0)))
+          .add(own.xy)
+          .add(mix(vec2(...BLOOM), vec2(...MANY), step(own.z, -0.5)).mul(bloom)),
       ),
+      lt = texture(leafSheet(), at),
       marked = step(1.7, raw), // only on bushes
       shade = raw.sub(marked.mul(2)),
       wood = step(shade, 0),
@@ -169,7 +167,7 @@ export class CityTrees {
       cut.opacityNode = lm.opacityNode;
       cut.alphaToCoverage = true;
     } else {
-      cut.outputNode = covered(lm.opacityNode, lm.alphaTest);
+      cut.outputNode = covered(at, (p) => max(lt.sample(p).bias(-1).a, wood), lm.alphaTest);
       cut.alphaTest = 0;
     }
     cut.contextNode = lm.contextNode = context({ invariant: true });

@@ -31,6 +31,7 @@ import { THIN } from '../geo-core.js';
 import { noise2, noise3 } from '../noise.js';
 import { tamed } from '../../render/reflection.js';
 import { packed } from '../../render/pack.js';
+import { adds } from '../../render/even.js';
 import { SHOWS, playing } from './shows.js';
 const tl = new THREE.TextureLoader();
 export const REP = THREE.RepeatWrapping;
@@ -316,7 +317,6 @@ export function hazeMaterial() {
   const m = new THREE.MeshBasicNodeMaterial({
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       fog: false,
     }),
@@ -331,6 +331,7 @@ export function hazeMaterial() {
     ),
     far = positionWorld.distance(cameraPosition),
     near = smoothstep(150, 60, far).mul(smoothstep(7, 26, far));
+  adds(m);
   m.colorNode = tint.mul(0.034);
   m.opacityNode = e.mul(uv().y.pow(2.2)).mul(near);
   return m;
