@@ -7,7 +7,7 @@ import { marathi } from './names.js';
 import { within } from './survey.js';
 import { garage as store } from '../keep.js';
 import { nearest } from './pad.js';
-import { Room, sides } from './labels.js';
+import { Room, sides, spread } from './labels.js';
 const ARROW = 'M10 0L-7.500 6.800L-3.500 0L-7.500 -6.800Z',
   WAY = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const called = (n) => (n ? { mr: marathi(n), en: n[1] } : { mr: 'गल्ली', en: 'A lane without a name' });
@@ -49,6 +49,7 @@ export class Atlas {
         tabs: [...f.querySelectorAll('.tabs button')],
         head: q('.top'),
         card: q('.card'),
+        nav: q('nav'),
         names: q('.spot div'),
         line: q('.spot p'),
         there: q('.there'),
@@ -373,6 +374,8 @@ export class Atlas {
     V.pins.forEach((b) => b.classList.remove('mute'));
     V.sizes = V.pins.map((b) => (b.lastElementChild.offsetWidth || 90) + 2);
     for (const p of V.parts) Object.assign(p, { mx: p.b.offsetWidth / 2 + 10, my: p.b.offsetHeight / 2 + 6 });
+    const n = V.nav.getBoundingClientRect();
+    V.zooms = { x: (n.left + n.right) / 2, y: (n.top + n.bottom) / 2, w: n.width, h: n.height };
     V.words = null;
     V.whole = Math.min((V.h - 24) / (A.z1 - A.z0), (V.w - 24) / (A.x1 - A.x0));
   }
@@ -458,7 +461,7 @@ export class Atlas {
   draw() {
     this.hold();
     const V = this.V,
-      { d, s, w, h } = V,
+      { d, s } = V,
       C = this.streets,
       X = (x) => V.cx + (x - V.x) * s,
       Y = (z) => V.cy + (z - V.z) * s,
@@ -519,21 +522,41 @@ export class Atlas {
       const left = V.side[i] < 0;
       b.classList.toggle('left', left);
       b.classList.toggle('mute', !V.side[i]);
+      b.classList.toggle('near', this.near(i));
       move(b, X(this.spots[i].x), Y(this.spots[i].z), left ? ' translateX(calc(32px - 100%))' : '');
     });
     // signs over the parts of the city while they are too small to read
-    for (const { b, at, on, mx, my } of V.parts) {
-      b.hidden = !on;
-      if (!on) continue;
-      const x = X(at.x),
-        y = Y(at.z0) - my + 4;
-      move(
-        b,
-        wide ? clamp(x, mx, w - mx) : x,
-        wide ? clamp(y, V.top + my, V.top + h - my) : y,
-        ' translate(-50%,-50%)',
+    const signs = this.signs(X, Y, wide);
+    V.parts.forEach(({ b }, i) => {
+      b.hidden = !signs[i];
+      if (signs[i]) move(b, signs[i].x, signs[i].y, ' translate(-50%,-50%)');
+    });
+  }
+  // Seen from far away, the places of the part that is looked at keep their names, as long as that part does not wear its sign
+  near(i) {
+    const V = this.V;
+    return !!V.side[i] && this.spots[i].area === V.area && !V.parts.some((p) => p.on && p.a === V.area);
+  }
+  // Where the sign of each part stands on the screen, or null. From far away also those of parts beyond the edge, which then share the room there (#23)
+  signs(X, Y, wide) {
+    const V = this.V,
+      at = V.parts.map((p) => p.on && { x: X(p.at.x), y: Y(p.at.z0) - p.my + 4, w: p.mx * 2 - 16, h: p.my * 2 - 8 });
+    if (!wide) return at;
+    const taken = [V.zooms];
+    this.spots.forEach((p, i) => {
+      if (p !== V.pick && !this.near(i)) return;
+      const x = X(p.x),
+        y = Y(p.z);
+      taken.push({ x, y, w: 22, h: 22 }, { x: x + V.side[i] * (14 + V.sizes[i] / 2), y, w: V.sizes[i], h: 22 });
+    });
+    const own = (i) => (V.parts[i].a === V.area ? 0 : Math.hypot(at[i].x - V.cx, at[i].y - V.cy)),
+      order = at.flatMap((a, i) => (a ? [i] : [])).sort((a, b) => own(a) - own(b)),
+      free = spread(
+        order.map((i) => at[i]),
+        taken,
+        { x: V.w / 2, y: V.top + V.h / 2, w: V.w - 12, h: V.h - 8 },
       );
-    }
+    return at.map((_, i) => free[order.indexOf(i)] ?? null);
   }
   // Chooses where names fit at this zoom. Works in map space, so names stay put while the map is dragged.
   letter(s, wide) {

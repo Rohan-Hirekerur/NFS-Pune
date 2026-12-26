@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Room, sides, touch } from '../src/game/labels.js';
+import { Room, sides, spread, touch } from '../src/game/labels.js';
 import { readMap } from '../tools/area/join.mjs';
 
 globalThis.Path2D ??= class {
@@ -13,7 +13,8 @@ globalThis.Path2D ??= class {
   addPath() {}
 };
 const { StreetMap } = await import('../src/game/streetmap.js'),
-  { Atlas } = await import('../src/game/atlas.js');
+  { Atlas } = await import('../src/game/atlas.js'),
+  { bounds } = await import('../src/game/streetmap.js');
 const list = JSON.parse(fs.readFileSync(new URL('../public/areas/index.json', import.meta.url))),
   streets = new StreetMap(list);
 for (const a of list) streets.open(a, readMap(a).json);
@@ -77,4 +78,79 @@ test('no name on the city map covers another, at any zoom', () => {
 });
 test('the chosen place is always named', () => {
   for (const s of [0.1, 0.35, 1]) spots.forEach((p, i) => assert.ok(letter(s, p.area, p).V.side[i], `${p.mr} at ${s}`));
+});
+test('a sign that finds its place taken stands beside it, and nowhere when all is full', () => {
+  const frame = { x: 200, y: 100, w: 400, h: 200 },
+    one = { x: 500, y: 60, w: 100, h: 40 },
+    [a, b] = spread([one, one], [], frame);
+  assert.deepEqual(a, { x: 350, y: 60 }, 'at the edge, when it wants to be beyond');
+  assert.deepEqual(b, { x: 350, y: 106 }, 'below the first one');
+  assert.deepEqual(spread([one], [{ x: 200, y: 100, w: 400, h: 200 }], frame), [null]);
+  const half = { x: 300, y: 100, w: 200, h: 200 };
+  assert.deepEqual(spread([one], [half], frame), [null], 'free only far from its own place');
+});
+// The city map on a screen: the same numbers that size() and draw() in atlas.js work out
+const screen = ([W, H, top, foot], area, s, x, z, pick) => {
+  const parts = list.map((a) => ({ a, at: bounds(a.play), mx: (WIDE(a.title, 14) + 26) / 2 + 10, my: 26 + 6 })),
+    V = { parts, area, pick, sizes: spots.map((p) => WIDE(p.mr, 14) + 14), w: W, h: foot - top, top, cx: W / 2, cy: (top + foot) / 2 }, // prettier-ignore
+    A = streets.area;
+  V.zooms = { x: W - 41, y: H / 2, w: 46, h: 205 };
+  V.whole = Math.min((V.h - 24) / (A.z1 - A.z0), (W - 24) / (A.x1 - A.x0));
+  s ??= Math.min((V.h - 20) / (bounds(area.play).z1 - bounds(area.play).z0), (W - 60) / (bounds(area.play).x1 - bounds(area.play).x0)); // prettier-ignore
+  s = Math.max(s, V.whole);
+  Object.assign(V, { s, x: x ?? bounds(area.play).x, z: z ?? bounds(area.play).z });
+  const wide = s < 0.2,
+    g = { font: '12px x', measureText: () => ({ width: 60 }) },
+    map = Object.assign(Object.create(Atlas.prototype), { streets, spots, here: list[0], at: { x: 1e6, z: 1e6 } });
+  map.V = Object.assign(V, { ink: g });
+  for (const p of V.parts) p.on = p.a === V.area ? s <= V.whole * 1.6 : wide || (p.a !== map.here && s < 0.45);
+  map.letter(s, wide);
+  const X = (v) => V.cx + (v - V.x) * s,
+    Y = (v) => V.cy + (v - V.z) * s;
+  return { V, map, X, Y, wide, signs: map.signs(X, Y, wide) };
+};
+const SCREENS = { phone: [900, 415, 56, 345], tablet: [1180, 820, 70, 730], computer: [1920, 1080, 80, 980] };
+test('from far away no sign of a part covers another, a name or the zoom buttons, wherever the map is dragged', () => {
+  let named = 0;
+  for (const [name, size] of Object.entries(SCREENS))
+    for (const area of list)
+      for (const s of [0, 0.1, 0.14, undefined, 0.199])
+        for (const dx of [-900, 0, 900])
+          for (const dz of [-600, 0, 600]) {
+            const c = bounds(area.play),
+              pick = spots.find((p) => p.area === area),
+              { V, map, X, Y, wide, signs } = screen(size, area, s, c.x + dx, c.z + dz, pick);
+            if (!wide) continue;
+            const all = [{ t: 'zoom', b: box(V.zooms.x, V.zooms.y, V.zooms.w, V.zooms.h) }];
+            signs.forEach((p, i) => {
+              if (p)
+                all.push({ t: list[i].id, sign: 1, b: box(p.x, p.y, V.parts[i].mx * 2 - 20, V.parts[i].my * 2 - 12) });
+            });
+            spots.forEach((p, i) => {
+              if (p !== pick && !map.near(i)) return;
+              named++;
+              all.push({ t: p.mr, b: box(X(p.x) + V.side[i] * (14 + V.sizes[i] / 2), Y(p.z), V.sizes[i], 21) });
+            });
+            const bad = [];
+            all.forEach((a, i) => {
+              for (const b of all.slice(i + 1)) if ((a.sign || b.sign) && touch(a.b, b.b)) bad.push(`${a.t} / ${b.t}`);
+            });
+            assert.deepEqual(bad, [], `${name}, ${area.id} at ${s}, ${dx}, ${dz}`);
+            for (const p of signs.filter(Boolean))
+              assert.ok(p.x > 0 && p.x < size[0] && p.y > size[2] && p.y < size[3], 'on the screen');
+          }
+  assert.ok(named > 100, 'and places have names from there');
+});
+test('the whole city shows the sign of every part, and a part that fills a phone shows the names of its places', () => {
+  for (const size of Object.values(SCREENS)) {
+    const A = streets.area,
+      { signs } = screen(size, list[0], 0, (A.x0 + A.x1) / 2, (A.z0 + A.z1) / 2);
+    assert.ok(signs.every(Boolean));
+  }
+  for (const area of list) {
+    const { map, V, wide } = screen(SCREENS.phone, area),
+      own = spots.map((p, i) => i).filter((i) => spots[i].area === area);
+    if (!wide || V.s <= V.whole * 1.6) continue;
+    assert.ok(own.filter((i) => map.near(i)).length > own.length / 2, `${area.id}: most of them`);
+  }
 });

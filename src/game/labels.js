@@ -77,3 +77,37 @@ export function sides(room, spots, icons = new Room()) {
     return p.must ? 1 : 0;
   });
 }
+
+// Where the signs of the parts of the city stand on the screen: each where it wants to, or as near to that as there is room. In the frame, beside whatever is in `taken` and beside the signs before it.
+// All of them are { x, y, w, h } around a middle, in pixels. Gives { x, y } for each sign, or null when nothing is free nearby: farther off it would seem to name another part
+const BESIDE = 6,
+  NEARBY = 90;
+export function spread(signs, taken, frame) {
+  const boxes = [...taken];
+  return signs.map(({ x, y, w, h }) => {
+    const mx = (frame.w - w) / 2,
+      my = (frame.h - h) / 2,
+      inside = (v, m, r) => Math.max(m - r, Math.min(m + r, v)),
+      X = inside(x, frame.x, mx),
+      Y = inside(y, frame.y, my),
+      xs = [X],
+      ys = [Y];
+    for (const b of boxes)
+      for (const d of [-1, 1]) {
+        xs.push(b.x + d * ((w + b.w) / 2 + BESIDE));
+        ys.push(b.y + d * ((h + b.h) / 2 + BESIDE));
+      }
+    let best = null,
+      way = NEARBY;
+    for (const u of xs)
+      for (const v of ys) {
+        const l = Math.hypot(u - X, v - Y);
+        if (l >= way || Math.abs(u - frame.x) > mx || Math.abs(v - frame.y) > my) continue;
+        if (boxes.some((b) => Math.abs(u - b.x) < (w + b.w) / 2 && Math.abs(v - b.y) < (h + b.h) / 2)) continue;
+        best = { x: u, y: v };
+        way = l;
+      }
+    if (best) boxes.push({ ...best, w, h });
+    return best;
+  });
+}

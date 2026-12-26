@@ -1520,10 +1520,10 @@ kbd path {
   stroke-linejoin: round;
   paint-order: stroke;
 }
-.pins.wide [data-p]:not(.on) {
+.pins.wide [data-p]:not(.on, .near) {
   pointer-events: none;
 }
-.pins.wide [data-p]:not(.on) span {
+.pins.wide [data-p]:not(.on, .near) span {
   display: none;
 }
 .pins.wide [data-p] i {
