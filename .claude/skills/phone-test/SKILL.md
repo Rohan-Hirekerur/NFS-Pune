@@ -33,6 +33,7 @@ The tools start and stop the dev server themselves. Views, and everything else t
 - **Name the area** in the query (`area=deccan`). Without it, the game opens in the area played last.
 - **The game starts behind the title,** where nothing is drawn. In `js:` views call `G.menus.start('home')` or `G.drive()` first, unless the title is what you test.
 - **While pictures are taken the game stands still.** Move it on with `await G.step(1, 1 / 30)`.
+- **The tablet works too** when it is the one on the cable (Galaxy Tab S6, #95). It chooses Light by itself; `gfx=full` in the query says otherwise. Its numbers say nothing about the phone, and the other way round: in `npm run check` the tablet would fail at 60 fps.
 - **It may start to rain** 20 to 45 s after the start, for some minutes. For pictures or numbers that are compared, set `G.choices.drizzle = 'off'` first.
 - **Compare speed only within one page load and at the same temperature.** A warm phone alone costs 10 fps, and it changes its clock with the load. That is what `phonebench` is for. At 40 °C and above, speed says nothing: wait.
 - **Flicker shows between frames, not in one picture.** Step the game by small amounts and compare consecutive pictures. The car must really stand: `hold=1` in the query, and `handbrake: 1` instead of the brake, which goes into reverse. Measure the first variant once more at the end: when it differs from itself, nothing in between says anything.
