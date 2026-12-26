@@ -166,11 +166,21 @@ export function buildCar(data, U, around, paint = {}, room) {
   // From the driver's seat the car itself is seen so flat that it mirrors the haze over the whole street: a black bonnet turned beige, black plastic gold, and every lamp blazed in the paint.
   // calm: 1 there, 0 leaves everything as it is. What is dark keeps a fifth of that haze, what is light keeps its own colour, and what is mirrored sharply (emissive) stays
   // At the edge of a triangle a colour of its corners can be a hair below 0, and one root of that turns the whole picture black through the bloom
+  // The photo of the sky has a few street lamps in it, and lacquer and glass mirror them like suns: on a street that runs that way, one of them blazed on the roof all along.
+  // What is brighter than 1 flattens out below 2, so it still shines. What the street really has to mirror is emissive and stays as it is
   const calm = uniform(0),
+    tame = (c) => {
+      const peak = max(c.r, c.g, c.b).toVar(),
+        over = peak.sub(1).max(0);
+      return c.mul(
+        peak
+          .min(1)
+          .add(over.div(over.add(1)))
+          .div(peak.max(0.001)),
+      );
+    },
     clear = (colour) =>
-      output.rgb
-        .sub(emissive)
-        .max(0)
+      tame(output.rgb.sub(emissive).max(0).toVar())
         .mul(mix(1, mix(0.2, 1, luminance(colour).max(0).sqrt()), calm))
         .add(emissive.min(output.rgb)),
     bonnet = clear(uPaint);
@@ -183,6 +193,7 @@ export function buildCar(data, U, around, paint = {}, room) {
   glassM.opacityNode = veil.w;
   glassM.emissiveNode = gloss(F.mul(float(WINDOW[3]).div(veil.w)));
   if (!LIGHT) glassM.roughnessNode = duller(0.03);
+  glassM.outputNode = vec4(tame(output.rgb.sub(emissive).max(0).toVar()).add(emissive.min(output.rgb)), output.a);
   const restM = new THREE.MeshStandardNodeMaterial();
   restM.colorNode = tone;
   restM.roughnessNode = rm.x;
