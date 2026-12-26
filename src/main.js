@@ -57,6 +57,8 @@ import { Setup } from './game/setup.js';
 import { Settings } from './game/settings.js';
 import { Menus, PadMenu } from './game/menus.js';
 import { Idle } from './game/idle.js';
+import { Update } from './game/update.js';
+import { card } from './game/prompt.js';
 import { Choices, CAMERAS, COCKPIT, behind } from './game/choices.js';
 import { screenful } from './screen.js';
 import { setupOffline } from './offline.js';
@@ -242,6 +244,8 @@ async function boot() {
   });
   idle.listen();
   document.getElementById('ui').append(idle.el);
+  const update = new Update({ on: () => choices.updates, changed: () => offer?.() });
+  let offer = null; // draws the card of a newer version
   const menus = new Menus(document.getElementById('ui'), {
     choices,
     hud,
@@ -251,10 +255,14 @@ async function boot() {
     setup,
     settings,
     where,
-    world: (view, room) => world(view, room),
+    world: (view, room) => {
+      world(view, room);
+      update.at(menus.top);
+    },
     sound: (k) => audio.tick(k),
     quit: (on) => quit(on),
   });
+  offer = card(update, menus);
   // Leaving the game: silent, out of full screen, and the window closes where the browser lets a page do that. Where it does not, the goodbye stays, and nothing is drawn behind it
   function quit(on) {
     audio.leave(on);
@@ -1305,7 +1313,10 @@ async function boot() {
     menus.start(next?.go === 'drive' ? 'drive' : (next?.from ?? 'home'));
     if (next?.go === 'settings') menus.go('settings');
   });
-  setupOffline((s) => menus.offline(s));
+  setupOffline((s) => {
+    update.offline(s);
+    menus.offline(s);
+  });
   /* only now, so saving does not slow down loading, and one after the other */ CARS.filter(
     (c) => c.id !== choices.car,
   ).forEach((c, i) => setTimeout(() => model(c.id).then(() => S.room && dress()), 1500 * (i + 1)));

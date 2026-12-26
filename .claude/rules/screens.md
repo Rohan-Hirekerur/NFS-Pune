@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/game/{menus,lines,settings,setup,atlas,labels,bay,title,hud,pad,trigger,input,keys,touch,signals,horn,dom,choices,audio,music,roar,squeal,voices}.js"
+  - "src/game/{menus,lines,settings,setup,atlas,labels,update,prompt,bay,title,hud,pad,trigger,input,keys,touch,signals,horn,dom,choices,audio,music,roar,squeal,voices}.js"
   - "tools/sound/*.mjs"
   - "src/style.css"
   - "src/{keep,offline,screen,main,start}.js"
@@ -23,6 +23,7 @@ paths:
 - **Whatever is written on the city map asks for room first** (`Room` in `src/game/labels.js`, used by `letter` in `src/game/atlas.js`), or names cover each other again. What is most important asks first.
 - **The game opens in the area played last.**
 - **The one-file version** opens from storage (`content://`), where module workers do not start and the address must not change. `tools/single-file.mjs` hands the files to the game; anything new that loads a file must go through `fetch`, an image `src` or `Worker`.
+- **Whether there is a newer version is asked from the main menu only** (`src/game/update.js`), never while driving, in a pause or on the title, and never by a copy without a release number. Release notes come from outside: show them as text, never as HTML.
 - **Whatever the start waits for goes through `startWatch.wait(name, promise)`** (`src/start.js`), or the loading screen cannot say what hangs. It shows its message after 60 or 120 s in which nothing at all got done, never after a certain time. The function is written into `index.html` as text, so it may use nothing from outside itself. A worker needs `onerror` and `onmessageerror` before the first wait, because an error that nobody heard does not come again.
 - **A rule for a screen names `.screen` too** (`.screen.garage`). The tiles of the main menu carry the same names, and a rule for `.garage` alone once made one see-through. A test looks for it.
 - **All loops of an engine run at once, always at the speed of the crankshaft,** heard or not. Only so do neighbours stay in step; starting one when it is needed would bring back the beating. New voices: `tools/sound/cast.mjs`, never `src/game/voices.js`.

@@ -2,5 +2,6 @@
   "plugins": [],
   "categories": { "correctness": "off" },
   "env": { "browser": true, "worker": true, "es2024": true },
+  "globals": { "__BUILD__": "readonly" },
   "rules": { "no-undef": "error" }
 }

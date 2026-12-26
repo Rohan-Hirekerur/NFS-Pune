@@ -52,6 +52,7 @@ export class Choices {
     this.shake = yes(o.shake);
     this.triggers = one(STRENGTHS, o.triggers, 'light');
     this.full = yes(o.full);
+    this.updates = yes(o.updates); // ask GitHub for a newer version
   }
   set(o) {
     Object.assign(this, o);

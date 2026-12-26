@@ -10,6 +10,7 @@ import { screenful } from '../screen.js';
 import { CREDITS, SOURCES, credit } from './credits.js';
 import { TRACKS } from './music.js';
 import { carById } from '../vehicle/cars.js';
+import { BUILD, parts, label } from './update.js';
 export const LEVELS = [
   ...(TOUCH ? [] : [['ultra', 'Ultra', 'Drawn larger than the screen, then scaled down. For gaming laptops']]),
   ['full', 'Full', TOUCH ? 'Everything, for strong phones and tablets' : 'Everything, in every pixel of the screen'],
@@ -128,6 +129,16 @@ export class Settings {
           )
           .join(''),
       about: () =>
+        row(
+          'updates',
+          'New versions',
+          `${
+            parts(BUILD.tag)
+              ? 'The main menu asks GitHub for one, and nothing about you is sent beyond what any web request sends'
+              : 'This copy has no release number, so it never asks GitHub for one'
+          }<br>${label()}`,
+          pick('updates', ONOFF, c.updates),
+        ) +
         `<p class="offline" ${line('offline', 'The game on this device')} hidden><i></i><span role="status"></span><button tabindex="-1" data-raw hidden></button></p><div class="credits"><h3>Who made what</h3>${SOURCES}<ul></ul><p class="fine">${[GPU || 'Unknown graphics chip', WEBGL ? 'WebGL 2' : 'WebGPU', `${innerWidth} × ${innerHeight}`].join(', ')}</p></div>`,
     };
     this.pages = pages;

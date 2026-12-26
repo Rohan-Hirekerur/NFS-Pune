@@ -46,7 +46,7 @@ npm run release -- "What changed"    # publishes the committed version as a GitH
 npm run release -- --experimental "What to try"    # the same as a pre-release: the link below stays on the last good version
 ```
 
-Download [the newest release](https://github.com/Rohan-Hirekerur/Pune-Underground/releases/latest/download/Pune-Underground.html) on an Android tablet, a phone or a computer and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It does not update itself: download the new one from the same link.
+Download [the newest release](https://github.com/Rohan-Hirekerur/Pune-Underground/releases/latest/download/Pune-Underground.html) on an Android tablet, a phone or a computer and open it with Chrome. The whole game is inside, so it needs no computer and no internet. It cannot update itself, but its main menu says when there is a newer stable release, what is new and how large it is: **Get it** downloads the file, which you then open in place of the old one, **Later** waits until the game is opened again, and **Skip this version** waits for the one after. For that it asks GitHub, no more often than every ten minutes; Settings, About, **New versions** turns it off. Only a file built by GitHub for a release has a number and asks; a build of your own says when it was built and from which commit.
 
 ### Graphics levels
 
@@ -113,7 +113,7 @@ The first tap, click or key on the title fills the screen and turns the sound on
 - **Drive** starts where the car stands.
 - **City map** has the parts of the city as tabs, and one card for the chosen place. Go through the places with the arrows, or tap any street to start right there.
 - **Garage** is a room of its own: all cars, their figures, and the paint. Drag to walk around the car. **Rev** lets its engine be heard.
-- **Settings** has tabs for display, game, sound, controls and about, where the credits are. Your car, the music of the menus and the music while driving have a volume of their own.
+- **Settings** has tabs for display, game, sound, controls and about, where the credits are. Your car, the music of the menus and the music while driving have a volume of their own. The version of the game is under About, and on the title.
 
 The button at the top right of the main menu leaves the game. When nobody plays for half a minute, with the car standing or in the main menu, the camera goes round the car; the first press after that only wakes the game.
 

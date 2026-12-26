@@ -4,6 +4,7 @@ import { $, clamp } from './dom.js';
 import { TOUCH } from '../quality.js';
 import { screenful } from '../screen.js';
 import { garage as store } from '../keep.js';
+import { label } from './update.js';
 // Notices as they hang on Pune's gates. A Marathi reader should check them before a public release.
 export const NOTICES = [
   ['घाई असेल तर कालच निघायचे होते.', 'If you are in a hurry, you should have left yesterday.'],
@@ -27,6 +28,7 @@ export class Title {
     this.art.src = '/art/title.jpg';
     this.el.prepend(this.art);
     this.el.append($(`<figure class="notice"><b lang="mr">${mr}</b><figcaption>${en}</figcaption></figure>`));
+    this.el.append($(`<p class="build">${label()}</p>`));
     this.ask = $(`<p class="ask"><span lang="mr">सुरू करा</span>${TOUCH ? 'Tap to start' : 'Press any key'}</p>`);
     this.el.querySelector('.front').append(this.ask);
     this.ask.hidden = this.pressed;
