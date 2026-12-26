@@ -34,6 +34,7 @@ import {
 import { noise2 } from '../noise.js';
 import { LIGHT, TOUCH } from '../../quality.js';
 import { packed } from '../../render/pack.js';
+import { rings } from '../../render/rain.js';
 import { GRID, WINDOW } from './grid.js';
 import { V, tex } from './materials.js';
 import { LAYERS, ROADS, WALKS, SIDE, SLAB, FINE, TURNS, DECK, OLD, FRESH, STONY, CONCRETE, BLOCKS } from './paving.js';
@@ -385,11 +386,17 @@ export function groundMaterials(refl, edgeTex, streaks) {
       ),
       n = texture(L.lean, uvs).depth(whole(layer).toInt()).xy.mul(2).sub(1).mul(what.z),
       nt = mix(n, way.mul(n.x).add(vec2(way.y.negate(), way.x).mul(n.y)), paved),
-      flat = float(1).sub(puddle.mul(0.96));
+      flat = float(1).sub(puddle.mul(0.96)),
+      drops = rings?.(xz, away, V().y.negate()).mul(mix(float(0.6), float(1), puddle)); // where a drizzle falls (rain.js), no change at all without one
     m.colorNode = base.mul(mix(float(0.62), float(0.34), puddle));
     m.roughnessNode = mix(float(0.95), rg.max(0.13), gap);
     m.metalnessNode = float(0);
-    m.normalNode = transformNormalToView(normalLocal.add(vec3(nt.x, 0, nt.y).mul(flat)).normalize());
+    m.normalNode = transformNormalToView(
+      normalLocal
+        .add(vec3(nt.x, 0, nt.y).mul(flat))
+        .add(drops ? vec3(drops.x, 0, drops.y).mul(0.35) : 0)
+        .normalize(),
+    );
     /* the texture lies on the ground, so its two directions are east and south */ const up = V().y.negate(),
       F = float(0.05).add(float(0.95).mul(float(1).sub(up.clamp(0, 1)).pow(3.6))); // What bends and blurs a reflection must not change from pixel to pixel, or it crawls with the grain of the ground as the car moves: slopes as broad as a hand, the same on every surface, and one roughness for all dry ground.
     const wave = texture(L.lean, st)
@@ -399,6 +406,7 @@ export function groundMaterials(refl, edgeTex, streaks) {
         .sub(1)
         .mul(near)
         .mul(flat)
+        .add(drops ?? 0)
         .toVar(),
       dull = mix(float(DULL * 0.3).add(mix(float(0.42), float(0.1), uW)), float(0.02), puddle);
     const streak = texture(streaks.texture, screenUV.add(wave.mul(0.012))).rgb.mul(mix(float(1), float(0.6), puddle));

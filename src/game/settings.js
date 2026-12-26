@@ -1,7 +1,7 @@
 // The settings page. Each kind of setting has its own tab, and every choice works at once, except graphics, which need a restart.
 import { $ } from './dom.js';
 import { Lines } from './lines.js';
-import { TRAFFIC, CAMERAS } from './choices.js';
+import { TRAFFIC, CAMERAS, DRIZZLE } from './choices.js';
 import { MODES } from '../vehicle/handling.js';
 import { STRENGTHS } from './trigger.js';
 import { table } from './keys.js';
@@ -90,7 +90,8 @@ export class Settings {
           'Head movement',
           'In the cockpit the head leans in bends and nods under braking. Off is calmer for the stomach',
           pick('head', ONOFF, c.head),
-        ),
+        ) +
+        row('drizzle', 'Drizzle', about(DRIZZLE, c.drizzle), pick('drizzle', DRIZZLE, c.drizzle)),
       game: () =>
         row('handling', 'Driving', about(MODES, c.handling), pick('handling', MODES, c.handling)) +
         row(

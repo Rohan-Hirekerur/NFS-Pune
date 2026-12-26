@@ -445,4 +445,8 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - A house of a finished part can now make room for a model without shuffling the shops: `models` under `late` in `area.json`. Of 21,352 things in the map only what stood on this spot has changed.
   - In the first pictures at night a rain tree in front of the door hid the curve and the name from the chowk, the side that people know. It is gone; the one on JM Road stays, as in the photos. The preview in flat colours had not shown it, because it leaves trees out.
   - Without the tree the front was so bright that its glow swallowed the name. The lamps for a landmark are made for walls of middling colour; this one is nearly white and gets a quarter of them.
-
+- **A light drizzle** (26 Dec 2026, #13): fine streaks that shine where light falls on them, and rings where drops meet the wet road. Settings, Display, Drizzle: off, now and then, on. It is off until the player asks for it, because its cost on the phone is not measured yet.
+  - 4,800 drops, 9,600 triangles, one draw. A drop takes its light from the same tables as the road: the four strongest lamps of its patch, the soft light of the shops, and the player's own beam. It is brightest with a lamp behind it, as a real one is.
+  - A streak is almost always finer than a dot of the screen. It is drawn one dot wide and as much fainter instead, or it would sparkle. The same goes for the rings, which end 17 m away and fade at speed.
+  - Dry under flyovers, the metro and its stations. Still wet under trees, awnings and the roofs of petrol pumps. There is no sound of rain and no wiper yet.
+  - Switched off, the pictures are the same as before, dot by dot.

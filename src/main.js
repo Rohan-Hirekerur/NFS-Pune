@@ -25,6 +25,7 @@ import { skyMesh } from './render/sky.js';
 import { Packer } from './render/pack.js';
 import { Steady } from './render/steady.js';
 import { Streaks } from './render/streaks.js';
+import { Rain } from './render/rain.js';
 import { Surround } from './render/surround.js';
 import { Cabin, loadCabin } from './vehicle/cabin.js';
 import { Colliders } from './world/colliders.js';
@@ -456,6 +457,7 @@ async function boot() {
       await startWatch.wait('the colours', colours),
       sceneScale(innerWidth, innerHeight),
     ),
+    drizzle = new Rain({ scene, camera, lamps: street, ground }),
     steady = new Steady(STEPS),
     sharpen = () => pipe.scenePass.setResolutionScale(sceneScale(innerWidth, innerHeight) * steady.steps[steady.at]);
   {
@@ -465,7 +467,7 @@ async function boot() {
       paint();
     };
   }
-  Object.assign(G, { steady, cabin, city, sim, wreck, pool, props, refl, streaks, surround, fx, pipe });
+  Object.assign(G, { steady, cabin, city, sim, wreck, pool, props, refl, streaks, surround, fx, pipe, drizzle });
   mark('cars');
   addEventListener('resize', () => {
     fit();
@@ -1226,6 +1228,7 @@ async function boot() {
       const p = player.root.position;
       surround.update(p.x, p.y + 0.6, p.z, dt, sim.time);
     }
+    drizzle.update(dt, step, { wish: choices.drizzle, dry: S.room, car: player, vx: P.vx, vz: P.vz, y: sim.player.y }); // prettier-ignore
     const sits = S.cam === COCKPIT && S.view !== 'menu' && !S.room && !shot && !G.freeCam;
     inside(step, sits);
     for (const c of built)

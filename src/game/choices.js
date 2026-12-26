@@ -9,6 +9,12 @@ export const TRAFFIC = [
   ['evening', 'Evening', 0.5, 'Queues at the signals, room to overtake'],
   ['rush', 'Rush hour', 1, 'Half past six on JM Road. You were warned'],
 ];
+// Rain costs a little speed, so it is off until the player wants it
+export const DRIZZLE = [
+  ['off', 'Off', 'Wet streets, dry sky'],
+  ['sometimes', 'Now and then', 'Some minutes dry, then a few of fine rain'],
+  ['on', 'On', 'Fine rain in the light of the lamps, and drops in the puddles'],
+];
 export const CAMERAS = [
   ['close', 'Close', 'Right behind the car, just over its roof'],
   ['high', 'High', 'Farther back, sees over the traffic'],
@@ -41,6 +47,7 @@ export class Choices {
     this.handling = one(MODES, o.handling, 'arcade');
     this.setups = Object.fromEntries(CARS.map((c) => [c.id, o.setups?.[c.id] ?? {}])); // and its own handling: only what the player moved
     this.traffic = one(TRAFFIC, o.traffic, 'evening');
+    this.drizzle = one(DRIZZLE, o.drizzle, 'off');
     this.camera = one(CAMERAS, o.camera, 'close');
     this.head = yes(o.head); // in the cockpit the head leans in bends and under braking
     this.sound = yes(o.sound);
