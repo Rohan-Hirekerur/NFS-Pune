@@ -96,7 +96,7 @@ People compare with photos and videos, not with the real street. So the picture 
 - **Real streets as clouds of soft dots (Gaussian splats).** The most lifelike of all, since they come from photos. But headlamps do not light them, real brands and faces would be in them, and phones are too slow: a strong phone of 2023 took 34 ms for one million, before any car or wet road. Perhaps later for single trees.
 - **Drawing on a server and sending a video.** The same picture everywhere, but steering answers late, every hour costs money, and it needs a network.
 - **Tracing light live.** Browsers do not offer the hardware for it, and phones would run hot. Ahead it is free.
-- **Building a sharp picture from earlier ones.** About 1 ms on phones by its maker's own figures, but not tried here, and fast driving is the hardest case for it. A simpler upscaler that looks at one picture only was tried on 25 December and made bulbs and signs crawl.
+- **Building a sharp picture from earlier ones.** About 1 ms on phones by its maker's own figures, but the game did something like it on computers once, and at speed the picture fell apart into dots. An upscaler that looks at one picture only was tried on 25 December and made bulbs and signs crawl.
 
 ## How to find out cheaply
 
@@ -106,6 +106,8 @@ People compare with photos and videos, not with the real street. So the picture 
 - **Stop** if the mirror made ahead looks wrong while driving. It is the riskiest part, because a wet road is what the game lives from.
 
 ## What today's game could borrow without a new engine
+
+The user, the same day: what helps the game of today goes into the plan. It is there now, in the comments on #81, #79 and #95, except the last point, which belongs to the third part of step 2. Looked at again for that, the first thing to try is simpler than a shell: far squares without detail smaller than a dot.
 
 In the order of what it probably brings:
 
