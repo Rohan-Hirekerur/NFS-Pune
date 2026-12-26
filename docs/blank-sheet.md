@@ -107,7 +107,7 @@ People compare with photos and videos, not with the real street. So the picture 
 
 ## What today's game could borrow without a new engine
 
-The user, the same day: what helps the game of today goes into the plan. It is there now, in the comments on #81, #79 and #95, except the last point, which belongs to the third part of step 2. Looked at again for that, the first thing to try is simpler than a shell: far squares without detail smaller than a dot.
+The user, the same day: what helps the game of today goes into the plan. It is there now, in the comments on #81, #79 and #95, except the last point, which belongs to the third part of step 2. Then the tablet was measured, and the order below turned out wrong: far things cost it only 5 to 11 % of the graphics time, the light of the street lamps 27 to 41 %. So of all this the main idea counts most, light that is worked out ahead.
 
 In the order of what it probably brings:
 
