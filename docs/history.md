@@ -440,3 +440,9 @@ Finished work, oldest first, with the measurements behind it. What is still to d
   - Somebody who changed lanes did not look again whether the place beside was still free.
   - Whoever comes out of a bend was not seen by those in the lane it was heading for.
   - A vehicle that had already passed the place to wait lost its turn when it stood still, and somebody else got the way it stood on.
+- **Shivdarshan** (26 Dec 2026, #11): the Art Deco house on the wedge between FC Road and JM Road, with its front that curves inwards, ribbed balconies and शिवदर्शन in teal letters (`tools/landmarks/parts/p.js`, 7,166 triangles).
+  - Shaped after six photos on Wikimedia Commons, fitted to four of them at once, to 4 pixels on average. The map has only a box of 9 x 5 m there, so the scale comes from the height of the floors. The back is invented, no photo shows it. The practice and the optician are real, their names are not on the model.
+  - A house of a finished part can now make room for a model without shuffling the shops: `models` under `late` in `area.json`. Of 21,352 things in the map only what stood on this spot has changed.
+  - In the first pictures at night a rain tree in front of the door hid the curve and the name from the chowk, the side that people know. It is gone; the one on JM Road stays, as in the photos. The preview in flat colours had not shown it, because it leaves trees out.
+  - Without the tree the front was so bright that its glow swallowed the name. The lamps for a landmark are made for walls of middling colour; this one is nearly white and gets a quarter of them.
+

@@ -313,5 +313,11 @@ These were looked at while modelling the landmarks. None are included in the gam
 - [Shivaji Statue, NDA, Pune.jpg](https://commons.wikimedia.org/wiki/File:Shivaji_Statue,_NDA,_Pune.jpg), Amit20081980 (CC BY-SA 3.0)
 - [Shivaji Statue Apollo Bunder Side View.jpg](https://commons.wikimedia.org/wiki/File:Shivaji_Statue_Apollo_Bunder_Side_View.jpg), AroundTheGlobe (CC BY-SA 3.0)
 - [Chatrapati Shivaji Maharaj Statue at Pune Cantonment - 2021.jpg](https://commons.wikimedia.org/wiki/File:Chatrapati_Shivaji_Maharaj_Statue_at_Pune_Cantonment_-_2021.jpg), Raganesh (Mukund Kaduskar) (CC BY-SA 4.0)
+- [Shivdarshan, Pune.jpg](https://commons.wikimedia.org/wiki/File:Shivdarshan,_Pune.jpg), DesiBoy101 (CC BY 4.0)
+- [Shivdarshan, Pune (51508).jpg](https://commons.wikimedia.org/wiki/File:Shivdarshan,_Pune_%2851508%29.jpg), DesiBoy101 (CC BY 4.0)
+- [Shivdarshan, Pune (52398).jpg](https://commons.wikimedia.org/wiki/File:Shivdarshan,_Pune_%2852398%29.jpg), DesiBoy101 (CC BY 4.0)
+- [Shivdarshan, Pune (70910).jpg](https://commons.wikimedia.org/wiki/File:Shivdarshan,_Pune_%2870910%29.jpg), DesiBoy101 (CC BY 4.0)
+- [Shivdarshan, Pune (78002).jpg](https://commons.wikimedia.org/wiki/File:Shivdarshan,_Pune_%2878002%29.jpg), DesiBoy101 (CC BY 4.0)
+- [Shivdarshan, Pune (83199).jpg](https://commons.wikimedia.org/wiki/File:Shivdarshan,_Pune_%2883199%29.jpg), DesiBoy101 (CC BY 4.0)
 
 This project is not affiliated with Electronic Arts, BMW or any other company, and contains none of Electronic Arts' code or assets.

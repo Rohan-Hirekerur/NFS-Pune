@@ -646,7 +646,7 @@ const inFore = (x, z) => A.paved.some((q) => inside(q.p, x, z)),
   };
 const beside = FLY.flatMap((f) => f.sides.map((p) => toC(ccw(p))));
 // tarmac and footpaths between the houses as they stand, also written into the raster
-const pave = (split) => {
+const pave = (split, more = []) => {
   const solid = [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.core.map(ccw))].map((p) =>
       toC(p),
     ),
@@ -654,7 +654,7 @@ const pave = (split) => {
     Rall = tidyUp(op(I, op(D, op(U, [...R0, ...Rf]), [...inset, ...split, ...ends, ...beside]), SCENE)),
     W0 = op(U, [
       ...edges.flatMap((e) => strip(e, e.c[1])),
-      ...A.paved.map((q) => toC(ccw(q.p))),
+      ...[...A.paved.map((q) => q.p), ...more].map((p) => toC(ccw(p))),
       ...A.lanes.map((l) => toC(laneBox(l, 4))),
       ...split,
       ...ends,
@@ -2022,6 +2022,13 @@ let lateDividers = [];
 if (A.late) {
   // the houses first: only their walls. The shops stay on them, and the floor at its height
   const late = buildings.filter((b) => A.late.houses?.includes(b.id));
+  // a model that takes the place of a house: the house goes with its shops, now that all numbers are drawn, and nothing may stand inside the new walls
+  const models = A.late.models ?? [];
+  for (const m of models) {
+    const i = buildings.findIndex((b) => b.id === m.house);
+    if (i < 0) throw Error(`areas/${ID}/area.json: "late" names a house that is not there`);
+    buildings.splice(i, 1);
+  }
   if (late.length !== (A.late.houses?.length ?? 0))
     throw Error(`areas/${ID}/area.json: "late" names a house that is not there`);
   for (const { b, by } of giveWay(late, edges)) console.log(`house ${b.id} moved back, up to ${by.toFixed(1)} m`);
@@ -2036,6 +2043,8 @@ if (A.late) {
     });
   const was = cls.slice(),
     built = (x, z) => [2, 3].includes(at(x, z)) && ![2, 3].includes(was[cellAt(x, z)]), // tarmac or a house where there was none
+    cleared = (what, x, z) =>
+      models.some((m) => m.clear?.some((c) => c[0] === what && Math.hypot(c[1] - x, c[2] - z) < c[3])),
     blocked = (x, z) => inDivider(lateDividers, x, z) || built(x, z),
     THINGS = { lamp: 0, tree: 0, prop: 1, sig: 0, misc: 1 }, // and where x stands in each
     stripes = new Map(),
@@ -2045,8 +2054,17 @@ if (A.late) {
         .map((v) => v.toFixed(2))
         .join();
   cls.set(soil);
-  for (const p of [...buildings.map((b) => b.p), ...OLD.houses, ...FLY.flatMap((f) => f.ramps)]) fill([p], 3);
-  [R, W] = pave(raised(lateDividers));
+  for (const p of [
+    ...buildings.map((b) => b.p),
+    ...models.map((m) => m.p),
+    ...OLD.houses,
+    ...FLY.flatMap((f) => f.ramps),
+  ])
+    fill([p], 3);
+  [R, W] = pave(
+    raised(lateDividers),
+    models.map((m) => m.paved),
+  );
   for (const t of tiles.values()) {
     for (const k of t.kerb) stripes.set(key(k), k[4]);
     t.g = [0, 1, 2].map(() => ({ v: [], i: [], t: [] }));
@@ -2060,17 +2078,23 @@ if (A.late) {
     t.mark = t.mark.filter((m) => !goes(m));
     for (const [what, i] of Object.entries(THINGS))
       t[what] = t[what].filter((q) => {
-        if (!blocked(q[i], q[i + 1])) return true;
+        if (!blocked(q[i], q[i + 1]) && !cleared(what, q[i], q[i + 1])) return true;
         console.log(`out of the way: ${what} ${i ? q[0] : ''} at ${q[i].toFixed(1)}, ${q[i + 1].toFixed(1)}`);
         return false;
       });
     t.wall = t.wall.filter(([a, b, c, d]) => {
-      if (![0, 0.25, 0.5, 0.75, 1].some((k) => blocked(lerp(a, c, k), lerp(b, d, k)))) return true;
+      if (
+        ![0, 0.25, 0.5, 0.75, 1].some((k) => blocked(lerp(a, c, k), lerp(b, d, k))) &&
+        !cleared('wall', (a + c) / 2, (b + d) / 2)
+      )
+        return true;
       console.log(`out of the way: wall at ${a.toFixed(1)}, ${b.toFixed(1)}`);
       return false;
     });
   }
-  for (const l of landmarks) if (blocked(l.x, l.z)) console.log(`in the way: ${l.k} at ${r2(l.x)}, ${r2(l.z)}`);
+  for (const l of landmarks)
+    if (blocked(l.x, l.z) && !models.some((m) => inside(m.p, l.x, l.z)))
+      console.log(`in the way: ${l.k} at ${r2(l.x)}, ${r2(l.z)}`);
   for (const { x, z, t, len } of lines) {
     const n = nearest(x, z, 14);
     if (n && at(x, z) === 2 && !onZebra(x, z)) mark(x, z, ...t, len, 0.13, n.e.c[2] === 0 ? 1 : 0);
