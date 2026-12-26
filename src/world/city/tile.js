@@ -85,11 +85,12 @@ export class Ground {
   }
 }
 // smaller vertices: colours as square roots in a byte each, the fourth byte is glow
-const i8 = (a) => {
+const i8 = (a, thin) => {
   const n = a.length / 3,
     o = new Int8Array(n * 4);
   for (let i = 0; i < n; i++)
     for (let k = 0; k < 3; k++) o[i * 4 + k] = Math.max(-127, Math.min(127, Math.round(a[i * 3 + k] * 127)));
+  if (thin) for (let i = 0; i < n; i++) o[i * 4 + 3] = thin[i];
   return o;
 };
 const b = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255)),
@@ -141,11 +142,12 @@ const ball = (p) => {
     r = Math.max(r, (p[i] - c[0]) ** 2 + (p[i + 1] - c[1]) ** 2 + (p[i + 2] - c[2]) ** 2);
   return [...c, Math.sqrt(r)];
 };
+const PLAIN = new Set(['tone0', 'tone1', 'fine']); // toneMaterial draws them, which looks at the fourth byte of the normal (geo-core.js)
 export const pack = (mat, g, extra = {}) => ({
   mat,
   ball: ball(g.pos),
   p: Float32Array.from(g.pos),
-  n: i8(g.nor),
+  n: i8(g.nor, PLAIN.has(mat) && g.thin),
   i: index(g.idx, g.n),
   ...extra,
 });
@@ -409,11 +411,21 @@ export function buildTile(map, bin, t, G = new Ground(map, bin), goesOn = () => 
   };
 
   const bar = (x, h0, h1, z, r, tone) => {
+    const mid = [x, (h0 + h1) / 2, z];
     for (let k = 0; k < 3; k++) {
       const a = k * 2.0944 + 0.4,
         c = a + 2.0944,
         q = (w, h) => [x + Math.cos(w) * r * 1.3, h, z + Math.sin(w) * r * 1.3];
-      F.quad(q(c, h0), q(a, h0), q(a, h1), q(c, h1), U4, { tone }, [Math.cos(a + 1.0472), 0, Math.sin(a + 1.0472)]);
+      F.quad(
+        q(c, h0),
+        q(a, h0),
+        q(a, h1),
+        q(c, h1),
+        U4,
+        { tone },
+        [Math.cos(a + 1.0472), 0, Math.sin(a + 1.0472)],
+        [r, mid],
+      );
     }
   }; // a thin upright, three sides
 

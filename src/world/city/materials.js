@@ -22,7 +22,12 @@ import {
   cameraPosition,
   normalWorld,
   log2,
+  positionGeometry,
+  modelViewMatrix,
+  renderGroup,
+  varying,
 } from 'three/tsl';
+import { THIN } from '../geo-core.js';
 import { noise2, noise3 } from '../noise.js';
 import { tamed } from '../../render/reflection.js';
 import { packed } from '../../render/pack.js';
@@ -42,13 +47,40 @@ export const V = () => positionWorld.sub(cameraPosition).normalize(),
   sq = (n) => n.mul(n);
 
 // --- plain coloured things, and anything that glows
+const sharp = new URLSearchParams(globalThis.location?.search).get('thin') === '0';
+// Thin parts never get thinner than this many pixels, and as much dimmer as they got wider, so their light stays the same: what glows, and what does not. 0: as they are (?thin=0)
+export const thin = uniform(new THREE.Vector2(...(sharp ? [0, 0] : [1.2, 0.75]))).setGroup(renderGroup);
+const pixel = uniform(0) // half the width of a pixel, one metre from the eye
+  .setGroup(renderGroup)
+  .onRenderUpdate(({ camera, renderer }) => {
+    const h = renderer.getRenderTarget()?.height ?? renderer.getDrawingBufferSize(size).y;
+    return 1 / (camera.projectionMatrix.elements[5] * h);
+  });
+const size = new THREE.Vector2();
 export function toneMaterial() {
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide }),
     t = attribute('tint', 'vec4'),
     c = sq(t.rgb),
     lit = step(0.002, t.a);
-  m.colorNode = c.mul(noise3(positionWorld.mul(1.3)).mul(0.32).add(0.86)).mul(lit.oneMinus());
-  m.emissiveNode = tamed(c.mul(t.a.mul(24)));
+  // thinness() in src/world/geo-core.js says what the fourth byte of the normal means
+  const n = attribute('normal', 'vec4'),
+    b = n.w.mul(127).round(),
+    k = b.add(step(b, -0.5).mul(251)).sub(1).toVar(),
+    is = step(0, k),
+    r = floor(k.div(5)).mul(Math.log2(THIN.step)).exp2().mul(THIN.least).toVar(),
+    way = k.mod(5).sub(1).toVar(),
+    up = floor(way.div(2)),
+    out = n.xyz.add(vec3(n.z.negate(), 0, n.x).mul(way.sub(up.mul(2)).mul(2).sub(1)).add(vec3(0, up.mul(2).sub(1), 0)).mul(step(0, way))), // prettier-ignore
+    far = modelViewMatrix.mul(vec4(positionGeometry, 1)).z.negate(),
+    // what does not glow gets three times as thick at most, or a far railing with its many bars would close up
+    more = far.mul(pixel).mul(mix(thin.y, thin.x, lit)).sub(r).clamp(0, r.mul(mix(float(2), float(1e3), lit))).mul(is).toVar(); // prettier-ignore
+  m.positionNode = positionGeometry.add(out.mul(more));
+  const dim = varying(r.div(r.add(more)));
+  m.colorNode = c
+    .mul(noise3(positionWorld.mul(1.3)).mul(0.32).add(0.86))
+    .mul(lit.oneMinus())
+    .mul(dim);
+  m.emissiveNode = tamed(c.mul(t.a.mul(24))).mul(dim);
   return m;
 }
 

@@ -32,7 +32,7 @@ import { Colliders } from './world/colliders.js';
 import { CityWorld, TOGETHER } from './world/city/world.js';
 import { Builder } from './world/city/builder.js';
 import { bakeSquares } from './world/city/grid.js';
-import { time as signalTime } from './world/city/materials.js';
+import { time as signalTime, thin } from './world/city/materials.js';
 import { Sight } from './world/city/mood.js';
 import { buildGarage, bayCamera, BAY } from './world/garage.js';
 import { loadProps } from './world/props.js';
@@ -467,7 +467,7 @@ async function boot() {
       paint();
     };
   }
-  Object.assign(G, { steady, cabin, city, sim, wreck, pool, props, refl, streaks, surround, fx, pipe, drizzle });
+  Object.assign(G, { thin, steady, cabin, city, sim, wreck, pool, props, refl, streaks, surround, fx, pipe, drizzle });
   mark('cars');
   addEventListener('resize', () => {
     fit();
@@ -1249,6 +1249,24 @@ async function boot() {
       }
     const on = S.view === 'drive';
     pipe.U.speed.value = on && !sits ? clamp((P.speed - 14) / 52, 0, 1) * VIEW[choices.handling].blur : 0;
+    {
+      // the short blur in the middle of the picture. The car itself stays sharp, and so does the view from the driver's seat
+      const { flow, lens, car } = pipe.U,
+        high = Math.tan((camera.fov * Math.PI) / 360),
+        own = look.set(P.x, sim.player.y + player.size.H * 0.5, P.z).applyMatrix4(camera.matrixWorldInverse),
+        away = Math.max(1, -own.z) * 2 * high;
+      flow.value = on && !sits ? (P.speed / 60) * clamp((P.speed - 8) / 8, 0, 1) * pipe.mid : 0; // all of it from 60 km/h, none in slow traffic
+      lens.value.set(high * camera.aspect, high);
+      if (own.z > -1)
+        car.value.set(0.5, 1, 0.5, 0.3); // from the bonnet only its own edge is seen
+      else
+        car.value.set(
+          0.5 + own.x / away / camera.aspect,
+          0.5 - own.y / away,
+          (player.info.half[1] * 1.5) / away / camera.aspect,
+          player.size.H / away,
+        );
+    }
     pipe.U.boost.value += ((on && P.boosting ? (sits ? 0.25 : 1) : 0) - pipe.U.boost.value) * Math.min(1, dt * 6);
   }
   G.frame = frame;

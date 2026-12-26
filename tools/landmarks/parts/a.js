@@ -1,6 +1,7 @@
 // Pune landmarks modelled in code. Runs in a worker: plain triangles only, no three.js and no page access.
 // Everything is written the way you see it from the front: u = to your right, v = up, w = towards you.
 import earcut from 'earcut';
+import { rod, thinAt } from '../geo-core.js';
 const GLOW = 64,
   PI = Math.PI,
   U4 = [
@@ -93,6 +94,7 @@ export class Fr {
     this.N = [Math.cos(h), Math.sin(h)];
     this.U = [Math.sin(h), -Math.cos(h)];
     this.rnd = rnd;
+    this.part = null; // while a rod is drawn, see rod() in geo-core.js
   }
   P(u, v, w) {
     return [this.o[0] + this.U[0] * u + this.N[0] * w, this.o[1] + v, this.o[2] + this.U[1] * u + this.N[1] * w];
@@ -112,10 +114,11 @@ export class Fr {
       n = n.map((v) => v / L);
     }
     const g = this.g,
-      i = g.v(A, n, U4[0], { tone: t });
-    g.v(B, n, U4[1], { tone: t });
-    g.v(C, n, U4[2], { tone: t2 });
-    g.v(D, n, U4[3], { tone: t2 });
+      thin = (p) => (this.part ? thinAt(this.part, n, p) : 0),
+      i = g.v(A, n, U4[0], { tone: t }, thin(A));
+    g.v(B, n, U4[1], { tone: t }, thin(B));
+    g.v(C, n, U4[2], { tone: t2 }, thin(C));
+    g.v(D, n, U4[3], { tone: t2 }, thin(D));
     g.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
     return this;
   }
@@ -141,12 +144,14 @@ export class Fr {
   // box between limits; skip: any of f(ront) k(back) l r t b
   bx(u0, u1, v0, v1, w0, w1, t, skip = 'b', t2 = t) {
     const s = (c) => !skip.includes(c);
+    this.part = rod((u1 - u0) / 2, (v1 - v0) / 2, (w1 - w0) / 2, this.P((u0 + u1) / 2, (v0 + v1) / 2, (w0 + w1) / 2));
     if (s('f')) this.f(u0, u1, v0, v1, w1, t, t2);
     if (s('k')) this.q([u1, v0, w0], [u0, v0, w0], [u0, v1, w0], [u1, v1, w0], t, t2);
     if (s('l')) this.q([u0, v0, w0], [u0, v0, w1], [u0, v1, w1], [u0, v1, w0], t, t2);
     if (s('r')) this.q([u1, v0, w1], [u1, v0, w0], [u1, v1, w0], [u1, v1, w1], t, t2);
     if (s('t')) this.q([u0, v1, w1], [u1, v1, w1], [u1, v1, w0], [u0, v1, w0], t2);
     if (s('b')) this.q([u0, v0, w0], [u1, v0, w0], [u1, v0, w1], [u0, v0, w1], t);
+    this.part = null;
     return this;
   }
   // sloping bar in the plane of the wall, thickness th above the line a-b
