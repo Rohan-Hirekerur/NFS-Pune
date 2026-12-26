@@ -40,6 +40,7 @@ import { Wreck } from './world/wreck.js';
 import { loadCar, buildCar } from './vehicle/car.js';
 import { Dipper } from './game/signals.js';
 import { CARS, carById } from './vehicle/cars.js';
+import { enough, simpler } from './vehicle/simpler.js';
 import { changeUp } from './vehicle/engine.js';
 import { City } from './game/city.js';
 import { Town, openNet } from './game/town.js';
@@ -421,6 +422,7 @@ async function boot() {
             }
             scene.add(c.root);
             built.push(c);
+            simpler(c).catch((e) => console.warn(e)); // without it the car is drawn in full
             return c;
           }),
         );
@@ -1270,7 +1272,9 @@ async function boot() {
       const { flow, lens, car } = pipe.U,
         high = Math.tan((camera.fov * Math.PI) / 360),
         own = look.set(P.x, sim.player.y + player.size.H * 0.5, P.z).applyMatrix4(camera.matrixWorldInverse),
-        away = Math.max(1, -own.z) * 2 * high;
+        away = Math.max(1, -own.z) * 2 * high,
+        dot = (Math.max(0.3, own.length() - player.size.L / 2) * 2 * high) / pipe.scenePass.renderTarget.height;
+      player.plain?.(!S.room && !sits && enough(dot, player.isPlain()));
       flow.value = on && !sits ? (P.speed / 60) * clamp((P.speed - 8) / 8, 0, 1) * pipe.mid : 0; // all of it from 60 km/h, none in slow traffic
       lens.value.set(high * camera.aspect, high);
       if (own.z > -1)

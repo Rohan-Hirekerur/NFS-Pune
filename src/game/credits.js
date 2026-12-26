@@ -70,6 +70,7 @@ export const CREDITS = [
   'Trash can falling — Nestra — CC0 — https://freesound.org/s/498434/ — crashes, plastic bins: one fall',
   'Steel_Disk_Scraping_Concrete_2.wav — mickyman5000 — CC0 — https://freesound.org/s/340608/ — crashes, bodywork along a wall: made into a loop',
   'GT7 Tone Mapping — Polyphony Digital Inc. — MIT, © 2025 — https://blog.selfshadow.com/publications/s2025-shading-course/ — how light becomes the colours of the screen: colour fades more softly around lamps. The licence is in licences.txt',
+  'meshoptimizer — Arseny Kapoulkine — MIT, © 2016-2026 — https://github.com/zeux/meshoptimizer — simpler versions of the cars for the street and the mirror under it. The licence is in licences.txt',
   'Lettering — Ek Type, Indian Type Foundry, Catherine Leigh Schmidt and other Google Fonts authors — SIL OFL 1.1 — https://fonts.google.com — drawn into textures, no font files included',
 ];
 // The map, the terrain and the first car, in their own words

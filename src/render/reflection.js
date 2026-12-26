@@ -1,7 +1,8 @@
-// The mirror under the wet streets. Things on layer 1 are drawn by the main camera only.
+// The mirror under the wet streets. Things on layer 1 are drawn by the main camera only, things on layer REFLECTED by the mirror only.
 import { reflector, uniform, renderGroup, max, float } from 'three/tsl';
 import { LIGHT } from '../quality.js';
 import { CAP } from '../world/city/emitters.js';
+export const REFLECTED = 2;
 // A small lamp in the mirror picture sparkles while the car moves. So the mirror shows lights only up to CAP, and the streaks (streaks.js) add the rest.
 const mirrors = new WeakSet(),
   limit = uniform(1e6)
@@ -23,6 +24,7 @@ export function makeReflection(scene, camera) {
   camera.layers.enable(1);
   const v = r.reflector.getVirtualCamera(camera);
   v.layers.set(0);
+  v.layers.enable(REFLECTED);
   mirrors.add(v);
   return r;
 }

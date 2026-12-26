@@ -14,6 +14,7 @@ The game shows the map, car and model credits under Settings, About. They must s
 | Bark of the trees (`tools/build-trees.mjs`) | [Poly Haven](https://polyhaven.com): `bark_brown_02` by Rob Tuytel, `japanese_camphor_bark`, `chinese_hackberry_bark` and `japanese_zelkova_bark` by Charlotte Baglioni | CC0, recoloured. The leaves are painted by our own code |
 | House walls: plaster, mould, cement, concrete, brick, basalt, small tiles, split stone and slabs (`tools/walls-texture.mjs`) | [Poly Haven](https://polyhaven.com): `painted_plaster_wall`, `worn_mossy_plasterwall`, `stone_block_wall` and `rustic_stone_wall_02` by Amal Kumar, `plastered_wall_04` by Rob Tuytel, `concrete_wall_008` by Dario Barresi and Charlotte Baglioni, `brick_wall_006` by Jan Burghardt, `rounded_square_tiled_wall` and `stone_tile_wall` by Charlotte Baglioni; [ambientCG](https://ambientcg.com/view?id=PaintedPlaster013): `PaintedPlaster013` | CC0, made even, recoloured and put into one picture |
 | Engine | Three.js | MIT |
+| Simpler versions of the cars (`src/vehicle/simpler-worker.js`) | [meshoptimizer](https://github.com/zeux/meshoptimizer), © 2016-2026 Arseny Kapoulkine | MIT, text in `public/licences.txt` |
 | Film look (`src/render/look.js`) | [GT7 tone mapping](https://blog.selfshadow.com/publications/s2025-shading-course/), © 2025 Polyphony Digital Inc., changed | MIT |
 
 ## Music
