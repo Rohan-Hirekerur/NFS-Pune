@@ -15,6 +15,7 @@
     "area": "node tools/area.mjs",
     "board": "node tools/board.mjs",
     "copy": "node tools/copy.mjs",
+    "turn": "node tools/turn.mjs",
     "phone": "npm run build && node tools/phone.mjs",
     "phone:state": "node tools/phone-usb.mjs",
     "phone:install": "npm run build && node tools/install-phone.mjs",
