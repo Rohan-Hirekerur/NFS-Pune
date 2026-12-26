@@ -92,7 +92,7 @@ The user, 23 Dec 2026: "Depending on nature of task, the agents can be given a s
 - **`npm run code`** lists every code file with what it is for; `npm run code -- <word>` shows what is inside the files with that word in their path, with line numbers. Look there before searching. Search with `rg`: it skips generated files (`.ignore`), whose lines are up to a million characters long.
 - **`.claude/rules/`** holds what is easy to get wrong in one part of the code: drawing, driving, the map and its models, menus and sound. Each file loads by itself when a file it belongs to is read.
 - **`.claude/skills/`** holds the work that comes back again and again and needs both scripts and judgement: `phone-test`, `finish-change`, `new-area`, `add-landmark`, `add-model`, `add-signs`, `add-music`. Follow the skill instead of working the steps out again, and correct it when a step turns out wrong.
-- **`docs/history.md`** says what was built and measured, `docs/music.md` everything about the music.
+- **`docs/history.md`** says what was built and measured, `docs/music.md` everything about the music. `docs/blank-sheet.md` is a brainstorm the user asked for (26 Dec 2026): how the game would be designed from nothing. Not a plan.
 - **What a script can do alone is a script; what needs a script and judgement is a skill** (user, 23 Dec 2026). A new one only when the same thing was done by hand for the third time.
 - **One card, one session.** The board, the notes and the history carry everything over, so a new task starts best in a new session.
 - `tests/notes.test.mjs` fails when these notes name a file or a command that does not exist.
