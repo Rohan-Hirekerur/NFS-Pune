@@ -50,7 +50,7 @@ Download [the newest release](https://github.com/Rohan-Hirekerur/Pune-Undergroun
 
 ### Graphics levels
 
-The settings offer **Full** and **Light**, and on computers also **Ultra**. Another level needs a restart, which brings you back to the same spot. Computers and strong phones start on Full, other phones on Light. Every level smooths edges in the same way (4x multisampling), so a phone shows what a computer will show. Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
+The settings offer **Full** and **Light**, and on computers also **Ultra**. Another level needs a restart, which brings you back to the same spot. Computers and strong phones start on Full, other phones on Light. Every level smooths edges in the same way (4x multisampling), so a phone shows what a computer will show. Leaves are cut out at each of the four points of a pixel, and lamps are averaged about as the eye sees them (`src/render/slim.js`, `src/render/even.js`; WebGPU only). Light uses a smaller mirror for the wet road, simpler car paint and thinner leaves.
 
 | Level | Picture drawn |
 | --- | --- |
@@ -59,7 +59,7 @@ The settings offer **Full** and **Light**, and on computers also **Ultra**. Anot
 | Full on a phone | About 1.3 million pixels, scaled to the screen |
 | Light | About 1 million pixels, scaled to the screen |
 
-If the frame rate cannot hold, the game lowers its resolution in steps. Browsers without WebGPU fall back to WebGL 2, which always uses Light.
+The game aims for 60 pictures a second. If the device cannot hold that, it lowers the resolution in steps, and a device that is far from 60 gets an even 30 with the whole picture instead (`src/render/steady.js`). Browsers without WebGPU fall back to WebGL 2, which always uses Light.
 
 `npm run build` writes a static site to `dist/`, and `npm run preview` serves it at http://localhost:5210, the address that the game has on the phone too. The build also lists its files in `dist/precache.json`, which `public/sw.js` uses to store the game for offline play.
 
